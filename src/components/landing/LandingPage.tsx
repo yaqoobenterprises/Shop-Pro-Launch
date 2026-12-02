@@ -1,8 +1,10 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   BarChart3,
   BookOpenText,
-  Check,
+  ArrowRight,
+  Play,
+  Loader2,
   LayoutDashboard,
   Moon,
   Sun,
@@ -22,30 +24,25 @@ export interface LandingPageProps {
 const CAPABILITIES = [
   {
     icon: BookOpenText,
-    title: "Record with ease",
-    description: "Income, expenses and searchable entries.",
+    title: "Entries",
+    description: "Record income and expenses. Find any entry.",
   },
   {
     icon: LayoutDashboard,
-    title: "See where you stand",
-    description: "Cash, bank and daily operating totals.",
+    title: "Balances",
+    description: "See cash, bank and wallet balances together.",
   },
   {
     icon: BarChart3,
-    title: "Understand the numbers",
-    description: "Clear reports with date and account filters.",
+    title: "Reports",
+    description: "Choose a period. See what came in and went out.",
   },
-] as const;
-
-const STEPS = [
-  { number: "01", title: "Create your account", description: "Start with your business details." },
-  { number: "02", title: "Record activity", description: "Review entries before saving." },
-  { number: "03", title: "Stay informed", description: "Find activity and follow your balances." },
 ] as const;
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo }) => {
   const { t } = useI18n();
   const [theme, setTheme] = useTheme();
+  const demoOpening = useRef(false);
   const [isDemoLoading, setIsDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
 
@@ -55,7 +52,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo 
   };
 
   const openDemo = async () => {
-    if (isDemoLoading) return;
+    if (demoOpening.current) return;
+    demoOpening.current = true;
     setDemoError(null);
     setIsDemoLoading(true);
     try {
@@ -63,6 +61,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo 
     } catch {
       setDemoError("The demo could not open. Please try again.");
     } finally {
+      demoOpening.current = false;
       setIsDemoLoading(false);
     }
   };
@@ -78,8 +77,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo 
           </a>
 
           <nav className="aq-landing__navlinks" aria-label="Page navigation">
-            <a href="#platform">Platform</a>
-            <a href="#how-it-works">How it works</a>
+            <a href="#platform">Inside Shop Pro</a>
           </nav>
 
           <div className="aq-landing__nav-actions">
@@ -87,8 +85,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo 
               type="button"
               className="aq-landing__theme"
               onClick={toggleTheme}
-              aria-label={t("landing.switchTheme")}
-              title={t("landing.switchTheme")}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             >
               {theme === "dark" ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
             </button>
@@ -96,7 +94,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo 
               {t("landing.signIn")}
             </button>
             <button type="button" className="aq-landing__button aq-landing__button--primary aq-landing__nav-cta" onClick={() => onOpenAuth("signUp")}>
-              Get started
+              Create account
             </button>
           </div>
         </div>
@@ -106,20 +104,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo 
         <section className="aq-landing__hero" aria-labelledby="landing-title">
           <div className="aq-landing__container aq-landing__hero-grid">
             <div className="aq-landing__hero-content">
-              <h1 id="landing-title">Your business.<span>In clear view.</span></h1>
+              <h1 id="landing-title">Your shop.<span>In clear view.</span></h1>
               <p className="aq-landing__intro">
-                Your cashbook, accounts and reports. One clear view.
+                Income, expenses and balances, together.
               </p>
               <div className="aq-landing__hero-actions">
                 <button type="button" className="aq-landing__button aq-landing__button--primary" onClick={() => onOpenAuth("signUp")}>
-                  Create your account
+                  Create account <ArrowRight size={17} aria-hidden="true" />
                 </button>
-                <button type="button" className="aq-landing__button aq-landing__button--secondary" onClick={() => void openDemo()} disabled={isDemoLoading}>
-                  {isDemoLoading ? "Opening demo…" : "Explore demo"}
+                <button type="button" className="aq-landing__button aq-landing__button--secondary" onClick={() => void openDemo()} disabled={isDemoLoading} aria-busy={isDemoLoading} aria-describedby="landing-demo-note">
+                  {isDemoLoading ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                  {isDemoLoading ? "Opening demo…" : "Try demo"}
                 </button>
               </div>
               {demoError && <p role="alert" className="aq-landing__error">{demoError}</p>}
-              <p className="aq-landing__reassurance"><Check size={15} aria-hidden="true" /> Demo uses sample data, never your real books.</p>
+              <p className="aq-landing__reassurance" id="landing-demo-note">Sample shop. No account needed.</p>
             </div>
             <div className="aq-landing__preview-wrap">
               <LandingPreview />
@@ -130,10 +129,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo 
         <section className="aq-landing__platform" id="platform" aria-labelledby="platform-title">
           <div className="aq-landing__container">
             <div className="aq-landing__section-head">
-              <div>
-                <h2 id="platform-title">Everything for your working day.</h2>
-              </div>
-              <p>Built to stay simple as your business grows.</p>
+              <h2 id="platform-title">A place for the day’s numbers.</h2>
             </div>
             <div className="aq-landing__features">
               {CAPABILITIES.map(({ icon: Icon, title, description }) => (
@@ -144,36 +140,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo 
                 </article>
               ))}
             </div>
-          </div>
-        </section>
-
-        <section className="aq-landing__steps" id="how-it-works" aria-labelledby="steps-title">
-          <div className="aq-landing__container">
-            <div className="aq-landing__section-head">
-              <div>
-                <h2 id="steps-title">Start with a clear view.</h2>
-              </div>
-            </div>
-            <div className="aq-landing__steps-grid">
-              {STEPS.map((step) => (
-                <div className="aq-landing__step" key={step.number}>
-                  <span>{step.number}</span>
-                  <div><h3>{step.title}</h3><p>{step.description}</p></div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="aq-landing__last">
-          <div className="aq-landing__container aq-landing__last-inner">
-            <div>
-              <h2>A clearer day starts here.</h2>
-              <p>Bring your business activity into one place.</p>
-            </div>
-            <button type="button" className="aq-landing__button aq-landing__button--primary" onClick={() => onOpenAuth("signUp")}>
-              Get started
-            </button>
           </div>
         </section>
       </main>

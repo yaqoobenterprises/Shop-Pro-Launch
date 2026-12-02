@@ -5,6 +5,7 @@ import { I18nProvider, useI18n } from "./i18n";
 import { AppSidebar } from "./components/layout/AppSidebar";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { WorkspaceErrorBoundary } from "./components/common/WorkspaceErrorBoundary";
+import { WorkspaceOpening } from "./components/common/WorkspaceOpening";
 import { WorkspaceSkeleton } from "./components/common/WorkspaceSkeleton";
 import { MobileNav } from "./components/layout/MobileNav";
 import { Header } from "./components/layout/Header";
@@ -207,9 +208,7 @@ const WorkspaceGate: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-dvh bg-surface flex items-center justify-center text-text-muted">
-        {t("app.loadingWorkspace")}
-      </div>
+      <WorkspaceOpening label={t("app.loadingWorkspace")} />
     );
   }
 
@@ -224,7 +223,7 @@ const WorkspaceGate: React.FC = () => {
   if (!user && !isDemoMode) {
     if (authMode) {
       return (
-        <AuthScreen initialMode={authMode} />
+        <AuthScreen initialMode={authMode} onBack={() => setAuthMode(null)} />
       );
     }
     return (
