@@ -23,8 +23,11 @@ describe('account access', () => {
   it('reveals a password without submitting and preserves the email after failure', async () => {
     auth.signIn.mockResolvedValue({ error: 'Unable to sign in. Check your details.' });
     render(<AuthScreen />);
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toHaveFocus();
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'owner@example.com' } });
+    screen.getByLabelText('Password').focus();
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'test-only-password' } });
+    expect(screen.getByLabelText('Password')).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
     expect(auth.signIn).not.toHaveBeenCalled();
@@ -38,6 +41,7 @@ describe('account access', () => {
     render(<AuthScreen />);
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'owner@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    expect(screen.getByRole('heading', { name: 'Reset your password' })).toHaveFocus();
     expect(screen.queryByLabelText('Password')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
     await waitFor(() => expect(auth.sendPasswordReset).toHaveBeenCalledWith('owner@example.com'));

@@ -68,14 +68,16 @@ describe('public entry', () => {
   it('returns from sign-in and account creation through the actual application gate', () => {
     render(<App />);
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign in', exact: true })[0]);
-    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
     expect(screen.getByRole('button', { name: 'Try demo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
     expect(screen.queryByLabelText('Email address')).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: 'Create account', exact: true })[0]);
-    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
     expect(screen.getByRole('button', { name: 'Try demo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
   it('announces session restoration without a fake percentage or app controls', () => {

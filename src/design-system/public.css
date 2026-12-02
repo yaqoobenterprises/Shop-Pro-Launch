@@ -66,6 +66,9 @@
 .aq-auth__submit,.aq-auth__google { display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;width:100%;padding:10px 16px;border-radius:6px;font-size:0.875rem;font-weight:600; }
 .aq-auth__submit { background:var(--sp-primary);color:var(--sp-on-primary); }
 .aq-auth__submit:hover { background:var(--sp-primary-hover); }
+.aq-auth__cancel { display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;padding:10px 16px;color:var(--sp-text-secondary);border-radius:6px;font-size:.875rem; }
+.aq-auth__cancel:hover { background:var(--sp-surface-subtle); }
+.aq-auth__cancel:disabled { opacity:.5;cursor:not-allowed; }
 .aq-auth__google { border:1px solid var(--sp-border-strong);background:var(--sp-surface); }
 .aq-auth__google:hover { background:var(--sp-surface-subtle); }
 .aq-auth__google svg { width:20px;height:20px;flex:none; }

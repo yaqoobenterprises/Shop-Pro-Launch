@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   BookOpenText,
@@ -19,6 +19,7 @@ import { LandingPreview } from "./LandingPreview";
 export interface LandingPageProps {
   onOpenAuth: (initialMode?: "signIn" | "signUp") => void;
   onTryDemo: () => Promise<void> | void;
+  focusOnReturn?: boolean;
 }
 
 const CAPABILITIES = [
@@ -39,12 +40,17 @@ const CAPABILITIES = [
   },
 ] as const;
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo, focusOnReturn = false }) => {
   const { t } = useI18n();
   const [theme, setTheme] = useTheme();
   const demoOpening = useRef(false);
   const [isDemoLoading, setIsDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (focusOnReturn) headingRef.current?.focus();
+  }, [focusOnReturn]);
 
   const toggleTheme = () => {
     const next: ThemePreference = theme === "dark" ? "light" : "dark";
@@ -104,7 +110,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo 
         <section className="aq-landing__hero" aria-labelledby="landing-title">
           <div className="aq-landing__container aq-landing__hero-grid">
             <div className="aq-landing__hero-content">
-              <h1 id="landing-title">Your shop.<span>In clear view.</span></h1>
+              <h1 id="landing-title" ref={headingRef} tabIndex={-1}>Your shop.<span>In clear view.</span></h1>
               <p className="aq-landing__intro">
                 Income, expenses and balances, together.
               </p>

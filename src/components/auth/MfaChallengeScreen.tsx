@@ -39,7 +39,7 @@ export const MfaChallengeScreen: React.FC = () => {
           <h1>Verify your account</h1>
           <p>Open your authenticator app for a sign-in code.</p>
         </div>
-        <form onSubmit={(event) => void submit(event)} noValidate>
+        <form className="aq-auth__form" onSubmit={(event) => void submit(event)} noValidate>
           <div className="aq-auth__field">
             <label className="aq-auth__field-label" htmlFor="aq-mfa-code">6-digit authenticator code</label>
             <input

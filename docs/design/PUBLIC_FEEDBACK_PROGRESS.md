@@ -18,7 +18,9 @@ Decorative entrance motion runs once. Loading motion is disabled with reduced-mo
 
 The public journey is landing → sign-in/create account → return home, or landing → existing demo setup → workspace. No authentication or posting API was changed. New regression tests use the real application gate with mocked auth/provider boundaries to verify the return path, alongside demo failure/retry, theme persistence, loading status and recoverable/persistent render failures.
 
-Browser inspection remains blocked: the in-app browser reported that local access is unavailable for this chat. Native Chrome was not retried after its earlier URL-verification failure. Desktop/tablet/phone screenshots, overflow, visual contrast, focus behavior, physical keyboards and hosted authenticated callbacks remain unverified. These changes and PR #118 must pass that review before release.
+Local browser access is restored and the pending visual pass for this batch and inherited PR #118 is complete within the [recorded QA scope](PUBLIC_SETTINGS_VISUAL_QA.md). Landing, account forms, Settings appearance/recovery were checked at 360/390/768/1280/1440px in both themes, with reviewed screenshots, sampled contrast and keyboard checks. QA found and repaired lost heading focus on auth/home navigation and MFA action spacing/touch targets. Loading, demo failure/retry, render recovery and unavailable auth states were also inspected through isolated component fixtures.
+
+This is not release clearance. Hosted authenticated callbacks/popup handshakes, real recovery/MFA, cloud export/restore, physical keyboards, OS behavior and screen-reader review remain unverified. The branch and both PRs remain draft; no production promotion, merge or migration was performed.
 
 Remaining financial, security, recovery and performance findings are still tracked in the [audit](../audit/2026-12-02.md). A successful app build or record export does not establish a recoverable database backup.
 
@@ -27,6 +29,10 @@ Remaining financial, security, recovery and performance findings are still track
 - Full local suite: **486 tests across 79 files passed**, including eight new public-flow and rendering-recovery checks.
 - Production build, TypeScript, strict TypeScript, lint, token generation, file-size limits and whitespace checks passed. The focused application-gate test was rerun after extending it to both account-access modes.
 - No new dependency was added. The local build's main JavaScript chunk is approximately 803.90kB raw / 241.77kB gzip, and primary CSS is 167.11kB raw / 30.25kB gzip. These are bundle measurements, not field-performance scores; the initial import graph remains an audit finding.
+
+## Visual QA continuation validation
+
+The follow-up keeps **486 tests across 79 files passing**, with the focused 19 public/access/export checks also passing. Final build, TypeScript/strict, lint, generated tokens, the 286-file size ratchet and whitespace checks passed. Main JavaScript is 804.23kB raw / 241.84kB gzip; primary CSS is 167.41kB raw / 30.30kB gzip. The [QA report](PUBLIC_SETTINGS_VISUAL_QA.md) includes checked-in visual evidence and the still-pending hosted/device checks. CI must be checked against the published continuation; this local validation is not a production release gate by itself.
 
 ## References
 

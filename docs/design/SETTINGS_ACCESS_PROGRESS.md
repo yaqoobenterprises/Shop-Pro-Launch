@@ -25,7 +25,9 @@ These are record exports, not consistent database snapshots. Pagination does not
 - Production build, lint, strict TypeScript, generated tokens, size limits and whitespace checks passed. Focused tests and lint passed again after final cleanup.
 - Tests use mocked authentication and the isolated test Supabase configuration. No live password, MFA, restore or database mutation was performed.
 
-Visual browser QA is **pending**. In-app browser access became unavailable; native Chrome verification then stopped because Computer Use could not establish the current URL reliably. Desktop/tablet/phone screenshots, overflow, keyboard traversal, theme contrast and the real callback/recovery journey must be checked before this batch is ready for release. The passing component tests are not a substitute for those checks.
+Local visual browser QA is **complete within the documented scope** on stacked PR #119, which includes this batch. Appearance/recovery and account forms were inspected at 360/390/768/1280/1440px in both themes; other Settings sections received phone/desktop checks. Screenshots, overflow, sampled contrast, keyboard traversal, theme persistence, busy controls and mocked recovery/MFA/callback states are recorded in the [QA report](PUBLIC_SETTINGS_VISUAL_QA.md). MFA spacing and its 44px cancel target, plus auth/home heading focus, were repaired on #119; this PR's original head was not rewritten.
+
+Real hosted callback/popup, recovery-token, MFA and cloud export/restore journeys remain unverified, along with physical-device keyboards/OS preferences and screen-reader interaction. Both batches remain draft and require those checks and the audit release gates before release. Passing local QA is not proof of cloud recoverability.
 
 ## Remaining product work
 

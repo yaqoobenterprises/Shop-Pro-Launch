@@ -205,6 +205,7 @@ const WorkspaceGate: React.FC = () => {
   } = useAuth();
   const { t } = useI18n();
   const [authMode, setAuthMode] = React.useState<"signIn" | "signUp" | null>(null);
+  const [returnedFromAuth, setReturnedFromAuth] = React.useState(false);
 
   if (isLoading) {
     return (
@@ -223,11 +224,15 @@ const WorkspaceGate: React.FC = () => {
   if (!user && !isDemoMode) {
     if (authMode) {
       return (
-        <AuthScreen initialMode={authMode} onBack={() => setAuthMode(null)} />
+        <AuthScreen initialMode={authMode} onBack={() => {
+          setReturnedFromAuth(true);
+          setAuthMode(null);
+        }} />
       );
     }
     return (
       <LandingPage
+        focusOnReturn={returnedFromAuth}
         onTryDemo={async () => {
           await enterDemoMode();
         }}

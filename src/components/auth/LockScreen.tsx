@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Eye,
   EyeOff,
@@ -63,6 +63,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [emailConfirmationSent, setEmailConfirmationSent] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [mode, isPasswordRecovery, emailConfirmationSent]);
 
   // Recovery password inputs
   const [recoveryPassword, setRecoveryPassword] = useState("");
@@ -300,7 +305,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <KeyRound className="h-6 w-6" />
             </div>
-            <h1 className="text-xl font-bold text-on-surface">{t("auth.setPassword")}</h1>
+            <h1 ref={headingRef} tabIndex={-1} className="text-xl font-bold text-on-surface">{t("auth.setPassword")}</h1>
             <p className="mt-1 text-xs text-text-muted">
               {t("auth.chooseStrongPassword")}
             </p>
@@ -427,7 +432,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-bg text-success ring-8 ring-success-bg/50">
             <Mail className="h-6 w-6" />
           </div>
-          <h1 className="text-xl font-bold text-on-surface">{t("auth.checkEmail")}</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="text-xl font-bold text-on-surface">{t("auth.checkEmail")}</h1>
           <p className="mt-2 text-xs leading-relaxed text-text-muted">
             {t("auth.verificationSent")}{" "}
             <span className="font-semibold text-on-surface">
@@ -487,7 +492,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     <AuthFrame onBack={onBack}>
       <main className="auth-card aq-auth__card">
         <header className="aq-auth__heading">
-          <h1>{mode === "signIn" ? "Welcome back" : mode === "signUp" ? "Create your account" : "Reset your password"}</h1>
+          <h1 ref={headingRef} tabIndex={-1}>{mode === "signIn" ? "Welcome back" : mode === "signUp" ? "Create your account" : "Reset your password"}</h1>
           <p>
             {mode === "signIn" ? "Open your shop’s cashbook."
               : mode === "signUp" ? "A few details to set up your shop."
