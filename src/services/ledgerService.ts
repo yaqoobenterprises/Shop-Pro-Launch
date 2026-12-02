@@ -441,6 +441,9 @@ export class LedgerService {
     const createdBy = principal?.id || userId;
     if (!payload.accountId) throw new Error('Choose an account before saving this transaction.');
     if (!principal) throw new Error('Sign in to a shop before saving this transaction.');
+    if (!Number.isSafeInteger(payload.amountPaisa) || payload.amountPaisa <= 0) {
+      throw new Error('Enter an amount greater than zero in whole minor units.');
+    }
 
     const isDemo = principal.organizationId === DEMO_ORGANIZATION_ID || isDemoSessionActive();
     const isCloudSessionActive = !isDemo && await hasConfiguredCloudSession(principal.id);
@@ -1401,7 +1404,7 @@ export class LedgerService {
 
     const queue = await getOfflineQueue();
     let localItems = queue
-      .filter((item) => !principal || !item.organizationId || item.organizationId === principal.organizationId)
+      .filter((item) => principal && item.organizationId === principal.organizationId)
       .map((item) => ({
         ...queuedTransactionToLedgerTransaction(item),
         account_name: accounts.find((account) => account.id === item.accountId)?.name,

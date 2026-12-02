@@ -2,6 +2,7 @@ import type { DailySummary, Transaction } from "../types/ledger";
 import { ledgerService } from "./ledgerService";
 import { resolveLedgerMatePeriods } from "./ledgerMateDateResolver";
 import { formatAmount, type ChatMessage } from "./ledgerMateChatUtils";
+import { decimalToMinorUnits } from "../lib/decimalMoney";
 
 const VERIFIED_CLOUD_READ = { requireCloudSource: true } as const;
 
@@ -69,14 +70,17 @@ export async function prepareLedgerMateAction(
   }
 
   const date = resolvedDay(content, messages, summary.business_date);
-  const moneyPattern = /(?:rs\.?|pkr|rupees?)\s*([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s*(?:rs\.?|pkr|rupees?)/gi;
+  const moneyPattern = /(?:rs\.?|pkr|rupees?)\s*([+-]?[\d,.]+(?:[eE][+-]?\d+)?)|([+-]?[\d,.]+(?:[eE][+-]?\d+)?)\s*(?:rs\.?|pkr|rupees?)/gi;
   const amountSource = removeDateFromAmountText(content);
-  const moneyValues = [...amountSource.matchAll(moneyPattern)]
-    .map((match) => Number((match[1] || match[2]).replace(/,/g, "")))
-    .filter((value) => Number.isSafeInteger(Math.round(value * 100)) && value > 0)
-    .map((value) => Math.round(value * 100));
+  const parsedAmounts = [...amountSource.matchAll(moneyPattern)]
+    .map((match) => decimalToMinorUnits(match[1] || match[2]));
+  if (parsedAmounts.some((amount) => amount.error || amount.minor <= 0)) {
+    return { clarification: "Please use a positive amount with at most two decimal places, for example Rs 1,250.00." };
+  }
+  const moneyValues = parsedAmounts.map((amount) => amount.minor);
 
   if (isCreate) {
+    if (moneyValues.length > 1) return { clarification: "Please give one amount for this entry." };
     const amountPaisa = moneyValues[0];
     if (!amountPaisa) return { clarification: "Entry ka amount bata dein, for example: Rs 1,250.00." };
     const type: "income" | "expense" | null = /\b(expense|kharcha|kharch|purchase|bought|buy|paid|payment out)\b/.test(question)
@@ -130,9 +134,11 @@ export async function prepareLedgerMateAction(
 
   if (!date) return { clarification: "Kis date wali transaction? Please include its date, for example 5 Nov 2026." };
   if (isEdit) {
-    const change = amountSource.match(/(?:rs\.?|pkr)?\s*([\d,]+(?:\.\d{1,2})?)\s*(?:to|se|ko)\s*(?:rs\.?|pkr)?\s*([\d,]+(?:\.\d{1,2})?)/i);
-    const oldPaisa = moneyValues.length >= 2 ? moneyValues[0] : change ? Math.round(Number(change[1].replace(/,/g, "")) * 100) : 0;
-    const newPaisa = moneyValues.length >= 2 ? moneyValues[1] : change ? Math.round(Number(change[2].replace(/,/g, "")) * 100) : 0;
+    const change = amountSource.match(/(?:rs\.?|pkr)?\s*([\d,.]+(?:[eE][+-]?\d+)?)\s*(?:to|se|ko)\s*(?:rs\.?|pkr)?\s*([\d,.]+(?:[eE][+-]?\d+)?)/i);
+    const oldAmount = change ? decimalToMinorUnits(change[1]) : null;
+    const newAmount = change ? decimalToMinorUnits(change[2]) : null;
+    const oldPaisa = moneyValues.length >= 2 ? moneyValues[0] : oldAmount && !oldAmount.error ? oldAmount.minor : 0;
+    const newPaisa = moneyValues.length >= 2 ? moneyValues[1] : newAmount && !newAmount.error ? newAmount.minor : 0;
     if (!oldPaisa || !newPaisa || !Number.isSafeInteger(oldPaisa) || !Number.isSafeInteger(newPaisa)) return { clarification: "Edit ke liye old amount aur new amount likhein. Example: 5 Nov 2026 ki Rs 500 wali entry Rs 700 kar dein." };
     const transactions = await ledgerService.getAllFilteredTransactions(
       { startDate: date, endDate: date, status: "active" },
@@ -151,9 +157,12 @@ export async function prepareLedgerMateAction(
   }
 
   const amount = moneyValues[0] || (() => {
-    const loose = amountSource.match(/\b([\d,]+)\s*(?:wali|ka|ki)\s*(?:transaction|entry|sale|expense)\b/i);
-    return loose ? Math.round(Number(loose[1].replace(/,/g, "")) * 100) : undefined;
+    const loose = amountSource.match(/\b([\d,.]+(?:[eE][+-]?\d+)?)\s*(?:wali|ka|ki)\s*(?:transaction|entry|sale|expense)\b/i);
+    if (!loose) return undefined;
+    const parsed = decimalToMinorUnits(loose[1]);
+    return parsed.error || parsed.minor <= 0 ? Number.NaN : parsed.minor;
   })();
+  if (Number.isNaN(amount)) return { clarification: "Please give the exact entry amount with at most two decimal places." };
   const transactions = await ledgerService.getAllFilteredTransactions(
     { startDate: date, endDate: date, status: "active" },
     VERIFIED_CLOUD_READ,

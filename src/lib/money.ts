@@ -6,13 +6,16 @@
  */
 
 import { formatMoney } from '../regional/format';
+import { decimalToMinorUnits } from './decimalMoney';
 
 /** Convert Rupee number (e.g. 300 or 300.50) to integer paisa (30000 or 30050) */
 export function rupeesToPaisa(rupees: number): number {
   if (!Number.isFinite(rupees)) {
     throw new Error('Invalid rupee amount: must be a finite number');
   }
-  return Math.round(rupees * 100);
+  const paisa = Math.round(rupees * 100);
+  if (!Number.isSafeInteger(paisa)) throw new Error('Amount exceeds safe integer range');
+  return paisa;
 }
 
 /** Convert integer paisa to floating rupee value for display or calculation */
@@ -36,27 +39,25 @@ export function parseInputToPaisa(input: string): { paisa: number; isValid: bool
 
   // Clean commas, spaces, currency symbols
   const cleaned = input
-    .replace(/,/g, '')
-    .replace(/rs\.?/gi, '')
-    .replace(/pkr/gi, '')
-    .replace(/\/-/g, '')
+    .trim()
+    .replace(/^(?:rs\.?|pkr)\s*/i, '')
+    .replace(/\s*(?:rs\.?|pkr)$/i, '')
+    .replace(/=?\/-$/, '')
     .trim();
 
-  const num = parseFloat(cleaned);
-  if (isNaN(num) || !Number.isFinite(num)) {
+  const parsed = decimalToMinorUnits(cleaned);
+  if (parsed.error === 'range') {
+    return { paisa: 0, isValid: false, error: 'Amount exceeds safe integer range' };
+  }
+  if (parsed.error) {
     return { paisa: 0, isValid: false, error: `Invalid number format: "${input}"` };
   }
 
-  if (num <= 0) {
+  if (parsed.minor <= 0) {
     return { paisa: 0, isValid: false, error: 'Amount must be greater than zero' };
   }
 
-  const paisa = Math.round(num * 100);
-  if (!Number.isSafeInteger(paisa)) {
-    return { paisa: 0, isValid: false, error: 'Amount exceeds safe integer range' };
-  }
-
-  return { paisa, isValid: true };
+  return { paisa: parsed.minor, isValid: true };
 }
 
 /** Calculate Net Profit strictly as Income - Expense */

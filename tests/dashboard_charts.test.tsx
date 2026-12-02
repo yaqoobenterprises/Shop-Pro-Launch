@@ -115,6 +115,6 @@ describe('real-data dashboard charts', () => {
       startDate: `${today.slice(0, 7)}-01`,
       endDate: today,
       status: 'active',
-    });
+    }, { requireCloudSource: true });
   });
 });
