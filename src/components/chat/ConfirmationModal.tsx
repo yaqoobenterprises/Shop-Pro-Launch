@@ -1,3 +1,4 @@
+import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { ReviewDialog } from "./ReviewDialog";
 import { DialogTitle } from "../ui/dialog";
 import React, { useEffect, useRef, useState } from "react";
@@ -41,13 +42,7 @@ interface ConfirmationModalProps {
   onCancel: () => void;
 }
 
-const transactionTypes: { value: TransactionType; label: string }[] = [
-  { value: "income", label: "Income" },
-  { value: "expense", label: "Expense" },
-  { value: "capital_in", label: "Capital In" },
-  { value: "withdrawal", label: "Withdrawal" },
-  { value: "adjustment", label: "Adjustment" },
-];
+const transactionTypes = (Object.entries(ENTRY_TYPE_LABELS) as [TransactionType, string][]).map(([value, label]) => ({ value, label }));
 
 function makeEntryDraft(
   entry: ParseResult,
@@ -258,9 +253,9 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           </fieldset>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="entry-review-editor grid gap-3 sm:grid-cols-2">
           <label className="settings-field">
-            Transaction type
+            Entry type
             <Select
               value={draft.type}
               onChange={(event) =>
@@ -280,7 +275,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
               ))}
             </Select>
           </label>
-          <label className="settings-field">
+          <label className="settings-field entry-review-amount">
             Amount
             <input
               inputMode="decimal"
@@ -382,7 +377,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         </div>
         {needsClassification && (
           <p role="alert" className="text-xs font-medium text-danger">
-            Select a classification before this entry can be posted.
+            Choose an entry type before posting.
           </p>
         )}
         {draft.categoryId && selectedCategory && selectedCategory.kind !== draft.type && (
@@ -442,7 +437,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       : result.isDuplicate ? "Check possible duplicate"
       : result.isFuzzyOrPhonetic ? "Confirm suggested category"
       : hasOptions ? "Clarify transaction"
-      : "Review transaction";
+      : "Review entry";
     const Icon =
       result.isConflict ? AlertCircle
       : result.isUnusualAmount || result.isDuplicate ? AlertTriangle
@@ -469,18 +464,11 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             </button>
           </header>
           <div className="space-y-4 overflow-y-auto p-4 sm:p-5">
-            <div className="rounded-xl border border-border-standard bg-surface-container-low p-3">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                Original entry
-              </span>
-              <p className="break-words font-mono text-sm font-semibold text-on-surface">
-                {result.raw}
-              </p>
-            </div>
+            <details className="entry-review-source"><summary>Your input</summary><p>{result.raw}</p></details>
             {renderEditor(single, setSingle)}
             {!accounts.some((account) => account.is_active) && (
               <p role="alert" className="rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-on-surface">
-                No active shop accounts are available. Connect to the shop or ask an administrator to set up an account before posting.
+                No active account. Reconnect or add an account in Accounts.
               </p>
             )}
             {validationError && (
@@ -506,7 +494,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                 className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <CheckCircle className="h-4 w-4" aria-hidden="true" />
-                {isSavingSingle ? "Posting…" : "Confirm & post"}
+                {isSavingSingle ? "Posting…" : "Post entry"}
               </button>
             </div>
           </footer>
@@ -556,7 +544,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             <div className="flex items-center gap-2">
               <Layers className="h-5 w-5 text-primary" aria-hidden="true" />
               <DialogTitle className="text-base font-bold text-on-surface">
-                Review {batchEntries.length} entries together
+                Review {batchEntries.length} {batchEntries.length === 1 ? "entry" : "entries"}
               </DialogTitle>
             </div>
             <button
@@ -629,7 +617,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                 ? "Posting…"
                 : hasInvalidRows
                   ? "Complete required fields"
-                  : "Confirm & post all"}
+                  : batchEntries.length === 1 ? "Post entry" : "Post all entries"}
             </button>
           </footer>
       </ReviewDialog>

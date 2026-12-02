@@ -34,7 +34,7 @@ describe("Cashbook rows and transaction receipt", () => {
       />,
     );
 
-    expect(screen.getAllByText("Transaction Receipt").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Entry receipt").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Rs 1,500").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Meezan Bank Account").length).toBeGreaterThan(0);
     expect(screen.getAllByText("2026-10-11").length).toBeGreaterThan(0);
@@ -65,7 +65,7 @@ describe("Cashbook rows and transaction receipt", () => {
     expect(screen.getByText("Printer repair")).toBeTruthy();
     expect(screen.getByText(/Repairs · Meezan Bank Account/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open receipt for Repairs transaction" }));
-    expect(screen.getByRole("dialog", { name: "Transaction Receipt" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Entry receipt" })).toBeTruthy();
   });
 
   it("TransactionsExplorerView localizes the 'Account' header and keeps transaction details accessible", async () => {

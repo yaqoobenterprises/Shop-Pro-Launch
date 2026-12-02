@@ -1,10 +1,11 @@
+import { ENTRY_TYPE_LABELS as labels } from "../../lib/entryLabels";
 import React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Ban } from "lucide-react";
 import type { Transaction } from "../../types/ledger";
 import { formatPaisa } from "../../lib/money";
 import { formatKarachiTime } from "../../lib/dates";
-const labels = { income: "Income", expense: "Expense", capital_in: "Capital", withdrawal: "Drawing", adjustment: "Adjustment" };
+
 export function transactionColumns(onView?: (tx: Transaction) => void, onVoid?: (tx: Transaction) => void, accountLabel = "Account"): ColumnDef<Transaction>[] {
   const columns: ColumnDef<Transaction>[] = [
     { accessorKey: "raw_text", header: "Description", size: 260, cell: ({ row: { original: tx } }) => {

@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from "react";
-import { CalendarDays, Filter, RotateCcw } from "lucide-react";
+import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
+import React, { useEffect, useRef, useState } from "react";
+import { CalendarDays, SlidersHorizontal, RotateCcw } from "lucide-react";
+import { Modal } from "../common/Modal";
 import { DatePicker } from "../common/DatePicker";
 import type { Category, TransactionType } from "../../types/ledger";
 import { formatDisplayDate } from "../../lib/dates";
@@ -22,12 +24,12 @@ interface ReportFiltersPanelProps {
 }
 
 const types: Array<{ value: ReportTypeFilter; label: string }> = [
-  { value: "all", label: "All transaction types" },
+  { value: "all", label: "All entry types" },
   { value: "income", label: "Income" },
   { value: "expense", label: "Expenses" },
-  { value: "capital_in", label: "Capital introduced" },
-  { value: "withdrawal", label: "Owner drawings" },
-  { value: "adjustment", label: "Cash adjustments" },
+  { value: "capital_in", label: ENTRY_TYPE_LABELS.capital_in },
+  { value: "withdrawal", label: ENTRY_TYPE_LABELS.withdrawal },
+  { value: "adjustment", label: ENTRY_TYPE_LABELS.adjustment },
 ];
 
 const dateDaysAgo = (date: string, days: number): string => {
@@ -49,7 +51,8 @@ export const ReportFiltersPanel: React.FC<ReportFiltersPanelProps> = ({
   const [toDate, setToDate] = useState(filters.toDate);
   const [typeFilter, setTypeFilter] = useState<ReportTypeFilter>(filters.type);
   const [categoryFilter, setCategoryFilter] = useState(filters.categoryId);
-  const [advanced, setAdvanced] = useState(false);
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [filterError, setFilterError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -71,84 +74,67 @@ export const ReportFiltersPanel: React.FC<ReportFiltersPanelProps> = ({
     setFromDate(start);
     setToDate(end);
     setFilterError(null);
-    onApply({ fromDate: start, toDate: end, type: typeFilter, categoryId: categoryFilter });
+    onApply({ fromDate: start, toDate: end, type: filters.type, categoryId: filters.categoryId });
   };
 
   const applyFilters = () => {
     if (!fromDate || !toDate) {
-      setFilterError("Please select both a start and end date.");
+      setFilterError("Choose a start and end date.");
       return;
     }
     if (fromDate > toDate) {
-      setFilterError("The start date must be on or before the end date.");
+      setFilterError("Start date must be on or before end date.");
       return;
     }
     setFilterError(null);
     onApply({ fromDate, toDate, type: typeFilter, categoryId: categoryFilter });
+    setOpen(false);
   };
 
-  return (
-    <section className="reports-modern__filters" aria-label="Report filters">
-      <div className="reports-modern__presets" role="group" aria-label="Quick date ranges">
-        <button type="button" onClick={() => applyRange(dateDaysAgo(today, 6), today)}>Last 7 days</button>
-        <button type="button" onClick={() => applyRange(dateDaysAgo(today, 29), today)}>Last 30 days</button>
-        <button type="button" onClick={() => applyRange(`${today.slice(0, 7)}-01`, today)}>This month</button>
-        <button type="button" onClick={() => applyRange(yearStart, today)}>Year to date</button>
+  const presets = [
+    { label: "Last 7 days", short: "7 days", start: dateDaysAgo(today, 6) },
+    { label: "Last 30 days", short: "30 days", start: dateDaysAgo(today, 29) },
+    { label: "This month", short: "Month", start: `${today.slice(0, 7)}-01` },
+    { label: "Year to date", short: "Year", start: yearStart },
+  ];
+  const openFilters = () => {
+    setFromDate(filters.fromDate); setToDate(filters.toDate);
+    setTypeFilter(filters.type); setCategoryFilter(filters.categoryId);
+    setFilterError(null); setOpen(true);
+  };
+  return <section className="report-period" aria-label="Report filters">
+    <div className="report-period__toolbar">
+      <button ref={triggerRef} type="button" className="report-period__range" aria-label={`Change report filters: ${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} aria-haspopup="dialog" onClick={openFilters}>
+        <CalendarDays size={17} aria-hidden="true" /><span>{formatDisplayDate(filters.fromDate)} – {formatDisplayDate(filters.toDate)}</span><SlidersHorizontal size={16} aria-hidden="true" />
+      </button>
+      <div className="report-period__presets" role="group" aria-label="Quick date ranges">
+        {presets.map(({ label, short, start }) => <button key={label} type="button" aria-label={label} aria-pressed={filters.fromDate === start && filters.toDate === today} disabled={isLoading} onClick={() => applyRange(start, today)}><span>{label}</span><span className="report-period__preset-short">{short}</span></button>)}
       </div>
-      <div className="reports-modern__filter-grid" data-advanced={advanced}>
-        <label className="reports-modern__field">
-          <span>From date</span>
-          <DatePicker value={fromDate} onChange={setFromDate} ariaLabel="Report start date" max={toDate || today} className="w-full" />
-        </label>
-        <label className="reports-modern__field">
-          <span>To date</span>
-          <DatePicker value={toDate} onChange={setToDate} ariaLabel="Report end date" min={fromDate} max={today} className="w-full" />
-        </label>
-        <label hidden={!advanced} className="reports-modern__field">
-          <span>Transaction type</span>
-          <select value={typeFilter} onChange={(event) => {
-            setTypeFilter(event.target.value as ReportTypeFilter);
-            setCategoryFilter("all");
-          }} className="workspace-control w-full">
-            {types.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}
-          </select>
-        </label>
-        <label hidden={!advanced} className="reports-modern__field">
-          <span>Category</span>
-          <select
-            value={categoryFilter}
-            onChange={(event) => setCategoryFilter(event.target.value)}
-            disabled={typeFilter === "capital_in" || typeFilter === "withdrawal" || typeFilter === "adjustment"}
-            className="workspace-control w-full"
-          >
-            <option value="all">{typeFilter === "capital_in" || typeFilter === "withdrawal" || typeFilter === "adjustment" ? "Not applicable for this type" : "All categories"}</option>
-            {matchingCategories.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}
-          </select>
-        </label>
-        <div className="reports-modern__filter-actions">
-          <button type="button" className="reports-modern__more" aria-expanded={advanced} onClick={() => setAdvanced(value => !value)}><Filter size={16} />{advanced ? "Fewer filters" : "More filters"}</button>
-          <button type="button" className="reports-modern__apply" onClick={applyFilters} disabled={isLoading}>
-            <Filter size={15} aria-hidden="true" /> Update report
-          </button>
-          <button type="button" className="reports-modern__reset" onClick={() => {
-            setFromDate(yearStart);
-            setToDate(today);
-            setTypeFilter("all");
-            setCategoryFilter("all");
-            setFilterError(null);
-            onApply({ fromDate: yearStart, toDate: today, type: "all", categoryId: "all" });
-          }}>
-            <RotateCcw size={15} aria-hidden="true" /> Reset
-          </button>
+    </div>
+    {(filters.type !== "all" || filters.categoryId !== "all") && <div className="report-period__scope" aria-label="Applied filters">
+      {filters.type !== "all" && <span>{types.find(item => item.value === filters.type)?.label}</span>}
+      {filters.categoryId !== "all" && <span>{categories.find(item => item.id === filters.categoryId)?.name || "Selected category"}</span>}
+    </div>}
+    <Modal isOpen={open} onClose={() => setOpen(false)} title="Report filters" maxWidth="md" returnFocusRef={triggerRef}>
+      <form className="report-filter-form" onSubmit={event => { event.preventDefault(); applyFilters(); }}>
+        <div className="report-filter-form__dates">
+          <label className="settings-field"><span>From</span><DatePicker value={fromDate} onChange={setFromDate} ariaLabel="Report start date" max={toDate || today} /></label>
+          <label className="settings-field"><span>To</span><DatePicker value={toDate} onChange={setToDate} ariaLabel="Report end date" min={fromDate} max={today} /></label>
         </div>
-      </div>
-      {filterError && <p role="alert" className="reports-modern__error">{filterError}</p>}
-      <div className="reports-modern__active-range">
-        <CalendarDays size={15} aria-hidden="true" />
-        <strong>{formatDisplayDate(filters.fromDate)} – {formatDisplayDate(filters.toDate)}</strong>
-        <span>{filters.type === "all" ? "All transaction types" : types.find((item) => item.value === filters.type)?.label}</span>
-        <span>{filters.categoryId === "all" ? "All categories" : categories.find((item) => item.id === filters.categoryId)?.name}</span>
-      </div>
-    </section>
-  );
+        <label className="settings-field"><span>Entry type</span><select value={typeFilter} onChange={event => { setTypeFilter(event.target.value as ReportTypeFilter); setCategoryFilter("all"); }} className="workspace-control w-full">
+          {types.map(item => <option value={item.value} key={item.value}>{item.label}</option>)}
+        </select></label>
+        <label className="settings-field"><span>Category</span><select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} disabled={["capital_in", "withdrawal", "adjustment"].includes(typeFilter)} className="workspace-control w-full">
+          <option value="all">{["capital_in", "withdrawal", "adjustment"].includes(typeFilter) ? "Not used for this entry type" : "All categories"}</option>
+          {matchingCategories.map(category => <option value={category.id} key={category.id}>{category.name}</option>)}
+        </select></label>
+        {filterError && <p role="alert" className="reports-modern__error">{filterError}</p>}
+        <footer className="report-filter-form__actions">
+          <button type="button" className="button button-ghost" onClick={() => { onApply({ fromDate: yearStart, toDate: today, type: "all", categoryId: "all" }); setOpen(false); }}><RotateCcw size={15} aria-hidden="true" />Reset</button>
+          <button type="button" className="button button-secondary" onClick={() => setOpen(false)}>Cancel</button>
+          <button type="submit" className="button button-primary" disabled={isLoading}>Apply filters</button>
+        </footer>
+      </form>
+    </Modal>
+  </section>;
 };

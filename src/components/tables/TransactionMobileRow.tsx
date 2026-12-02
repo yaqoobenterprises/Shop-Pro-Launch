@@ -1,9 +1,10 @@
+import { ENTRY_TYPE_LABELS as labels } from "../../lib/entryLabels";
 import { ArrowDownLeft, ArrowUpRight, Ban, ChevronRight } from "lucide-react";
 import type { Transaction } from "../../types/ledger";
 import { formatPaisa } from "../../lib/money";
 import { formatDisplayDate } from "../../lib/dates";
 
-const labels = { income: "Income", expense: "Expense", capital_in: "Capital", withdrawal: "Drawing", adjustment: "Adjustment" };
+
 
 export function TransactionMobileRow({ transaction: tx, onView }: { transaction: Transaction; onView: (tx: Transaction) => void }) {
   const incoming = tx.type === "income" || tx.type === "capital_in" || (tx.type === "adjustment" && tx.adjustment_dir === "in");

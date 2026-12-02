@@ -1,0 +1,61 @@
+/* Entry and reporting compositions; financial values are never tweened. */
+.cashbook-composer__label { display:block;font-size:.75rem;font-weight:600;color:var(--sp-text-secondary);margin-bottom:10px; }
+.cashbook-composer__heading h2 { font-size:1.125rem;letter-spacing:-.03em; }
+.cashbook-composer .ledger-composer__form { display:flex;flex-direction:column;align-items:stretch;gap:12px; }
+.cashbook-composer .ledger-composer__send { position:static;align-self:flex-end;width:auto;min-width:112px;border-radius:var(--sp-radius-control); }
+.cashbook-composer .ledger-composer__textarea { min-height:100px;font-size:1.0625rem;line-height:1.6; }
+.cashbook-composer .ledger-composer__send:hover:not(:disabled) svg { transform:translateX(3px); }
+.cashbook-composer .ledger-composer__hint { margin-top:12px;font-size:.75rem; }
+.entry-review-source { border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle);padding:10px 14px;font-size:.8125rem; }
+.entry-review-source summary { cursor:pointer;color:var(--sp-text-secondary);min-height:24px; }
+.entry-review-source p { margin-top:8px;overflow-wrap:anywhere; }
+.entry-review-editor .settings-field:has(>input[inputmode=decimal]) input { font-size:1.5rem;font-weight:600;line-height:1.4;letter-spacing:-.03em;min-height:56px; }
+.entry-review-editor .settings-field { gap:8px; }
+.entry-review-editor .workspace-control { background:var(--sp-surface-subtle);border-radius:var(--sp-radius-control); }
+.entry-review-editor>label:last-child { grid-column:1/-1; }
+.sp-review-dialog>header,.sp-review-dialog>footer { flex:none; }
+.report-period { min-width:0; }
+.report-period__toolbar { display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap; }
+.report-period__range { display:flex;align-items:center;gap:12px;min-height:46px;padding:10px 14px;background:var(--sp-surface);border-radius:var(--sp-radius-control);font-size:.8125rem;text-align:start; }
+.report-period__range>svg { color:var(--sp-primary); }
+.report-period__presets { display:flex;align-items:center;gap:4px;max-width:100%;overflow-x:auto; }
+.report-period__presets button { min-height:44px;padding:8px 12px;white-space:nowrap;border-radius:8px;font-size:.75rem;color:var(--sp-text-secondary);transition:background var(--sp-motion-fast),color var(--sp-motion-fast); }
+.report-period__presets button:hover,.report-period__presets button[aria-pressed=true] { background:var(--sp-surface-selected);color:var(--sp-primary); }
+.report-period__preset-short { display:none; }
+.report-period__scope { display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:.75rem;color:var(--sp-primary); }
+.report-period__scope>span { padding:4px 10px;border-radius:6px;background:var(--sp-surface-selected); }
+.report-filter-form { display:flex;flex-direction:column;gap:20px; }
+.sp-dialog:has(.report-filter-form) { border-radius:var(--sp-radius-dialog);overflow:hidden; }
+.report-filter-form .workspace-control { min-height:44px;padding:10px 12px;background:var(--sp-surface-subtle);border-radius:var(--sp-radius-control); }
+.report-filter-form__dates { display:grid;grid-template-columns:1fr 1fr;gap:16px; }
+.report-filter-form__actions { display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:4px;flex-wrap:wrap; }
+.report-filter-form__actions>button:first-child { margin-inline-end:auto; }
+.report-summary { display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,1.4fr);gap:24px; }
+.report-summary__result { padding:28px;border-radius:var(--sp-radius-panel);background:var(--sp-balance-surface);color:var(--sp-balance-text);display:flex;flex-direction:column;gap:16px; }
+.report-summary__result>span { display:flex;align-items:center;gap:10px;font-size:.875rem; }
+.report-summary__result>strong { font-size:clamp(1.75rem,3vw,2.5rem);font-weight:600;line-height:1.25;letter-spacing:-.04em;overflow-wrap:anywhere; }
+.report-summary__result>small { font-size:.75rem;color:var(--sp-balance-muted); }
+.report-summary__result[data-negative=true] { background:var(--sp-expense-subtle);color:var(--sp-expense); }
+.report-summary__result[data-negative=true]>small { color:var(--sp-expense); }
+.report-summary__detail { display:grid;grid-template-columns:1fr 1fr;background:var(--sp-surface);border-radius:var(--sp-radius-panel);padding:28px;gap:24px;min-width:0; }
+.report-summary__detail article { min-width:0;display:flex;flex-direction:column;gap:16px; }
+.report-summary__detail article>span { display:flex;align-items:center;gap:8px;font-size:.8125rem;color:var(--sp-text-secondary); }
+.report-summary__detail article>strong { font-size:clamp(1.25rem,2.2vw,1.75rem);font-weight:600;letter-spacing:-.03em;overflow-wrap:anywhere; }
+.report-summary__count { display:flex;align-items:center;gap:8px;grid-column:1/-1;border-top:1px solid var(--sp-border);padding-top:16px;font-size:.75rem;color:var(--sp-text-secondary); }
+.report-visual-grid { display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:24px;align-items:start; }
+.report-category-type { display:none; }
+@media(max-width:999px) { .report-visual-grid { grid-template-columns:1fr; }.report-summary { grid-template-columns:1fr;gap:16px; } }
+@media(max-width:767px) {
+ .report-period__toolbar { gap:8px; }.report-period__range { width:100%;justify-content:space-between; }.report-period__range>span { flex:1; }
+ .report-period__presets { width:100%; }.report-period__presets button { flex:1;padding-inline:10px; }
+ .report-period__presets button>span:first-child { display:none; }.report-period__presets .report-period__preset-short { display:inline; }
+ .report-summary__result { padding:22px;gap:12px; }.report-summary__detail { padding:20px;gap:20px 12px; }.report-summary__detail article>strong { font-size:clamp(1.125rem,4.8vw,1.375rem); }
+ .cashbook-composer .ledger-composer__textarea { min-height:80px; }.cashbook-composer .ledger-composer__send { width:100%; }
+ .report-filter-form__dates { gap:12px; }.sp-review-dialog .entry-review-editor { grid-template-columns:1fr 1fr; }.entry-review-editor .settings-field { min-width:0; }.entry-review-editor .settings-field:has(>input:not([inputmode])) { grid-column:1/-1; }
+ .reports-modern .report-category-table { min-width:0;table-layout:fixed; }
+ .report-category-table :is(th,td):nth-child(2) { display:none; }
+ .report-category-table th:first-child { width:43%; }.report-category-table th:nth-child(3) { width:17%; }.report-category-table th:last-child { width:40%; }
+ .report-category-table td { overflow-wrap:anywhere; }.report-category-table td:last-child { text-align:end; }
+ .report-category-table .report-category-type { display:block;color:var(--sp-text-secondary);font-size:.6875rem;margin-top:4px; }
+}
+@media(prefers-reduced-motion:reduce) { .cashbook-composer .ledger-composer__send:hover:not(:disabled) svg { transform:none; } }

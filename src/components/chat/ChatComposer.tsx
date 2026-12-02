@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { CalendarDays, Minus, Plus, Send } from "lucide-react";
+import { ArrowRight, CalendarDays, LoaderCircle, Minus, Plus } from "lucide-react";
 import { SeedCategory } from "../../parser";
 import { useI18n } from "../../i18n";
 
@@ -84,7 +84,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   return (
     <div className="ledger-composer cashbook-composer border-t border-border-standard px-3 py-3 sm:px-5 sm:py-4">
       <div className="cashbook-composer__heading">
-        <div><h2>Record a transaction</h2></div>
+        <div><h2>{t("chat.newEntry")}</h2></div>
       </div>
       <div className="ledger-composer__quick-actions mx-auto mb-2.5 flex w-full max-w-4xl items-center gap-2 overflow-x-auto pb-1.5 text-xs">
         {categories.length > 0 ? categories.map((category) => (
@@ -118,8 +118,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           {t("chat.yesterday")}
         </button>
       </div>
-
-      {/* Input Row */}
+      <label className="cashbook-composer__label" htmlFor="ledger-entry">{t("chat.amountDetails")}</label>
       <form
         onSubmit={(event) => void handleSubmit(event)}
         className="ledger-composer__form mx-auto flex w-full max-w-4xl items-end gap-2.5"
@@ -136,7 +135,6 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             onKeyDown={handleKeyDown}
             disabled={disabled || isSubmitting}
             placeholder={placeholder || t("chat.placeholder")}
-            aria-label={t("chat.ledgerEntry")}
             className="ledger-composer__textarea max-h-32 min-h-14 w-full resize-none bg-transparent px-4 py-3.5 text-sm text-on-surface placeholder:text-text-muted focus:outline-none sm:text-base"
           />
         </div>
@@ -145,16 +143,18 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         <button
           type="submit"
           disabled={!text.trim() || disabled || isSubmitting}
-          className="ledger-composer__send flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-on-primary shadow-xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
+          className="ledger-composer__send flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
           title={t("chat.sendHotkey")}
           aria-label={t("chat.sendEntry")}
+          aria-busy={isSubmitting || undefined}
         >
-          <Send className="h-5 w-5" aria-hidden="true" />
+          <span>{isSubmitting ? t("chat.reviewing") : t("chat.review")}</span>
+          {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
         </button>
       </form>
       {submitError && (
         <p role="alert" className="ledger-composer__error mx-auto mt-2 w-full max-w-4xl text-xs text-danger">
-          {submitError} Your entry has not been cleared.
+          {submitError}
         </p>
       )}
       <div

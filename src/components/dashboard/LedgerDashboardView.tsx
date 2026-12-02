@@ -263,10 +263,10 @@ export const LedgerDashboardView: React.FC = () => {
         <section className="panel health-panel">
           <div className="panel-heading"><h2>Capital & adjustments</h2></div>
           <div className="health-items">
-            <span>Capital introduced<strong><AnimatedAmount amountPaisa={activeCapital} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
-            <span>Owner drawings<strong><AnimatedAmount amountPaisa={activeWithdrawal} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
-            <span>Cash adjustments in<strong><AnimatedAmount amountPaisa={activeAdjIn} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
-            <span>Cash adjustments out<strong><AnimatedAmount amountPaisa={activeAdjOut} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
+            <span>Capital added<strong><AnimatedAmount amountPaisa={activeCapital} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
+            <span>Owner withdrawals<strong><AnimatedAmount amountPaisa={activeWithdrawal} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
+            <span>Balance increases<strong><AnimatedAmount amountPaisa={activeAdjIn} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
+            <span>Balance decreases<strong><AnimatedAmount amountPaisa={activeAdjOut} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
           </div>
         </section>
       </div>

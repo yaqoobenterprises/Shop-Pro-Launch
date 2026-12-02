@@ -53,7 +53,7 @@ export const urdu = {
   "transaction.updatedAt": "سرور پر تازہ کاری:",
   "chat.clearToday": "آج کا لیجر خالی ہے۔",
   "chat.selectAccountToPost": "اندراج کے لیے اکاؤنٹ منتخب کریں",
-  "chat.saved": "محفوظ",
+  "chat.saved": "درج ہوگیا",
   "chat.voidTransaction": "لین دین منسوخ کریں",
   "chat.transactionToVoid": "منسوخ کیا جانے والا لین دین:",
   "entry.chooseDirection": "سمت منتخب کریں",

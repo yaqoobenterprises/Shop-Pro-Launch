@@ -9,6 +9,7 @@ import './design-system/public.css';
 import './design-system/assistant.css';
 import './design-system/charts.css';
 import './design-system/cashbook.css';
+import './design-system/workflows.css';
 import { applyTheme, getSavedTheme } from './lib/theme';
 
 // Handle OAuth popup window callback: notify parent window and auto-close

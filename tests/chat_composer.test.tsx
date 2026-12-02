@@ -40,7 +40,7 @@ describe('shop-specific chat composer', () => {
 
     expect(screen.queryByText(/No shop category suggestions are available/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Set up categories' })).toBeNull();
-    expect((screen.getByRole('textbox', { name: 'Ledger entry' }) as HTMLTextAreaElement).disabled)
+    expect((screen.getByRole('textbox', { name: 'Amount & details' }) as HTMLTextAreaElement).disabled)
       .toBe(false);
   });
 
@@ -50,10 +50,10 @@ describe('shop-specific chat composer', () => {
       <ChatComposer onSend={onSend} categories={shopCategories} />,
     );
 
-    const input = screen.getByRole('textbox', { name: 'Ledger entry' }) as HTMLTextAreaElement;
+    const input = screen.getByRole('textbox', { name: 'Amount & details' }) as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: 'Device Repairs 500' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send entry' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Send entry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review entry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review entry' }));
 
     await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
     await waitFor(() => expect(input.value).toBe('Device Repairs 500'));

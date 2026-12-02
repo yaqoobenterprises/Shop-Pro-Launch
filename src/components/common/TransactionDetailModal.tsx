@@ -1,3 +1,4 @@
+import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import React, { useState } from "react";
 import { Modal } from "./Modal";
 import { Transaction } from "../../types/ledger";
@@ -61,12 +62,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  const typeLabel =
-    isIncome ? "Income"
-    : isExpense ? "Expense"
-    : isCapital ? "Capital In"
-    : isWithdrawal ? "Withdrawal"
-    : "Adjustment";
+  const typeLabel = ENTRY_TYPE_LABELS[transaction.type];
   const receiptDescription = transaction.raw_text || transaction.category_name || typeLabel;
   const handlePrint = () => window.print();
 
@@ -74,7 +70,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Transaction Receipt"
+      title="Entry receipt"
       description={`ID: ${transaction.id.slice(0, 8)}...`}
       maxWidth="lg"
     >
