@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui/popover";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -53,6 +53,8 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   className,
   placeholder,
 }) => {
+  const generatedId = useId();
+  const controlId = id || generatedId;
   const inputRef = useRef<HTMLInputElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -159,18 +161,19 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       <PopoverAnchor asChild><div className="relative w-full">
         <input
           ref={inputRef}
-          id={id}
+          id={controlId}
           type="text"
+          role="combobox"
           readOnly
           disabled={disabled}
           value={formatDate(value)}
           placeholder={placeholder || copy.choose}
           aria-label={ariaLabel}
           aria-invalid={isInvalid || undefined}
-          aria-describedby={isInvalid ? `${id || "date-picker"}-error` : undefined}
+          aria-describedby={isInvalid ? `${controlId}-error` : undefined}
           aria-haspopup="dialog"
           aria-expanded={isOpen}
-          aria-controls={isOpen ? `${id || "date-picker"}-calendar` : undefined}
+          aria-controls={isOpen ? `${controlId}-calendar` : undefined}
           onClick={openCalendar}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " " || event.key === "ArrowDown") {
@@ -190,9 +193,9 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           <CalendarDays className="h-4 w-4" />
         </button>
       </div></PopoverAnchor>
-      {isInvalid && <span id={`${id || "date-picker"}-error`} role="alert" className="mt-1 block text-[11px] text-danger">{copy.invalid}</span>}
+      {isInvalid && <span id={`${controlId}-error`} role="alert" className="mt-1 block text-[11px] text-danger">{copy.invalid}</span>}
       <PopoverContent align="start" sideOffset={6}
-          id={`${id || "date-picker"}-calendar`}
+          id={`${controlId}-calendar`}
           ref={popoverRef}
           role="dialog"
           aria-label={`${ariaLabel} calendar`}
