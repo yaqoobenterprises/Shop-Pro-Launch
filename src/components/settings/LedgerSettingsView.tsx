@@ -1,3 +1,6 @@
+import { AppearancePicker } from "./AppearancePicker";
+import { RecoveryTools } from "./RecoveryTools";
+import { prepareSettingsExport } from "../../services/settingsExportService";
 import { useConfirmation } from "../common/useConfirmation";
 import React, { useState, useEffect, useRef } from "react";
 import { Select } from "../common/Select";
@@ -28,9 +31,6 @@ import {
 import {
   Layers,
   Sun,
-  Moon,
-  Download,
-  Upload,
   Plus,
   Edit2,
   Check,
@@ -75,6 +75,8 @@ export const LedgerSettingsView: React.FC = () => {
   const [categoriesLoadMessage, setCategoriesLoadMessage] = useState("");
   const [categoriesReadOnly, setCategoriesReadOnly] = useState(false);
   const [showPaperImport, setShowPaperImport] = useState(false);
+  const exportRecordsRef = useRef(false);
+  const [isExportingRecords, setIsExportingRecords] = useState(false);
   const [isExportingLocalData, setIsExportingLocalData] = useState(false);
   const [isRestoringLocalData, setIsRestoringLocalData] = useState(false);
   const localRecoveryInputRef = useRef<HTMLInputElement>(null);
@@ -111,7 +113,7 @@ export const LedgerSettingsView: React.FC = () => {
     {
       label: "Data",
       items: [
-        { id: "data-tools", label: t("settings.dataTools"), Icon: Database },
+        { id: "data-tools", label: "Data & recovery", Icon: Database },
       ],
     },
   ];
@@ -361,97 +363,31 @@ export const LedgerSettingsView: React.FC = () => {
   };
 
   const exportEverything = async (format: "csv" | "json") => {
-    if (getSecurityPrincipal()?.organizationId === DEMO_ORGANIZATION_ID) {
+    if (exportRecordsRef.current) return;
+    if (isDemo) {
       showToast("info", "Demo exports are unavailable");
       return;
     }
-    const supabase = getSupabaseClient();
+    exportRecordsRef.current = true;
+    setIsExportingRecords(true);
     try {
-      const principal = getSecurityPrincipal();
-      if (!principal) throw new Error("Sign in to this shop before exporting transactions.");
-      await requireSettingsCloudSession(principal.id);
-      let { data: txs, error } = await supabase
-        .from("transactions")
-        .select("*, categories(name)")
-        .eq("organization_id", principal.organizationId)
-        .order("device_entry_time", { ascending: true });
-      if (error) {
-        const retry = await supabase
-          .from("transactions")
-          .select("*")
-          .eq("organization_id", principal.organizationId)
-          .order("device_entry_time", { ascending: true });
-        if (!retry.error) {
-          txs = retry.data;
-          error = null;
-        }
-      }
-      if (error) throw error;
-
-      const dateStr = getKarachiBusinessDate();
-
-      if (format === "json") {
-        const jsonStr = JSON.stringify(txs, null, 2);
-        const blob = new Blob([jsonStr], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
+      const file = await prepareSettingsExport(format);
+      const url = URL.createObjectURL(new Blob([file.content], { type: file.mimeType }));
+      const link = document.createElement("a");
+      try {
         link.href = url;
-        link.setAttribute(
-          "download",
-          `yaqoob_ledger_full_dump_${dateStr}.json`,
-        );
+        link.download = file.filename;
         document.body.appendChild(link);
         link.click();
-        document.body.removeChild(link);
-      } else {
-        const headers = [
-          "ID",
-          "Business Date",
-          "Device Time",
-          "Type",
-          "Category",
-          "Amount (Paisa)",
-          "Raw Text",
-          "Status",
-          "Void Reason",
-          "Created By Name",
-        ];
-
-        const rows = (txs || []).map((t: any) => [
-          t.id,
-          t.business_date,
-          t.device_entry_time,
-          t.type,
-          t.categories?.name || "",
-          t.amount_paisa,
-          `"${(t.raw_text || "").replace(/"/g, '""')}"`,
-          t.status,
-          `"${(t.void_reason || "").replace(/"/g, '""')}"`,
-          `"${(t.created_by_name || "").replace(/"/g, '""')}"`,
-        ]);
-
-        const csvContent = [
-          headers.join(","),
-          ...rows.map((r: any) => r.join(",")),
-        ].join("\n");
-        const blob = new Blob([csvContent], {
-          type: "text/csv;charset=utf-8;",
-        });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.setAttribute("download", `yaqoob_ledger_full_dump_${dateStr}.csv`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+      } finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
       }
-    } catch (err) {
-      console.error("Error exporting everything:", err);
-      showToast(
-        "error",
-        "Transaction export failed",
-        err instanceof Error ? err.message : "Please try again.",
-      );
+    } catch (error) {
+      showToast("error", "Export not completed", error instanceof Error ? error.message : "Reconnect and try again.");
+    } finally {
+      exportRecordsRef.current = false;
+      setIsExportingRecords(false);
     }
   };
 
@@ -602,6 +538,17 @@ export const LedgerSettingsView: React.FC = () => {
         />
       )}
 
+      <label className="settings-mobile-nav">
+        <span>Section</span>
+        <select className="workspace-control" value={activeSettingsSection}
+          onChange={event => setActiveSettingsSection(event.target.value)} aria-label="Settings section">
+          {settingsNavigationGroups.map(group => (
+            <optgroup key={group.label} label={group.label}>
+              {group.items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </label>
       <div className="settings-layout">
         <nav aria-label="Settings sections" className="settings-nav">
           {settingsNavigationGroups.map((group) => (
@@ -645,37 +592,7 @@ export const LedgerSettingsView: React.FC = () => {
           )}
 
       <div id="settings-panel-appearance" role="region" aria-labelledby="settings-nav-appearance" hidden={activeSettingsSection !== "appearance"}>
-      <section id="appearance" className="workspace-panel settings-section p-5">
-        <div className="mb-4 flex items-start gap-3">
-          <div className="settings-icon"><Sun className="h-4 w-4" /></div>
-          <div>
-            <h2 className="text-sm font-semibold text-on-surface">{t("settings.appearance")}</h2>
-            <p className="mt-0.5 text-xs text-text-muted">{t("settings.chooseTheme")}</p>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:max-w-md">
-          {([
-            ["light", "Light", Sun],
-            ["dark", "Dark", Moon],
-          ] as const).map(([theme, label, Icon]) => (
-            <button
-              key={theme}
-              type="button"
-              aria-pressed={appearance === theme}
-              onClick={() => handleToggleAppearance(theme)}
-              className={`flex min-h-12 items-center gap-2.5 rounded-lg border px-3 text-sm font-semibold transition-colors ${
-                appearance === theme
-                  ? "border-primary/30 bg-primary/[0.07] text-primary"
-                  : "border-border-standard bg-surface-bright text-secondary hover:bg-surface-container-low"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-              {appearance === theme && <Check className="ml-auto h-4 w-4" />}
-            </button>
-          ))}
-        </div>
-      </section>
+      <AppearancePicker appearance={appearance} onChange={handleToggleAppearance} />
       </div>
 
       <div id="settings-panel-categories" role="region" aria-labelledby="settings-nav-categories" hidden={activeSettingsSection !== "categories"}>
@@ -850,64 +767,10 @@ export const LedgerSettingsView: React.FC = () => {
       </div>
 
       <div id="settings-panel-data-tools" role="region" aria-labelledby="settings-nav-data-tools" hidden={activeSettingsSection !== "data-tools"}>
-      <section id="data-tools" className="workspace-panel settings-section space-y-5 p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="settings-icon"><Download className="h-4 w-4" /></div>
-            <div>
-              <h2 className="text-sm font-semibold text-on-surface">{t("settings.dataTools")}</h2>
-              <p className="mt-0.5 text-xs text-text-muted">{t("settings.dataToolsDescription")}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <input
-              ref={localRecoveryInputRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              aria-label="Select a Shop Pro device recovery file"
-              onChange={importLocalRecoveryBundle}
-            />
-            <button
-              type="button"
-              onClick={exportLocalRecoveryBundle}
-              disabled={isExportingLocalData}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border-standard px-3 text-xs font-semibold text-secondary hover:bg-surface-container-low disabled:cursor-wait disabled:opacity-60"
-            >
-              <Download className="h-3.5 w-3.5" /> {isExportingLocalData ? "Preparing…" : "Device recovery"}
-            </button>
-            <button
-              type="button"
-              onClick={() => localRecoveryInputRef.current?.click()}
-              disabled={isRestoringLocalData}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border-standard px-3 text-xs font-semibold text-secondary hover:bg-surface-container-low disabled:cursor-wait disabled:opacity-60"
-            >
-              <Upload className="h-3.5 w-3.5" /> {isRestoringLocalData ? "Restoring…" : "Restore device"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowPaperImport(true)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border-standard px-3 text-xs font-semibold text-secondary hover:bg-surface-container-low"
-            >
-              <Upload className="h-3.5 w-3.5" /> Import register
-            </button>
-            <button
-              type="button"
-              onClick={() => exportEverything("csv")}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border-standard px-3 text-xs font-semibold text-secondary hover:bg-surface-container-low"
-            >
-              <Download className="h-3.5 w-3.5" /> Transactions CSV
-            </button>
-            <button
-              type="button"
-              onClick={() => exportEverything("json")}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover"
-            >
-              <Download className="h-3.5 w-3.5" /> Transactions JSON
-            </button>
-          </div>
-        </div>
-      </section>
+      <input ref={localRecoveryInputRef} type="file" accept="application/json,.json" className="hidden" aria-label="Select a Shop Pro device recovery file" onChange={importLocalRecoveryBundle} />
+      <RecoveryTools exportingDevice={isExportingLocalData} restoringDevice={isRestoringLocalData} exportingRecords={isExportingRecords}
+        onExportDevice={() => { void exportLocalRecoveryBundle(); }} onRestoreDevice={() => localRecoveryInputRef.current?.click()}
+        onImport={() => setShowPaperImport(true)} onExportRecords={format => { void exportEverything(format); }} />
       </div>
         </div>
       </div>

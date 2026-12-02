@@ -37,7 +37,7 @@ export const MfaChallengeScreen: React.FC = () => {
         <div className="aq-auth__heading">
           <span className="aq-auth__security-icon"><ShieldCheck size={21} aria-hidden="true" /></span>
           <h1>Verify your account</h1>
-          <p>Enter your current authenticator code to continue securely.</p>
+          <p>Open your authenticator app for a sign-in code.</p>
         </div>
         <form onSubmit={(event) => void submit(event)} noValidate>
           <div className="aq-auth__field">
@@ -61,7 +61,7 @@ export const MfaChallengeScreen: React.FC = () => {
               placeholder="000000"
               className="aq-auth__code-input"
             />
-            {!error && <p id="aq-mfa-hint" className="aq-auth__field-note">Open your authenticator app and enter the latest code.</p>}
+            {!error && <p id="aq-mfa-hint" className="aq-auth__field-note">Use the latest code.</p>}
           </div>
           {error && <p id="aq-mfa-error" role="alert" className="aq-auth__feedback" data-tone="error">{error}</p>}
           <button type="submit" className="aq-auth__submit" aria-busy={isVerifying} disabled={isVerifying || code.length !== 6}>

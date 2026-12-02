@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, BookOpenText, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowDownLeft, ArrowUpRight, Check } from "lucide-react";
 
 import { Wordmark } from "../common/Wordmark";
 import { APP_NAME } from "../../config/app";
@@ -17,12 +17,17 @@ export const AuthFrame: React.FC<AuthFrameProps> = ({ children, onBack }) => (
           <Wordmark />
         </div>
         <div className="aq-auth__story-copy">
-          <span className="aq-auth__eyebrow">YOUR BUSINESS WORKSPACE</span>
-          <h2>Clarity for every business day.</h2>
-          <p>Your cashbook, accounts and reports. Together.</p>
-          <div className="aq-auth__story-points">
-            <span><BookOpenText size={18} aria-hidden="true" /> Organized transactions</span>
-            <span><ShieldCheck size={18} aria-hidden="true" /> Account-level access controls</span>
+          <h2>Your shop.<br />In good order.</h2>
+          <p>Cashbook, accounts and reports. Together.</p>
+          <div className="auth-cashbook" aria-hidden="true">
+            <div className="auth-cashbook__binding" />
+            <div className="auth-cashbook__paper">
+              <span className="auth-cashbook__title">Cashbook <Check size={18} /></span>
+              <div className="auth-cashbook__row"><ArrowDownLeft size={18} /><i /><b /></div>
+              <div className="auth-cashbook__row"><ArrowUpRight size={18} /><i /><b /></div>
+              <div className="auth-cashbook__row"><ArrowDownLeft size={18} /><i /><b /></div>
+              <span className="auth-cashbook__rule" />
+            </div>
           </div>
         </div>
         <span className="aq-auth__preview-note">{APP_NAME}</span>
