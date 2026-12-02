@@ -205,11 +205,8 @@ export const ChatView: React.FC = () => {
       );
       const posting = await ledgerService.postTransactionDraft(draft.id, targetAccountId);
       await loadDayData();
-      if (
-        canManageTransactions &&
-        !posting.isQueuedOffline &&
-        posting.transaction?.updated_at
-      ) {
+      const undoAvailable = canManageTransactions && !posting.isQueuedOffline && Boolean(posting.transaction?.updated_at);
+      if (undoAvailable && posting.transaction) {
         setUndoState({
           transactionId: posting.transaction.id,
           categoryName: entry.categoryName || entry.type,
@@ -224,11 +221,11 @@ export const ChatView: React.FC = () => {
           console.error("Could not save confirmed category alias:", error);
         }
       }
-      showToast(
+      if (!undoAvailable) showToast(
         posting.isQueuedOffline ? "warning" : "success",
-        posting.isQueuedOffline ? "Posting queued offline" : "Transaction posted",
+        posting.isQueuedOffline ? "Entry pending" : "Transaction posted",
         posting.isQueuedOffline
-          ? "The saved entry is waiting for a connection. It will be posted to the selected account when synchronization succeeds."
+          ? "Retained on this device. It will post when connected."
           : `${entry.categoryName || entry.type} was posted to ${accounts.find((account) => account.id === accountId)?.name || "the selected account"}.`,
       );
       return true;

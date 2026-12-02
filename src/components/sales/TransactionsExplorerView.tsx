@@ -8,6 +8,7 @@ import { SupabaseSessionRequiredError } from "../../lib/supabase";
 import { Transaction, Category } from "../../types/ledger";
 import { DataTable } from "../tables/DataTable";
 import { transactionColumns } from "../tables/transactionColumns";
+import { TransactionMobileRow } from "../tables/TransactionMobileRow";
 import { DatePicker } from "../common/DatePicker";
 import { useRegion } from "../../regional/region";
 import { useI18n } from "../../i18n";
@@ -16,6 +17,7 @@ import { exportToCSV as downloadCSV } from "../../lib/utils";
 import {
   Download,
   Search,
+  SlidersHorizontal,
 } from "lucide-react";
 import { VoidModal } from "../chat/VoidModal";
 import { TransactionDetailModal } from "../common/TransactionDetailModal";
@@ -37,6 +39,8 @@ export const TransactionsExplorerView: React.FC = () => {
   const [selectedType, setSelectedType] = useState("all");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState<"active" | "voided" | "all">("all");
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const activeFilterCount = [startDate, endDate, selectedType !== "all", selectedCategory !== "all", selectedStatus !== "all"].filter(Boolean).length;
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [page, setPage] = useState(0);
@@ -157,7 +161,7 @@ export const TransactionsExplorerView: React.FC = () => {
       {/* Page Title */}
       <div className="page-title">
         <div className="entries-page-heading">
-          <h1>Entries</h1><p className="sp-page-subtitle">Find and manage your recorded activity.</p>
+          <h1>Entries</h1>
         </div>
 
         <div className="title-actions">
@@ -196,7 +200,8 @@ export const TransactionsExplorerView: React.FC = () => {
             aria-label="Search entries"
           />
         </form>
-
+        <button type="button" className="entries-filter-toggle button button-ghost" aria-expanded={filtersExpanded} aria-controls="entries-filter-options" onClick={() => setFiltersExpanded(value => !value)}><SlidersHorizontal size={17} aria-hidden="true" /><span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span></button>
+        <div id="entries-filter-options" className="entries-filter-options" data-expanded={filtersExpanded}>
         <DatePicker value={startDate} onChange={v => { setStartDate(v); setPage(0); }} ariaLabel="Entries start date" placeholder="From date" max={endDate || undefined} />
         <DatePicker value={endDate} onChange={v => { setEndDate(v); setPage(0); }} ariaLabel="Entries end date" placeholder="To date" min={startDate || undefined} />
         <Select
@@ -260,9 +265,11 @@ export const TransactionsExplorerView: React.FC = () => {
         >
           Reset
         </button>
+        </div>
       </section>
 
       <section className="panel"><DataTable data={transactions} columns={columns} label="Entries" loading={isLoading} error={loadError} onRetry={() => void loadData()} getRowId={tx => tx.id}
+        renderMobileRow={tx => <TransactionMobileRow transaction={tx} onView={setSelectedDetailTx} />}
         server={{ total: totalCount, pagination: { pageIndex: page, pageSize }, onChange: updater => setPage(current => (typeof updater === "function" ? updater({ pageIndex: current, pageSize }) : updater).pageIndex) }} /></section>
 
       {/* Real modals preserved */}

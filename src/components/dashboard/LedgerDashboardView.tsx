@@ -7,6 +7,7 @@ import { formatPaisa } from "../../lib/money";
 import { AnimatedAmount } from "../common/AnimatedAmount";
 import { OverviewPeriodControls, type OverviewPeriod } from "./OverviewPeriodControls";
 import { OverviewMetricCard } from "./OverviewMetricCard";
+import { OverviewBalanceCard } from "./OverviewBalanceCard";
 import { OverviewAreaChart } from "./OverviewAreaChart";
 import { calculateReportTotals, type ReportTrendBucket } from "../../lib/reportAnalytics";
 import { getWeekRangeForDate } from "../../lib/reportDateRanges";
@@ -17,7 +18,6 @@ import {
 } from "../../types/ledger";
 import {
   TrendingUp,
-  Wallet,
   ArrowUpRight,
   ArrowDownLeft,
   Landmark,
@@ -164,7 +164,7 @@ export const LedgerDashboardView: React.FC = () => {
       <div className="page-title">
         <div className="overview-page-heading">
           <h1>Overview</h1>
-          <p className="sp-page-subtitle">Your business, at a glance.</p>
+
         </div>
         <OverviewPeriodControls
           period={period}
@@ -191,19 +191,20 @@ export const LedgerDashboardView: React.FC = () => {
         </div>
       )}
 
-      <div className="metrics" aria-label="Business overview">
-        <OverviewMetricCard label="Total balance" scope="Active accounts" icon={Wallet}
-          amountPaisa={totalBalancePaisa}
-          state={isLoading ? "loading" : loadError || !activeAccounts.length ? "unavailable" : "ready"} />
-        <OverviewMetricCard label="Income" scope={selectedRangeLabel} icon={TrendingUp} tone="positive"
+      <div className="cashbook-overview-summary" aria-label="Business overview">
+        <OverviewBalanceCard amountPaisa={totalBalancePaisa} loading={isLoading}
+          unavailable={Boolean(loadError) || !activeAccounts.length} accountCount={activeAccounts.length} />
+        <div className="cashbook-overview-result">
+        <OverviewMetricCard label="Income" scope="" icon={TrendingUp} tone="positive"
           previous={comparison.totals?.income_paisa} trend={trendRows.map(r => r.income_paisa)} amountPaisa={activeIncome}
           state={isLoading ? "loading" : !activeSummary || loadError ? "unavailable" : "ready"} />
-        <OverviewMetricCard label="Expenses" scope={selectedRangeLabel} icon={ArrowDownLeft} tone="negative"
+        <OverviewMetricCard label="Expenses" scope="" icon={ArrowDownLeft} tone="negative"
           previous={comparison.totals?.expense_paisa} trend={trendRows.map(r => r.expense_paisa)} amountPaisa={activeExpense}
           state={isLoading ? "loading" : !activeSummary || loadError ? "unavailable" : "ready"} />
         <OverviewMetricCard label="Net result" scope="Income − expenses" icon={ArrowUpRight}
           previous={comparison.totals?.net_profit_paisa} trend={trendRows.map(r => r.net_profit_paisa)} amountPaisa={activeProfit} tone={activeProfit < 0 ? "negative" : "default"}
           state={isLoading ? "loading" : !activeSummary || loadError ? "unavailable" : "ready"} />
+        </div>
       </div>
 
       <div className="aq-overview__visuals">

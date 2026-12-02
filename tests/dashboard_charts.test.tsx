@@ -6,6 +6,10 @@ import { ledgerService } from '../src/services/ledgerService';
 import type { Transaction } from '../src/types/ledger';
 import { getKarachiBusinessDate } from '../src/lib/dates';
 
+vi.mock('../src/context/AppContext', () => ({
+  useApp: () => ({ startNewEntry: vi.fn(), setCurrentView: vi.fn() }),
+}));
+
 afterEach(() => vi.restoreAllMocks());
 
 const makeTransaction = (id: string, type: Transaction['type'], amountPaisa: number, date: string): Transaction => ({

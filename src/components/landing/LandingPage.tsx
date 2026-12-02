@@ -5,7 +5,6 @@ import {
   Check,
   LayoutDashboard,
   Moon,
-  ShieldCheck,
   Sun,
 } from "lucide-react";
 import { useTheme } from "../../design-system/useTheme";
@@ -145,7 +144,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo 
                 </article>
               ))}
             </div>
-            <p className="aq-landing__upcoming"><ShieldCheck size={16} aria-hidden="true" /> General ledger, invoicing, inventory and payroll are in development.</p>
           </div>
         </section>
 

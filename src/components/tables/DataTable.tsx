@@ -8,9 +8,10 @@ interface Props<T> {
   data: T[]; columns: ColumnDef<T>[]; label: string; loading?: boolean; error?: string; onRetry?: () => void;
   server?: { total: number; pagination: PaginationState; onChange: OnChangeFn<PaginationState> };
   pageSize?: number; searchable?: boolean; onExportSelected?: (rows: T[]) => void; getRowId: (row: T) => string;
+  renderMobileRow?: (row: T) => React.ReactNode;
 }
 /** Server-paged datasets never sort just the visible page. Reports sort the full loaded result. */
-export function DataTable<T>({ data, columns, label, loading, error, onRetry, server, pageSize = 15, searchable, onExportSelected, getRowId }: Props<T>) {
+export function DataTable<T>({ data, columns, label, loading, error, onRetry, server, pageSize = 15, searchable, onExportSelected, getRowId, renderMobileRow }: Props<T>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [visibility, setVisibility] = useState<VisibilityState>({});
   const [selection, setSelection] = useState({});
@@ -28,7 +29,7 @@ export function DataTable<T>({ data, columns, label, loading, error, onRetry, se
   const count = server?.total ?? table.getFilteredRowModel().rows.length;
   const page = table.getState().pagination.pageIndex;
   const size = table.getState().pagination.pageSize;
-  return <section className="sp-table" aria-label={label} aria-busy={loading || undefined}>
+  return <section className="sp-table" data-mobile-rows={Boolean(renderMobileRow)} aria-label={label} aria-busy={loading || undefined}>
     <div className="sp-table-toolbar">
       {searchable ? <label className="sp-register-search"><Search size={16} /><input type="search" aria-label={`Search ${label}`} placeholder="Search register…" value={query} onChange={e => { setQuery(e.target.value); table.setPageIndex(0); }} /></label> : <span>{count.toLocaleString()} records · Newest first</span>}
       <div className="sp-table-actions">
@@ -36,6 +37,7 @@ export function DataTable<T>({ data, columns, label, loading, error, onRetry, se
         <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm"><SlidersHorizontal size={15} />Columns</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuLabel>Visible columns</DropdownMenuLabel><DropdownMenuSeparator />{table.getAllLeafColumns().filter(c => c.getCanHide()).map(c => <DropdownMenuCheckboxItem key={c.id} checked={c.getIsVisible()} onCheckedChange={v => c.toggleVisibility(v)} onSelect={e => e.preventDefault()}>{typeof c.columnDef.header === "string" ? c.columnDef.header : c.id}</DropdownMenuCheckboxItem>)}</DropdownMenuContent></DropdownMenu>
       </div>
     </div>
+    {renderMobileRow && <ul className="cashbook-mobile-rows" aria-label={`${label} list`}>{loading ? Array.from({ length: 5 }, (_, i) => <li key={i}><Skeleton className="h-16 w-full" /></li>) : !error && table.getRowModel().rows.map(row => <li key={row.id}>{renderMobileRow(row.original)}</li>)}</ul>}
     <div className="sp-table-scroll" tabIndex={0} role="region" aria-label={`${label} scroll area`}>
       <table className="sp-data-table" style={{ minWidth: table.getTotalSize() }}>
         <caption className="sr-only">{label}</caption>
