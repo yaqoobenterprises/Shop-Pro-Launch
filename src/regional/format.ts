@@ -44,7 +44,9 @@ export function formatMoney(minor: number, options?: FormatMoneyOptions): string
   const locale = options?.locale || (
     currencyCode === activeRegion.currency ? getRegionLocale() : 'en'
   );
-  const showFraction = options?.showFractional ?? options?.showPaisaIfFraction ?? false;
+  // Financial PKR labels must not turn a fractional recorded amount into another value.
+  // Explicit rounding remains available to deliberately compact presentation callers.
+  const showFraction = options?.showFractional ?? options?.showPaisaIfFraction ?? (currencyCode === 'PKR');
   const major = minor / 100;
   const isFractional = minor % 100 !== 0;
 
