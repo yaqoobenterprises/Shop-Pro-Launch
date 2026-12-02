@@ -7,7 +7,7 @@ Shop Pro is an actively developed **React 19 + TypeScript progressive web app (P
 > [!IMPORTANT]
 > **Current product: cashbook, not a complete double-entry ERP.** General Journal, General Ledger, Trial Balance, Balance Sheet, customer/vendor subledgers, inventory, purchases, sales invoicing, and broader ERP capabilities are **planned**, not features available in the current production application.
 >
-> **Release caution:** Financial-posting retry, legacy Quick Expense, report completeness, and tenant-authorization issues are under active engineering review. A passing test suite is not proof that the current deployment is cleared for production-wide financial use. See [Security](SECURITY.md), [Database](DATABASE.md), and [Rollout](docs/ROLLOUT.md).
+> **Current review:** The [2 December audit](docs/audit/2026-12-02.md) records the verified live state, first reliability fixes, and remaining release blockers. Recovery, legacy expense/import paths, identity lifecycle, and AI authorization still need work before the broader redesign is released. See [Security](SECURITY.md), [Database](DATABASE.md), and [Rollout](docs/ROLLOUT.md).
 
 [Getting started](#getting-started) · [Current features](#current-features) · [Architecture](#architecture) · [AI and privacy](#ledgermate-ai-and-privacy) · [Engineering checks](#engineering-checks) · [Roadmap](#product-direction)
 

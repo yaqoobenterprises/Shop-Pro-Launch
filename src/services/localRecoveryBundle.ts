@@ -61,7 +61,7 @@ export async function createLocalRecoveryBundle(
         : []),
     ],
     excluded: [
-      "Cloud-synchronized records: use the scheduled private cloud backup for those",
+      "Cloud-synchronized records: these require a separate cloud database backup",
       "Authentication credentials and secrets",
       ...(unscopedQueueCount
         ? [`${unscopedQueueCount} legacy queued item(s) without a shop ID; omitted to prevent cross-shop export`]

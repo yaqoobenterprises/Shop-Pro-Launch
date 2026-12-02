@@ -1,56 +1,50 @@
 # Production rollout
 
-Shop Pro is connected to production Vercel and Supabase. This guide records the verified rollout state and the checks required before changing the live database. No live migration is performed by this guide.
+**Latest read-only verification:** 2 December 2026. See the [audit](audit/2026-12-02.md) and historical [28 November release record](design/REFINEMENT_ROLLOUT.md). The December audit branch has not been released to production.
 
-## Before production changes
+## Production baseline
 
-1. Review the pending authorization migration under `supabase/migrations/`. It updates organization authorization and tightens transaction-draft access; do not apply it until the owner approves the exact SQL.
-2. Verify the migration on a non-production Supabase project with owner, manager, cashier, inactive-member, cross-shop, and idempotent-retry cases. Apply it to the connected project only after the owner approves the exact SQL.
-3. In Supabase Auth settings, enable leaked-password protection if the project plan supports it. The security advisor reported this setting disabled on 2026-11-17. Verify the Site URL and redirect allow-list include the production domain.
-4. `chatQueries` (LedgerMate AI) is enabled in `src/config/features.ts`; region settings, Urdu, and alternate entry modes remain staged off. Keep these flags aligned with their rollout checks.
-5. Arrange a current encrypted backup in the owner's approved private storage. The GitHub backup workflow is manual, not scheduled.
+GitHub `main` and Vercel production both reference `1911ae0652cb7c71c07f6ae1ef7baab445712298`. The deployment is READY and its public landing page returns HTTP 200. The project uses Vite, Node 24, and Git-linked deployments. `main` is not protected; CI is not yet an enforced production gate.
 
-## Supabase migration state (verified 2026-11-17)
+The Supabase project reports ACTIVE_HEALTHY. Security inspection found RLS on all 28 public tables, invoker rights on all three reporting views, no database-function advisor warnings, and disabled leaked-password protection. Health returned no findings. Unused-index INFO findings were retained for investigation, not automatically removed.
 
-The connected project's migration ledger records:
+## Live migration ledger
 
-- `20261016094952` — `shop_pro_launch_baseline`
-- `20261016122204` — `enforce_mfa_for_enrolled_users`
-- `20261020055612` — `fix_mfa_factor_access_policy`
-- `20261020060229` — `fix_profiles_rls_recursion`
-- `20261116195744` — `ai_accountant_chat_sync`
-- `20261116195839` — `ai_accountant_chat_sync_indexes`
+| Version | Name |
+| --- | --- |
+| 20261016094952 | shop_pro_launch_baseline |
+| 20261016122204 | enforce_mfa_for_enrolled_users |
+| 20261020055612 | fix_mfa_factor_access_policy |
+| 20261020060229 | fix_profiles_rls_recursion |
+| 20261116195744 | ai_accountant_chat_sync |
+| 20261116195839 | ai_accountant_chat_sync_indexes |
+| 20261128073445 | reassert_active_shop_draft_boundaries |
+| 20261128073506 | cashbook_analytics_read_api |
+| 20261128073648 | isolate_privileged_rpc_implementations |
+| 20261128073704 | preserve_policy_access_and_tune_reads |
+| 20261128074259 | preserve_server_rpc_compatibility |
 
-Two checked-in migrations are pending: `20261017062800_launch_authorization_hardening.sql` and `20261117054753_ledgermate_multi_conversation_history.sql`. The first addresses verified organization authorization, draft retry scoping, inactive membership, anonymous draft grants, and security-definer search paths. The second removes the one-conversation-per-user/organization uniqueness constraint and adds a history index; it preserves existing chat rows and RLS. Neither migration has been applied to production.
+The older local authorization proposal and multi-conversation migration are absent from this ledger. Later migrations overlap the authorization proposal. The multi-chat uniqueness constraint remains live. Review intended schema changes against the catalog; do not treat absent historical versions as permission to apply them all.
 
-The baseline file in this repository was reconstructed from archived incremental migrations and has not been compared byte-for-byte with the connected project's original baseline. Earlier individual migrations are retained in `supabase/migration-history/` for audit and local tests; do not apply those archived files to the connected project. Before applying any migration, compare `npx supabase migration list --linked` with the dashboard, test on an isolated staging project, and review the exact SQL. Never use `db push` to work around migration-history drift.
+## Next release gates
 
-## Vercel configuration (verified 2026-11-17)
+1. Review the foundation changes and current audit. Resolve financial write-path, identity, recovery and AI service authorization blockers before calling the full product overhaul complete.
+2. Align local/CI/production runtime expectations. Require lint, TypeScript, strict checks, generated-token checks, regression tests, dependency audit and production build before merge.
+3. Validate changes on a preview and an isolated test shop. Never post smoke-test entries into the owner's daily records.
+4. For schema changes, compare live history/catalog and test exact SQL on staging. Confirm a current encrypted, recoverable backup. Obtain owner approval of the concrete production SQL before applying it.
+5. Record before/after balance and account-movement invariants. Apply migrations individually with bounded lock/statement timeouts; keep the existing RPC contract compatible.
+6. Verify sign-in, MFA, expired/revoked sessions, one authoritative expense/posting path, retry after lost acknowledgement, import resumption, transfers, void/restore, reports and complete exports.
+7. Inspect all screens and states at phone/tablet/desktop widths, light/dark, keyboard and reduced motion. Automated accessibility scans supplement manual checks.
+8. Keep an application rollback and verified database recovery procedure. An application rollback does not automatically reverse schema or business-data changes.
 
-The `shop-pro-launch` project is Git-linked to `yaqoobenterprises/Shop-Pro-Launch`, uses the Vite framework, and runs on Node 24. The production deployment for `main` is READY and the production URL returns HTTP 200. Vercel SSO protects the feature preview; the preview responds with a redirect to SSO.
+## Configuration and secrets
 
-The production and preview environments have `VITE_SUPABASE_URL` and the legacy public `VITE_SUPABASE_ANON_KEY`. The server-only `GROQ_API_KEY` is configured for production only, so the AI health check will report offline on preview deployments. Add a preview-scoped Groq key only when preview AI testing is needed.
+The frontend uses browser-safe Supabase URL and publishable/legacy anon key. Groq credentials stay server-only. Do not put privileged variables in `VITE_` names. Review environment metadata without printing secret values.
 
-The connected Supabase marketplace integration also provisions production-only database and Supabase server-secret variables in Vercel. The Vite app and `/api/ai-chat` use the Supabase URL, publishable/anon key, and Groq key; they do not use direct database credentials or a service-role/secret key. Confirm no other Vercel function depends on these extra privileged variables, then remove them from Vercel and keep the backup service-role key in GitHub Actions only.
+The historical November rollout enabled `VITE_PERIOD_ANALYTICS_RPC=true`; the December fallback implementation now requires cloud-complete source reads when that flag is disabled for a real shop. Changes to flags must be tested in the environment actually being deployed.
 
-Vercel password protection is off; project SSO protection is enabled for deployments except custom domains. Check the intended access policy before changing protection settings. The production domain is public and returned HTTP 200 during this review.
+The repository backup workflow is manually dispatched and requires a configured private target. There is no verified scheduled recovery guarantee. Confirm the approved storage destination, encryption, backup age/failure monitoring and isolated restore rehearsal before changing its operational scope.
 
-The Vercel project uses `vercel.json` with the Vite framework, `npm run build`, and `dist` output. The browser Supabase variables are:
+## Verification boundaries
 
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_PUBLISHABLE_KEY`
-
-Use a publishable key only in browser variables. Do not put service-role or secret keys in any `VITE_` variable. Follow `README.md` for the complete setup.
-
-## Smoke checks after configuration
-
-Use a test account and test shop for the first sign-in. Verify:
-
-1. Sign-in, sign-out, session refresh, and MFA challenge for an account with an enrolled factor.
-2. New-user profile/shop provisioning and existing-user login.
-3. Ledger entry review, online posting, and confirmation that account balance and ledger entry update together.
-4. Offline queue persistence, reconnect retry, and duplicate-safe retry behavior.
-5. Editing, voiding/restoring, account selection, reports, CSV export, and settings.
-6. A manager/cashier cannot update organization settings or access another shop's rows.
-
-Do not use live customer entries for smoke tests.
+The December audit uses read-only production metadata/aggregate checks and demo browser inspection. Actual signed-in interactive cloud workflows, real AI inference, staging schema changes, backup restore and physical-device PWA behavior remain required release checks. Do not describe demo rendering as a complete production test.
