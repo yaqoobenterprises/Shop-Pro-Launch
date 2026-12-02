@@ -208,7 +208,9 @@ export async function removeOfflineAccountOperation(id: string): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(OPERATION_STORE, 'readwrite');
     const request = transaction.objectStore(OPERATION_STORE).delete(id);
-    request.onsuccess = () => resolve();
+    transaction.oncomplete = () => { db.close(); resolve(); };
+    transaction.onabort = () => { db.close(); reject(transaction.error || new Error('Offline account operation removal was not saved.')); };
+    transaction.onerror = () => { db.close(); reject(transaction.error); };
     request.onerror = () => reject(request.error);
   });
 }

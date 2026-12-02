@@ -66,7 +66,9 @@ export async function enqueueOfflineTransaction(item: QueuedTransaction): Promis
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
     const req = store.put(item);
-    req.onsuccess = () => resolve();
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error('Offline transaction was not saved.')); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
     req.onerror = () => reject(req.error);
   });
 }
@@ -103,7 +105,9 @@ export async function dequeueOfflineTransaction(idempotencyKey: string): Promise
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
     const req = store.delete(idempotencyKey);
-    req.onsuccess = () => resolve();
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error('Offline transaction removal was not saved.')); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
     req.onerror = () => reject(req.error);
   });
 }
