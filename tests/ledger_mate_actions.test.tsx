@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+const { showToast } = vi.hoisted(() => ({ showToast: vi.fn() }));
 
 vi.mock("../src/context/AppContext", () => ({
-  useApp: () => ({ showToast: vi.fn() }),
+  useApp: () => ({ showToast }),
 }));
 
 vi.mock("../src/services/ledgerService", () => ({
@@ -89,6 +90,23 @@ describe("LedgerMate transaction confirmation gate", () => {
     mockLedger.postTransactionDraft.mockResolvedValue({ transaction: { id: "transaction-1" } as never, isQueuedOffline: false });
   });
 
+  it("lets a suggestion prepare an editable question without sending it", async () => {
+    mountPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Today's activity" }));
+    expect(screen.getByRole("textbox", { name: "Message LedgerMate AI" })).toHaveValue("Summarize today's income and expenses.");
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockLedger.createTransactionDraft).not.toHaveBeenCalled();
+  });
+
+  it("does not claim a queued assistant action changed the cloud ledger", async () => {
+    mockLedger.postTransactionDraft.mockResolvedValue({ isQueuedOffline: true });
+    mountPanel();
+    await openCreatePreview();
+    fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith("warning", "Entry pending", expect.any(String)));
+    expect(showToast).not.toHaveBeenCalledWith("success", expect.any(String), expect.any(String));
+  });
+
   it("does not write any ledger record when the user cancels a preview", async () => {
     mountPanel();
     await openCreatePreview();
@@ -110,7 +128,7 @@ describe("LedgerMate transaction confirmation gate", () => {
     await openCreatePreview();
 
     expect(mockLedger.createTransactionDraft).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm action" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
 
     await waitFor(() => expect(mockLedger.postTransactionDraft).toHaveBeenCalledWith("draft-1", "cash"));
     expect(mockLedger.createTransactionDraft).toHaveBeenCalledWith(expect.objectContaining({
@@ -124,7 +142,7 @@ describe("LedgerMate transaction confirmation gate", () => {
       .mockResolvedValueOnce({ transaction: { id: "transaction-1" } as never, isQueuedOffline: false });
     mountPanel();
     await openCreatePreview();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm action" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
     await screen.findByText(/Connection lost while confirming the result/);
 
     fireEvent.click(screen.getByRole("button", { name: "Retry action" }));

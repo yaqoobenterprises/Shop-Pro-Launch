@@ -79,6 +79,7 @@ export const AiAccountantPanel: React.FC<{
     setPendingAction((current) => current ? { ...current, submitted: true } : current);
     try {
       let response: string;
+      let queued = false;
       if (pendingAction.kind === "create") {
         const draft = pendingAction.draftId
           ? { id: pendingAction.draftId }
@@ -86,20 +87,21 @@ export const AiAccountantPanel: React.FC<{
         if (!pendingAction.draftId) setPendingAction((current) => current?.kind === "create" ? { ...current, draftId: draft.id } : current);
         const posted = await ledgerService.postTransactionDraft(draft.id, pendingAction.accountId);
         if (!posted.transaction && !posted.isQueuedOffline) throw new Error("Transaction could not be verified after posting.");
+        queued = posted.isQueuedOffline;
         response = posted.isQueuedOffline
-          ? "Entry offline queue mein save ho gayi hai. Internet aane par Shop Pro sync karega."
-          : "Transaction Shop Pro ledger mein save ho gayi hai.";
+          ? "Entry pending on this device. It will post when connected."
+          : "Entry posted to your cashbook.";
       } else if (pendingAction.kind === "edit") {
         await ledgerService.editTransaction(pendingAction.transaction.id, { amount_paisa: pendingAction.amountPaisa }, pendingAction.transaction.updated_at);
-        response = "Transaction update ho gayi hai. Audit history bhi record ho gayi.";
+        response = "Amount updated. The change is recorded in the entry history.";
       } else {
         await ledgerService.voidTransaction(pendingAction.transaction.id, "Voided by user through LedgerMate AI", pendingAction.transaction.updated_at);
-        response = "Transaction void ho gayi hai. Permanent delete nahi ki; audit history record rahegi.";
+        response = "Entry voided. Its history is retained.";
       }
       const synced = await chat.syncMessage({ role: "assistant", content: response, createdAt: now() });
       chat.setMessages((current) => [...current, synced]);
       setPendingAction(null);
-      showToast("success", "Ledger updated", "Shop Pro confirmed the transaction action.");
+      showToast(queued ? "warning" : "success", queued ? "Entry pending" : "Cashbook updated", queued ? "Retained on this device until posting is confirmed." : "The change is recorded.");
     } catch (actionError) {
       chat.setError(actionError instanceof Error ? `${actionError.message} No success was reported.` : "Ledger action failed. No success was reported.");
     } finally {
@@ -198,7 +200,7 @@ export const AiAccountantPanel: React.FC<{
       }
       if (action && "pending" in action) {
         setPendingAction(action.pending);
-        const synced = await chat.syncMessage({ role: "assistant", content: "Please review the transaction details below. Shop Pro will make no ledger change unless you press Confirm.", createdAt: now() });
+        const synced = await chat.syncMessage({ role: "assistant", content: "Review the details below before applying this change.", createdAt: now() });
         chat.setMessages((current) => [...current, synced]);
         return;
       }
