@@ -8,9 +8,9 @@ import { getProfileDisplayName } from "../../lib/profileDisplay";
 import { Button } from "../common/Button";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
-import { expenseRepo, accountRepo } from "../../services";
-import { ExpenseCategory, PaymentAccount } from "../../types";
-import { formatCurrency } from "../../lib/utils";
+import { ledgerService } from "../../services/ledgerService";
+import { Category, LedgerAccount } from "../../types/ledger";
+import { formatPaisa, parseInputToPaisa } from "../../lib/money";
 import { getKarachiBusinessDate } from "../../lib/dates";
 import { useI18n } from "../../i18n";
 import { Check, AlertCircle } from "lucide-react";
@@ -21,8 +21,9 @@ export const QuickExpenseModal: React.FC = () => {
   const { isQuickExpenseOpen, setIsQuickExpenseOpen, refreshData, showToast } =
     useApp();
 
-  const [categories, setCategories] = useState<ExpenseCategory[]>([]);
-  const [accounts, setAccounts] = useState<PaymentAccount[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
+  const [draftId, setDraftId] = useState<string | null>(null);
 
   const [categoryId, setCategoryId] = useState("");
   const [accountId, setAccountId] = useState("");
@@ -42,21 +43,23 @@ export const QuickExpenseModal: React.FC = () => {
         setMetadataError("");
         try {
           const [cats, accs] = await Promise.all([
-            expenseRepo.getCategories(organization.id),
-            accountRepo.getAccounts(organization.id),
+            ledgerService.getCategories(),
+            ledgerService.getPaymentAccounts(),
           ]);
           if (!isCurrent) return;
-          setCategories(cats);
-          setAccounts(accs);
+          const expenseCategories = cats.filter((category) => category.kind === "expense" && category.is_active);
+          const activeAccounts = accs.filter((account) => account.is_active && account.organization_id === organization.id);
+          setCategories(expenseCategories);
+          setAccounts(activeAccounts);
           setCategoryId((current) =>
-            cats.some((category) => category.id === current)
+            expenseCategories.some((category) => category.id === current)
               ? current
-              : cats[0]?.id || "",
+              : expenseCategories[0]?.id || "",
           );
           setAccountId((current) =>
-            accs.some((account) => account.id === current)
+            activeAccounts.some((account) => account.id === current)
               ? current
-              : (accs.find((account) => account.is_default) || accs[0])?.id || "",
+              : (activeAccounts.find((account) => account.is_default) || activeAccounts[0])?.id || "",
           );
         } catch (error) {
           console.error("Could not load expense categories and accounts:", error);
@@ -70,6 +73,9 @@ export const QuickExpenseModal: React.FC = () => {
         }
       }
       void loadMeta();
+      setCategories([]);
+      setAccounts([]);
+      setDraftId(null);
       setAmount("");
       setDescription("");
       setReferenceNumber("");
@@ -85,12 +91,12 @@ export const QuickExpenseModal: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const numAmount = parseFloat(amount);
-    if (!numAmount || numAmount <= 0) {
+    const parsedAmount = parseInputToPaisa(amount);
+    if (!parsedAmount.isValid) {
       showToast(
         "error",
         "Invalid Amount",
-        "Please enter a positive expense amount.",
+        "Enter a positive amount with up to two decimal places.",
       );
       return;
     }
@@ -102,16 +108,8 @@ export const QuickExpenseModal: React.FC = () => {
       );
       return;
     }
-    let targetCategoryId = categoryId;
-    if (!targetCategoryId && categories.length > 0) {
-      targetCategoryId = categories[0].id;
-    }
-    let targetAccountId = accountId;
-    if (!targetAccountId && accounts.length > 0) {
-      targetAccountId = (accounts.find((a) => a.is_default) || accounts[0]).id;
-    }
-
-    if (!targetCategoryId || !targetAccountId) {
+    const selectedCategory = categories.find((category) => category.id === categoryId);
+    if (!selectedCategory || !accounts.some((account) => account.id === accountId) || !user) {
       showToast(
         "error",
         "Missing Selection",
@@ -122,31 +120,34 @@ export const QuickExpenseModal: React.FC = () => {
 
     await run(async () => {
       try {
-        const exp = await expenseRepo.createExpense(organization.id, {
-          category_id: targetCategoryId,
-          account_id: targetAccountId,
-          amount: numAmount,
-          description: description.trim(),
-          reference_number: referenceNumber.trim() || undefined,
-          date,
-          notes: notes.trim() || undefined,
-          entered_by: getProfileDisplayName(user),
-      });
-
-      showToast(
-        "success",
-        "Expense Recorded",
-        `${formatCurrency(exp.amount, organization.currency_symbol)} paid from ${exp.account_name}`,
-      );
-      setIsQuickExpenseOpen(false);
-      refreshData();
-    } catch (err: any) {
-      showToast(
-        "error",
-        "Expense Failed",
-        err.message || "Could not record expense",
-      );
-    }
+        let postingDraftId = draftId;
+        if (!postingDraftId) {
+          const draft = await ledgerService.createTransactionDraft({
+            type: "expense",
+            categoryId: selectedCategory.id,
+            categoryName: selectedCategory.name,
+            amountPaisa: parsedAmount.paisa,
+            businessDate: date,
+            rawText: description.trim(),
+            note: [referenceNumber.trim() ? `Receipt: ${referenceNumber.trim()}` : "", notes.trim()].filter(Boolean).join("\n") || null,
+            createdByName: getProfileDisplayName(user),
+          }, user.id);
+          postingDraftId = draft.id;
+          setDraftId(draft.id);
+        }
+        const result = await ledgerService.postTransactionDraft(postingDraftId, accountId);
+        showToast(
+          result.isQueuedOffline ? "warning" : "success",
+          result.isQueuedOffline ? "Expense pending" : "Expense posted",
+          result.isQueuedOffline
+            ? "Retained on this device. It will post when connected."
+            : `${formatPaisa(parsedAmount.paisa)} paid from ${accounts.find((account) => account.id === accountId)?.name}`,
+        );
+        setIsQuickExpenseOpen(false);
+        refreshData();
+      } catch (err: unknown) {
+        showToast("error", "Expense not posted", err instanceof Error ? err.message : "Could not post expense. Try again.");
+      }
     });
   };
 
@@ -162,6 +163,8 @@ export const QuickExpenseModal: React.FC = () => {
       maxWidth="md"
     >
       <form onSubmit={handleSubmit} className="space-y-4 py-1">
+      {draftId && <p role="status" className="text-sm text-secondary">Draft retained. Retry this expense, or find it in Cashbook after closing.</p>}
+      <fieldset disabled={isSubmitting || Boolean(draftId)} className="space-y-4">
       {metadataError && (
         <p role="alert" className="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger">
           {metadataError}
@@ -218,13 +221,12 @@ export const QuickExpenseModal: React.FC = () => {
           </Select>
         </label>
       </div>
-        {/* Amount & Date */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <Input
               label={`Amount (${organization.currency_symbol})`}
-              type="number"
-              step="any"
+              type="text"
+              inputMode="decimal"
               required
               autoFocus
               placeholder="0.00"
@@ -246,7 +248,6 @@ export const QuickExpenseModal: React.FC = () => {
             </label>
           </div>
         </div>
-        {/* Description */}
         <Input
           label="Description / Purpose"
           required
@@ -274,15 +275,14 @@ export const QuickExpenseModal: React.FC = () => {
           />
           </div>
         </details>
-        {/* Impact Notice */}
+        </fieldset>
         <div className="flex items-start gap-2 rounded-lg border border-border-standard bg-surface p-3 text-xs text-text-muted">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <span>
-            Recording this expense will immediately deduct from{" "}
+            Posting this expense deducts from{" "}
             <strong className="text-on-surface">
               {selectedAccount ? selectedAccount.name : "the selected account"}
-            </strong>{" "}
-            and update the shop&rsquo;s financial records.
+            </strong>. Offline entries stay pending until posted.
           </span>
         </div>
         <div className="flex items-center justify-end gap-2 border-t border-border-standard pt-3">
@@ -305,7 +305,7 @@ export const QuickExpenseModal: React.FC = () => {
             }
           >
             <Check className="h-4 w-4" />
-            <span>{t("expenses.save")}</span>
+            <span>{draftId ? "Retry expense" : t("expenses.save")}</span>
           </Button>
         </div>
       </form>
