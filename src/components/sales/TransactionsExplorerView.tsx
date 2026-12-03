@@ -1,4 +1,7 @@
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
+import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
+import { minorUnitsToDecimal } from "../../lib/decimalMoney";
+import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { hasPermission } from "../../lib/permissions";
@@ -43,14 +46,31 @@ export const TransactionsExplorerView: React.FC = () => {
   const activeFilterCount = [startDate, endDate, selectedType !== "all", selectedCategory !== "all", selectedStatus !== "all"].filter(Boolean).length;
 
   const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryError, setCategoryError] = useState("");
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoryAttempt, setCategoryAttempt] = useState(0);
+  const categoryFeedback = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const requestedCategoryRetry = useRef(false);
   const [page, setPage] = useState(0);
   const pageSize = 25;
   const requestId = useRef(0);
-  const [isExporting, setIsExporting] = useState(false);
+  const { busy: isExporting, run: runExport } = useSubmissionGuard();
   const [exportError, setExportError] = useState("");
-
+  const [exportFeedback, setExportFeedback] = useState("");
+  const [recordFeedback, setRecordFeedback] = useState("");
+  const entryReturnFocus = useRef<HTMLElement | null>(null);
+  const entriesHeading = useRef<HTMLHeadingElement>(null);
   const [voidingTx, setVoidingTx] = useState<Transaction | null>(null);
   const [selectedDetailTx, setSelectedDetailTx] = useState<Transaction | null>(null);
+  const viewEntry = useCallback((transaction: Transaction) => {
+    entryReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSelectedDetailTx(transaction);
+  }, []);
+  const voidEntry = useCallback((transaction: Transaction) => {
+    entryReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setVoidingTx(transaction);
+  }, []);
 
   const getCurrentFilter = useCallback(() => ({
     searchQuery: searchQuery.trim() || undefined,
@@ -63,9 +83,21 @@ export const TransactionsExplorerView: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    void ledgerService.getCategories().then(items => { if (active) setCategories(items); }).catch(() => { if (active) setLoadError("Category filters could not load. Entries remain available."); });
+    setCategoriesLoading(true);
+    setCategoryError("");
+    void ledgerService.getCategories().then(items => { if (active) setCategories(items); })
+      .catch(() => { if (active) setCategoryError("Category filters could not load. Your entries are still available."); })
+      .finally(() => { if (active) setCategoriesLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [categoryAttempt]);
+
+  useEffect(() => {
+    if (categoriesLoading || !requestedCategoryRetry.current) return;
+    requestedCategoryRetry.current = false;
+    if (document.activeElement === document.body) (categoryError ? categoryFeedback.current : searchInput.current)?.focus();
+  }, [categoriesLoading, categoryError]);
+
+  useEffect(() => () => { requestId.current++; }, []);
 
   const loadData = useCallback(async (requestedPage = page) => {
     const request = ++requestId.current;
@@ -79,6 +111,8 @@ export const TransactionsExplorerView: React.FC = () => {
       });
 
       if (request !== requestId.current) return;
+      const lastPage = Math.max(0, Math.ceil(res.count / pageSize) - 1);
+      if (requestedPage > lastPage) { setPage(lastPage); return; }
       setTransactions(res.transactions);
       setTotalCount(res.count);
     } catch (err) {
@@ -89,7 +123,7 @@ export const TransactionsExplorerView: React.FC = () => {
       setLoadError(
         err instanceof SupabaseSessionRequiredError
           ? err.message
-          : "Transactions could not be loaded. Please refresh and try again.",
+          : "Entries could not load. Retry to keep your search and filters.",
       );
     } finally {
       if (request === requestId.current) setIsLoading(false);
@@ -102,13 +136,13 @@ export const TransactionsExplorerView: React.FC = () => {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setPage(0);
-    void loadData(0);
+    if (page !== 0) setPage(0);
+    else void loadData(0);
   };
 
-  const handleExportCSV = async () => {
-    setIsExporting(true);
+  const handleExportCSV = () => runExport(async () => {
     setExportError("");
+    setExportFeedback("");
     const headers = [
       "ID",
       "Business Date",
@@ -120,23 +154,32 @@ export const TransactionsExplorerView: React.FC = () => {
       "Status",
       "Void Reason",
       "Created By",
+      "Account ID",
+      "Account",
+      "Adjustment Direction",
     ];
     try {
       const exportedTransactions = await ledgerService.getAllFilteredTransactions(
         getCurrentFilter(),
       );
-      if (exportedTransactions.length === 0) return;
+      if (exportedTransactions.length === 0) {
+        setExportFeedback("No matching entries were found for this export. Refresh the list and try again.");
+        return;
+      }
       const rows = exportedTransactions.map((tx) => [
         tx.id,
         tx.business_date,
         tx.device_entry_time,
         tx.type,
         tx.category_name || "",
-        (tx.amount_paisa / 100).toFixed(2),
+        minorUnitsToDecimal(tx.amount_paisa),
         tx.raw_text,
         tx.status,
         tx.void_reason || "",
         tx.created_by_name || "",
+        tx.account_id || "",
+        tx.account_name || "",
+        tx.adjustment_dir || "",
       ]);
       downloadCSV(
         "shop_pro_ledger_export",
@@ -144,24 +187,23 @@ export const TransactionsExplorerView: React.FC = () => {
         rows,
         getKarachiBusinessDate(),
       );
+      setExportFeedback(`CSV download requested for ${exportedTransactions.length.toLocaleString()} ${exportedTransactions.length === 1 ? 'entry' : 'entries'}.`);
     } catch (err) {
       console.error("Error exporting transactions:", err);
       setExportError("The CSV export could not be completed. Please retry.");
-    } finally {
-      setIsExporting(false);
     }
-  };
+  });
 
   useLedgerRefresh(loadData);
 
-  const columns = useMemo(() => transactionColumns(setSelectedDetailTx, canManage ? setVoidingTx : undefined, t("transactions.account")), [t, canManage]);
+  const columns = useMemo(() => transactionColumns(viewEntry, canManage ? voidEntry : undefined, t("transactions.account")), [t, canManage, viewEntry, voidEntry]);
 
   return (
     <div className="page-content entries-page">
       {/* Page Title */}
       <div className="page-title">
         <div className="entries-page-heading">
-          <h1>Entries</h1>
+          <h1 ref={entriesHeading} tabIndex={-1}>Entries</h1>
         </div>
 
         <div className="title-actions">
@@ -169,10 +211,10 @@ export const TransactionsExplorerView: React.FC = () => {
             type="button"
             className="button button-secondary"
             onClick={handleExportCSV}
-            disabled={isExporting || totalCount === 0}
+            disabled={isExporting || isLoading || Boolean(loadError) || totalCount === 0}
           >
-            <Download className="h-4 w-4" />
-            {isExporting ? "Exporting..." : "Export CSV"}
+            <Download className="h-4 w-4" aria-hidden="true" />
+            {isExporting ? "Preparing CSV…" : "Export CSV"}
           </button>
         </div>
       </div>
@@ -183,9 +225,11 @@ export const TransactionsExplorerView: React.FC = () => {
         </div>
       )}
 
-      {loadError && (
-        <div role="alert" className="toast-note" style={{ background: "var(--danger-bg)", borderColor: "var(--danger)", color: "var(--danger)" }}>
-          {loadError}
+      {exportFeedback && <p role="status" className="toast-note">{exportFeedback}</p>}
+      {recordFeedback && <p role="status" className="toast-note">{recordFeedback}</p>}
+      {categoryError && (
+        <div ref={categoryFeedback} tabIndex={-1} role="alert" className="toast-note entries-filter-error">
+          <span>{categoryError}</span><button type="button" className="button button-secondary" onClick={() => { requestedCategoryRetry.current = true; setCategoryAttempt(value => value + 1); }}>Retry categories</button>
         </div>
       )}
 
@@ -194,8 +238,9 @@ export const TransactionsExplorerView: React.FC = () => {
         <form onSubmit={handleSearchSubmit} className="search-field">
           <Search className="h-4 w-4" aria-hidden="true" />
           <input
+            ref={searchInput}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
             placeholder="Search description or note…"
             aria-label="Search entries"
           />
@@ -215,20 +260,22 @@ export const TransactionsExplorerView: React.FC = () => {
           <option value="all">All Types</option>
           <option value="income">Income</option>
           <option value="expense">Expenses</option>
-          <option value="capital_in">Capital Introduced</option>
-          <option value="withdrawal">Owner Drawings</option>
-          <option value="adjustment">Cash Adjustments</option>
+          <option value="capital_in">{ENTRY_TYPE_LABELS.capital_in}</option>
+          <option value="withdrawal">{ENTRY_TYPE_LABELS.withdrawal}</option>
+          <option value="adjustment">{ENTRY_TYPE_LABELS.adjustment}</option>
         </Select>
 
         <Select
           value={selectedCategory}
+          disabled={categoriesLoading}
           onChange={(e) => {
             setSelectedCategory(e.target.value);
             setPage(0);
           }}
           aria-label="Filter by category"
         >
-          <option value="all">All Categories</option>
+          <option value="all">{categoriesLoading ? 'Loading categories…' : 'All categories'}</option>
+          {selectedCategory !== 'all' && !categories.some(category => category.id === selectedCategory) && <option value={selectedCategory}>Selected category unavailable</option>}
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name} ({c.kind})
@@ -269,15 +316,18 @@ export const TransactionsExplorerView: React.FC = () => {
       </section>
 
       <section className="panel"><DataTable data={transactions} columns={columns} label="Entries" loading={isLoading} error={loadError} onRetry={() => void loadData()} getRowId={tx => tx.id}
-        renderMobileRow={tx => <TransactionMobileRow transaction={tx} onView={setSelectedDetailTx} />}
+        renderMobileRow={tx => <TransactionMobileRow transaction={tx} onView={viewEntry} />}
         server={{ total: totalCount, pagination: { pageIndex: page, pageSize }, onChange: updater => setPage(current => (typeof updater === "function" ? updater({ pageIndex: current, pageSize }) : updater).pageIndex) }} /></section>
 
       {/* Real modals preserved */}
       {voidingTx && (
         <VoidModal
           transaction={voidingTx}
+          returnFocusRef={entryReturnFocus}
           onConfirmVoid={async (id, reason, currentUpdatedAt) => {
             await ledgerService.voidTransaction(id, reason, currentUpdatedAt);
+            entryReturnFocus.current = entriesHeading.current;
+            setRecordFeedback('Entry voided. It remains in history.');
             setVoidingTx(null);
             void loadData();
           }}

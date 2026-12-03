@@ -9,3 +9,11 @@ export function decimalToMinorUnits(value: string): { minor: number; error?: 'fo
   if (minor > BigInt(Number.MAX_SAFE_INTEGER)) return { minor: 0, error: 'range' };
   return { minor: Number(negative ? -minor : minor) };
 }
+
+/** Machine-readable decimal for exports; never divide minor units through floating point. */
+export function minorUnitsToDecimal(value: number): string {
+  if (!Number.isSafeInteger(value)) throw new Error('Amount must be safe integer minor units.');
+  const minor = BigInt(value);
+  const absolute = minor < 0n ? -minor : minor;
+  return `${minor < 0n ? '-' : ''}${absolute / 100n}.${String(absolute % 100n).padStart(2, '0')}`;
+}

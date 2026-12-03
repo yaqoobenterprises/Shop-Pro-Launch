@@ -61,6 +61,12 @@
 @media(prefers-reduced-motion:reduce) { .cashbook-composer .ledger-composer__send:hover:not(:disabled) svg { transform:none; } }
 
 /* A small expense slip: amount first, exact preview, useful recovery nearby. */
+.entries-filter-error { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--sp-warning-subtle);color:var(--sp-warning); }
+.entries-filter-error button { min-height:44px; }
+.entries-filter-error:focus { outline:2px solid var(--sp-warning);outline-offset:3px; }
+.entry-void-form { overflow-wrap:anywhere; }.entry-void-form button { min-height:44px; }
+.entry-void-error { padding:12px 14px;background:var(--sp-expense-subtle);color:var(--sp-expense);border-inline-start:3px solid var(--sp-expense);font-size:.8125rem;scroll-margin-block:12px; }
+.entry-void-error:focus { outline:2px solid var(--sp-expense);outline-offset:3px; }
 .expense-entry { display:grid;gap:20px;min-width:0; }
 .expense-entry input { font-size:1rem; }
 .expense-entry__fields { display:grid;gap:18px;min-width:0; }

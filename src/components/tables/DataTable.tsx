@@ -27,11 +27,12 @@ export function DataTable<T>({ data, columns, label, loading, error, onRetry, se
   });
   const selected = table.getFilteredSelectedRowModel().rows;
   const count = server?.total ?? table.getFilteredRowModel().rows.length;
+  const recordLabel = count === 1 ? "record" : "records";
   const page = table.getState().pagination.pageIndex;
   const size = table.getState().pagination.pageSize;
   return <section className="sp-table" data-mobile-rows={Boolean(renderMobileRow)} aria-label={label} aria-busy={loading || undefined}>
     <div className="sp-table-toolbar">
-      {searchable ? <label className="sp-register-search"><Search size={16} /><input type="search" aria-label={`Search ${label}`} placeholder="Search register…" value={query} onChange={e => { setQuery(e.target.value); table.setPageIndex(0); }} /></label> : <span>{count.toLocaleString()} records · Newest first</span>}
+      {searchable ? <label className="sp-register-search"><Search size={16} /><input type="search" aria-label={`Search ${label}`} placeholder="Search register…" value={query} onChange={e => { setQuery(e.target.value); table.setPageIndex(0); }} /></label> : <span>{loading ? 'Loading records…' : error ? 'Records unavailable' : `${count.toLocaleString()} ${recordLabel}${server ? " · Newest first" : ""}`}</span>}
       <div className="sp-table-actions">
         {selected.length > 0 && onExportSelected && <Button variant="outline" size="sm" onClick={() => onExportSelected(selected.map(r => r.original))}><Download size={15} />Export {selected.length} selected</Button>}
         <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm"><SlidersHorizontal size={15} />Columns</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuLabel>Visible columns</DropdownMenuLabel><DropdownMenuSeparator />{table.getAllLeafColumns().filter(c => c.getCanHide()).map(c => <DropdownMenuCheckboxItem key={c.id} checked={c.getIsVisible()} onCheckedChange={v => c.toggleVisibility(v)} onSelect={e => e.preventDefault()}>{typeof c.columnDef.header === "string" ? c.columnDef.header : c.id}</DropdownMenuCheckboxItem>)}</DropdownMenuContent></DropdownMenu>
@@ -55,6 +56,6 @@ export function DataTable<T>({ data, columns, label, loading, error, onRetry, se
       </table>
     </div>
     {!loading && (error || count === 0) && <div className="empty-state" role={error ? "alert" : "status"}><Rows3 size={26} aria-hidden="true" /><strong>{error ? "Records unavailable" : "No matching records"}</strong><p>{error || "Try a different search or date range."}</p>{error && onRetry && <Button variant="outline" onClick={onRetry}>Retry</Button>}</div>}
-    <nav className="table-footer" aria-label={`${label} pagination`}><span>{count ? `Showing ${page * size + 1}–${Math.min((page + 1) * size, count)} of ${count.toLocaleString()} records` : "0 records"}</span><div><button type="button" aria-label="Previous transaction page" disabled={!table.getCanPreviousPage() || loading} onClick={() => table.previousPage()}><ChevronLeft size={16} /></button><span aria-live="polite">Page {page + 1} of {Math.max(1, table.getPageCount())}</span><button type="button" aria-label="Next transaction page" disabled={!table.getCanNextPage() || loading} onClick={() => table.nextPage()}><ChevronRight size={16} /></button></div></nav>
+    <nav className="table-footer" aria-label={`${label} pagination`}><span>{loading ? 'Loading records…' : error ? 'Count unavailable' : count ? `Showing ${page * size + 1}–${Math.min((page + 1) * size, count)} of ${count.toLocaleString()} ${recordLabel}` : "0 records"}</span><div><button type="button" aria-label="Previous transaction page" disabled={!table.getCanPreviousPage() || loading || Boolean(error)} onClick={() => table.previousPage()}><ChevronLeft size={16} /></button><span aria-live="polite">{loading ? 'Loading…' : error ? 'Page unavailable' : `Page ${page + 1} of ${Math.max(1, table.getPageCount())}`}</span><button type="button" aria-label="Next transaction page" disabled={!table.getCanNextPage() || loading || Boolean(error)} onClick={() => table.nextPage()}><ChevronRight size={16} /></button></div></nav>
   </section>;
 }
