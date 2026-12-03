@@ -1,6 +1,6 @@
 # Cashbook review precision and recovery
 
-3 December 2026 (Asia/Karachi). Branch `codex/cashbook-review-recovery`, stacked on Overview PR #124 at `13b750a`. Earlier matrices and draft batches remain intact. No production merge, migration, release or customer-data mutation was performed.
+3 December 2026 (Asia/Karachi). [Draft PR #125](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/125), branch `codex/cashbook-review-recovery`, stacked on Overview PR #124 at `13b750a`. Earlier matrices and draft batches remain intact. No production merge, migration, release or customer-data mutation was performed.
 
 ## Implemented
 
@@ -14,7 +14,7 @@
 
 ## Automated verification
 
-- Full local suite: **573 tests / 88 files passed** before the final visible-account-choice guard; the final focused suite then passed **24 tests / 4 files**, including that additional regression. Final published-head full-suite/CI evidence is recorded in the draft PR.
+- Full local suite: **573 tests / 88 files passed** before the final visible-account-choice guard; the final focused suite then passed **24 tests / 4 files**, including that additional regression. Final published-head full-suite/CI evidence is recorded in [draft PR #125](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/125).
 - Lint, strict TypeScript, tokens, size check (302 files), build and whitespace checks passed. The last small account guard received focused tests; final CI repeats full static/build checks. The main bundle remains about 803.88 kB raw / 242.19 kB gzip; no measured performance improvement is claimed.
 - New tests cover unchanged maximum amounts and clarification selection, accessible exact previews, retained edits/errors after refreshed metadata, removed/late account choices, missing categories, pending locks, failed-row account routing and programmatic/disabled-opener focus return. Standard entry also checks that the source text and reviewed maximum amount agree.
 

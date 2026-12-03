@@ -20,7 +20,7 @@ Updated 3 December 2026 (Asia/Karachi). This is a continuation index, not a new 
 
 | Overview independent-source recovery, comparison retry/refresh and long-data layout | Draft [#124](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/124), stacked on #123; [progress/QA](OVERVIEW_RECOVERY_PROGRESS.md). Local 562 tests/87 files, static checks/build and scoped theme/width/state QA passed. Latest published-head CI/preview status is recorded in the PR. |
 
-| Cashbook exact review/clarification amounts, retained edits and failed-row routing, pending/error/focus recovery | Branch `codex/cashbook-review-recovery`, stacked on #124; [progress/QA](CASHBOOK_REVIEW_RECOVERY_PROGRESS.md). Local full 573 tests/88 files, final focused 24/4, static checks/build and scoped theme/width/state QA passed. Final published-head CI/preview status is recorded in the draft PR. |
+| Cashbook exact review/clarification amounts, retained edits and failed-row routing, pending/error/focus recovery | Draft [#125](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/125), stacked on #124; [progress/QA](CASHBOOK_REVIEW_RECOVERY_PROGRESS.md). Local full 573 tests/88 files, final focused 24/4, static checks/build and scoped theme/width/state QA passed. Final published-head CI/preview status is recorded in the draft PR. |
 
 Implemented, automated-tested and visually verified are different claims. Each batch's report states its exact evidence and limitations. Existing draft #108 is an alternative older redesign and remains separate from this stack.
 
