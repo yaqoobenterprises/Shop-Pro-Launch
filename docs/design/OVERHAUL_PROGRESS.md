@@ -1,0 +1,58 @@
+# Shop Pro overhaul worklist
+
+Updated 3 December 2026 (Asia/Karachi). This is a continuation index, not a new audit. The [2 December audit](../audit/2026-12-02.md) retains the original findings and release gates. Production `main` was verified at `1911ae0`; no overhaul PR has been merged or released.
+
+## Completed draft batches
+
+| Batch | Review/evidence |
+| --- | --- |
+| Foundation precision, offline acknowledgement and scoped/complete reads | Draft #113; [audit](../audit/2026-12-02.md) |
+| Quick Expense through durable ledger posting | Draft #114; [progress](../audit/2026-12-02-quick-expense.md) |
+| Warm cashbook, responsive Entries and Overview hierarchy | Draft #115; [progress](WARM_CASHBOOK_PROGRESS.md) |
+| Cashbook review, Reports and shared labels | Draft #116; [progress](CASHBOOK_REPORT_WORKFLOWS.md) |
+| Accounts transfer previews/pending feedback and LedgerMate interface | Draft #117; [progress](ACCOUNTS_LEDGERMATE_PROGRESS.md) |
+| Settings, account access and paginated record exports | Draft #118; [progress](SETTINGS_ACCESS_PROGRESS.md) |
+| Public entry, loading/recovery, auth focus and inherited Settings QA | Draft #119 at `949f6da`; [QA](PUBLIC_SETTINGS_VISUAL_QA.md) |
+| Long-data charts/receipts, exact boundary formatting, paper pagination and modal focus return | `codex/chart-receipt-resilience`, stacked on #119; [progress/QA](CHART_RECEIPT_PROGRESS.md) |
+
+Implemented, automated-tested and visually verified are different claims. Each batch's report states its exact evidence and limitations. Existing draft #108 is an alternative older redesign and remains separate from this stack.
+
+## 1. Frontend completion — in progress
+
+- Preserve the completed public/auth/Settings matrix and the chart/receipt matrix. Repeat those checks only for changes that affect them.
+- Finish representative long-data and full loading/empty/failure/pending coverage for Overview, Cashbook (including clarification/batch/undo), Entries (pagination/void/export errors), Accounts (create/rename/inactive/empty) and LedgerMate (history/stream/context/action failures).
+- Quick Expense has component/service regressions; its complete browser form/state matrix remains pending. Verify the shared-modal focus change across remaining programmatic dialogs, including replacement/nested layers.
+- Complete remaining theme/breakpoint combinations, meaningful chart selection, browser zoom, keyboard traversal and screen-reader announcements. Physical keyboards/viewport overlap, OS reduced motion, PWA installation and supported desktop behavior remain pending.
+- Keep labels concise and financial distinctions explicit. Retain exact amounts, confirmations, reduced motion and one service boundary for financial actions.
+
+## 2. Hosted and real-device journeys — access pending
+
+- Shop Pro's connected Supabase project has no development branches; no separate staging project was visible. No new resource was provisioned. Await an existing isolated shop/staging URL and real test identity, or prepare a concrete staging proposal if none exists.
+- Verify email sign-in/session restoration/sign-out/account switching, real Google redirect/popup, MFA, recovery-token delivery/expiry, cloud reads/writes/exports, offline/reconnect and physical desktop/phone behavior with that isolated shop.
+- Trace entry → acknowledgement → account movement → Overview → report → export with exact fractional amounts. Exercise loss before/after commit, reload, two tabs, expired/revoked identity and safe retries. A public demo or skipped Supabase Preview does not satisfy this step.
+
+## 3. Financial/backend correctness — pending
+
+- Continue R03/R09: robust CSV parsing and row/date validation, persistent batch/row identities and retry only unresolved rows; reconcile earlier imported records before retiring legacy code.
+- Complete posting-path convergence and idempotency/concurrency/lost-acknowledgement checks. Preserve exact balances and operating/non-operating reconciliation; establish explicit complete/cloud/pending read provenance.
+- R02's visible Quick Expense path is repaired in #114, but authenticated end-to-end reconciliation remains pending.
+
+## 4. Authorization and AI — pending
+
+- R04–R06: authoritative active identity/membership, provisioning/demotion/removal, sign-out/activation races, cross-shop and stale-session tests. Verify database/API permissions and MFA boundaries on staging.
+- R07–R08: preserve existing conversation history while validating the exact multi-chat migration, server-derived authorization and financial context, bounded requests/cancellation and meaningful real-question evaluations. Do not label browser-supplied context as server-verified.
+
+## 5. Recoverability — pending
+
+- R01: agree on recovery targets; establish encrypted, consistent database-level backups plus scoped auth/storage treatment in approved private storage; monitor actual backup age/failure.
+- Rehearse an isolated restore, record time and verify record counts, account movements, balances and reconciliation. Device recovery files and transaction exports are separate and are not complete cloud backups.
+
+## 6. Performance and maintainability — pending
+
+- Measure representative initial load and interactions on modest mobile hardware/network. Reduce the initial auth/legacy-storage import graph and chart costs based on measurements; set bundle budgets.
+- Continue extracting responsibilities behind stable contracts and consolidating styles in their owning components. Preserve useful regression coverage and understandable setup/recovery instructions.
+
+## 7. Concrete release review — pending
+
+- Resolve CI/runtime alignment and R10's merge-gate weaknesses. Verify the final preview and authenticated isolated-shop outcomes, exact reviewed SQL, backup/restore evidence and before/after financial invariants.
+- Present application/database sequencing, migration-history differences, rollback steps and remaining risks. Obtain the owner's explicit approval before any production merge, migration or release. Never blindly push archived migrations or merge the competing redesign.

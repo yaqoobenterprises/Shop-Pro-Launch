@@ -19,6 +19,8 @@ Use short, concrete labels. Let amounts, status, grouping and familiar icons exp
 
 Classification labels are shared in `src/lib/entryLabels.ts`; stored enum values and accounting rules stay unchanged. Contextual plurals remain natural: expenses, owner withdrawals, entries. Use singular for one entry, including a one-row batch retry.
 
+Receipt labels stay truthful when older fields are missing: **Account name unavailable** or **Not recorded**. Do not infer Cash In Hand, a staff identity or a timestamp. Screen and paper receipts identify outward money consistently; balance adjustments state Increase/Decrease when that direction is available. Exact amounts retain all recorded minor units, including near the supported integer boundary.
+
 Review is distinct from posting. A category suggestion is not a confirmed financial action. Errors must preserve the user's work and explain the next action. Use “Choose a start and end date” rather than a generic invalid-input message.
 
 Report filters show the applied period. Changes inside the dialog apply only after **Apply filters**; **Cancel** discards them. Presets operate on the applied classification and category. Show only non-default filter chips. Export labels name their format: **Export Excel**, **Export CSV**.

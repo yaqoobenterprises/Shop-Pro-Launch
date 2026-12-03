@@ -1,14 +1,11 @@
 import React from "react";
 import { Transaction } from "../../types/ledger";
-import { formatPaisa } from "../../lib/money";
-import { formatKarachiTime } from "../../lib/dates";
+import { receiptAmount, receiptRecordedAt } from "../../lib/receiptPresentation";
 import { formatBusinessDateTime } from "../../regional/format";
-import { formatDate } from "../../lib/utils";
 
 interface TransactionPrintReceiptProps {
   transaction: Transaction;
   typeLabel: string;
-  isExpense: boolean;
   isVoided: boolean;
   receiptDescription: string;
 }
@@ -16,7 +13,6 @@ interface TransactionPrintReceiptProps {
 export const TransactionPrintReceipt: React.FC<TransactionPrintReceiptProps> = ({
   transaction,
   typeLabel,
-  isExpense,
   isVoided,
   receiptDescription,
 }) => (
@@ -24,56 +20,74 @@ export const TransactionPrintReceipt: React.FC<TransactionPrintReceiptProps> = (
   <style>{`
     .transaction-receipt-print { display: none; }
     @media print {
-      @page { margin: 12mm; }
+      @page { margin: 12mm; background: #fff; }
+      html:has(.transaction-receipt-print) { background: #fff !important; color-scheme: light !important; }
+      body:has(.transaction-receipt-print) { overflow: visible !important; background: #fff !important; }
+      body:has(.transaction-receipt-print) > :not(.sp-dialog-content) { display: none !important; }
+      body:has(.transaction-receipt-print) .sp-dialog-content {
+        display: block !important; position: static !important; transform: none !important;
+        translate: none !important; opacity: 1 !important; margin: 0 !important;
+        width: 100% !important; max-width: none !important; max-height: none !important;
+        height: auto !important; overflow: visible !important; border: 0 !important;
+        box-shadow: none !important; padding: 0 !important; animation: none !important;
+        background: #fff !important;
+      }
+      body:has(.transaction-receipt-print) .sp-dialog-heading,
+      body:has(.transaction-receipt-print) .sp-dialog-close,
+      .sp-receipt > :not(.transaction-receipt-print) { display: none !important; }
+      body:has(.transaction-receipt-print) .sp-dialog-body { overflow: visible !important; padding: 0 !important; }
+      .sp-receipt { display: block !important; }
       body * { visibility: hidden !important; }
       .transaction-receipt-print,
       .transaction-receipt-print * { visibility: visible !important; }
+      .transaction-receipt-print * { color: #111 !important; }
       .transaction-receipt-print {
         display: block !important;
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
+        position: static !important;
         width: 100% !important;
-        padding: 24px !important;
+        padding: 0 !important;
         box-sizing: border-box !important;
         background: #fff !important;
         color: #111 !important;
+        overflow-wrap: anywhere;
         z-index: 999999 !important;
       }
       .transaction-receipt-print .receipt-rule {
         border-bottom: 1px dashed #bbb !important;
       }
+      .transaction-receipt-print .receipt-rule > strong { min-width: 0; text-align: right; }
+      .transaction-receipt-print .receipt-rule > span { flex: none; }
     }
   `}</style>
   <div className="transaction-receipt-print" aria-hidden="true">
     <div style={{ maxWidth: 640, margin: "0 auto", fontFamily: '"SP Manrope", sans-serif', fontSize: 13, lineHeight: 1.5 }}>
       <header style={{ textAlign: "center", paddingBottom: 16, marginBottom: 16, borderBottom: "2px solid #222" }}>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Shop Pro</h1>
-        <p style={{ margin: "4px 0 0", fontSize: 14 }}>Transaction Receipt</p>
+        <p style={{ margin: "4px 0 0", fontSize: 14 }}>Entry receipt</p>
         <p style={{ margin: "4px 0 0", fontSize: 11 }}>Receipt ID: {transaction.id}</p>
       </header>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 20, marginBottom: 16 }}>
-        <div>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 20, marginBottom: 16 }}>
+        <div style={{ minWidth: 0, flex: '1 1 240px' }}>
           <p style={{ margin: 0, fontSize: 11, color: "#555" }}>CATEGORY</p>
           <p style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>{transaction.category_name || typeLabel}</p>
           <p style={{ margin: "2px 0 0" }}>{typeLabel} · {isVoided ? "Voided" : "Active"}</p>
         </div>
-        <div style={{ textAlign: "right" }}>
+        <div style={{ textAlign: "right", minWidth: 0, flex: '1 1 240px' }}>
           <p style={{ margin: 0, fontSize: 11, color: "#555" }}>AMOUNT</p>
-          <p style={{ margin: "2px 0 0", fontSize: 22, fontWeight: 700 }}>{isExpense ? "−" : ""}{formatPaisa(transaction.amount_paisa)}</p>
+          <p style={{ margin: "2px 0 0", fontSize: 22, fontWeight: 700 }}>{receiptAmount(transaction)}</p>
         </div>
       </div>
       <div className="receipt-rule" style={{ padding: "10px 0", borderBottom: "1px dashed #bbb", display: "flex", justifyContent: "space-between", gap: 16 }}>
         <span>Date</span><strong>{transaction.business_date}</strong>
       </div>
       <div className="receipt-rule" style={{ padding: "10px 0", borderBottom: "1px dashed #bbb", display: "flex", justifyContent: "space-between", gap: 16 }}>
-        <span>Time</span><strong>{formatKarachiTime(transaction.device_entry_time)} ({formatDate(transaction.device_entry_time)})</strong>
+        <span>Recorded at</span><strong>{receiptRecordedAt(transaction.device_entry_time)}</strong>
       </div>
       <div className="receipt-rule" style={{ padding: "10px 0", borderBottom: "1px dashed #bbb", display: "flex", justifyContent: "space-between", gap: 16 }}>
-        <span>Account</span><strong>{transaction.account_name || "Cash In Hand"}</strong>
+        <span>Account</span><strong>{transaction.account_name || "Account name unavailable"}</strong>
       </div>
       <div className="receipt-rule" style={{ padding: "10px 0", borderBottom: "1px dashed #bbb", display: "flex", justifyContent: "space-between", gap: 16 }}>
-        <span>Entered by</span><strong>{transaction.created_by_name || "Staff Member"}</strong>
+        <span>Recorded by</span><strong>{transaction.created_by_name || "Not recorded"}</strong>
       </div>
       <div className="receipt-rule" style={{ padding: "10px 0", borderBottom: "1px dashed #bbb" }}>
         <p style={{ margin: 0, fontSize: 11, color: "#555" }}>DESCRIPTION</p>

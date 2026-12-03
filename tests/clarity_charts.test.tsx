@@ -83,4 +83,16 @@ describe('versioned Shop Pro design tokens and chart interaction', () => {
     render(<CategoryDonut items={[{ key: 'a', label: 'A', amountPaisa: Number.MAX_SAFE_INTEGER }, { key: 'b', label: 'B', amountPaisa: 1 }]} />);
     expect(screen.getByRole('status').textContent).toBe('Category total unavailable.');
   });
+  it('keeps large exact category amounts readable outside the donut center', () => {
+    render(<CategoryDonut items={[{ key: 'long', label: 'Long category '.repeat(12), amountPaisa: Number.MAX_SAFE_INTEGER }]} />);
+    const choice = screen.getByRole('button', { name: /Long category/ });
+    fireEvent.click(choice);
+    expect(choice).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Rs 90,071,992,547,409.91')).toHaveClass('clarity-donut-total');
+    expect(screen.getByText('Selected category')).toBeTruthy();
+  });
+  it('lets keyboard users focus the scrollable exact-data region', () => {
+    render(<CashFlowChart rows={rows} range="this week" />);
+    expect(screen.getByRole('region', { name: 'Exact cash flow data for this week' })).toHaveAttribute('tabindex', '0');
+  });
 });

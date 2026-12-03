@@ -38,11 +38,11 @@ describe("Cashbook rows and transaction receipt", () => {
     expect(screen.getAllByText("Rs 1,500").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Meezan Bank Account").length).toBeGreaterThan(0);
     expect(screen.getAllByText("2026-10-11").length).toBeGreaterThan(0);
-    expect(screen.getByText("Original Input Text")).toBeTruthy();
+    expect(screen.getByText("Original input")).toBeTruthy();
     expect(screen.getAllByText("Repairs cash received 1500").length).toBeGreaterThan(0);
   });
 
-  it("shows the Cash In Hand fallback in the receipt when no account is specified", () => {
+  it("shows an unavailable account name in screen and paper receipts when it is missing", () => {
     const txWithoutAccount: Transaction = {
       ...sampleTx,
       account_name: undefined,
@@ -57,7 +57,8 @@ describe("Cashbook rows and transaction receipt", () => {
     );
 
     // Both the screen detail section and print receipt carry the account.
-    expect(screen.getAllByText("Cash In Hand").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Account name unavailable")).toHaveLength(2);
+    expect(screen.queryByText("Cash In Hand")).toBeNull();
   });
 
   it("distinguishes activity by note and account and opens the selected receipt", () => {
