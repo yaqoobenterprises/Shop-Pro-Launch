@@ -91,6 +91,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           <button
             key={category.id}
             type="button"
+            title={category.name}
             onClick={() =>
               insertChip(
                 `${category.name}${category.kind === "expense" ? " - " : " "}`,
@@ -103,7 +104,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             ) : (
               <Plus className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             )}
-            {category.name}
+            <span className="min-w-0 truncate">{category.name}</span>
           </button>
         )) : null}
         <button

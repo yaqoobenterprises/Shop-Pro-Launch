@@ -26,6 +26,8 @@ interface ChatFeedProps {
   onRestore: (tx: Transaction) => void;
   onAssignDraft: (draft: TransactionDraft, accountId: string) => Promise<void>;
   onStartEntry?: () => void;
+  loading?: boolean;
+  unavailable?: boolean;
 }
 
 export const ChatFeed: React.FC<ChatFeedProps> = ({
@@ -38,6 +40,8 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
   onRestore,
   onAssignDraft,
   onStartEntry,
+  loading = false,
+  unavailable = false,
 }) => {
   const { t } = useI18n();
   const [selectedAccounts, setSelectedAccounts] = useState<Record<string, string>>({});
@@ -67,13 +71,15 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
         <div className="cashbook-feed__heading">
           <div>
             <h2>Today's activity</h2>
-            <p>Select an entry to view its details</p>
+            <p>{unavailable ? isEmpty ? "Activity could not be loaded" : "Previously loaded entries · Refresh before relying on this list" : "Select an entry to view its details"}</p>
           </div>
-          <span aria-label={`${transactions.length} recorded ${transactions.length === 1 ? "entry" : "entries"}`}>
-            {transactions.length} {transactions.length === 1 ? "entry" : "entries"}
+          <span aria-label={loading || unavailable ? undefined : `${transactions.length} recorded ${transactions.length === 1 ? "entry" : "entries"}`}>
+            {loading ? "Loading…" : unavailable ? "Count unavailable" : `${transactions.length} ${transactions.length === 1 ? "entry" : "entries"}`}
           </span>
         </div>
-        {isEmpty && <ChatFeedEmptyState onStartEntry={onStartEntry} />}
+        {loading && <p role="status" className="cashbook-read-state">{isEmpty ? "Loading today’s activity…" : "Updating today’s activity…"}</p>}
+        {!loading && unavailable && isEmpty && <p className="cashbook-read-state">Activity unavailable. Retry the daily read.</p>}
+        {isEmpty && !loading && !unavailable && <ChatFeedEmptyState onStartEntry={onStartEntry} />}
         {drafts.length > 0 && (
           <section className="space-y-2 py-4" aria-labelledby="drafts-heading">
             <div className="flex items-center justify-between gap-3">

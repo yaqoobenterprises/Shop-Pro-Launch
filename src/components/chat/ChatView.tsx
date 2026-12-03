@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { LOCAL_LEDGER_CHANGE_EVENT } from "../../lib/ledgerRefresh";
+import React, { useState, useRef } from "react";
+import { useCashbookDay } from "./useCashbookDay";
 import { TodayStrip } from "./TodayStrip";
 import { ChatFeed } from "./ChatFeed";
 import { ChatComposer } from "./ChatComposer";
@@ -11,18 +11,14 @@ import { StandardEntryForm } from "./StandardEntryForm";
 import { useEntryInputMode } from "./useEntryInputMode";
 import {
   ledgerService,
-  OFFLINE_SYNC_COMPLETE_EVENT,
 } from "../../services/ledgerService";
-import { parseMessage, ParseResult, SeedCategory } from "../../parser";
+import { parseMessage, ParseResult } from "../../parser";
 import {
-  LedgerAccount,
   Transaction,
   TransactionDraft,
-  DailySummary,
 } from "../../types/ledger";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
-import { getKarachiBusinessDate } from "../../lib/dates";
 import { hasPermission } from "../../lib/permissions";
 import { useI18n } from "../../i18n";
 import { getProfileDisplayName } from "../../lib/profileDisplay";
@@ -42,27 +38,15 @@ export const ChatView: React.FC = () => {
   const currentUserName = getProfileDisplayName(user, "Shop Brother");
   const canManageTransactions = hasPermission(user?.role, "VOID_EXPENSE");
 
-  // State
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [drafts, setDrafts] = useState<TransactionDraft[]>([]);
-  const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
-  const [parserCategories, setParserCategories] = useState<SeedCategory[]>([]);
-  const [suggestedCategories, setSuggestedCategories] = useState<SeedCategory[]>([]);
-  const [summary, setSummary] = useState<DailySummary>({
-    business_date: getKarachiBusinessDate(),
-    income_paisa: 0,
-    expense_paisa: 0,
-    net_profit_paisa: 0,
-    capital_in_paisa: 0,
-    withdrawal_paisa: 0,
-    adjustment_in_paisa: 0,
-    adjustment_out_paisa: 0,
-    transaction_count: 0,
-  });
-
-  const [dayLoadError, setDayLoadError] = useState<string | null>(null);
-  const loadRequestId = useRef(0);
+  const { transactions, drafts, accounts, parserCategories, suggestedCategories, summary,
+    loading, dayLoadError, metadataLoading, metadataError, loadDayData, loadEntries, loadMetadata,
+    setParserCategories, setSuggestedCategories } = useCashbookDay();
   const reviewReturnFocus = useRef<HTMLElement | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const retryRead = async (load: () => Promise<void>) => {
+    await load();
+    if (document.activeElement === document.body) heading.current?.focus();
+  };
 
   // Modals & Popups
   const [activeClarification, setActiveClarification] =
@@ -79,77 +63,6 @@ export const ChatView: React.FC = () => {
     entryMode,
     newEntryRequestId,
   );
-
-  // Load data
-  const loadDayData = useCallback(async () => {
-    const requestId = ++loadRequestId.current;
-    try {
-      const todayStr = getKarachiBusinessDate();
-      const [txs, sum, pendingDrafts, categories] = await Promise.all([
-        ledgerService.getTransactionsForDate(todayStr),
-        ledgerService.getDailySummary(todayStr),
-        ledgerService.getTransactionDrafts(todayStr),
-        ledgerService.getParserCategories(),
-      ]);
-      const availableAccounts = await ledgerService.getPaymentAccounts();
-      if (requestId !== loadRequestId.current) return;
-      const categorySuggestions =
-        await ledgerService.getSuggestedParserCategories(categories);
-      if (requestId !== loadRequestId.current) return;
-      setTransactions(txs);
-      setDrafts(pendingDrafts);
-      setAccounts(availableAccounts);
-      setParserCategories(categories);
-      setSuggestedCategories(categorySuggestions);
-      setSummary(sum);
-
-      setDayLoadError(null);
-    } catch (err) {
-      console.error("Error loading ledger data:", err);
-      if (requestId === loadRequestId.current) {
-        setDayLoadError(
-          err instanceof Error
-            ? err.message
-            : "Today’s ledger could not be refreshed. Retry before relying on these totals.",
-        );
-      }
-    }
-  }, []);
-
-  // Sync / Online listener + Refetch on foreground
-  useEffect(() => {
-    loadDayData();
-
-    const handleOnline = () => loadDayData();
-
-    const handleOfflineSyncComplete = () => {
-      loadDayData();
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        loadDayData();
-      }
-    };
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
-    window.addEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    // Supabase Realtime Subscription across all 3 brothers
-    const unsubscribe = ledgerService.subscribeToLiveTransactions(() => {
-      loadDayData();
-    });
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
-      window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      unsubscribe();
-    };
-  }, [loadDayData]);
 
   // Execute Save Transaction
   const executeSave = async (
@@ -325,25 +238,12 @@ export const ChatView: React.FC = () => {
     }
   };
 
-  // Undo Action
+  // A failed acknowledgement is surfaced by UndoToast; it is never retried automatically.
   const handleUndo = async (transactionId: string) => {
-    if (!undoState) return;
-    try {
-      await ledgerService.voidTransaction(
-        transactionId,
-        "6-second immediate undo",
-        undoState.updatedAt,
-      );
-      setUndoState(null);
-      await loadDayData();
-    } catch (err) {
-      console.error("Failed to undo transaction:", err);
-      showToast(
-        "error",
-        "Could not undo transaction",
-        err instanceof Error ? err.message : "Refresh the ledger and try again.",
-      );
-    }
+    if (!undoState || undoState.transactionId !== transactionId) throw new Error("Review the entry in Entries.");
+    await ledgerService.voidTransaction(transactionId, "Immediate undo from Cashbook", undoState.updatedAt);
+    void loadDayData();
+    showToast("success", "Entry undone", "The entry was voided. Its history is retained.");
   };
 
   // Void Action
@@ -386,28 +286,31 @@ export const ChatView: React.FC = () => {
     <div className="ledger-page ledger-page--workspace">
       {/* 1. Today Strip with Income, Expense, Net */}
       <TodayStrip
-        summary={summary} unavailable={Boolean(dayLoadError)}
+        summary={summary} loading={loading} unavailable={Boolean(dayLoadError)} headingRef={heading}
       />
 
       <>
       {dayLoadError && (
         <div
           role="alert"
-          className="mx-3 flex items-center justify-between gap-3 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger sm:mx-5"
+          className="cashbook-read-error cashbook-read-error--danger"
         >
           <span>
             Ledger data could not be refreshed. Entries and totals may be incomplete. {dayLoadError}
           </span>
           <button
             type="button"
-            onClick={() => void loadDayData()}
-            className="min-h-9 shrink-0 rounded-md border border-danger-border bg-surface-bright px-3 font-semibold text-danger hover:bg-danger-bg"
+            onClick={() => void retryRead(loadEntries)}
+            disabled={loading}
+            className="min-h-11 shrink-0 rounded-md border border-danger-border bg-surface-bright px-3 font-semibold text-danger hover:bg-danger-bg"
           >
-            Retry
+            Retry activity
           </button>
         </div>
       )}
 
+      {metadataLoading && <p role="status" className="cashbook-read-state">Loading entry choices…</p>}
+      {metadataError && <div role="alert" className="cashbook-read-error"><span>Entry choices: {metadataError}</span><button type="button" className="button button-secondary" onClick={() => void retryRead(loadMetadata)}>Retry entry choices</button></div>}
       <div className="cashbook-workbench">
         <section className="cashbook-entry-panel" aria-label="Transaction entry">
       {entryMode === "both" && (
@@ -454,6 +357,8 @@ export const ChatView: React.FC = () => {
       {/* 2. Chat Feed (Bubbles) */}
       <ChatFeed
         transactions={transactions}
+        loading={loading}
+        unavailable={Boolean(dayLoadError)}
         drafts={drafts}
         accounts={accounts}
         canManageTransactions={canManageTransactions}
@@ -470,11 +375,14 @@ export const ChatView: React.FC = () => {
       {/* 4. Undo Toast (6-Second countdown) */}
       {undoState && (
         <UndoToast
+          key={undoState.transactionId}
           transactionId={undoState.transactionId}
           categoryName={undoState.categoryName}
           amountPaisa={undoState.amountPaisa}
           onUndo={handleUndo}
-          onDismiss={() => setUndoState(null)}
+          onDismiss={() => setUndoState(current => current?.transactionId === undoState.transactionId ? null : current)}
+          onReview={() => setCurrentView("sales")}
+          returnFocusRef={reviewReturnFocus}
         />
       )}
 
