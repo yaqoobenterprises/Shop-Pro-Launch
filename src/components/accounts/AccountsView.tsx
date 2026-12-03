@@ -1,4 +1,5 @@
 import { TransferPreview } from "./TransferPreview";
+import { LOCAL_LEDGER_CHANGE_EVENT } from "../../lib/ledgerRefresh";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "../common/Modal";
 import { useConfirmation } from "../common/useConfirmation";
@@ -105,9 +106,11 @@ export const AccountsView: React.FC = () => {
       });
     };
     window.addEventListener("online", handleOnline);
+    window.addEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
     window.addEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
     return () => {
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
       window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
     };
   }, [loadAccounts]);

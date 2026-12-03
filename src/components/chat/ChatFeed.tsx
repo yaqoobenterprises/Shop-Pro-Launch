@@ -165,6 +165,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
           const isCapital = tx.type === "capital_in";
           const isWithdrawal = tx.type === "withdrawal";
           const categoryName = tx.category_name || ENTRY_TYPE_LABELS[tx.type];
+          const description = tx.note?.trim() || tx.raw_text?.trim() || categoryName;
 
           const typeTone =
             isIncome ? "text-primary"
@@ -182,7 +183,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedDetailTx(tx)}
-                aria-label={`Open receipt for ${categoryName} transaction`}
+                aria-label={`Open receipt for ${description}, ${formatPaisa(tx.amount_paisa)}`}
                 title="View transaction receipt"
                 className="group flex w-full items-center justify-between gap-3 rounded-lg px-1 py-3.5 text-left transition-colors hover:bg-surface-container-low/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-2"
               >
@@ -205,7 +206,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
                   </span>
                   <span className="cashbook-entry-copy">
                     <span className="truncate text-sm font-semibold text-on-surface">
-                      {tx.note || categoryName}
+                      {description}
                     </span>
                     <small>{categoryName} · {tx.account_name || "Cash"} · {formatKarachiTime(tx.device_entry_time)}</small>
                     {isVoided && (

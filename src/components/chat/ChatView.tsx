@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { LOCAL_LEDGER_CHANGE_EVENT } from "../../lib/ledgerRefresh";
 import { TodayStrip } from "./TodayStrip";
 import { ChatFeed } from "./ChatFeed";
 import { ChatComposer } from "./ChatComposer";
@@ -131,6 +132,7 @@ export const ChatView: React.FC = () => {
     };
 
     window.addEventListener("online", handleOnline);
+    window.addEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
     window.addEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
@@ -141,6 +143,7 @@ export const ChatView: React.FC = () => {
 
     return () => {
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
       window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       unsubscribe();
