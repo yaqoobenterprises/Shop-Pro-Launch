@@ -11,6 +11,10 @@ Use short, concrete labels. Let amounts, status, grouping and familiar icons exp
 | Waiting for confirmation | Pending entry | Device queue and retained drafts |
 | Repeat the retained posting | Retry posting | Draft with an existing posting account |
 | Confirmed posting | Posted | Confirmation; never use for pending work |
+| Prepare an expense | New expense | Expense dialog |
+| Confirm an expense write | Post expense | Expense primary action |
+| Request is in progress | Posting… | Disabled expense primary action |
+| Retained draft with an ambiguous response | Posting not confirmed | Persistent expense error heading; reuse its identity on Retry posting |
 | View a record | Entry receipt | Receipt dialog |
 | Income minus expenses | Net result | Cashbook, Overview and Reports |
 | Owner puts money in | Capital added | Classification label |

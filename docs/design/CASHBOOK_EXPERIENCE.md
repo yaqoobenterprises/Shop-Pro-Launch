@@ -1,12 +1,14 @@
 # Shop Pro cashbook experience
 
-**Status:** recommended direction for the next implementation phase, 2 December 2026. This is a design brief, not a claim that the redesign is shipped. The existing production financial rules and data remain unchanged.
+**Status:** owner-approved product direction, updated 3 December 2026. The overhaul is implemented in reviewable draft batches; it has not been released to production. The existing production financial rules and data remain unchanged.
 
 ## Character
 
 A calm, confident shop workspace with warmth and small moments of satisfaction. Use the shop's real daily work as the personality: receipts, clear money movements, precise amounts, and useful summaries. Avoid generic marketing dashboards, decorative metric grids, gradients behind every panel, repeated subtitles, oversized empty heroes, and animations that delay work.
 
-Recommended palette direction: warm paper, deep ink, and a jade action accent, with distinct expense/warning colors and a carefully balanced dark theme. Keep the locally hosted Manrope foundation unless usability testing gives a reason to replace it. This is a recommendation for visual review, not an approved token change. Use the current financial meanings consistently and validate contrast in both themes.
+Palette direction: warm paper, deep ink, and a jade action accent, with distinct expense/warning colors and a carefully balanced dark theme. Keep the locally hosted Manrope foundation unless usability testing gives a reason to replace it. Use the current financial meanings consistently and validate contrast in both themes.
+
+Daily work should feel enjoyable and worth returning to. Build that satisfaction into the task: enter an amount and purpose, see an exact preview, receive an honest acknowledgement and see the current figures update. Use small receipt/entry responses, purposeful motion and a clear sense of completion. Keep the experience clean, lively and professional; respect reduced motion and never delay work for an effect. The [expense-entry batch](EXPENSE_ENTRY_PROGRESS.md) applies this direction to one frequent workflow.
 
 ## Information hierarchy
 

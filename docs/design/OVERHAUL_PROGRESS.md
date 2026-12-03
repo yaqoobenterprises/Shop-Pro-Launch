@@ -14,6 +14,7 @@ Updated 3 December 2026 (Asia/Karachi). This is a continuation index, not a new 
 | Settings, account access and paginated record exports | Draft #118; [progress](SETTINGS_ACCESS_PROGRESS.md) |
 | Public entry, loading/recovery, auth focus and inherited Settings QA | Draft #119 at `949f6da`; [QA](PUBLIC_SETTINGS_VISUAL_QA.md) |
 | Long-data charts/receipts, exact boundary formatting, paper pagination and modal focus return | Draft [#120](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/120), stacked on #119; [progress/QA](CHART_RECEIPT_PROGRESS.md). Code `499cc4e`: 502 CI tests, static checks/build and Vercel preview passed. |
+| Everyday expense entry, retained failure/retry, mounted-view refresh and Cashbook purpose labels | Draft [#121](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/121), stacked on #120; [progress/QA](EXPENSE_ENTRY_PROGRESS.md). Local 511 tests; final expense focus tests, static checks/build and theme/width/state QA passed. Latest published-head CI/preview status is recorded in the PR. |
 
 Implemented, automated-tested and visually verified are different claims. Each batch's report states its exact evidence and limitations. Existing draft #108 is an alternative older redesign and remains separate from this stack.
 
@@ -21,7 +22,7 @@ Implemented, automated-tested and visually verified are different claims. Each b
 
 - Preserve the completed public/auth/Settings matrix and the chart/receipt matrix. Repeat those checks only for changes that affect them.
 - Finish representative long-data and full loading/empty/failure/pending coverage for Overview, Cashbook (including clarification/batch/undo), Entries (pagination/void/export errors), Accounts (create/rename/inactive/empty) and LedgerMate (history/stream/context/action failures).
-- Quick Expense has component/service regressions; its complete browser form/state matrix remains pending. Verify the shared-modal focus change across remaining programmatic dialogs, including replacement/nested layers.
+- Quick Expense's local browser form/state matrix is complete for the scope in [its report](EXPENSE_ENTRY_PROGRESS.md), including nested date-calendar Escape, opener return, retained work and a short-screen native keyboard action. Preserve that evidence. Hosted/offline/physical-device integration remains pending. Verify shared-modal focus across other remaining programmatic dialogs, including replacement/nested layers.
 - Complete remaining theme/breakpoint combinations, meaningful chart selection, browser zoom, keyboard traversal and screen-reader announcements. Physical keyboards/viewport overlap, OS reduced motion, PWA installation and supported desktop behavior remain pending.
 - Keep labels concise and financial distinctions explicit. Retain exact amounts, confirmations, reduced motion and one service boundary for financial actions.
 
