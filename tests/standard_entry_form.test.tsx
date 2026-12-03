@@ -27,6 +27,16 @@ const categories: SeedCategory[] = [
 ];
 
 describe('standard transaction entry', () => {
+  it('keeps the maximum fractional amount exact in both review input and source text', () => {
+    const onReview = vi.fn();
+    render(<StandardEntryForm categories={categories} onReview={onReview} onAddCategory={vi.fn()} />);
+    chooseOption('Category', 'Device Repairs');
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '90071992547409.91' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review entry' }));
+    expect(onReview).toHaveBeenCalledOnce();
+    expect(onReview.mock.calls[0][0]).toMatchObject({ amountPaisa: Number.MAX_SAFE_INTEGER });
+    expect(onReview.mock.calls[0][0].raw).toContain('90071992547409.91');
+  });
   it('routes structured input through the deterministic parser for review', () => {
     const onReview = vi.fn();
     render(

@@ -62,6 +62,7 @@ export const ChatView: React.FC = () => {
 
   const [dayLoadError, setDayLoadError] = useState<string | null>(null);
   const loadRequestId = useRef(0);
+  const reviewReturnFocus = useRef<HTMLElement | null>(null);
 
   // Modals & Popups
   const [activeClarification, setActiveClarification] =
@@ -245,6 +246,7 @@ export const ChatView: React.FC = () => {
 
   // Handler for text sent from ChatComposer
   const handleSendMessage = async (rawInput: string) => {
+    reviewReturnFocus.current = document.getElementById("ledger-entry");
     // Recent transactions for duplicate checking (< 3 min)
     const recent = transactions.map((t) => ({
       categoryId: t.category_id,
@@ -438,7 +440,10 @@ export const ChatView: React.FC = () => {
       ) : (
         <StandardEntryForm
           categories={parserCategories}
-          onReview={setActiveClarification}
+          onReview={entry => {
+            reviewReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            setActiveClarification(entry);
+          }}
           onAddCategory={() => setCurrentView("settings")}
           focusRequestId={newEntryRequestId}
         />
@@ -484,6 +489,7 @@ export const ChatView: React.FC = () => {
           onConfirmBatch={handleConfirmBatch}
           batchError={batchError}
           isSavingBatch={isSavingBatch}
+          returnFocusRef={reviewReturnFocus}
           onCancel={() => {
             setActiveClarification(null);
             setBatchEntries(null);
