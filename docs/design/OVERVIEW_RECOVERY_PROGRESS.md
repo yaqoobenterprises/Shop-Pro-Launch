@@ -1,6 +1,6 @@
 # Overview source recovery and long data
 
-3 December 2026 (Asia/Karachi). Branch `codex/overview-recovery-experience`, stacked on Entries PR #123 at `9e0a854`. Existing QA evidence is preserved. No production merge, migration, release or customer-data mutation was performed.
+3 December 2026 (Asia/Karachi). [Draft PR #124](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/124), branch `codex/overview-recovery-experience`, stacked on Entries PR #123 at `9e0a854`. Existing QA evidence is preserved. No production merge, migration, release or customer-data mutation was performed.
 
 ## Implemented
 
@@ -32,4 +32,4 @@ Evidence: [theme/width matrix](qa/2026-12-03-overview-recovery/contact-overview.
 
 - Hosted authenticated reads and reconciliation, cloud-source completeness, real-device behavior, OS reduced motion, screen-reader announcements and browser zoom are not established by these local checks. Account inventory retains the documented server-row-limit risk.
 - Cashbook clarification/batch/undo and LedgerMate history/stream/context/action failure coverage remain the next frontend work. Backend/financial authorization, import retry safety, staging journeys, encrypted backup/restore rehearsal, measured performance and release gates remain in [the worklist](OVERHAUL_PROGRESS.md).
-- Published-head CI/preview evidence will be recorded after pushing the draft. A skipped Supabase Preview is not database integration validation.
+- Latest published-head CI/preview evidence is recorded in [draft PR #124](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/124). A skipped Supabase Preview is not database integration validation.
