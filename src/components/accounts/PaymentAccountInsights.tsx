@@ -38,7 +38,7 @@ export const PaymentAccountInsights: React.FC<Props> = ({ accounts, onRefresh, i
       {sorted.length ? <ul className="aq-accounts-insights__bars" aria-label="Positive balance allocation">
         {sorted.map((account) => <li key={account.id}>
           <div className="aq-accounts-insights__row">
-            <span><i aria-hidden="true"/><strong>{account.name}</strong>
+            <span><i aria-hidden="true"/><strong>{account.name || 'Account name unavailable'}</strong>
               <small>{label(account.type)}</small></span>
             <span><strong>{formatPaisa(account.balance_paisa)}</strong>
               <small>{percent(account.balance_paisa).toFixed(1)}%</small></span>
@@ -62,7 +62,7 @@ export const PaymentAccountInsights: React.FC<Props> = ({ accounts, onRefresh, i
       <dl>
         <div><dt>Active accounts</dt><dd>{active.length}</dd></div>
         <div><dt>Inactive accounts</dt><dd>{accounts.length - active.length}</dd></div>
-        <div><dt>Primary account</dt><dd>{active.find((a) => a.is_default)?.name || "Not selected"}</dd></div>
+        <div><dt>Primary account</dt><dd>{active.some(a => a.is_default) ? active.find(a => a.is_default)?.name || 'Account name unavailable' : 'Not selected'}</dd></div>
       </dl>
       <div className="aq-accounts-insights__scope">
         <ArrowUpRight size={17} aria-hidden="true"/>

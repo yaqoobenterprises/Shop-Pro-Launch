@@ -32,7 +32,7 @@ export function formatPaisa(paisa: number, options?: { showPaisaIfFraction?: boo
 }
 
 /** Parse an amount string from user input or parser (e.g. "300", "2000", "12.50", "200,000") into integer paisa */
-export function parseInputToPaisa(input: string): { paisa: number; isValid: boolean; error?: string } {
+export function parseInputToPaisa(input: string, options: { allowZero?: boolean } = {}): { paisa: number; isValid: boolean; error?: string } {
   if (!input || typeof input !== 'string') {
     return { paisa: 0, isValid: false, error: 'Empty amount input' };
   }
@@ -53,8 +53,8 @@ export function parseInputToPaisa(input: string): { paisa: number; isValid: bool
     return { paisa: 0, isValid: false, error: `Invalid number format: "${input}"` };
   }
 
-  if (parsed.minor <= 0) {
-    return { paisa: 0, isValid: false, error: 'Amount must be greater than zero' };
+  if (parsed.minor < 0 || (!options.allowZero && parsed.minor === 0)) {
+    return { paisa: 0, isValid: false, error: options.allowZero ? 'Amount cannot be negative' : 'Amount must be greater than zero' };
   }
 
   return { paisa: parsed.minor, isValid: true };
