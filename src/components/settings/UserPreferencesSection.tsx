@@ -84,9 +84,6 @@ export const UserPreferencesSection: React.FC = () => {
                 ? t('settings.language')
                 : t('settings.entryMode')}
           </h2>
-          <p className="mt-0.5 text-xs text-text-muted">
-            {t('settings.preferenceDescription')}
-          </p>
         </div>
       </div>
 

@@ -27,6 +27,8 @@ Implemented, automated-tested and visually verified are different claims. Each b
 
 ## 1. Frontend completion — in progress
 
+- The owner's latest [concise-copy cleanup](CONCISE_WORKSPACE_PROGRESS.md) removes repetitive helper paragraphs, account/report footnotes and the full demo banner. Meaningful short labels, errors, pending feedback and confirmations remain. The owner requested deploying completed application work now; the unresolved verification/backend/recovery items below are retained as follow-up work.
+
 - Owner screenshot/field-outline feedback is implemented in the [Overview density and focus batch](OVERVIEW_DENSITY_FOCUS_PROGRESS.md): unified date/comparison controls, compact single-source distribution, nonzero movement chart/disclosed zero rows and single field-focus indicators. Automated results and visual limitations are recorded separately. The shared focus change reopens scoped focus-appearance checks; it does not invalidate unaffected earlier workflow evidence.
 
 - Owner feedback on 3 December: Overview and other screens need stronger understanding and enjoyment. The first [Overview understanding batch](OVERVIEW_BUSINESS_INSIGHTS_PROGRESS.md) is implemented/automated-tested; its visual review and refinement remain the next design priority under the [financial storytelling brief](OVERVIEW_INSIGHTS_BRIEF.md): meaningful income/expense trends, income sources, expense distribution, account balances and movement explanations with purposeful motion. Existing recovery QA does not mean final design approval.

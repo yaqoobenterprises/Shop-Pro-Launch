@@ -160,7 +160,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       )}
       <div
         id="ledger-entry-hint"
-        className="ledger-composer__hint mx-auto mt-2.5 flex w-full max-w-4xl flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-text-muted"
+        className="sr-only"
       >
         <span className="hidden sm:inline">{t("chat.enterHint")}</span>
       </div>

@@ -602,9 +602,7 @@ export const LedgerSettingsView: React.FC = () => {
             <div className="settings-icon"><Layers className="h-4 w-4" /></div>
             <div>
               <h2 className="text-sm font-semibold text-on-surface">{t("settings.categories")}</h2>
-              <p className="mt-0.5 text-xs text-text-muted">
-                {isDemo ? "Demo categories are read-only." : "Manage income and expense categories."}
-              </p>
+              {isDemo && <p className="mt-0.5 text-xs text-text-muted">Read-only in demo</p>}
             </div>
           </div>
           <button

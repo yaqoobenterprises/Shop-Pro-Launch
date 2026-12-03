@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowUpRight, RefreshCw, ShieldCheck } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type { LedgerAccount } from "../../types/ledger";
 import { formatPaisa } from "../../lib/money";
 
@@ -26,13 +26,11 @@ export const PaymentAccountInsights: React.FC<Props> = ({ accounts, onRefresh, i
     <section className="aq-accounts-insights__panel">
       <div className="aq-accounts-insights__heading">
         <div>
-          <span>YOUR MONEY / ACCOUNT ALLOCATION</span>
-          <h2>Balance distribution</h2>
-          <p>Active accounts with a positive balance.</p>
+          <h2>Positive balances</h2>
         </div>
         <button type="button" onClick={onRefresh} disabled={isRefreshing}
-          aria-label="Refresh payment-account balances">
-          <RefreshCw size={16} aria-hidden="true"/> Refresh
+          aria-label="Refresh payment-account balances" title="Refresh balances">
+          <RefreshCw size={16} aria-hidden="true"/>
         </button>
       </div>
       {sorted.length ? <ul className="aq-accounts-insights__bars" aria-label="Positive balance allocation">
@@ -55,19 +53,13 @@ export const PaymentAccountInsights: React.FC<Props> = ({ accounts, onRefresh, i
 
     <section className="aq-accounts-insights__panel aq-accounts-insights__status">
       <div>
-        <span className="aq-accounts-insights__eyebrow"><ShieldCheck size={16} aria-hidden="true"/> REGISTER STATUS</span>
         <h2>Accounts at a glance</h2>
-        <p>Manage where cashbook payments are recorded.</p>
       </div>
       <dl>
         <div><dt>Active accounts</dt><dd>{active.length}</dd></div>
         <div><dt>Inactive accounts</dt><dd>{accounts.length - active.length}</dd></div>
         <div><dt>Primary account</dt><dd>{active.some(a => a.is_default) ? active.find(a => a.is_default)?.name || 'Account name unavailable' : 'Not selected'}</dd></div>
       </dl>
-      <div className="aq-accounts-insights__scope">
-        <ArrowUpRight size={17} aria-hidden="true"/>
-        <p>Balances reflect recorded cashbook activity.</p>
-      </div>
     </section>
   </div>;
 };

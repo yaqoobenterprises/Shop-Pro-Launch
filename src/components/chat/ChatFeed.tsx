@@ -71,7 +71,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
         <div className="cashbook-feed__heading">
           <div>
             <h2>Today's activity</h2>
-            <p>{unavailable ? isEmpty ? "Activity could not be loaded" : "Previously loaded entries · Refresh before relying on this list" : "Select an entry to view its details"}</p>
+            {unavailable && <p>{isEmpty ? "Activity could not be loaded" : "Previously loaded entries · Refresh before relying on this list"}</p>}
           </div>
           <span aria-label={loading || unavailable ? undefined : `${transactions.length} recorded ${transactions.length === 1 ? "entry" : "entries"}`}>
             {loading ? "Loading…" : unavailable ? "Count unavailable" : `${transactions.length} ${transactions.length === 1 ? "entry" : "entries"}`}

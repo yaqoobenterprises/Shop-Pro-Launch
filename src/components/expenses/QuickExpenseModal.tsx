@@ -123,7 +123,7 @@ export const QuickExpenseModal: React.FC = () => {
   };
 
   return <Modal isOpen isBusy={busy} onClose={() => setIsQuickExpenseOpen(false)}
-    title="New expense" description="Amount, purpose and payment account." maxWidth="lg">
+    title="New expense" maxWidth="lg">
     <form onSubmit={submit} className="expense-entry" aria-label="New expense" aria-busy={busy}>
       {options.loading && <p className="expense-entry__status" role="status"><LoaderCircle size={16} aria-hidden="true" />Loading categories and accounts…</p>}
       {options.error && <div className="expense-entry__error" role="alert"><p>{options.error}</p>

@@ -21,7 +21,6 @@ export function RecoveryTools({
         <span className="recovery-tool__icon"><HardDrive size={23} aria-hidden="true" /></span>
         <div>
           <h3>On this device</h3>
-          <p>Recover queued entries and drafts.</p>
           <div className="recovery-tool__actions">
             <button className="button button-primary" type="button" onClick={onExportDevice} disabled={exportingDevice || restoringDevice}>
               <Download size={16} aria-hidden="true" />
@@ -42,7 +41,6 @@ export function RecoveryTools({
         <span className="recovery-tool__icon"><Archive size={23} aria-hidden="true" /></span>
         <div>
           <h3>Transaction exports</h3>
-          <p>Cloud records, including voided entries.</p>
           <div className="recovery-tool__actions">
             <button className="button button-secondary" type="button" disabled={exportingRecords} onClick={() => onExportRecords("csv")}>
               <Download size={16} aria-hidden="true" />Export CSV
@@ -52,14 +50,13 @@ export function RecoveryTools({
             </button>
             {exportingRecords && <span role="status">Preparing export…</span>}
           </div>
-          <p className="recovery-tool__note">Record exports are not a complete database backup.</p>
+          <details><summary>Export details</summary><p>Cloud records, including voided entries. Record exports are not a complete database backup.</p></details>
         </div>
       </article>
       <article className="recovery-tool">
         <span className="recovery-tool__icon"><FileInput size={23} aria-hidden="true" /></span>
         <div>
           <h3>Paper register</h3>
-          <p>Review entries from a CSV file before importing.</p>
           <button className="button button-secondary" type="button" onClick={onImport}>
             <Upload size={16} aria-hidden="true" />Import register
           </button>

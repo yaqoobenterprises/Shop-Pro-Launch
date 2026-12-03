@@ -161,7 +161,7 @@ export const LedgerReportsView: React.FC = () => {
       <div className="report-visual-grid">
       <section className="reports-modern__chart-panel">
         <div className="reports-modern__section-heading">
-          <div><h2>Cash flow</h2><p>{grouping === "day" ? "Daily" : grouping === "week" ? "Weekly" : "Monthly"} income versus expenses</p></div>
+          <div><h2>Cash flow</h2></div>
           <div className="reports-modern__legend"><span><i className="is-income" />Income</span><span><i className="is-expense" />Expenses</span></div>
         </div>
         {isLoading ? <p role="status">Loading chart…</p> : loadError ? <p>Chart unavailable.</p> : <CashFlowChart rows={trend} range={`${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} />}
@@ -187,7 +187,6 @@ export const LedgerReportsView: React.FC = () => {
             <div><span>Balance increases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_in_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
             <div><span>Balance decreases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_out_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
           </div>
-          <p className="reports-modern__footnote">Excluded from net result.</p>
         </section>
       </div>
 
@@ -196,9 +195,8 @@ export const LedgerReportsView: React.FC = () => {
         {showRecords && <>
         <DataTable data={transactions} columns={columns} label="Report entries" loading={isLoading || loadingRecords} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
           onExportSelected={rows => exportToCSV("shop_pro_selected_entries", ["Date", "Type", "Category", "Description", "Account", "Amount"], rows.map(tx => [tx.business_date, tx.type, tx.category_name || "", tx.raw_text, tx.account_name || "", (tx.amount_paisa / 100).toFixed(2)]), today)} />
-        </>}<p className="reports-modern__footnote">Export includes all matching entries.</p>
+        </>}
       </section>
-      <p className="reports-modern__footer-note">Active entries · Shop business dates</p>
     </div>
   );
 };

@@ -70,8 +70,7 @@ const I18nPreferenceSync: React.FC = () => {
 
 const MainShell: React.FC = () => {
   const { currentView, isQuickExpenseOpen, isShortcutsHelpOpen } = useApp();
-  const { isDemoMode, exitDemoMode, organization, user } = useAuth();
-  const { t } = useI18n();
+  const { organization, user } = useAuth();
   const regionSettingsEnabled = isFeatureEnabled("regionSettings");
   const [showRegionalSetup, setShowRegionalSetup] = React.useState(false);
 
@@ -135,21 +134,6 @@ const MainShell: React.FC = () => {
 
   return (
     <TooltipProvider delayDuration={350}><div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface">
-      {isDemoMode && (
-        <div
-          role="status"
-          className="clarity-demo-bar"
-        >
-          <span>Demo workspace <span className="clarity-demo-scope">· Sample data</span></span>
-          <button
-            type="button"
-            onClick={() => void exitDemoMode()}
-            className="sp-demo-exit"
-          >
-            {t("app.exitDemo")}
-          </button>
-        </div>
-      )}
       <div className="flex flex-1 min-h-0 w-full overflow-hidden">
         <a
           href="#main-content"

@@ -100,7 +100,7 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
         <div className="lm-composer"><textarea ref={textareaRef} value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask LedgerMate…" rows={1} maxLength={12000} disabled={sending || syncStatus === "loading" || Boolean(pendingAction) || Boolean(historyError)} aria-label="Message LedgerMate AI" />
           <button className="lm-send-button" type="submit" aria-label="Send message" disabled={!input.trim() || !online || checking || sending || syncStatus === "loading" || Boolean(pendingAction) || Boolean(historyError)}>{sending ? <LoaderCircle className="lm-spin" size={19} /> : <ArrowUp size={20} />}</button>
         </div>
-        <div className="lm-composer-hint"><span>{checking ? "Connecting to assistant…" : syncStatus === "error" ? "Chat sync needs attention" : "Check figures against your records."}</span></div>
+        {(checking || syncStatus === "error") && <div className="lm-composer-hint" role="status"><span>{checking ? "Connecting to assistant…" : "Chat sync needs attention"}</span></div>}
       </form>
     </div>
   </div>

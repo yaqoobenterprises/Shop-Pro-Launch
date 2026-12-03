@@ -45,11 +45,11 @@ export function OverviewMovement({ totals, loading, unavailable, range }: {
       : unavailable || !movement ? <p className="aq-overview__empty">Money movement unavailable.</p>
         : <>
           <div className="overview-movement__result"><span>Recorded net movement</span><strong className="num">{movement.net === null ? "Amount exceeds supported range" : formatPaisa(movement.net)}</strong></div>
-          {chartRows.length > 1 ? <EChart option={option} height={80 + chartRows.length * 36} label="Contributions to recorded net movement. Positive bars add money; negative bars take money out. Exact amounts follow." onSelect={index => setSelected(chartRows[index]?.key || "net")} /> : <p className="overview-movement__summary">{chartRows.length === 1 ? `All recorded movement comes from ${chartRows[0].label.toLowerCase()}.` : "No money movement recorded for this period."}</p>}
-          {active && <p className="overview-movement__explanation" role="status">{active.label}: {active.explanation}</p>}
+          {chartRows.length > 1 && <EChart option={option} height={80 + chartRows.length * 36} label="Contributions to recorded net movement. Positive bars add money; negative bars take money out. Exact amounts follow." onSelect={index => setSelected(chartRows[index]?.key || "net")} />}
+          {chartRows.length === 0 && <p className="overview-movement__summary">No money movement recorded for this period.</p>}
+          {active && <p className="sr-only" role="status">{active.label}: {active.explanation}</p>}
           {chartRows.length > 0 && <ul className="overview-movement__rows" aria-label="Exact contributions to money movement">{chartRows.map(row => <li key={row.key}><button type="button" aria-pressed={active?.key === row.key} onClick={() => setSelected(row.key)}><span>{row.label}</span><strong className="num">{row.amount > 0 ? "+" : ""}{formatPaisa(row.amount)}</strong></button></li>)}</ul>}
           {zeroRows.length > 0 && <details className="overview-movement__zeros"><summary>{zeroRows.length} {zeroRows.length === 1 ? "type" : "types"} with no movement</summary><dl>{zeroRows.map(row => <div key={row.key}><dt>{row.label}</dt><dd className="num">{formatPaisa(0)}</dd></div>)}</dl></details>}
-          <p className="overview-insight-note">Opening balances are separate. Transfers between shop accounts do not change this combined movement. This is not the current account balance.</p>
         </>}
   </section>;
 }

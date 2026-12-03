@@ -17,12 +17,11 @@ describe("AQVORA actual payment account balance distribution", () => {
   it("uses only loaded active balances with a working refresh and explicit accounting scope", () => {
     const refresh = vi.fn();
     render(<PaymentAccountInsights accounts={[cash, bank]} onRefresh={refresh}/>);
-    expect(screen.getByRole("heading", { name: "Balance distribution" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Positive balances" })).toBeTruthy();
     const list = screen.getByRole("list", { name: "Positive balance allocation" });
     expect(list.querySelectorAll("li")).toHaveLength(2);
     expect(screen.getByText("Rs 137,005")).toBeTruthy();
     expect(screen.getByText("92.5%")).toBeTruthy();
-    expect(screen.getByText(/Balances reflect recorded cashbook activity/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Refresh payment-account balances" }));
     expect(refresh).toHaveBeenCalledOnce();
   });

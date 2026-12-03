@@ -22,8 +22,7 @@ describe('Overview financial understanding', () => {
     expect(screen.getByRole('button', { name: 'Owner withdrawals Rs -200.03' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Owner withdrawals Rs -200.03' }));
     expect(screen.getByRole('status')).toHaveTextContent('separate from operating expenses');
-    expect(screen.getByText(/Transfers between shop accounts do not change/)).toBeTruthy();
-    expect(screen.getByText(/not the current account balance/)).toBeTruthy();
+    expect(screen.getByText('Recorded net movement')).toBeTruthy();
   });
 
   it('supports negative operating results and net outflows', () => {
@@ -36,7 +35,6 @@ describe('Overview financial understanding', () => {
     render(<OverviewMovement totals={{ ...totals, capital_in_paisa: 0, withdrawal_paisa: 0,
       adjustment_in_paisa: 0, adjustment_out_paisa: 0 }} loading={false} unavailable={false} range="Today" />);
     expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.getByText('All recorded movement comes from net result.')).toBeTruthy();
     const contributions = screen.getByRole('list', { name: 'Exact contributions to money movement' });
     expect(within(contributions).getAllByRole('button')).toHaveLength(1);
     fireEvent.click(screen.getByText('4 types with no movement'));
@@ -79,7 +77,6 @@ describe('Overview financial understanding', () => {
     expect(list).toHaveTextContent('Printing'); expect(list).not.toHaveTextContent('Paper');
     expect(screen.getByText(/Income categories do not match/)).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.getByText(/One income source for this period/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Printing/ }));
     expect(screen.getByText('Selected category')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Printing/ })).toHaveAttribute('aria-pressed', 'true');

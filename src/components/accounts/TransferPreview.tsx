@@ -13,7 +13,6 @@ export function TransferPreview({ from, to, amount }: { from?: LedgerAccount; to
     <div className="transfer-preview__account"><span>{from.name}<small>{formatPaisa(from.balance_paisa)} now</small></span><strong className="num">{formatPaisa(sourceAfter)}</strong></div>
     <ArrowDown className="transfer-preview__arrow" size={18} aria-hidden="true" />
     <div className="transfer-preview__account"><span>{to.name}<small>{formatPaisa(to.balance_paisa)} now</small></span><strong className="num">{formatPaisa(destinationAfter)}</strong></div>
-    <p className="transfer-preview__note">Total balance stays the same.</p>
     {sourceAfter < 0 && <p role="status" className="transfer-preview__warning">{from.name} will have a negative balance.</p>}
   </section>;
 }

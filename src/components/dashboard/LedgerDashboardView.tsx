@@ -123,7 +123,6 @@ export const LedgerDashboardView: React.FC = () => {
             : loadError ? <div className="clarity-chart-empty">Chart unavailable.</div>
             : <OverviewAreaChart rows={trendRows} range={selectedRangeLabel} />}
           {period === "day" && <button className="sp-chart-link" type="button" onClick={() => setPeriod("week")}>Explore weekly trend</button>}
-          <p className="overview-insight-note">{period === "day" ? "One day's totals. Explore the week to see how income and expenses change over time." : "Select a date for exact figures. Switch to Lines for the trend or Net result for income minus expenses."}</p>
 
         </section>
 
@@ -146,7 +145,6 @@ export const LedgerDashboardView: React.FC = () => {
                   )}
                 </>
               )}
-          <p className="overview-insight-note">Operating expenses by category. Owner withdrawals and balance corrections appear in money movement below.</p>
         </section>
       </div>
 
@@ -160,7 +158,8 @@ export const LedgerDashboardView: React.FC = () => {
             : accountsError ? <div role="alert" className="aq-overview__error"><strong>Accounts unavailable</strong><span>{accountsError}</span><button className="button button-secondary" type="button" onClick={() => void retry(data.loadAccounts)}>Retry accounts</button></div>
               : activeAccounts.length === 0 ? <p className="aq-overview__empty">No active accounts.</p>
                 : <>
-                  {positiveAccounts.length > 0 && <><CategoryDonut compact label="Positive balances" itemKind="account" listLabel="Current balances by account" items={positiveAccounts.map(account => ({ key: account.id, label: `${account.name} · ${account.type === "CASH" ? "Cash" : account.type === "BANK" ? "Bank" : "Wallet"}${account.is_default ? " · Primary" : ""}`, amountPaisa: account.balance_paisa }))} /><p className="overview-insight-note">Current loaded active accounts. The chart shows positive balances only{listedAccounts.length ? "; zero and negative balances are listed below" : ""}.</p></>}
+                  {positiveAccounts.length > 0 && <CategoryDonut compact label="Positive balances" itemKind="account" listLabel="Current balances by account" items={positiveAccounts.map(account => ({ key: account.id, label: `${account.name} · ${account.type === "CASH" ? "Cash" : account.type === "BANK" ? "Bank" : "Wallet"}${account.is_default ? " · Primary" : ""}`, amountPaisa: account.balance_paisa }))} />}
+                  {positiveAccounts.length > 0 && listedAccounts.length > 0 && <h3 className="overview-account-subheading">Zero & negative balances</h3>}
                   {listedAccounts.length > 0 && <ul aria-label={positiveAccounts.length ? "Zero and negative account balances" : "Current balances by account"} className="aq-overview__accounts">
                     {listedAccounts.map((acc) => (
                       <li className="transaction" key={acc.id}>

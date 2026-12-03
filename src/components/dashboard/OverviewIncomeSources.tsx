@@ -18,6 +18,6 @@ export function OverviewIncomeSources({ breakdowns, loading, error, incomePaisa,
           : !income.length ? <p className={incomePaisa !== undefined && incomePaisa > 0 ? "aq-overview__coverage" : "aq-overview__empty"}>{incomePaisa !== undefined && incomePaisa > 0 ? "Income is recorded, but its category breakdown is missing. Review the source entries." : "No income for this period."}</p>
           : <><CategoryDonut compact items={income.map(item => ({ key: item.category_id || item.category_name, label: item.category_name, amountPaisa: item.total_paisa }))} label="Income" listLabel="Income totals by category" />
             {incomePaisa !== undefined && (total === null || !Number.isSafeInteger(incomePaisa) || total !== BigInt(incomePaisa)) && <p className="aq-overview__coverage">Income categories do not match the period income total. Review the source entries.</p>}
-            <p className="overview-insight-note">{income.length === 1 ? "One income source for this period." : "Select a source to see its share."} Capital added is shown separately from income.</p></>}
+          </>}
   </section>;
 }
