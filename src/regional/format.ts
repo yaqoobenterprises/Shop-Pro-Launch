@@ -47,34 +47,43 @@ export function formatMoney(minor: number, options?: FormatMoneyOptions): string
   // Financial PKR labels must not turn a fractional recorded amount into another value.
   // Explicit rounding remains available to deliberately compact presentation callers.
   const showFraction = options?.showFractional ?? options?.showPaisaIfFraction ?? (currencyCode === 'PKR');
-  const major = minor / 100;
+  const units = BigInt(minor);
+  const whole = units / 100n;
+  const remainder = units % 100n;
+  // Format the integer and fractional parts separately: dividing a large safe
+  // integer by 100 can lose a cent before Intl ever receives the value.
+  const fraction = String(remainder < 0n ? -remainder : remainder).padStart(2, '0');
+  const exact = (formatter: Intl.NumberFormat) => formatter
+    .formatToParts(whole === 0n && minor < 0 ? -0 : whole)
+    .map(part => part.type === 'fraction' ? fraction : part.value).join('');
   const isFractional = minor % 100 !== 0;
 
   if (currencyCode === 'PKR') {
     if (isFractional && showFraction) {
-      const formatted = new Intl.NumberFormat(locale, {
+      const formatted = exact(new Intl.NumberFormat(locale, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
         numberingSystem: 'latn',
-      }).format(major);
+      }));
       return `Rs ${formatted}`;
     }
-    const rounded = Math.round(major);
+    // Preserve Math.round's ties-toward-positive-infinity policy exactly.
+    const rounded = whole + (remainder >= 50n ? 1n : remainder < -50n ? -1n : 0n);
     const formatted = new Intl.NumberFormat(locale, {
       maximumFractionDigits: 0,
       numberingSystem: 'latn',
-    }).format(rounded);
+    }).format(rounded === 0n && minor < 0 ? -0 : rounded);
     return `Rs ${formatted}`;
   }
 
   const fractionDigits = (isFractional || showFraction) ? 2 : 0;
-  const formatted = new Intl.NumberFormat(locale, {
+  const formatted = exact(new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: currencyCode,
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
     numberingSystem: 'latn',
-  }).format(major);
+  }));
 
   return formatted.replace(BIDI_REGEX, '').replace(/\u00A0/g, ' ').trim();
 }
