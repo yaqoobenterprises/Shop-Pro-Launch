@@ -23,7 +23,7 @@ Updated 3 December 2026 (Asia/Karachi). This is a continuation index, not a new 
 
 | LedgerMate explicit history/response recovery, cancellation and incomplete-output handling | Draft [#127](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/127), stacked on #126; [progress](LEDGERMATE_RECOVERY_PROGRESS.md). Automated checks recorded separately; visual verification blocked and pending. |
 
-| Overview income sources, account distribution, signed movement explanation and visible comparison | Branch `codex/overview-business-insights`, stacked on #127; [progress](OVERVIEW_BUSINESS_INSIGHTS_PROGRESS.md). Implemented/automated-tested; new visual matrix pending because browser access is blocked. |
+| Overview income sources, account distribution, signed movement explanation and visible comparison | Draft [#128](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/128), stacked on #127; [progress](OVERVIEW_BUSINESS_INSIGHTS_PROGRESS.md). Implemented/automated-tested; new visual matrix pending because browser access is blocked. |
 
 Implemented, automated-tested and visually verified are different claims. Each batch's report states its exact evidence and limitations. Existing draft #108 is an alternative older redesign and remains separate from this stack.
 

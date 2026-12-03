@@ -1,6 +1,6 @@
 # Overview business understanding
 
-3 December 2026 (Asia/Karachi). Branch `codex/overview-business-insights`, stacked on LedgerMate recovery PR #127 at `ef4314e`. Implements the first part of the owner's [Overview feedback](OVERVIEW_INSIGHTS_BRIEF.md). Earlier recovery/precision QA is preserved. No production merge, migration, release or shop-data mutation was performed.
+3 December 2026 (Asia/Karachi). [Draft PR #128](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/128), branch `codex/overview-business-insights`, stacked on LedgerMate recovery PR #127 at `ef4314e`. Implements the first part of the owner's [Overview feedback](OVERVIEW_INSIGHTS_BRIEF.md). Earlier recovery/precision QA is preserved. No production merge, migration, release or shop-data mutation was performed.
 
 ## Implemented
 
