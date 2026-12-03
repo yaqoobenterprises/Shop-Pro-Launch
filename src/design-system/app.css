@@ -73,6 +73,17 @@ input[aria-invalid=true],textarea[aria-invalid=true] { border-color:var(--sp-exp
 .health-items>span,.reports-modern__movement-list>div { display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:0;font-size:0.8125rem;color:var(--sp-text-secondary); }.health-items strong,.reports-modern__movement-list strong { color:var(--sp-text);font-weight:600; }
 .overview-filter-controls { gap:12px; }.overview-period-toggle { display:flex;gap:2px;padding:3px;background:var(--sp-surface-subtle);border:0;border-radius:7px; }.overview-period-option.button { min-height:34px;border:0;padding:6px 12px;font-size:0.75rem;background:transparent;color:var(--sp-text-secondary); }.overview-period-option[aria-pressed=true].button { background:var(--sp-surface);color:var(--sp-text);box-shadow:0 1px 3px var(--sp-border); }.overview-period-picker { max-width:320px; }.overview-range-picker { display:flex;gap:8px; }.overview-range-picker label span { font-size:0.75rem;color:var(--sp-text-secondary); }
 .aq-overview__coverage { color:var(--sp-warning);font-size:0.75rem;margin-top:16px; }
+.aq-overview .aq-overview__error>span { overflow-wrap:anywhere;min-width:0; }
+.aq-overview .sp-chart-link,.aq-overview .overview-period-option.button { min-height:44px; }
+.aq-overview__accounts .transaction { display:grid;grid-template-columns:36px minmax(0,1fr) auto; }
+.aq-overview__accounts .transaction strong { overflow-wrap:anywhere; }
+.aq-overview .health-items>span { flex-wrap:wrap; }
+.aq-overview .health-items strong { overflow-wrap:anywhere;min-width:0; }
+@media(max-width:600px) {
+  .aq-overview__accounts .transaction { grid-template-columns:36px minmax(0,1fr);gap:6px 12px; }
+  .aq-overview__accounts .transaction>.num { grid-column:2/-1; }
+  .aq-overview .health-items strong { flex-basis:100%; }
+}
 /* Accounts */
 .balance-total { text-align:end; }.balance-total small { color:var(--sp-text-secondary);font-size:0.75rem; }.balance-total strong { display:block;font-size:1.5rem;font-weight:600;letter-spacing:-.03em; }
 .accounts-quick-actions { display:flex;gap:8px; }.account-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px; }.account-card { padding:20px; }.account-top { display:flex;justify-content:space-between;gap:12px;margin-bottom:20px; }.account-brand { display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:8px;color:var(--sp-primary);overflow:hidden; }.account-brand img { max-width:32px;max-height:30px;object-fit:contain; }.account-brand svg { width:20px;height:20px; }.account-brand-wordmark { font-size:0.75rem;font-weight:700; }.account-actions { display:flex;gap:4px; }.account-action-button { width:36px;min-height:36px; }.account-action-button svg { width:16px;height:16px; }.account-card h2 { font-size:0.875rem; }.account-card .metric-amount { margin-top:8px;font-size:1.75rem; }
