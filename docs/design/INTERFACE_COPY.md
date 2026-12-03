@@ -15,6 +15,9 @@ Use short, concrete labels. Let amounts, status, grouping and familiar icons exp
 | Confirm an expense write | Post expense | Expense primary action |
 | Request is in progress | Posting… | Disabled expense primary action |
 | Retained draft with an ambiguous response | Posting not confirmed | Persistent expense error heading; reuse its identity on Retry posting |
+| Sum excludes inactive accounts | Active account total | Accounts balance heading |
+| Recover a failed supporting read | Retry loading | Account and expense recovery |
+| Commit an edited account label | Save name | Inline account editor |
 | View a record | Entry receipt | Receipt dialog |
 | Income minus expenses | Net result | Cashbook, Overview and Reports |
 | Owner puts money in | Capital added | Classification label |

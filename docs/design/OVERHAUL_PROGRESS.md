@@ -15,13 +15,15 @@ Updated 3 December 2026 (Asia/Karachi). This is a continuation index, not a new 
 | Public entry, loading/recovery, auth focus and inherited Settings QA | Draft #119 at `949f6da`; [QA](PUBLIC_SETTINGS_VISUAL_QA.md) |
 | Long-data charts/receipts, exact boundary formatting, paper pagination and modal focus return | Draft [#120](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/120), stacked on #119; [progress/QA](CHART_RECEIPT_PROGRESS.md). Code `499cc4e`: 502 CI tests, static checks/build and Vercel preview passed. |
 | Everyday expense entry, retained failure/retry, mounted-view refresh and Cashbook purpose labels | Draft [#121](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/121), stacked on #120; [progress/QA](EXPENSE_ENTRY_PROGRESS.md). Local 511 tests; final expense focus tests, static checks/build and theme/width/state QA passed. Latest published-head CI/preview status is recorded in the PR. |
+| Account read recovery, keyboard rename, inactive visibility and legacy pending-name recovery | Draft [#122](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/122), stacked on #121; [progress/QA](ACCOUNT_RECOVERY_PROGRESS.md). Local 533 tests/84 files, static checks/build and scoped theme/width/state QA passed. Latest published-head CI/preview status is recorded in the PR. |
 
 Implemented, automated-tested and visually verified are different claims. Each batch's report states its exact evidence and limitations. Existing draft #108 is an alternative older redesign and remains separate from this stack.
 
 ## 1. Frontend completion — in progress
 
 - Preserve the completed public/auth/Settings matrix and the chart/receipt matrix. Repeat those checks only for changes that affect them.
-- Finish representative long-data and full loading/empty/failure/pending coverage for Overview, Cashbook (including clarification/batch/undo), Entries (pagination/void/export errors), Accounts (create/rename/inactive/empty) and LedgerMate (history/stream/context/action failures).
+- Finish representative long-data and full loading/empty/failure/pending coverage for Overview, Cashbook (including clarification/batch/undo), Entries (pagination/void/export errors) and LedgerMate (history/stream/context/action failures).
+- Accounts' local create/rename/inactive/empty/read-failure matrix is covered in [its report](ACCOUNT_RECOVERY_PROGRESS.md), including a recovered legacy pending record and exact zero/fractional input. Preserve that evidence; real permissions, transfer loss/reconnect, physical devices and full cloud reconciliation remain pending.
 - Quick Expense's local browser form/state matrix is complete for the scope in [its report](EXPENSE_ENTRY_PROGRESS.md), including nested date-calendar Escape, opener return, retained work and a short-screen native keyboard action. Preserve that evidence. Hosted/offline/physical-device integration remains pending. Verify shared-modal focus across other remaining programmatic dialogs, including replacement/nested layers.
 - Complete remaining theme/breakpoint combinations, meaningful chart selection, browser zoom, keyboard traversal and screen-reader announcements. Physical keyboards/viewport overlap, OS reduced motion, PWA installation and supported desktop behavior remain pending.
 - Keep labels concise and financial distinctions explicit. Retain exact amounts, confirmations, reduced motion and one service boundary for financial actions.
@@ -36,6 +38,7 @@ Implemented, automated-tested and visually verified are different claims. Each b
 
 - Continue R03/R09: robust CSV parsing and row/date validation, persistent batch/row identities and retry only unresolved rows; reconcile earlier imported records before retiring legacy code.
 - Complete posting-path convergence and idempotency/concurrency/lost-acknowledgement checks. Preserve exact balances and operating/non-operating reconciliation; establish explicit complete/cloud/pending read provenance.
+- Account management now requests inactive records without exposing them to ordinary payment pickers, and legacy undefined name patches are repaired during replay. Complete account-inventory pagination, same-timestamp offline operation ordering and identity-change races remain to validate; the current account query retains existing server row limits.
 - R02's visible Quick Expense path is repaired in #114, but authenticated end-to-end reconciliation remains pending.
 
 ## 4. Authorization and AI — pending
