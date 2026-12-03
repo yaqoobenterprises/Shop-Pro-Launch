@@ -32,17 +32,17 @@ describe('Phase 1 Golden Tests: Baseline Freezing', () => {
       expect(formatPaisa(1000000000)).toBe('Rs 10,000,000');
     });
 
-    it('rounds fractional amounts when showPaisaIfFraction is omitted or false', () => {
+    it('keeps deliberate compact rounding behind an explicit false option', () => {
       // 12.50 rounds to 13
-      expect(formatPaisa(1250)).toBe('Rs 13');
+      expect(formatPaisa(1250, { showPaisaIfFraction: false })).toBe('Rs 13');
       // 12.40 rounds to 12
-      expect(formatPaisa(1240)).toBe('Rs 12');
+      expect(formatPaisa(1240, { showPaisaIfFraction: false })).toBe('Rs 12');
       // 12.60 rounds to 13
-      expect(formatPaisa(1260)).toBe('Rs 13');
+      expect(formatPaisa(1260, { showPaisaIfFraction: false })).toBe('Rs 13');
       // Sub-rupee rounding
-      expect(formatPaisa(49)).toBe('Rs 0');
-      expect(formatPaisa(50)).toBe('Rs 1');
-      expect(formatPaisa(99)).toBe('Rs 1');
+      expect(formatPaisa(49, { showPaisaIfFraction: false })).toBe('Rs 0');
+      expect(formatPaisa(50, { showPaisaIfFraction: false })).toBe('Rs 1');
+      expect(formatPaisa(99, { showPaisaIfFraction: false })).toBe('Rs 1');
     });
 
     it('preserves exact fractional 2-decimal display when showPaisaIfFraction is true', () => {

@@ -8,7 +8,7 @@ import { Select } from "../src/components/common/Select";
 describe("transaction dialog portal interactions", () => {
   it("allows date and account popovers inside a focused review dialog", () => {
     const changeDate = vi.fn(), changeAccount = vi.fn(), cancel = vi.fn();
-    render(<ReviewDialog busy={false} onCancel={cancel}><DialogTitle>Review transaction</DialogTitle><DatePicker value="2026-10-15" onChange={changeDate} ariaLabel="Business date" /><Select aria-label="Account" value="cash" onChange={changeAccount}><option value="cash">Cash</option><option value="bank">Bank</option></Select></ReviewDialog>);
+    render(<ReviewDialog busy={false} onCancel={cancel}><DialogTitle>Review entry</DialogTitle><DatePicker value="2026-10-15" onChange={changeDate} ariaLabel="Business date" /><Select aria-label="Account" value="cash" onChange={changeAccount}><option value="cash">Cash</option><option value="bank">Bank</option></Select></ReviewDialog>);
     fireEvent.click(screen.getByRole("button", { name: "Open calendar: Business date" }));
     const label = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: "full" }).format(new Date(2026, 9, 20));
     fireEvent.click(screen.getByRole("button", { name: label }));
@@ -17,7 +17,7 @@ describe("transaction dialog portal interactions", () => {
     fireEvent.click(screen.getByRole("option", { name: "Bank", exact: true }));
     expect(changeAccount).toHaveBeenCalledWith({ target: { value: "bank" } });
     expect(cancel).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog", { name: "Review transaction" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Review entry" })).toBeTruthy();
   });
   it("keeps a posting review open when Escape is pressed", () => {
     const cancel = vi.fn();

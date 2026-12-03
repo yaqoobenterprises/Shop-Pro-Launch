@@ -5,6 +5,7 @@ import { I18nProvider, useI18n } from "./i18n";
 import { AppSidebar } from "./components/layout/AppSidebar";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { WorkspaceErrorBoundary } from "./components/common/WorkspaceErrorBoundary";
+import { WorkspaceOpening } from "./components/common/WorkspaceOpening";
 import { WorkspaceSkeleton } from "./components/common/WorkspaceSkeleton";
 import { MobileNav } from "./components/layout/MobileNav";
 import { Header } from "./components/layout/Header";
@@ -69,8 +70,7 @@ const I18nPreferenceSync: React.FC = () => {
 
 const MainShell: React.FC = () => {
   const { currentView, isQuickExpenseOpen, isShortcutsHelpOpen } = useApp();
-  const { isDemoMode, exitDemoMode, organization, user } = useAuth();
-  const { t } = useI18n();
+  const { organization, user } = useAuth();
   const regionSettingsEnabled = isFeatureEnabled("regionSettings");
   const [showRegionalSetup, setShowRegionalSetup] = React.useState(false);
 
@@ -134,21 +134,6 @@ const MainShell: React.FC = () => {
 
   return (
     <TooltipProvider delayDuration={350}><div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface">
-      {isDemoMode && (
-        <div
-          role="status"
-          className="clarity-demo-bar"
-        >
-          <span>Demo workspace <span className="clarity-demo-scope">· Sample data</span></span>
-          <button
-            type="button"
-            onClick={() => void exitDemoMode()}
-            className="sp-demo-exit"
-          >
-            {t("app.exitDemo")}
-          </button>
-        </div>
-      )}
       <div className="flex flex-1 min-h-0 w-full overflow-hidden">
         <a
           href="#main-content"
@@ -204,12 +189,11 @@ const WorkspaceGate: React.FC = () => {
   } = useAuth();
   const { t } = useI18n();
   const [authMode, setAuthMode] = React.useState<"signIn" | "signUp" | null>(null);
+  const [returnedFromAuth, setReturnedFromAuth] = React.useState(false);
 
   if (isLoading) {
     return (
-      <div className="min-h-dvh bg-surface flex items-center justify-center text-text-muted">
-        {t("app.loadingWorkspace")}
-      </div>
+      <WorkspaceOpening label={t("app.loadingWorkspace")} />
     );
   }
 
@@ -224,11 +208,15 @@ const WorkspaceGate: React.FC = () => {
   if (!user && !isDemoMode) {
     if (authMode) {
       return (
-        <AuthScreen initialMode={authMode} />
+        <AuthScreen initialMode={authMode} onBack={() => {
+          setReturnedFromAuth(true);
+          setAuthMode(null);
+        }} />
       );
     }
     return (
       <LandingPage
+        focusOnReturn={returnedFromAuth}
         onTryDemo={async () => {
           await enterDemoMode();
         }}

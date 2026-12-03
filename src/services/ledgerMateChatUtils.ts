@@ -1,5 +1,6 @@
 import type { AiAccountantConversation } from "./aiAccountantChatService";
 import type { LedgerMateAiMessage } from "./ledgerMateAiService";
+import { minorUnitsToDecimal } from "../lib/decimalMoney";
 
 export const CHAT_HISTORY_LIMIT = 100;
 export const LOCAL_THREADS_LIMIT = 30;
@@ -7,6 +8,7 @@ export const LOCAL_THREADS_LIMIT = 30;
 export interface ChatMessage extends LedgerMateAiMessage {
   id?: string;
   createdAt: string;
+  responseState?: "interrupted";
 }
 
 export interface LocalThread extends AiAccountantConversation {
@@ -51,7 +53,9 @@ export function readThreads(key: string): LocalThread[] {
 
 export function formatAmount(paisa: number | string | bigint): string {
   const value = Number(paisa);
-  return `Rs ${new Intl.NumberFormat("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value / 100)}`;
+  const decimal = minorUnitsToDecimal(value);
+  const [whole, fraction] = decimal.replace(/^-/, "").split(".");
+  return `Rs ${value < 0 ? "-" : ""}${new Intl.NumberFormat("en-PK").format(BigInt(whole))}.${fraction}`;
 }
 
 export function formatTime(value: string): string {

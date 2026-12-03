@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ledgerService, OFFLINE_SYNC_COMPLETE_EVENT } from "../services/ledgerService";
+import { LOCAL_LEDGER_CHANGE_EVENT } from "../lib/ledgerRefresh";
 /** Coalesce realtime, reconnect and foreground signals without resetting the active filters. */
 export function useLedgerRefresh(refresh: () => Promise<unknown>, scope?: string) {
   const callback = useRef(refresh); callback.current = refresh;
@@ -18,7 +19,8 @@ export function useLedgerRefresh(refresh: () => Promise<unknown>, scope?: string
     const stop = ledgerService.subscribeToLiveTransactions(schedule);
     window.addEventListener("online", schedule);
     window.addEventListener(OFFLINE_SYNC_COMPLETE_EVENT, schedule);
+    window.addEventListener(LOCAL_LEDGER_CHANGE_EVENT, schedule);
     document.addEventListener("visibilitychange", foreground);
-    return () => { active = false; clearTimeout(timer); stop(); window.removeEventListener("online", schedule); window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, schedule); document.removeEventListener("visibilitychange", foreground); };
+    return () => { active = false; clearTimeout(timer); stop(); window.removeEventListener("online", schedule); window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, schedule); window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, schedule); document.removeEventListener("visibilitychange", foreground); };
   }, [scope]);
 }

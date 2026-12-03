@@ -57,14 +57,14 @@ describe('Unified transaction entry review', () => {
       />,
     );
 
-    expect(screen.getByRole('dialog', { name: 'Review transaction' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Review entry' })).toBeTruthy();
     expect(screen.getByText('PRINT 300')).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Transaction type' }).textContent)
+    expect(screen.getByRole('combobox', { name: 'Entry type' }).textContent)
       .toContain('Income');
     expect(screen.getByRole('combobox', { name: 'Payment account' }).textContent)
       .toContain('Till Cash');
     chooseOption('Payment account', /Shop Bank/);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm & post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Post entry' }));
 
     await waitFor(() => expect(onConfirmSingle).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -89,11 +89,11 @@ describe('Unified transaction entry review', () => {
       />,
     );
 
-    expect(screen.getByRole('combobox', { name: 'Transaction type' }).textContent)
+    expect(screen.getByRole('combobox', { name: 'Entry type' }).textContent)
       .toContain('Expense');
     expect(screen.getByRole('combobox', { name: 'Payment account' }).textContent)
       .toContain('Till Cash');
-    expect((screen.getByRole('button', { name: 'Confirm & post' }) as HTMLButtonElement).disabled)
+    expect((screen.getByRole('button', { name: 'Post entry' }) as HTMLButtonElement).disabled)
       .toBe(false);
   });
 
@@ -110,7 +110,7 @@ describe('Unified transaction entry review', () => {
       />,
     );
 
-    const confirm = screen.getByRole('button', { name: 'Confirm & post' }) as HTMLButtonElement;
+    const confirm = screen.getByRole('button', { name: 'Post entry' }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: /Income \(GLUE\)/ }));
     expect(confirm.disabled).toBe(true);
@@ -159,7 +159,7 @@ describe('Unified transaction entry review', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Review 1 entries together' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Review transaction' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Review 1 entry' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Review entry' })).toBeNull();
   });
 });

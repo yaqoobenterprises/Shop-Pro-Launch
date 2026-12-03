@@ -20,6 +20,36 @@ beforeEach(() => {
   mock.appendSyncedAiAccountantMessage.mockResolvedValue("message-id");
 });
 describe("LedgerMate conversation lifecycle", () => {
+  it("retries a failed history list without clearing the current conversation", async () => {
+    mock.listSyncedAiAccountantConversations.mockRejectedValueOnce(new Error("Connection lost"));
+    const { result } = renderHook(() => useLedgerMateChatHistory(scope));
+    await waitFor(() => expect(result.current.listError).toMatch(/could not load/));
+    await act(() => result.current.syncMessage(stored));
+    await act(() => result.current.refreshThreads());
+    expect(result.current.listError).toBeNull();
+    expect(result.current.threads.some(item => item.id === thread.id)).toBe(true);
+    expect(result.current.activeThreadId).toBe("new-cloud");
+  });
+  it("retries an incomplete selected conversation directly and clears its failure only after recovery", async () => {
+    mock.loadSyncedAiAccountantHistory.mockRejectedValueOnce(new Error("History missing"));
+    const { result } = renderHook(() => useLedgerMateChatHistory(scope));
+    await waitFor(() => expect(result.current.threads).toHaveLength(1));
+    await act(() => result.current.activateThread(thread));
+    expect(result.current.historyError).toBe("History missing");
+    await act(() => result.current.retryHistory());
+    expect(result.current.historyError).toBeNull();
+    expect(result.current.messages[0].content).toBe(stored.content);
+    expect(result.current.syncStatus).toBe("synced");
+  });
+  it("retains interrupted local output without uploading it as a finished answer", async () => {
+    localStorage.setItem("shop-pro.ledgermate.v1.shop-a.user-a.cloud-a", JSON.stringify([
+      stored, { role: "assistant", content: "Unfinished figures", responseState: "interrupted", createdAt: stored.createdAt },
+    ]));
+    const { result } = renderHook(() => useLedgerMateChatHistory(scope));
+    await act(() => result.current.activateThread(thread));
+    expect(result.current.messages[1].responseState).toBe("interrupted");
+    expect(mock.appendSyncedAiAccountantMessage).not.toHaveBeenCalled();
+  });
   it("starts fresh and keeps earlier conversations available without auto-loading one", async () => {
     localStorage.setItem("shop-pro.ledgermate.v1.shop-a.user-a.threads", JSON.stringify([thread]));
     localStorage.setItem("shop-pro.ledgermate.v1.shop-a.user-a.cloud-a", JSON.stringify([stored]));

@@ -39,4 +39,16 @@ describe("enabled period analytics API", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(result.totals.transaction_count).toBe(0);
   });
+  it("requires complete cloud records when the analytics RPC is disabled", async () => {
+    vi.stubEnv("VITE_PERIOD_ANALYTICS_RPC", "false");
+    mocks.rows.mockResolvedValue([]);
+    await loadPeriodAnalytics(range);
+    expect(mocks.rows).toHaveBeenCalledWith({ ...range, status: "active" }, { requireCloudSource: true });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("surfaces a failed complete-history read instead of using queued-only totals", async () => {
+    vi.stubEnv("VITE_PERIOD_ANALYTICS_RPC", "false");
+    mocks.rows.mockRejectedValue(new Error("Reconnect before loading complete history"));
+    await expect(loadPeriodAnalytics(range)).rejects.toThrow(/complete history/);
+  });
 });

@@ -1,29 +1,38 @@
 # Database
 
-## Source of truth
+Supabase PostgreSQL owns cloud ledger data. RLS, constraints, triggers and posting RPCs enforce its boundaries. See the [current audit](docs/audit/2026-12-02.md) for live observations and remaining defects.
 
-Supabase PostgreSQL owns cloud ledger data. RLS and database functions enforce tenant authorization and financial posting rules. The PGlite suite exercises selected migrations locally; it does not prove production schema parity.
-
-The connected project's migration ledger records a squashed launch baseline followed by the MFA policy migration. The matching baseline file was reconstructed by combining the earlier checked-in migration sequence; its contents have not been compared byte-for-byte with the original baseline that was applied remotely. Original incremental SQL is retained under `supabase/migration-history/` for audit and local test fixtures. The active directory also contains a pending authorization migration. Do not apply archived SQL files to the connected project, and do not push the reconstructed baseline to the existing project without first verifying the schema on an isolated project.
-
-## Main ledger tables
+## Model
 
 - `organizations` stores shop identity and regional settings.
-- `profiles`, `shop_members`, and `organization_members` associate authenticated users with shops and roles.
-- `categories` and `category_aliases` support entry classification.
-- `transactions` stores posted ledger entries in integer paisa.
-- `transaction_drafts` stores entries awaiting account posting.
-- `payment_accounts` and `account_ledger_entries` hold balances and posting history.
-- `user_preferences` stores per-user language and entry-mode preferences.
+- `organization_members`, `profiles`, and `shop_members` currently share identity/role responsibilities. Consolidating authorization onto active organization membership is planned; their presence is not proof that every revocation flow is consistent.
+- `categories` and `category_aliases` classify entries.
+- `transaction_drafts` holds reviewed work awaiting posting.
+- `transactions` records cashbook activity in integer minor units.
+- `payment_accounts` and `account_ledger_entries` hold current balances and movement history.
+- `ai_accountant_conversations` / `ai_accountant_messages` hold scoped assistant history.
+- `user_preferences` stores per-user preferences.
 
-Older inventory, sales, expense, customer, and closing tables remain for compatibility. Their presence does not mean those screens are part of the current web navigation.
+Legacy inventory, sales, expense, customer and closing tables remain in the schema. Some compatibility paths are still reachable. Do not remove them until their records and callers are reconciled with the current ledger.
 
-## Posting rules
+## Financial contract
 
-The parser creates a proposal, then the user reviews it and selects an active account. Online posting uses the draft table and a database RPC. The database validates shop membership, category and account references, posting idempotency, and ledger balance effects. Offline entries remain queued until a connection returns.
+For PKR, 100 paisa equals one rupee. Preserve integer minor units, business-date/timezone semantics, correction history, and existing negative-balance behavior. Operating result is active income minus active operating expenses; capital, drawings, openings, adjustments and transfers have separate meanings.
 
-Ledger amounts use integer minor units: 100 paisa equals 1 PKR. Preserve existing formatting and business-date behavior when changing shared money or date code.
+The online cashbook persists a draft and posts through `post_transaction_draft`; account effects are handled in the database. Uncertain responses must retry with the same posting identity. Offline queued work is not evidence of a completed server posting.
 
-## Safe migration workflow
+Read-only aggregate checks on 2 December 2026 found zero stored-balance/movement differences and zero cross-shop transaction/account references. Repeatable checks are in [audit_cashbook_readonly.sql](scripts/audit_cashbook_readonly.sql). They do not rewrite records or certify historical classifications.
 
-Compare the local migration list with the Supabase project's recorded migrations before any schema change. Test on staging first. The pending migration's SQL requires owner approval before application; this repository review did not change the live database or read business rows.
+## Migration state
+
+The live ledger records the launch baseline, MFA/profile corrections, AI history tables/indexes, and five 28 November rollout migrations. The authoritative list is recorded in [Rollout](docs/ROLLOUT.md).
+
+Two older checked-in versions are absent remotely: `20261017062800_launch_authorization_hardening` and `20261117054753_ledgermate_multi_conversation_history`. Later November migrations reassert much of the former's authorization work. Do not apply the old proposal simply because its version is absent. The multi-conversation uniqueness constraint is still present live and conflicts with the current frontend.
+
+The launch baseline was reconstructed from archived incremental SQL; byte-for-byte parity with the originally applied baseline is not established. `supabase/migration-history/` is historical evidence and test material, not a migration queue for the existing project. PGlite tests validate selected migration behavior, not complete hosted schema/auth/runtime parity.
+
+## Migration and recovery workflow
+
+Inspect live catalog/history, review exact SQL, verify on an isolated compatible database, and confirm a current recoverable backup before production changes. Preserve before/after financial invariants. Apply narrowly scoped reviewed migrations individually; do not blindly push all local files through migration-history differences.
+
+The application-table JSON export has validation/checksums but is not a consistent full database backup. Current full archives cannot be restored through the supplied REST restore tool. Rehearse a coordinated database-level restore with auth and storage dependencies before claiming recoverability.

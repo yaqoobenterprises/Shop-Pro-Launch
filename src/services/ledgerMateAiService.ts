@@ -67,8 +67,11 @@ export async function sendLedgerMateMessage(
   messages: LedgerMateAiMessage[],
   context: string,
   onDelta: (delta: string) => void,
+  signal?: AbortSignal,
 ): Promise<{ reply: string; model: string }> {
+  signal?.throwIfAborted();
   const token = await getAccessToken();
+  signal?.throwIfAborted();
   const response = await fetch("/api/ai-chat", {
     method: "POST",
     headers: {
@@ -76,8 +79,8 @@ export async function sendLedgerMateMessage(
       Authorization: `Bearer ${token}`,
       Accept: "text/event-stream, application/json",
     },
-    body: JSON.stringify({ messages: messages.slice(-30), context }),
-    signal: AbortSignal.timeout(95000),
+    body: JSON.stringify({ messages: messages.slice(-30).map(({ role, content }) => ({ role, content })), context }),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(95000)]) : AbortSignal.timeout(95000),
   });
 
   if (!response.ok) {
@@ -104,7 +107,9 @@ export async function sendLedgerMateMessage(
     while (!complete) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      buffer += decoder.decode(value, { stream: true });
+      // A CRLF can be split across byte chunks: normalize the accumulated buffer.
+      buffer = buffer.replace(/\r\n/g, "\n");
       let boundary = buffer.indexOf("\n\n");
       while (boundary !== -1) {
         const block = buffer.slice(0, boundary);
@@ -122,7 +127,7 @@ export async function sendLedgerMateMessage(
       }
     }
   } finally {
-    if (!complete) await reader.cancel().catch(() => undefined);
+    await reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
 

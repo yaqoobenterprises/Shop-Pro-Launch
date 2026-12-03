@@ -102,7 +102,7 @@ export const ProfileSettingsSection: React.FC = () => {
             </button>
             {avatarUrl && <button type="button" onClick={() => setAvatarUrl(null)} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-secondary hover:bg-surface-container-low"><X className="h-3.5 w-3.5" />Remove</button>}
           </div>
-          <input ref={inputRef} type="file" accept="image/*" className="sr-only" onChange={(event) => void handlePhoto(event)} />
+          <input ref={inputRef} type="file" accept="image/*" aria-label="Profile photo" className="sr-only" onChange={(event) => void handlePhoto(event)} />
         </div>
 
         <div className="sp-profile-fields">

@@ -9,9 +9,10 @@ export interface PeriodAnalytics { totals: ReturnType<typeof calculateReportTota
 /** Enabled after database parity checks; demo reads remain isolated and the flag can disable RPC reads. */
 export async function loadPeriodAnalytics(filter: Filter): Promise<PeriodAnalytics> {
   const principal = getSecurityPrincipal();
-  const rpcEnabled = import.meta.env.VITE_PERIOD_ANALYTICS_RPC === "true" && !isDemoOrganization(principal?.organizationId);
+  const isDemo = isDemoOrganization(principal?.organizationId);
+  const rpcEnabled = import.meta.env.VITE_PERIOD_ANALYTICS_RPC === "true" && !isDemo;
   if (!rpcEnabled) {
-    const rows = await ledgerService.getAllFilteredTransactions({ ...filter, type: filter.type, status: "active" });
+    const rows = await ledgerService.getAllFilteredTransactions({ ...filter, type: filter.type, status: "active" }, isDemo ? {} : { requireCloudSource: true });
     return { records: rows, totals: calculateReportTotals(rows), trend: buildReportTrend(rows, filter.startDate, filter.endDate), categories: buildReportCategoryBreakdown(rows) };
   }
   await requireAuthoritativeCloudRead(principal, "cashbook analytics");

@@ -22,13 +22,13 @@ export function WorkspaceSearch() {
   return <div className="sp-workspace-search">
     <form className="sp-search-field" role="search" onSubmit={event => { event.preventDefault(); results.current?.querySelector<HTMLButtonElement>("button")?.focus(); }}>
       <Search size={18} aria-hidden="true" />
-      <input ref={input} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Find an entry or page" aria-label="Search workspace" aria-controls={expanded ? "workspace-search-results" : undefined} aria-expanded={expanded} onKeyDown={event => {
+      <input ref={input} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Find an entry or page" aria-label="Search workspace" aria-controls={expanded ? "workspace-search-results" : undefined} onKeyDown={event => {
         if (event.key === "Escape") { event.preventDefault(); clear(); }
         if (event.key === "ArrowDown") { event.preventDefault(); results.current?.querySelector<HTMLButtonElement>("button")?.focus(); }
       }} />
       {expanded && <button type="button" className="icon-button" aria-label="Clear search" onClick={() => { clear(); input.current?.focus(); }}><X size={16} /></button>}
     </form>
-    {expanded && <div ref={results} id="workspace-search-results" className="sp-search-results" aria-label="Search results" onKeyDown={event => {
+    {expanded && <div ref={results} id="workspace-search-results" className="sp-search-results" role="region" aria-label="Search results" onKeyDown={event => {
       if (event.key === "Escape") { event.preventDefault(); clear(); input.current?.focus(); }
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault(); const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")]; const index = buttons.indexOf(document.activeElement as HTMLButtonElement); buttons[(index + (event.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length]?.focus();

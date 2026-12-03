@@ -85,6 +85,14 @@ describe("LedgerMate verified Shop Pro context", () => {
     expect(context).toContain("Keyword-matched service records: 2; income 200000 paisa; expenses 20000 paisa");
     expect(context).toContain("Income categories among matching service records: Stamp Paper 200000 paisa");
   });
+  it("keeps colour printing distinct from general printing keyword matches", async () => {
+    mockLedger.getAllFilteredTransactions.mockResolvedValue([
+      transaction("colour", "income", 20000, "2026-11-05", "Colour Printing"),
+      transaction("bw", "income", 50000, "2026-11-05", "B/W Printing"),
+    ]);
+    const context = await buildLedgerMateContext("Colour print income on 5 Nov 2026", [], "2026-11-17");
+    expect(context).toContain("Service keyword matches for 2026-11-05: 1 active records; income 20000 paisa");
+  });
 
   it("calculates month-over-month figures from the two monthly ledger summaries", async () => {
     mockLedger.getMonthlySummary.mockImplementation(async (year: number, month: number) => ({

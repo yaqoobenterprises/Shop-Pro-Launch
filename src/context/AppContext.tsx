@@ -8,6 +8,7 @@ import React, {
 import { useAuth } from "./AuthContext";
 import { EntryMode, getUserPreferences } from "../services/userPreferencesService";
 import { isFeatureEnabled } from "../config/features";
+import { LOCAL_LEDGER_CHANGE_EVENT } from "../lib/ledgerRefresh";
 
 export type AppView =
   | "chat"
@@ -85,6 +86,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const refreshData = useCallback(() => {
     setDataVersion((v) => v + 1);
+    window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT));
   }, []);
 
   const showToast = useCallback(

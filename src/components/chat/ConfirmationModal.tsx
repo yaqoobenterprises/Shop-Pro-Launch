@@ -1,6 +1,9 @@
+import { makeEntryDraft, toParseResult, updateDraft, type EntryDraft } from "./entryReviewDraft";
+import { minorUnitsToDecimal } from "../../lib/decimalMoney";
+import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { ReviewDialog } from "./ReviewDialog";
 import { DialogTitle } from "../ui/dialog";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Select } from "../common/Select";
 import {
   AlertCircle,
@@ -10,24 +13,12 @@ import {
   Layers,
   X,
 } from "lucide-react";
-import { ParseResult, ClarificationOption, SeedCategory } from "../../parser";
+import { ParseResult, SeedCategory } from "../../parser";
 import { formatPaisa, parseInputToPaisa } from "../../lib/money";
 import { getKarachiBusinessDate, getYesterdayKarachiDate } from "../../lib/dates";
 import { LedgerAccount, TransactionType } from "../../types/ledger";
 import { useI18n } from "../../i18n";
 import { DatePicker } from "../common/DatePicker";
-
-interface EntryDraft {
-  entry: ParseResult;
-  type: TransactionType;
-  categoryId: string;
-  amount: string;
-  businessDate: string;
-  note: string;
-  adjustmentDir: "in" | "out" | "";
-  accountId: string;
-  selectedOption: ClarificationOption | null;
-}
 
 interface ConfirmationModalProps {
   result: ParseResult | null;
@@ -39,119 +30,10 @@ interface ConfirmationModalProps {
   batchError?: string | null;
   isSavingBatch?: boolean;
   onCancel: () => void;
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
-const transactionTypes: { value: TransactionType; label: string }[] = [
-  { value: "income", label: "Income" },
-  { value: "expense", label: "Expense" },
-  { value: "capital_in", label: "Capital In" },
-  { value: "withdrawal", label: "Withdrawal" },
-  { value: "adjustment", label: "Adjustment" },
-];
-
-function makeEntryDraft(
-  entry: ParseResult,
-  accounts: LedgerAccount[],
-  categories: SeedCategory[] = [],
-): EntryDraft {
-  const activeAccounts = accounts.filter((account) => account.is_active !== false);
-  const defaultAccount =
-    activeAccounts.find((account) => account.is_default) ||
-    activeAccounts[0] ||
-    accounts[0];
-
-  let resolvedCategoryId = entry.categoryId || "";
-  if (categories.length > 0) {
-    const existing = categories.find((c) => c.id === resolvedCategoryId);
-    if (!existing) {
-      const matchByName = categories.find(
-        (c) =>
-          c.kind === entry.type &&
-          (c.name.toLowerCase() === (entry.categoryName || "").toLowerCase() ||
-           c.name.toLowerCase().includes((entry.categoryName || "").toLowerCase()) ||
-           (entry.categoryName || "").toLowerCase().includes(c.name.toLowerCase()))
-      );
-      if (matchByName) {
-        resolvedCategoryId = matchByName.id;
-      } else {
-        const firstKind = categories.find((c) => c.kind === entry.type);
-        if (firstKind) resolvedCategoryId = firstKind.id;
-      }
-    }
-  }
-
-  return {
-    entry,
-    type: entry.type,
-    categoryId: resolvedCategoryId,
-    amount: entry.amountPaisa === null ? "" : String(entry.amountPaisa / 100),
-    businessDate: entry.businessDate,
-    note: entry.note || "",
-    adjustmentDir: "",
-    accountId: defaultAccount?.id || "",
-    selectedOption: null,
-  };
-}
-
-function toParseResult(
-  draft: EntryDraft,
-  categories: SeedCategory[],
-): ParseResult | null {
-  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(draft.amount.trim())) {
-    return null;
-  }
-  const parsedAmount = parseInputToPaisa(draft.amount);
-  const amountPaisa = parsedAmount.paisa;
-  if (!parsedAmount.isValid || !Number.isSafeInteger(amountPaisa)) {
-    return null;
-  }
-  if (
-    (draft.type === "income" || draft.type === "expense") &&
-    categories.length > 0 &&
-    !draft.categoryId
-  ) {
-    return null;
-  }
-  if (draft.type === "adjustment" && (!draft.adjustmentDir || !draft.note.trim())) {
-    return null;
-  }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.businessDate)) return null;
-  const date = new Date(`${draft.businessDate}T00:00:00Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== draft.businessDate) {
-    return null;
-  }
-  if (draft.businessDate > getKarachiBusinessDate()) return null;
-
-  const category = categories.find((item) => item.id === draft.categoryId);
-  if (
-    (draft.type === "income" || draft.type === "expense") &&
-    categories.length > 0 &&
-    draft.categoryId &&
-    category &&
-    category.kind !== draft.type
-  ) {
-    return null;
-  }
-  return {
-    ...draft.entry,
-    type: draft.type,
-    categoryId: draft.categoryId || null,
-    categoryName: category?.name || draft.type.replace("_", " "),
-    amountPaisa,
-    businessDate: draft.businessDate,
-    note: draft.note.trim() || null,
-    adjustmentDir: draft.adjustmentDir || null,
-    canAutoSave: false,
-    options: draft.entry.options,
-  };
-}
-
-function updateDraft(
-  draft: EntryDraft,
-  field: Partial<EntryDraft>,
-): EntryDraft {
-  return { ...draft, ...field };
-}
+const transactionTypes = (Object.entries(ENTRY_TYPE_LABELS) as [TransactionType, string][]).map(([value, label]) => ({ value, label }));
 
 export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   result,
@@ -163,24 +45,32 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   batchError,
   isSavingBatch = false,
   onCancel,
+  returnFocusRef,
 }) => {
   const { t } = useI18n();
+  const reviewId = useId();
   const isBatch = Boolean(batchEntries?.length);
   const [single, setSingle] = useState<EntryDraft | null>(null);
   const [rows, setRows] = useState<EntryDraft[]>([]);
   const [isSavingSingle, setIsSavingSingle] = useState(false);
+  const [isSubmittingBatch, setIsSubmittingBatch] = useState(false);
+  const batchBusy = isSavingBatch || isSubmittingBatch;
   const submissionRef = useRef(false);
+  const submittedDrafts = useRef(new Map<ParseResult, EntryDraft>());
+  const errorRef = useRef<HTMLParagraphElement>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   useEffect(() => {
-    setSingle(result ? makeEntryDraft(result, accounts, categories) : null);
-    setValidationError(null);
+    setSingle(current => result ? current?.entry === result ? current : makeEntryDraft(result, accounts, categories) : null);
   }, [result, accounts, categories]);
 
   useEffect(() => {
-    setRows(batchEntries?.map((entry) => makeEntryDraft(entry, accounts, categories)) || []);
-    setValidationError(null);
+    setRows(current => batchEntries?.map(entry => current.find(row => row.entry === entry)
+      || submittedDrafts.current.get(entry) || makeEntryDraft(entry, accounts, categories)) || []);
   }, [batchEntries, accounts, categories]);
-
+  useEffect(() => { setValidationError(null); }, [result, batchEntries]);
+  useEffect(() => {
+    if ((validationError || batchError) && !isSavingSingle && !batchBusy) errorRef.current?.focus();
+  }, [validationError, batchError, isSavingSingle, batchBusy]);
 
   if (!result && !isBatch) return null;
 
@@ -188,6 +78,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     draft: EntryDraft,
     onChange: (next: EntryDraft) => void,
     compact = false,
+    index = 0,
   ) => {
     const needsClassification =
       Boolean(draft.entry.options?.length) && !draft.selectedOption;
@@ -199,10 +90,12 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     );
     const strictAmount =
       /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(draft.amount.trim());
-    const invalidAmount = !strictAmount || !toParseResult(draft, categories);
+    const parsedAmount = parseInputToPaisa(draft.amount);
+    const invalidAmount = !strictAmount || !parsedAmount.isValid;
+    const previewId = `${reviewId}-${index}-amount-preview`;
 
     return (
-      <div className={compact ? "space-y-2" : "space-y-4"}>
+      <fieldset disabled={isSavingSingle || batchBusy} className={compact ? "space-y-2" : "space-y-4"}>
         {draft.entry.clarificationPrompt && (
           <p className="text-sm font-medium leading-relaxed text-on-surface-variant">
             {draft.entry.clarificationPrompt}
@@ -231,7 +124,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                         selectedOption: option,
                         type: option.type,
                         categoryId: option.categoryId || "",
-                        amount: String(option.amountPaisa / 100),
+                        amount: minorUnitsToDecimal(option.amountPaisa),
                         note: option.note ?? draft.note,
                         businessDate:
                           /yesterday/i.test(option.label)
@@ -242,7 +135,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                       }),
                     )
                   }
-                  className={`flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm ${
+                  className={`entry-review-option flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm ${
                     draft.selectedOption === option
                       ? "border-primary bg-primary/10 font-semibold text-on-surface"
                       : "border-border-standard bg-surface-bright text-on-surface hover:bg-surface-container-low"
@@ -258,9 +151,9 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           </fieldset>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="entry-review-editor grid gap-3 sm:grid-cols-2">
           <label className="settings-field">
-            Transaction type
+            Entry type
             <Select
               value={draft.type}
               onChange={(event) =>
@@ -280,9 +173,11 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
               ))}
             </Select>
           </label>
-          <label className="settings-field">
+          <label className="settings-field entry-review-amount">
             Amount
             <input
+              aria-label="Amount"
+              aria-describedby={invalidAmount ? undefined : previewId}
               inputMode="decimal"
               value={draft.amount}
               onChange={(event) =>
@@ -291,6 +186,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
               aria-invalid={!draft.amount || invalidAmount}
               className="workspace-control px-3 text-sm tabular-nums"
             />
+            {!invalidAmount && <span id={previewId} className="entry-review-amount-preview num">{formatPaisa(parsedAmount.paisa)}</span>}
           </label>
           {(draft.type === "income" || draft.type === "expense") && (
             <label className="settings-field">
@@ -382,7 +278,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         </div>
         {needsClassification && (
           <p role="alert" className="text-xs font-medium text-danger">
-            Select a classification before this entry can be posted.
+            Choose an entry type before posting.
           </p>
         )}
         {draft.categoryId && selectedCategory && selectedCategory.kind !== draft.type && (
@@ -390,7 +286,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             {t("entry.categoryHint")}
           </p>
         )}
-      </div>
+      </fieldset>
     );
   };
 
@@ -402,12 +298,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       !category ||
       (single.type !== "income" && single.type !== "expense") ||
       category.kind === single.type;
-    const effectiveAccountId =
-      single.accountId ||
-      accounts.find((a) => a.is_default && a.is_active)?.id ||
-      accounts.find((a) => a.is_active)?.id ||
-      accounts[0]?.id ||
-      "";
+    const effectiveAccountId = single.accountId;
     const canSubmit =
       Boolean(resolved) &&
       /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(single.amount.trim()) &&
@@ -442,7 +333,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       : result.isDuplicate ? "Check possible duplicate"
       : result.isFuzzyOrPhonetic ? "Confirm suggested category"
       : hasOptions ? "Clarify transaction"
-      : "Review transaction";
+      : "Review entry";
     const Icon =
       result.isConflict ? AlertCircle
       : result.isUnusualAmount || result.isDuplicate ? AlertTriangle
@@ -450,7 +341,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       : CheckCircle;
 
     return (
-      <ReviewDialog busy={isSavingSingle} onCancel={onCancel}>
+      <ReviewDialog busy={isSavingSingle} onCancel={onCancel} returnFocusRef={returnFocusRef}>
           <header className="flex items-center justify-between border-b border-border-standard bg-surface-container-low px-5 py-4">
             <div className="flex items-center gap-2">
               <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
@@ -469,22 +360,15 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             </button>
           </header>
           <div className="space-y-4 overflow-y-auto p-4 sm:p-5">
-            <div className="rounded-xl border border-border-standard bg-surface-container-low p-3">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                Original entry
-              </span>
-              <p className="break-words font-mono text-sm font-semibold text-on-surface">
-                {result.raw}
-              </p>
-            </div>
+            <details className="entry-review-source"><summary>Your input</summary><p>{result.raw}</p></details>
             {renderEditor(single, setSingle)}
             {!accounts.some((account) => account.is_active) && (
               <p role="alert" className="rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-on-surface">
-                No active shop accounts are available. Connect to the shop or ask an administrator to set up an account before posting.
+                No active account. Reconnect or add an account in Accounts.
               </p>
             )}
             {validationError && (
-              <p role="alert" className="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-on-surface">
+              <p role="alert" ref={errorRef} tabIndex={-1} className="entry-review-error rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-on-surface">
                 {validationError}
               </p>
             )}
@@ -506,7 +390,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                 className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <CheckCircle className="h-4 w-4" aria-hidden="true" />
-                {isSavingSingle ? "Posting…" : "Confirm & post"}
+                {isSavingSingle ? "Posting…" : "Post entry"}
               </button>
             </div>
           </footer>
@@ -528,13 +412,15 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     });
 
     const submitBatch = async () => {
-      if (hasInvalidRows || isSavingBatch || submissionRef.current) return;
+      if (hasInvalidRows || batchBusy || submissionRef.current) return;
       const entries = rows.map((row) => toParseResult(row, categories));
       const validEntries = entries.filter(
         (entry): entry is ParseResult => entry !== null,
       );
       if (validEntries.length !== entries.length) return;
       submissionRef.current = true;
+      setIsSubmittingBatch(true);
+      submittedDrafts.current = new Map(validEntries.map((entry, index) => [entry, { ...rows[index], entry }]));
       setValidationError(null);
       try {
         await onConfirmBatch(
@@ -547,22 +433,23 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         );
       } finally {
         submissionRef.current = false;
+        setIsSubmittingBatch(false);
       }
     };
 
     return (
-      <ReviewDialog busy={isSavingBatch} onCancel={onCancel} batch>
+      <ReviewDialog busy={batchBusy} onCancel={onCancel} returnFocusRef={returnFocusRef} batch>
           <header className="flex items-center justify-between border-b border-border-standard bg-surface-container-low px-5 py-4">
             <div className="flex items-center gap-2">
               <Layers className="h-5 w-5 text-primary" aria-hidden="true" />
               <DialogTitle className="text-base font-bold text-on-surface">
-                Review {batchEntries.length} entries together
+                Review {batchEntries.length} {batchEntries.length === 1 ? "entry" : "entries"}
               </DialogTitle>
             </div>
             <button
               type="button"
               aria-label="Close batch review"
-              disabled={isSavingBatch}
+              disabled={batchBusy}
               onClick={onCancel}
               className="rounded-lg p-2 text-text-muted hover:bg-surface-container-high"
             >
@@ -571,12 +458,12 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           </header>
           <div className="space-y-3 overflow-y-auto p-4 sm:p-5">
             {batchError && (
-              <p role="alert" className="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-on-surface">
+              <p role="alert" ref={validationError ? undefined : errorRef} tabIndex={-1} className="entry-review-error rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-on-surface">
                 {batchError}
               </p>
             )}
             {validationError && (
-              <p role="alert" className="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-on-surface">
+              <p role="alert" ref={errorRef} tabIndex={-1} className="entry-review-error rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-on-surface">
                 {validationError}
               </p>
             )}
@@ -600,6 +487,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                     ),
                   ),
                   true,
+                  index,
                 )}
               </article>
             ))}
@@ -612,7 +500,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           <footer className="flex items-center justify-end gap-2 border-t border-border-standard bg-surface-container-low px-4 py-3 sm:px-5">
             <button
               type="button"
-              disabled={isSavingBatch}
+              disabled={batchBusy}
               onClick={onCancel}
               className="min-h-10 rounded-lg px-3 text-sm font-semibold text-secondary hover:bg-surface-container-high"
             >
@@ -621,15 +509,15 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             <button
               type="button"
               onClick={() => void submitBatch()}
-              disabled={hasInvalidRows || isSavingBatch}
+              disabled={hasInvalidRows || batchBusy}
               className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               <CheckCircle className="h-4 w-4" aria-hidden="true" />
-              {isSavingBatch
+              {batchBusy
                 ? "Posting…"
                 : hasInvalidRows
                   ? "Complete required fields"
-                  : "Confirm & post all"}
+                  : batchEntries.length === 1 ? "Post entry" : "Post all entries"}
             </button>
           </footer>
       </ReviewDialog>

@@ -1,0 +1,6 @@
+* text=auto
+
+# These source bytes are pinned by the design-system manifest.
+src/design-system/tokens.json text eol=lf
+src/design-system/tokens.css text eol=lf
+src/design-system/manifest.json text eol=lf

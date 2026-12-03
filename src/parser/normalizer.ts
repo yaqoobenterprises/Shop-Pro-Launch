@@ -5,6 +5,7 @@
 
 import { getBusinessDate, getPreviousBusinessDate } from '../regional/format';
 import { getModuleRegion } from '../regional/region';
+import { decimalToMinorUnits } from '../lib/decimalMoney';
 
 function normalizeNumericCharacters(value: string): string {
   return value.replace(/[\u0660-\u0669\u06F0-\u06F9\u060C\u066B\u066C]/g, (char) => {
@@ -113,21 +114,15 @@ export function normalizeLine(rawLine: string, referenceDate: Date = new Date())
   text = text.replace(/=/g, ' ');
 
   // 5. Extract amount
-  // Clean commas inside numbers first: 12,500 -> 12500
-  text = text.replace(/(\d+),(\d+)/g, '$1$2');
-
-  // Find candidate numbers (possibly with decimals: 50.50, 100, 2000)
-  // Look for numbers preceded optionally by a sign
-  const numberRegex = /[+-]?\s*(\d+(?:\.\d{1,2})?)/g;
-  const numbers: { val: number; raw: string; index: number }[] = [];
+  // Capture complete numeric tokens. Never turn a malformed decimal into its suffix.
+  const numberRegex = /[+-]?\s*(\d[\d,.]*(?:[eE][+-]?\d+)?|\.\d+)/g;
+  const numbers: { minor: number | null; raw: string; index: number }[] = [];
 
   let match: RegExpExecArray | null;
   while ((match = numberRegex.exec(text)) !== null) {
     const rawNum = match[0];
-    const parsedVal = parseFloat(match[1]);
-    if (!isNaN(parsedVal) && parsedVal > 0) {
-      numbers.push({ val: parsedVal, raw: rawNum, index: match.index });
-    }
+    const parsed = decimalToMinorUnits(match[1]);
+    numbers.push({ minor: parsed.error || parsed.minor <= 0 ? null : parsed.minor, raw: rawNum, index: match.index });
   }
 
   let amountPaisa: number | null = null;
@@ -135,7 +130,7 @@ export function normalizeLine(rawLine: string, referenceDate: Date = new Date())
     // Usually the largest or last number is the amount if multiple, or the primary number
     // In shop logs like "PRINT 300", 300 is the amount.
     const chosen = numbers[numbers.length - 1];
-    amountPaisa = Math.round(chosen.val * 100);
+    amountPaisa = numbers.some((number) => number.minor === null) ? null : chosen.minor;
     // Remove the number from the remaining text
     text = text.slice(0, chosen.index) + ' ' + text.slice(chosen.index + chosen.raw.length);
   }

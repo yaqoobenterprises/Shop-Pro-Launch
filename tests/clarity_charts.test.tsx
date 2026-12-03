@@ -56,6 +56,20 @@ describe('versioned Shop Pro design tokens and chart interaction', () => {
     expect(screen.getByTitle('Income: Rs 0.01')).toBeTruthy();
     expect(axisAmount(1)).toBe('0.01');
   });
+  it('keeps one-day Overview charts concise and restores trend exploration for multiple dates', () => {
+    const { rerender } = render(<CashFlowChart compactSingle rows={[rows[0]]} range="Monday" />);
+    expect(screen.queryByRole('button', { name: 'Lines', exact: true })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next chart date' })).toBeNull();
+    expect(screen.getByText('Monday · Income Rs 100 · Expenses Rs 300')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Net result', exact: true }));
+    expect(screen.getByText('Monday · Net result Rs -200')).toBeTruthy();
+    rerender(<CashFlowChart compactSingle rows={rows} range="This week" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Lines', exact: true }));
+    expect(screen.getByRole('button', { name: 'Lines', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    rerender(<CashFlowChart compactSingle rows={[rows[0]]} range="Monday" />);
+    expect(screen.getByRole('button', { name: 'Bars', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Monday · Income Rs 100 · Expenses Rs 300')).toBeTruthy();
+  });
   it('uses complete donut shares with full amounts and selectable legends', () => {
     render(<CategoryDonut items={[{ key: 'a', label: 'Stock', amountPaisa: 9000 }, { key: 'b', label: 'Utilities', amountPaisa: 1000 }]} />);
     const theme = { text: '', muted: '', grid: '', zero: '', surface: '', border: '', income: '', expense: '', result: '', palette: [], font: '' };
@@ -82,5 +96,17 @@ describe('versioned Shop Pro design tokens and chart interaction', () => {
   it('reports an unsafe category aggregate instead of displaying a valid-looking total', () => {
     render(<CategoryDonut items={[{ key: 'a', label: 'A', amountPaisa: Number.MAX_SAFE_INTEGER }, { key: 'b', label: 'B', amountPaisa: 1 }]} />);
     expect(screen.getByRole('status').textContent).toBe('Category total unavailable.');
+  });
+  it('keeps large exact category amounts readable outside the donut center', () => {
+    render(<CategoryDonut items={[{ key: 'long', label: 'Long category '.repeat(12), amountPaisa: Number.MAX_SAFE_INTEGER }]} />);
+    const choice = screen.getByRole('button', { name: /Long category/ });
+    fireEvent.click(choice);
+    expect(choice).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Rs 90,071,992,547,409.91')).toHaveClass('clarity-donut-total');
+    expect(screen.getByText('Selected category')).toBeTruthy();
+  });
+  it('lets keyboard users focus the scrollable exact-data region', () => {
+    render(<CashFlowChart rows={rows} range="this week" />);
+    expect(screen.getByRole('region', { name: 'Exact cash flow data for this week' })).toHaveAttribute('tabindex', '0');
   });
 });

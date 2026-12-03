@@ -1,0 +1,67 @@
+/* Accounts: recognizable wallets and a reviewable money movement. */
+.accounts-page .balance-total { min-width:280px;background:var(--sp-balance-surface);color:var(--sp-balance-text);padding:22px 26px; }
+.accounts-page .balance-total small { color:var(--sp-balance-muted); }.accounts-page .balance-total strong { color:inherit;overflow-wrap:anywhere; }
+.accounts-page .balance-total strong[data-long=true] { font-size:1.25rem; }
+.accounts-page .aq-accounts-insights { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); }
+.aq-accounts-insights__panel { min-width:0; }
+.aq-accounts-insights__row>span { min-width:0;overflow-wrap:anywhere; }.aq-accounts-insights__row>span:first-child { flex:1; }
+.aq-accounts-insights__row>span:last-child { max-width:100%; }
+.aq-accounts-insights__status dt { flex-shrink:0; }.aq-accounts-insights__status dd { min-width:0;text-align:end;overflow-wrap:anywhere; }
+.accounts-page .account-card { min-height:230px;padding:24px;transition:box-shadow var(--sp-motion-normal); }
+.accounts-page .account-card:hover { box-shadow:0 6px 20px color-mix(in srgb,var(--sp-text) 5%,transparent); }
+.accounts-page .account-card h2 { font-size:1rem;color:var(--sp-text);font-weight:600;overflow-wrap:anywhere; }
+.accounts-page .account-action-button { width:44px;min-height:44px; }
+.accounts-page .account-action-button[aria-disabled=true] { opacity:.5; }
+.accounts-page .account-card .metric-amount { display:block;overflow-wrap:anywhere; }
+.accounts-page .account-card .metric-amount[data-long=true] { font-size:1.375rem; }
+.account-name-editor { display:grid;gap:12px;min-width:0; }.account-name-editor input { min-height:44px;font-size:1rem; }
+.account-name-editor>div:last-child { display:flex;gap:8px;flex-wrap:wrap; }.account-name-editor button { min-height:44px; }
+.account-card__help,.account-refresh-note { margin-top:12px;color:var(--sp-text-secondary);font-size:.8125rem;overflow-wrap:anywhere; }
+.accounts-page .account-card .account-top { margin-bottom:24px; }
+.account-card__meta { display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--sp-text-secondary);margin-block:8px 14px; }
+.account-card__primary { padding:2px 8px;border-radius:5px;background:var(--sp-surface-selected);color:var(--sp-primary); }
+.account-card[data-active=false] { background:var(--sp-surface-subtle); }.account-card[data-active=false]::after { display:none; }
+.account-tool-panel :is(input,.workspace-control) { min-height:44px;background:var(--sp-surface-subtle);border-radius:var(--sp-radius-control);padding:10px 12px; }
+.account-tool-panel,.account-tool-panel form { min-width:0;max-width:100%; }
+.account-tool-panel .form-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px; }.account-tool-panel label { min-width:0;gap:8px;font-size:.8125rem; }
+.account-tool-panel :is(input,.workspace-control) { width:100%;min-width:0;max-width:100%; }
+.account-form-error { border-radius:8px;background:var(--sp-expense-subtle);color:var(--sp-expense);padding:12px;margin-bottom:16px;font-size:.8125rem; }
+.account-form-error:focus { outline:2px solid var(--sp-expense);outline-offset:3px;scroll-margin-block:12px; }
+.account-read-feedback:focus { outline:2px solid var(--sp-expense);outline-offset:3px;scroll-margin-block:12px; }
+.account-message--pending { background:var(--sp-warning-subtle);color:var(--sp-warning); }
+.transfer-preview { padding:18px;margin-top:24px;background:var(--sp-surface-selected);border-radius:12px;animation:sp-pop-in var(--sp-motion-normal) var(--sp-ease); }
+.transfer-preview__heading { display:flex;gap:8px;align-items:center;color:var(--sp-primary);font-size:.75rem;font-weight:600;margin-bottom:16px; }
+.transfer-preview__account { display:flex;align-items:center;justify-content:space-between;gap:16px; }
+.transfer-preview__account>span { min-width:0;font-size:.8125rem;overflow-wrap:anywhere; }.transfer-preview__account small { display:block;margin-top:4px;color:var(--sp-text-secondary);font-size:.75rem; }
+.transfer-preview__account strong { font-size:1.125rem;font-weight:600;text-align:end;overflow-wrap:anywhere;min-width:0; }
+.transfer-preview__arrow { margin:8px 0;color:var(--sp-primary); }.transfer-preview__note { margin-top:16px;color:var(--sp-primary);font-size:.75rem; }
+.transfer-preview__warning { margin-top:12px;padding:10px;border-radius:6px;color:var(--sp-warning);background:var(--sp-warning-subtle);font-size:.75rem; }
+/* LedgerMate: connection and chat storage are separate from financial verification. */
+.lm-workspace-status { display:flex;justify-content:space-between;gap:12px;padding:0 32px 12px;font-size:.75rem;color:var(--sp-text-secondary); }
+.lm-connection { display:flex;align-items:center;gap:7px; }.lm-connection i { width:6px;height:6px;border-radius:50%;background:var(--sp-warning); }.lm-connection[data-ready=true] i { background:var(--sp-income); }
+.lm-bookmark { display:grid;place-items:center;width:76px;height:82px;margin-bottom:28px;border-radius:22px 22px 22px 5px;color:var(--sp-primary);background:var(--sp-surface-selected);transform:rotate(-5deg); }
+.lm-bookmark svg { transform:rotate(5deg); }
+.lm-empty-state .lm-suggestions button { gap:12px;min-height:76px; }.lm-suggestions button>span { flex:1; }.lm-suggestions .lm-suggestion-icon { opacity:1;color:var(--sp-primary); }
+.lm-send-button { width:44px;height:44px; }.lm-message-tools button { min-height:40px;width:40px; }.lm-offline-banner button { min-height:40px; }
+.lm-confirm-details strong { overflow-wrap:anywhere; }.lm-confirm-actions { flex-wrap:wrap; }
+.lm-history-error { margin:12px;padding:12px 14px;border-inline-start:3px solid var(--sp-warning);background:var(--sp-warning-subtle);color:var(--sp-warning);font-size:.8125rem;overflow-wrap:anywhere; }
+.lm-history-error button,.lm-response-recovery button { min-height:44px;padding:8px 12px;font-weight:600;border-radius:var(--sp-radius-control); }.lm-history-error button:hover,.lm-response-recovery button:hover:not(:disabled) { background:var(--sp-surface-selected); }
+.lm-response-recovery { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:.75rem;color:var(--sp-text-secondary);padding:6px 0; }.lm-response-recovery button { color:var(--sp-primary); }.lm-response-recovery button:disabled { opacity:.55; }
+.lm-incomplete { padding:8px 10px;border-inline-start:3px solid var(--sp-warning);background:var(--sp-warning-subtle);color:var(--sp-warning);font-size:.75rem;margin-bottom:10px; }
+.lm-error { overflow-wrap:anywhere; }.lm-error:focus { outline:2px solid var(--sp-expense);outline-offset:2px; }.lm-history-item strong { overflow-wrap:anywhere; }.ledgermate .lm-offline-banner button { min-height:44px; }
+@media(max-width:1100px) { .lm-workspace-status { padding-inline:24px; } }
+@media(max-width:999px) { .accounts-page .aq-accounts-insights { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:767px) {
+ .accounts-page .title-actions,.accounts-page .balance-total { width:100%;min-width:0; }.accounts-page .balance-total { padding:22px; }.accounts-page .balance-total strong { font-size:2rem; }
+ .accounts-page .account-card { min-height:210px; }.accounts-page .account-grid { gap:14px; }
+ .accounts-page .account-card .metric-amount[data-long=true] { font-size:1.125rem; }
+ .accounts-page .balance-total strong[data-long=true] { font-size:1.125rem; }
+ .aq-accounts-insights__row { flex-wrap:wrap; }.aq-accounts-insights__row>span:first-child { flex-basis:100%; }.aq-accounts-insights__row>span:last-child { text-align:start; }
+ .aq-accounts-insights__heading { flex-wrap:wrap; }
+ .lm-workspace-status { padding:0 16px 12px;font-size:.6875rem; }.lm-bookmark { width:52px;height:56px;margin-bottom:16px; }
+ .lm-empty-state { min-height:100%;padding:8px 0; }.lm-empty-state h2 { font-size:1.625rem; }.lm-empty-state .lm-suggestions { grid-template-columns:1fr;margin-top:18px;gap:8px; }.lm-empty-state .lm-suggestions button { min-height:52px;padding:12px 14px; }
+ .lm-composer-hint { font-size:.6875rem; }.lm-header-actions .lm-action-button { min-width:44px;min-height:44px; }
+ .transfer-preview__account strong { font-size:1rem; }
+ .account-tool-panel .form-grid { grid-template-columns:1fr; }
+}
+@media(prefers-reduced-motion:reduce) { .lm-bookmark,.lm-bookmark svg { transform:none; }.ledgermate .lm-spin,.ledgermate .lm-thinking>span,.ledgermate .lm-streaming-caret { animation:none!important; } }

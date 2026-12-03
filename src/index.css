@@ -115,17 +115,6 @@
     outline-offset: 2px;
   }
 
-  input:focus,
-  input:focus-visible,
-  textarea:focus,
-  textarea:focus-visible,
-  select:focus,
-  select:focus-visible {
-    outline: 2px solid var(--sp-focus);
-    outline-offset: 2px;
-    box-shadow: none;
-  }
-
   button,
   a,
   input,

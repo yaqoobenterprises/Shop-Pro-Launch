@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { loadPeriodAnalytics } from "../../services/periodAnalyticsService";
 import { calculateReportTotals } from "../../lib/reportAnalytics";
 import { getWeekRangeForDate } from "../../lib/reportDateRanges";
@@ -17,17 +17,27 @@ export function previousRange(start: string, end: string): [string, string] {
   const length = last - first + 86400000;
   return [new Date(first - length).toISOString().slice(0, 10), new Date(first - 86400000).toISOString().slice(0, 10)];
 }
-export function useOverviewComparison(enabled: boolean, start: string, end: string) {
-  const [state, setState] = useState<{ key: string; totals?: ReturnType<typeof calculateReportTotals>; error?: string }>({ key: "" });
-  const key = `${start}:${end}`;
-  useEffect(() => {
+type ComparisonState = { key: string; totals?: ReturnType<typeof calculateReportTotals>; error?: string };
+export function useOverviewComparison(enabled: boolean, start: string, end: string, refreshVersion = 0) {
+  const [state, setState] = useState<ComparisonState>({ key: "" });
+  const requestId = useRef(0);
+  const key = `${start}:${end}:${refreshVersion}`;
+  const retry = useCallback(async () => {
+    const request = ++requestId.current;
+    setState({ key });
     if (!enabled || !start || !end || start > end) return;
-    let active = true;
     const [from, to] = previousRange(start, end);
-    void loadPeriodAnalytics({ startDate: from, endDate: to }).then(result => {
-      if (active) setState({ key, totals: result.totals });
-    }).catch(() => { if (active) setState({ key, error: "Comparison unavailable. Try switching comparison off and on." }); });
-    return () => { active = false; };
+    try {
+      const result = await loadPeriodAnalytics({ startDate: from, endDate: to });
+      if (request === requestId.current) setState({ key, totals: result.totals });
+    } catch {
+      if (request === requestId.current) setState({ key, error: "Comparison unavailable." });
+    }
   }, [enabled, start, end, key]);
-  return enabled && state.key === key ? state : { key };
+  const invalidate = useCallback(() => { ++requestId.current; }, []);
+  useEffect(() => {
+    void retry();
+    return invalidate;
+  }, [retry, invalidate]);
+  return { ...(enabled && state.key === key ? state : { key }), retry };
 }

@@ -45,11 +45,11 @@ function summarizePeriod(period: LedgerMatePeriod, transactions: Transaction[]):
 
 function getServiceTerms(question: string): string[] {
   const text = question.toLowerCase();
+  if (/colou?r(?:ed)?\s*print/.test(text)) return ["colour", "color"];
   if (/stamp\s*paper|\bstamp\b/.test(text)) return ["stamp"];
   if (/printing|\bprint\b|photocopy|photostat|\bcopy\b/.test(text)) return ["print", "copy", "photocopy", "photostat"];
   if (/lamination/.test(text)) return ["lamination"];
   if (/spiral\s*binding|binding/.test(text)) return ["binding", "spiral"];
-  if (/colour\s*print|colored\s*print|colour printing/.test(text)) return ["colour", "color"];
   return [];
 }
 

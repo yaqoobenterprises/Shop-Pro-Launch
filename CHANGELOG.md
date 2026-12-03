@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### December audit and foundation fixes (not deployed)
+- Record live migration, authorization, recovery, architecture and UX findings with an ordered remediation plan.
+- Parse complete decimal input exactly across amount fields, text entry and LedgerMate actions; reject ambiguous or unsupported numbers.
+- Preserve fractional PKR amounts by default in activity rows, undo messages and reports; keep deliberate rounding behind an explicit option.
+- Wait for IndexedDB transaction completion before acknowledging queued writes or removals.
+- Scope offline history to the current shop and require complete cloud reads for fallback report analytics.
+- Correct input accessibility, calendar IDs and sidebar contrast; patch two development dependency advisories.
+- Isolate tests from live credentials and pin line endings for manifest-tracked design sources.
+
 ### Changed
 - Normalize Arabic-Indic and Eastern Arabic-Indic numerals and punctuation before transaction parsing, without changing the existing parser corpus results.
 - Keep Demo ledger data local, prevent overlapping demo setup from duplicating sample entries, and make Demo categories read-only.

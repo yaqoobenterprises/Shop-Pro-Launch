@@ -16,7 +16,7 @@ import {
   resetModuleRegion,
 } from '../src/regional';
 import { getKarachiBusinessDate } from '../src/lib/dates';
-import { formatPaisa } from '../src/lib/money';
+import { formatPaisa, parseInputToPaisa } from '../src/lib/money';
 
 describe('Regional Module Suite', () => {
   beforeEach(() => {
@@ -58,6 +58,32 @@ describe('Regional Module Suite', () => {
   });
 
   describe('formatMoney Regional Formatter', () => {
+    it('retains every cent at both safe-integer boundaries with locale grouping', () => {
+      expect(formatMoney(Number.MAX_SAFE_INTEGER)).toBe('Rs 90,071,992,547,409.91');
+      expect(formatMoney(-Number.MAX_SAFE_INTEGER)).toBe('Rs -90,071,992,547,409.91');
+      expect(formatMoney(Number.MAX_SAFE_INTEGER - 8)).toBe('Rs 90,071,992,547,409.83');
+      expect(formatMoney(Number.MAX_SAFE_INTEGER, { currency: 'USD', locale: 'en-US' })).toBe('$90,071,992,547,409.91');
+      expect(formatMoney(-Number.MAX_SAFE_INTEGER, { currency: 'EUR', locale: 'de-DE' })).toBe('-90.071.992.547.409,91 €');
+      expect(formatMoney(-1)).toBe('Rs -0.01');
+      expect(formatMoney(-1, { currency: 'USD', locale: 'en-US' })).toBe('-$0.01');
+    });
+
+    it('preserves explicit rounding with exact half-rupee boundaries', () => {
+      const round = (amount: number) => formatMoney(amount, { showFractional: false });
+      expect(round(9007199254740949)).toBe('Rs 90,071,992,547,409');
+      expect(round(9007199254740950)).toBe('Rs 90,071,992,547,410');
+      expect(round(-150)).toBe('Rs -1');
+      expect(round(-151)).toBe('Rs -2');
+      expect(round(-50)).toBe('Rs -0');
+    });
+
+    it('round-trips all final 200 supported minor units through the independent input parser', () => {
+      for (let offset = 0; offset < 200; offset++) {
+        const minor = Number.MAX_SAFE_INTEGER - offset;
+        expect(parseInputToPaisa(formatPaisa(minor))).toMatchObject({ isValid: true, paisa: minor });
+      }
+    });
+
     it('is byte-identical to formatPaisa for PKR across all test cases', () => {
       setModuleRegion({ currency: 'PKR' });
       const testCases = [0, 100, 1250, 20000000, 50, 49, 9999999];

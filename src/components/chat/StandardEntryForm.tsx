@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { ParseResult, SeedCategory, parseMessage } from "../../parser";
 import { getKarachiBusinessDate } from "../../lib/dates";
 import { parseLocalizedMoneyInput } from "../../regional/format";
+import { minorUnitsToDecimal } from "../../lib/decimalMoney";
 import { useI18n } from "../../i18n";
 
 interface StandardEntryFormProps {
@@ -47,7 +48,7 @@ export const StandardEntryForm: React.FC<StandardEntryFormProps> = ({
 
     setError(null);
     const parsed = parseMessage(
-      `${type === "expense" ? "-" : ""}${category.name} ${(parsedAmount.minor / 100).toFixed(2)}`,
+      `${type === "expense" ? "-" : ""}${category.name} ${minorUnitsToDecimal(parsedAmount.minor)}`,
       [],
       new Date(),
       categories,

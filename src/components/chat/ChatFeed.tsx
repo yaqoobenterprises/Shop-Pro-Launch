@@ -4,6 +4,7 @@ import { LedgerAccount, Transaction, TransactionDraft } from "../../types/ledger
 import { formatPaisa } from "../../lib/money";
 import { formatKarachiTime } from "../../lib/dates";
 import { useI18n } from "../../i18n";
+import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -25,6 +26,8 @@ interface ChatFeedProps {
   onRestore: (tx: Transaction) => void;
   onAssignDraft: (draft: TransactionDraft, accountId: string) => Promise<void>;
   onStartEntry?: () => void;
+  loading?: boolean;
+  unavailable?: boolean;
 }
 
 export const ChatFeed: React.FC<ChatFeedProps> = ({
@@ -37,6 +40,8 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
   onRestore,
   onAssignDraft,
   onStartEntry,
+  loading = false,
+  unavailable = false,
 }) => {
   const { t } = useI18n();
   const [selectedAccounts, setSelectedAccounts] = useState<Record<string, string>>({});
@@ -66,22 +71,24 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
         <div className="cashbook-feed__heading">
           <div>
             <h2>Today's activity</h2>
-            <p>Select an entry to view its details</p>
+            {unavailable && <p>{isEmpty ? "Activity could not be loaded" : "Previously loaded entries · Refresh before relying on this list"}</p>}
           </div>
-          <span aria-label={`${transactions.length} recorded ${transactions.length === 1 ? "entry" : "entries"}`}>
-            {transactions.length} {transactions.length === 1 ? "entry" : "entries"}
+          <span aria-label={loading || unavailable ? undefined : `${transactions.length} recorded ${transactions.length === 1 ? "entry" : "entries"}`}>
+            {loading ? "Loading…" : unavailable ? "Count unavailable" : `${transactions.length} ${transactions.length === 1 ? "entry" : "entries"}`}
           </span>
         </div>
-        {isEmpty && <ChatFeedEmptyState onStartEntry={onStartEntry} />}
+        {loading && <p role="status" className="cashbook-read-state">{isEmpty ? "Loading today’s activity…" : "Updating today’s activity…"}</p>}
+        {!loading && unavailable && isEmpty && <p className="cashbook-read-state">Activity unavailable. Retry the daily read.</p>}
+        {isEmpty && !loading && !unavailable && <ChatFeedEmptyState onStartEntry={onStartEntry} />}
         {drafts.length > 0 && (
           <section className="space-y-2 py-4" aria-labelledby="drafts-heading">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 id="drafts-heading" className="text-sm font-semibold text-on-surface">
-                  Needs an account
+                  Pending entries
                 </h2>
                 <p className="mt-0.5 text-xs text-text-muted">
-                  These entries are saved, but have not changed any account balance yet.
+                  Choose an account or retry posting.
                 </p>
               </div>
               <span className="rounded-full border border-warning-border bg-warning-bg px-2.5 py-1 text-xs font-semibold text-warning">
@@ -103,14 +110,14 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-full border border-warning-border bg-surface-bright px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
-                            {draft.type.replace("_", " ")}
+                            {ENTRY_TYPE_LABELS[draft.type]}
                           </span>
                           <span className="text-xs text-text-muted">
                             {draft.created_by_name} · {formatKarachiTime(draft.device_entry_time)}
                           </span>
                         </div>
                         <p className="mt-1.5 truncate text-sm font-semibold text-on-surface">
-                          {draft.category_name || draft.type.replace("_", " ")}
+                          {draft.category_name || ENTRY_TYPE_LABELS[draft.type]}
                         </p>
                         <p className="mt-0.5 break-words text-xs text-secondary">
                           {draft.raw_text}
@@ -131,7 +138,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
                           ...current,
                           [draft.id]: event.target.value,
                         }))}
-                        disabled={isSaving || accounts.length === 0}
+                        disabled={isSaving || accounts.length === 0 || Boolean(draft.pending_account_id)}
                         className="min-h-10 min-w-0 flex-1 rounded-lg border border-border-standard bg-surface-bright px-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:opacity-60"
                       >
                         <option value="">{t("chat.selectAccountToPost")}</option>
@@ -148,7 +155,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
                         className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Check className="h-4 w-4" aria-hidden="true" />
-                        {isSaving ? "Posting…" : "Post to account"}
+                        {isSaving ? "Posting…" : draft.pending_account_id ? "Retry posting" : "Post entry"}
                       </button>
                     </div>
                   </article>
@@ -163,7 +170,8 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
           const isExpense = tx.type === "expense";
           const isCapital = tx.type === "capital_in";
           const isWithdrawal = tx.type === "withdrawal";
-          const categoryName = tx.category_name || tx.type.replace("_", " ");
+          const categoryName = tx.category_name || ENTRY_TYPE_LABELS[tx.type];
+          const description = tx.note?.trim() || tx.raw_text?.trim() || categoryName;
 
           const typeTone =
             isIncome ? "text-primary"
@@ -181,7 +189,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedDetailTx(tx)}
-                aria-label={`Open receipt for ${categoryName} transaction`}
+                aria-label={`Open receipt for ${description}, ${formatPaisa(tx.amount_paisa)}`}
                 title="View transaction receipt"
                 className="group flex w-full items-center justify-between gap-3 rounded-lg px-1 py-3.5 text-left transition-colors hover:bg-surface-container-low/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-2"
               >
@@ -204,7 +212,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
                   </span>
                   <span className="cashbook-entry-copy">
                     <span className="truncate text-sm font-semibold text-on-surface">
-                      {tx.note || categoryName}
+                      {description}
                     </span>
                     <small>{categoryName} · {tx.account_name || "Cash"} · {formatKarachiTime(tx.device_entry_time)}</small>
                     {isVoided && (

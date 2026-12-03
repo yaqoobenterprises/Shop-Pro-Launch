@@ -268,14 +268,14 @@ export const Select: React.FC<SelectProps> = ({
                   onMouseMove={() => setActiveIndex(index)}
                   onClick={() => chooseOption(option)}
                   className={cn(
-                    "flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                    "flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
                     activeIndex === index && "bg-surface-container-low",
                     isSelected && "font-semibold text-primary",
                     option.disabled && "cursor-not-allowed opacity-50",
                     !option.disabled && "hover:bg-surface-container-low",
                   )}
                 >
-                  <span className="min-w-0 flex-1">{option.label}</span>
+                  <span className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere]">{option.label}</span>
                   {isSelected && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
                 </button>
               );

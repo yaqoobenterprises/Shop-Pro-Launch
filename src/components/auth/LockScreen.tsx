@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Eye,
   EyeOff,
@@ -57,11 +57,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     type: "error" | "success" | "info";
     text: string;
     authUrl?: string;
+    details?: string;
     isRateLimit?: boolean;
   } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [emailConfirmationSent, setEmailConfirmationSent] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [mode, isPasswordRecovery, emailConfirmationSent]);
 
   // Recovery password inputs
   const [recoveryPassword, setRecoveryPassword] = useState("");
@@ -106,7 +112,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         ) {
           setFeedback({
             type: "error",
-            text: "Google Sign-In Access Denied (403): The OAuth consent screen is configured in 'Testing' mode. To sign in with this Google account, add your email to 'Test Users' in your Google Cloud Console OAuth consent screen, or publish the application to Production.",
+            text: "Google sign-in was declined. Try email sign-in or contact your shop owner.",
+            details: "Google returned access_denied (403). Check account access, consent and the OAuth app’s publishing status.",
           });
         } else if (
           errorDesc?.toLowerCase().includes("redirect_uri_mismatch") ||
@@ -114,14 +121,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         ) {
           setFeedback({
             type: "error",
-            text: "Google Sign-In configuration mismatch: The current application URL is not listed as an Authorized Redirect URI in your Google Cloud Console OAuth Client credentials.",
+            text: "Google sign-in needs a setup fix. Please use email sign-in for now.",
+            details: "Google returned redirect_uri_mismatch. The shop administrator needs to check the authorized redirect URI in the OAuth configuration.",
           });
         } else {
           setFeedback({
             type: "error",
             text:
               errorDesc ?
-                decodeURIComponent(errorDesc.replace(/\+/g, " "))
+                errorDesc
               : "Authentication error occurred while connecting with Google.",
           });
         }
@@ -297,7 +305,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <KeyRound className="h-6 w-6" />
             </div>
-            <h1 className="text-xl font-bold text-on-surface">{t("auth.setPassword")}</h1>
+            <h1 ref={headingRef} tabIndex={-1} className="text-xl font-bold text-on-surface">{t("auth.setPassword")}</h1>
             <p className="mt-1 text-xs text-text-muted">
               {t("auth.chooseStrongPassword")}
             </p>
@@ -305,11 +313,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
           <form onSubmit={handlePasswordRecoverySubmit} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-secondary">
+              <label htmlFor="aq-recovery-password" className="mb-1 block text-xs font-semibold text-secondary">
                 {t("auth.newPassword")}
               </label>
               <div className="relative">
                 <input
+                  id="aq-recovery-password"
                   required
                   minLength={8}
                   type={showPassword ? "text" : "password"}
@@ -337,11 +346,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-secondary">
+              <label htmlFor="aq-recovery-confirm" className="mb-1 block text-xs font-semibold text-secondary">
                 {t("auth.confirmNewPassword")}
               </label>
               <div className="relative">
                 <input
+                  id="aq-recovery-confirm"
                   required
                   minLength={8}
                   type={showConfirmPassword ? "text" : "password"}
@@ -371,6 +381,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
             {feedback && (
               <div
+                role={feedback.type === "error" ? "alert" : "status"}
                 className={`p-3 rounded-lg text-xs leading-relaxed flex items-start gap-2 ${
                   feedback.type === "error" ?
                     "bg-danger-bg border border-danger-border text-danger"
@@ -421,7 +432,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-bg text-success ring-8 ring-success-bg/50">
             <Mail className="h-6 w-6" />
           </div>
-          <h1 className="text-xl font-bold text-on-surface">{t("auth.checkEmail")}</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="text-xl font-bold text-on-surface">{t("auth.checkEmail")}</h1>
           <p className="mt-2 text-xs leading-relaxed text-text-muted">
             {t("auth.verificationSent")}{" "}
             <span className="font-semibold text-on-surface">
@@ -481,10 +492,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     <AuthFrame onBack={onBack}>
       <main className="auth-card aq-auth__card">
         <header className="aq-auth__heading">
-          <h1>{mode === "signIn" ? "Welcome back" : mode === "signUp" ? "Create your account" : "Reset your password"}</h1>
+          <h1 ref={headingRef} tabIndex={-1}>{mode === "signIn" ? "Welcome back" : mode === "signUp" ? "Create your account" : "Reset your password"}</h1>
           <p>
-            {mode === "signIn" ? "Sign in to continue to your business workspace."
-              : mode === "signUp" ? "Start with your name and business details."
+            {mode === "signIn" ? "Open your shop’s cashbook."
+              : mode === "signUp" ? "A few details to set up your shop."
                 : "We'll email you a link to reset your password."}
           </p>
         </header>
@@ -546,7 +557,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                   </button>
                 </div>
-                {mode === "signUp" && <p className="aq-auth__field-note" id="aq-password-hint">Use at least 8 characters with letters and numbers.</p>}
+                {mode === "signUp" && <p className="aq-auth__field-note" id="aq-password-hint">Use at least 8 characters.</p>}
               </div>
             )}
           </div>
@@ -559,6 +570,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   : <CheckCircle2 size={17} aria-hidden="true" />}
                 {feedback.text}
               </span>
+              {feedback.details && <details><summary>Technical details</summary><p>{feedback.details}</p></details>}
               {feedback.authUrl && (
                 <span>
                   <a href={feedback.authUrl} target="_blank" rel="noopener noreferrer" className="aq-auth__inline">

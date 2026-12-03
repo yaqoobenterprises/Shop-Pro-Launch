@@ -132,7 +132,6 @@ export const RegionSettingsSection: React.FC = () => {
         <div className="settings-icon"><Globe className="h-4 w-4" /></div>
         <div>
           <h2 className="text-sm font-semibold text-on-surface">{t('region.title')}</h2>
-          <p className="mt-0.5 text-xs text-text-muted">{t('region.currencyDescription')}</p>
         </div>
       </div>
       <label htmlFor="settings-currency" className="mb-1 block text-sm font-semibold text-on-surface">

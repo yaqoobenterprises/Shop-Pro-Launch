@@ -25,7 +25,9 @@ describe('Integer Paisa Money Engine', () => {
     expect(formatPaisa(30000)).toBe('Rs 300');
     expect(formatPaisa(20000000)).toBe('Rs 200,000');
     expect(formatPaisa(1250, { showPaisaIfFraction: true })).toBe('Rs 12.50');
-    expect(formatPaisa(1250)).toBe('Rs 13'); // rounded when showPaisaIfFraction is false
+    expect(formatPaisa(1250)).toBe('Rs 12.50');
+    expect(formatPaisa(50)).toBe('Rs 0.50');
+    expect(formatPaisa(1250, { showPaisaIfFraction: false })).toBe('Rs 13');
   });
 
   it('parses noisy text amount inputs into integer paisa', () => {

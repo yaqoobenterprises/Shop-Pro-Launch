@@ -1,10 +1,9 @@
+import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { loadPeriodAnalytics, type PeriodAnalytics } from "../../services/periodAnalyticsService";
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FileSpreadsheet,
-  TrendingDown,
-  TrendingUp,
 } from "lucide-react";
 import { ledgerService } from "../../services/ledgerService";
 import { formatPaisa } from "../../lib/money";
@@ -17,7 +16,9 @@ import { CashFlowChart } from "../charts/CashFlowChart";
 import { DataTable } from "../tables/DataTable";
 import { transactionColumns } from "../tables/transactionColumns";
 import { exportToCSV } from "../../lib/utils";
-import { ReportInsightCharts } from "./ReportInsightCharts";
+import { ReportExpenseChart } from "./ReportExpenseChart";
+import { ReportSummary } from "./ReportSummary";
+import { AnimatedAmount } from "../common/AnimatedAmount";
 
 export const LedgerReportsView: React.FC = () => {
   const today = getKarachiBusinessDate();
@@ -135,11 +136,11 @@ export const LedgerReportsView: React.FC = () => {
     <div className="page-content reports-page reports-modern">
       <header className="reports-modern__hero">
         <div>
-          <h1>Reports</h1><p className="sp-page-subtitle">Understand cash flow and category performance.</p>
+          <h1>Reports</h1>
         </div>
         <button type="button" className="reports-modern__export" onClick={handleExport} disabled={isExporting || isLoading || Boolean(loadError)}>
           <FileSpreadsheet size={17} aria-hidden="true" />
-          {isExporting ? "Preparing Excel…" : "Export to Excel"}
+          {isExporting ? "Preparing Excel…" : "Export Excel"}
 
         </button>
       </header>
@@ -155,68 +156,47 @@ export const LedgerReportsView: React.FC = () => {
 
       {loadError && <div role="alert" className="reports-modern__error reports-modern__load-error">{loadError} <button type="button" onClick={() => { void loadReport(); }}>Retry</button></div>}
 
-      <section className="reports-modern__kpis" aria-label="Filtered report totals" aria-busy={isLoading}>
-        <article className={`reports-modern__kpi reports-modern__kpi--profit ${totals.net_profit_paisa < 0 ? "is-negative" : ""}`}>
-          <span>Operating result</span><TrendingUp size={18} aria-hidden="true" />
-          <strong>{isLoading ? "Loading…" : loadError ? "Unavailable" : formatPaisa(totals.net_profit_paisa)}</strong>
-          <small>Cashbook basis</small>
-        </article>
-        <article className="reports-modern__kpi reports-modern__kpi--income">
-          <span>Income</span><TrendingUp size={18} aria-hidden="true" />
-          <strong>{isLoading ? "Loading…" : loadError ? "Unavailable" : formatPaisa(totals.income_paisa)}</strong>
+      <ReportSummary totals={totals} loading={isLoading} unavailable={Boolean(loadError)} />
 
-        </article>
-        <article className="reports-modern__kpi reports-modern__kpi--expense">
-          <span>Expenses</span><TrendingDown size={18} aria-hidden="true" />
-          <strong>{isLoading ? "Loading…" : loadError ? "Unavailable" : formatPaisa(totals.expense_paisa)}</strong>
-
-        </article>
-        <article className="reports-modern__kpi reports-modern__kpi--count">
-          <span>Transactions</span><FileSpreadsheet size={18} aria-hidden="true" />
-          <strong>{isLoading || loadError ? "—" : totals.transaction_count.toLocaleString()}</strong>
-
-        </article>
-      </section>
-
+      <div className="report-visual-grid">
       <section className="reports-modern__chart-panel">
         <div className="reports-modern__section-heading">
-          <div><h2>Cash flow</h2><p>{grouping === "day" ? "Daily" : grouping === "week" ? "Weekly" : "Monthly"} income versus expenses</p></div>
+          <div><h2>Cash flow</h2></div>
           <div className="reports-modern__legend"><span><i className="is-income" />Income</span><span><i className="is-expense" />Expenses</span></div>
         </div>
         {isLoading ? <p role="status">Loading chart…</p> : loadError ? <p>Chart unavailable.</p> : <CashFlowChart rows={trend} range={`${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} />}
 
       </section>
 
-      {!isLoading && !loadError && <ReportInsightCharts trend={trend} expenseCategories={expenseCategories} />}
+      {!isLoading && !loadError && <ReportExpenseChart categories={expenseCategories} />}
+      </div>
 
       <div className="reports-modern__analysis-grid">
         <section className="reports-modern__table-panel">
-          <div className="reports-modern__section-heading"><div><h2>Category performance</h2></div></div>
-          {categoryBreakdown.length === 0 ? <div className="reports-modern__empty">No category activity for these filters.</div> : <div className="reports-modern__table-scroll"><table><thead><tr><th>Category</th><th>Type</th><th>Entries</th><th>Total</th></tr></thead><tbody>
-            {categoryBreakdown.map((item) => <tr key={item.key}><td><strong>{item.category_name}</strong></td><td><span className={`reports-modern__type-badge type-${item.type}`}>{item.type.replace("_", " ")}</span></td><td>{item.entry_count}</td><td className={item.type === "expense" ? "amount-expense" : item.type === "income" ? "amount-income" : ""}>{formatPaisa(item.total_paisa)}</td></tr>)}
+          <div className="reports-modern__section-heading"><div><h2>Categories</h2></div></div>
+          {isLoading ? <div role="status" className="reports-modern__empty">Loading categories…</div> : loadError ? <div className="reports-modern__empty">Categories unavailable.</div> : categoryBreakdown.length === 0 ? <div className="reports-modern__empty">No entries in this period.</div> : <div className="reports-modern__table-scroll"><table className="report-category-table"><thead><tr><th>Category</th><th>Type</th><th>Entries</th><th>Total</th></tr></thead><tbody>
+            {categoryBreakdown.map((item) => <tr key={item.key}><td><strong>{item.category_name}</strong><small className="report-category-type">{ENTRY_TYPE_LABELS[item.type]}</small></td><td><span className={`reports-modern__type-badge type-${item.type}`}>{ENTRY_TYPE_LABELS[item.type]}</span></td><td>{item.entry_count}</td><td className={item.type === "expense" ? "amount-expense" : item.type === "income" ? "amount-income" : ""}>{formatPaisa(item.total_paisa)}</td></tr>)}
           </tbody></table></div>}
         </section>
 
         <section className="reports-modern__table-panel">
           <div className="reports-modern__section-heading"><div><h2>Other cash movements</h2></div></div>
           <div className="reports-modern__movement-list">
-            <div><span>Capital introduced</span><strong>{formatPaisa(totals.capital_in_paisa)}</strong></div>
-            <div><span>Owner drawings</span><strong>{formatPaisa(totals.withdrawal_paisa)}</strong></div>
-            <div><span>Cash adjustments in</span><strong>{formatPaisa(totals.adjustment_in_paisa)}</strong></div>
-            <div><span>Cash adjustments out</span><strong>{formatPaisa(totals.adjustment_out_paisa)}</strong></div>
+            <div><span>Capital added</span><strong><AnimatedAmount amountPaisa={totals.capital_in_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
+            <div><span>Owner withdrawals</span><strong><AnimatedAmount amountPaisa={totals.withdrawal_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
+            <div><span>Balance increases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_in_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
+            <div><span>Balance decreases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_out_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
           </div>
-          <p className="reports-modern__footnote">Operating result = income − operating expenses (cashbook basis, not accrual P&L).</p>
         </section>
       </div>
 
       <section className="reports-modern__table-panel reports-modern__transactions">
-        <div className="reports-modern__section-heading"><div><h2>Transaction register</h2><p>{totals.transaction_count.toLocaleString()} matching entries</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
+        <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{totals.transaction_count.toLocaleString()} matching entries</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
         {showRecords && <>
-        <DataTable data={transactions} columns={columns} label="Transaction register" loading={isLoading || loadingRecords} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
+        <DataTable data={transactions} columns={columns} label="Report entries" loading={isLoading || loadingRecords} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
           onExportSelected={rows => exportToCSV("shop_pro_selected_entries", ["Date", "Type", "Category", "Description", "Account", "Amount"], rows.map(tx => [tx.business_date, tx.type, tx.category_name || "", tx.raw_text, tx.account_name || "", (tx.amount_paisa / 100).toFixed(2)]), today)} />
-        </>}<p className="reports-modern__footnote">Excel includes all matching entries.</p>
+        </>}
       </section>
-      <p className="reports-modern__footer-note">Active entries · Shop business dates</p>
     </div>
   );
 };

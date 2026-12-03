@@ -28,7 +28,7 @@ export const LandingPreview: React.FC = () => (
       <div className="aq-preview__identity">
         <span className="aq-preview__company-icon"><Building2 size={17} aria-hidden="true" /></span>
         <div>
-          <strong>Acme Trading Co.</strong>
+          <strong>Sample shop</strong>
           <span>Overview · October</span>
         </div>
       </div>
@@ -47,10 +47,10 @@ export const LandingPreview: React.FC = () => (
         <article className="aq-preview__metric aq-preview__metric--primary">
           <div className="aq-preview__metric-label"><span>Cash & bank</span><Wallet size={15} aria-hidden="true" /></div>
           <strong>{formatSample(268400)}</strong>
-          <small>Illustrative balance</small>
+          <small>All accounts</small>
         </article>
         <article className="aq-preview__metric">
-          <div className="aq-preview__metric-label"><span>Operating result</span><ArrowUpRight size={15} aria-hidden="true" /></div>
+          <div className="aq-preview__metric-label"><span>Net result</span><ArrowUpRight size={15} aria-hidden="true" /></div>
           <strong>{formatSample(49000)}</strong>
           <small>Income less expenses</small>
         </article>

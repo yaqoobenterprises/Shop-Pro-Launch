@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ledgerService } from "../../services/ledgerService";
+import { loadPeriodAnalytics } from "../../services/periodAnalyticsService";
+import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
+import type { CategoryBreakdown, DailySummary, LedgerAccount } from "../../types/ledger";
+import type { ReportTrendBucket, calculateReportTotals } from "../../lib/reportAnalytics";
+
+type Summary = DailySummary | ReturnType<typeof calculateReportTotals>;
+interface PeriodState {
+  key: string;
+  summary: Summary | null;
+  trend: ReportTrendBucket[];
+  categories: CategoryBreakdown[];
+  loading: boolean;
+  categoriesLoading: boolean;
+  error: string | null;
+  categoriesError: string | null;
+}
+const emptyPeriod = (key: string): PeriodState => ({
+  key, summary: null, trend: [], categories: [], loading: true,
+  categoriesLoading: true, error: null, categoriesError: null,
+});
+const message = (error: unknown) => error instanceof Error ? error.message : "Please try again.";
+
+/** Independent sources stay usable when a supporting read fails. Never mix date ranges. */
+export function useOverviewData(day: boolean, start: string, end: string) {
+  const key = `${day}:${start}:${end}`;
+  const [period, setPeriod] = useState<PeriodState>(() => emptyPeriod(key));
+  const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(true);
+  const [accountsError, setAccountsError] = useState<string | null>(null);
+  const [comparisonVersion, setComparisonVersion] = useState(0);
+  const accountRequest = useRef(0), periodRequest = useRef(0), categoryRequest = useRef(0);
+
+  const loadAccounts = useCallback(async () => {
+    const request = ++accountRequest.current;
+    setAccountsLoading(true);
+    setAccountsError(null);
+    setAccounts([]);
+    try {
+      const result = await ledgerService.getPaymentAccounts();
+      // A total outside the supported integer range must never be rounded for display.
+      let total = 0n;
+      for (const account of result.filter(item => item.is_active)) {
+        if (!Number.isSafeInteger(account.balance_paisa)) throw new Error("Account balances could not be verified.");
+        total += BigInt(account.balance_paisa);
+      }
+      if (total > BigInt(Number.MAX_SAFE_INTEGER) || total < BigInt(Number.MIN_SAFE_INTEGER)) {
+        throw new Error("The combined balance exceeds the supported amount range. Review individual accounts.");
+      }
+      if (request === accountRequest.current) setAccounts(result);
+    } catch (error) {
+      if (request === accountRequest.current) setAccountsError(message(error));
+    } finally {
+      if (request === accountRequest.current) setAccountsLoading(false);
+    }
+  }, []);
+
+  const loadCategories = useCallback(async () => {
+    const request = ++categoryRequest.current;
+    setPeriod(state => ({ ...state, categoriesLoading: true, categoriesError: null, categories: [] }));
+    try {
+      const categories = await ledgerService.getCategoryBreakdown(start);
+      if (request === categoryRequest.current) setPeriod(state => ({ ...state, categories, categoriesLoading: false }));
+    } catch (error) {
+      if (request === categoryRequest.current) setPeriod(state => ({ ...state, categoriesError: message(error), categoriesLoading: false }));
+    }
+  }, [start]);
+
+  const loadPeriod = useCallback(async () => {
+    const request = ++periodRequest.current;
+    ++categoryRequest.current;
+    setPeriod(emptyPeriod(key));
+    setComparisonVersion(version => version + 1);
+    if (start > end) {
+      setPeriod({ ...emptyPeriod(key), loading: false, categoriesLoading: false,
+        error: "The start date must be on or before the end date.", categoriesError: "Choose a valid date range." });
+      return;
+    }
+    if (day) {
+      await Promise.all([
+        ledgerService.getDailySummary(start).then(summary => {
+          if (request === periodRequest.current) setPeriod(state => ({ ...state, summary, loading: false }));
+        }).catch(error => {
+          if (request === periodRequest.current) setPeriod(state => ({ ...state, error: message(error), loading: false }));
+        }),
+        loadCategories(),
+      ]);
+      return;
+    }
+    try {
+      const result = await loadPeriodAnalytics({ startDate: start, endDate: end });
+      if (request !== periodRequest.current) return;
+      setPeriod({ ...emptyPeriod(key), loading: false, categoriesLoading: false,
+        summary: result.totals, trend: result.trend, categories: result.categories.map(item => ({
+          business_date: start, type: item.type, category_id: item.category_id || "uncategorized",
+          category_name: item.category_name, total_paisa: item.total_paisa, entry_count: item.entry_count,
+        })) });
+    } catch (error) {
+      if (request === periodRequest.current) setPeriod({ ...emptyPeriod(key), loading: false,
+        categoriesLoading: false, error: message(error), categoriesError: message(error) });
+    }
+  }, [key, start, end, day, loadCategories]);
+
+  const invalidatePeriod = useCallback(() => { ++periodRequest.current; ++categoryRequest.current; }, []);
+  useEffect(() => { void loadAccounts(); }, [loadAccounts]);
+  useEffect(() => {
+    void loadPeriod();
+    return invalidatePeriod;
+  }, [loadPeriod, invalidatePeriod]);
+  useEffect(() => () => { ++accountRequest.current; }, []);
+  const refresh = useCallback(async () => { await Promise.all([loadAccounts(), loadPeriod()]); }, [loadAccounts, loadPeriod]);
+  useLedgerRefresh(refresh);
+
+  return { ...(period.key === key ? period : emptyPeriod(key)), accounts, accountsLoading, accountsError,
+    comparisonVersion, loadAccounts, loadPeriod, loadCategories: day ? loadCategories : loadPeriod };
+}

@@ -159,7 +159,6 @@ export const SecuritySettingsSection: React.FC = () => {
         <div className="settings-icon"><ShieldCheck className="h-4 w-4" /></div>
         <div>
           <h2 className="text-sm font-semibold text-on-surface">Security</h2>
-          <p className="mt-0.5 text-xs text-text-muted">Password and two-step verification.</p>
         </div>
       </div>
 

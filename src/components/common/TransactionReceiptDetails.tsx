@@ -1,7 +1,6 @@
 import React from "react";
 import { Transaction } from "../../types/ledger";
-import { formatKarachiTime } from "../../lib/dates";
-import { formatDate } from "../../lib/utils";
+import { receiptRecordedAt } from "../../lib/receiptPresentation";
 import { useI18n } from "../../i18n";
 import {
   Calendar,
@@ -24,13 +23,13 @@ export const TransactionReceiptDetails: React.FC<TransactionReceiptDetailsProps>
   return (
     <>
   {/* Core Financial & Account Info */}
-  <div className="grid grid-cols-1 gap-3 rounded-xl border border-border-standard bg-surface-container-low/40 p-4 sm:grid-cols-2">
+  <div className="sp-receipt-details grid grid-cols-1 gap-3 rounded-xl border border-border-standard bg-surface-container-low/40 p-4 sm:grid-cols-2">
     <div className="flex items-start gap-2.5">
       <CreditCard className="mt-0.5 h-4 w-4 text-secondary shrink-0" />
       <div>
         <p className="text-[11px] font-medium text-text-muted">{t("transaction.account")}</p>
         <p className="text-sm font-semibold text-on-surface">
-          {transaction.account_name || "Cash In Hand"}
+          {transaction.account_name || "Account name unavailable"}
         </p>
       </div>
     </div>
@@ -50,10 +49,7 @@ export const TransactionReceiptDetails: React.FC<TransactionReceiptDetailsProps>
       <div>
         <p className="text-[11px] font-medium text-text-muted">{t("transaction.deviceTime")}</p>
         <p className="text-sm font-semibold text-on-surface">
-          {formatKarachiTime(transaction.device_entry_time)}
-          <span className="ml-1 text-[11px] font-normal text-text-muted">
-            ({formatDate(transaction.device_entry_time)})
-          </span>
+          {receiptRecordedAt(transaction.device_entry_time)}
         </p>
       </div>
     </div>
@@ -63,7 +59,7 @@ export const TransactionReceiptDetails: React.FC<TransactionReceiptDetailsProps>
       <div>
         <p className="text-[11px] font-medium text-text-muted">{t("transaction.recordedBy")}</p>
         <p className="text-sm font-semibold text-on-surface">
-          {transaction.created_by_name || "Staff Member"}
+          {transaction.created_by_name || "Not recorded"}
         </p>
       </div>
     </div>
@@ -71,12 +67,12 @@ export const TransactionReceiptDetails: React.FC<TransactionReceiptDetailsProps>
   
   {/* Original Entry & Notes */}
   {(transaction.raw_text || transaction.note) && (
-    <div className="space-y-3 rounded-xl border border-border-standard bg-surface-container-low/40 p-4">
+    <div className="sp-receipt-notes space-y-3 rounded-xl border border-border-standard bg-surface-container-low/40 p-4">
       {transaction.raw_text && (
         <div>
           <p className="flex items-center gap-1.5 text-[11px] font-medium text-text-muted">
             <FileText className="h-3.5 w-3.5 text-secondary" />
-            Original Input Text
+            Original input
           </p>
           <p className="mt-1 rounded-md bg-surface-bright border border-border-standard px-3 py-2 text-xs font-mono text-on-surface">
             {transaction.raw_text}
@@ -88,7 +84,7 @@ export const TransactionReceiptDetails: React.FC<TransactionReceiptDetailsProps>
         <div>
           <p className="flex items-center gap-1.5 text-[11px] font-medium text-text-muted">
             <Tag className="h-3.5 w-3.5 text-secondary" />
-            Remarks / Notes
+            Notes
           </p>
           <p className="mt-1 text-xs text-on-surface">
             {transaction.note}

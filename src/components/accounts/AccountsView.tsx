@@ -1,18 +1,18 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { TransferPreview } from "./TransferPreview";
+import { PaymentAccountCard } from "./PaymentAccountCard";
+import { Button } from "../common/Button";
+import { LOCAL_LEDGER_CHANGE_EVENT } from "../../lib/ledgerRefresh";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "../common/Modal";
 import { useConfirmation } from "../common/useConfirmation";
 import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
 import { Select } from "../common/Select";
 import {
   ArrowLeftRight,
-  Banknote,
-  Landmark,
   Plus,
   RefreshCw,
   Check,
-  Pencil,
-  Power,
-  WalletCards,
+  Clock3,
 } from "lucide-react";
 import {
   ledgerService,
@@ -23,7 +23,6 @@ import { AnimatedAmount } from "../common/AnimatedAmount";
 import { PaymentAccountInsights } from "./PaymentAccountInsights";
 import { LedgerAccount } from "../../types/ledger";
 import {
-  findAccountProvider,
   PAKISTAN_ACCOUNT_PROVIDERS,
 } from "../../lib/accountProviders";
 
@@ -36,6 +35,29 @@ export const AccountsView: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [editingAccountId, setEditingAccountId] = useState("");
   const [editingName, setEditingName] = useState("");
+  const [nameError, setNameError] = useState("");
+  const nameTrigger = useRef<HTMLButtonElement | null>(null);
+  const returnNameFocus = useRef(false);
+  const statusTrigger = useRef<HTMLButtonElement | null>(null);
+  const returnStatusFocus = useRef(false);
+  useEffect(() => {
+    if (!busy && returnStatusFocus.current) {
+      returnStatusFocus.current = false;
+      statusTrigger.current?.focus();
+    }
+  }, [busy]);
+  useEffect(() => {
+    if (!editingAccountId && !busy && returnNameFocus.current) {
+      returnNameFocus.current = false;
+      nameTrigger.current?.focus();
+    }
+  }, [editingAccountId, busy]);
+  const closeNameEditor = () => {
+    returnNameFocus.current = true;
+    setEditingAccountId("");
+    setEditingName("");
+    setNameError("");
+  };
   const [activeTool, setActiveTool] = useState<"add" | "transfer" | null>(null);
 
   // Create form state
@@ -48,18 +70,37 @@ export const AccountsView: React.FC = () => {
   const [destinationAccountId, setDestinationAccountId] = useState("");
   const [transferAmount, setTransferAmount] = useState("");
 
+  const sourceRef = useRef(sourceAccountId);
+  useEffect(() => { sourceRef.current = sourceAccountId; }, [sourceAccountId]);
+  const toolTrigger = useRef<HTMLButtonElement | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [messageQueued, setMessageQueued] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const toolError = useRef<HTMLParagraphElement>(null);
+  const pageHeading = useRef<HTMLHeadingElement>(null);
+  const readRetry = useRef<HTMLButtonElement>(null);
+  const readFeedback = useRef<HTMLDivElement>(null);
+  const requestedReadRetry = useRef(false);
+  useEffect(() => { if (error && activeTool && !busy) toolError.current?.focus(); }, [error, activeTool, busy]);
+  useEffect(() => {
+    if (isLoading || !requestedReadRetry.current) return;
+    requestedReadRetry.current = false;
+    if (document.activeElement === document.body || document.activeElement === readRetry.current) {
+      (loadError ? readFeedback.current : pageHeading.current)?.focus();
+    }
+  }, [isLoading, loadError]);
 
   const loadAccounts = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(false);
     setError("");
     try {
-      const result = await ledgerService.getPaymentAccounts();
+      const result = await ledgerService.getPaymentAccounts({ includeInactive: true });
       setAccounts(result);
       const activeResult = result.filter((account) => account.is_active);
-      const nextSourceId = activeResult.some((account) => account.id === sourceAccountId)
-        ? sourceAccountId
+      const nextSourceId = activeResult.some((account) => account.id === sourceRef.current)
+        ? sourceRef.current
         : activeResult[0]?.id || "";
       setSourceAccountId(nextSourceId);
       setDestinationAccountId((current) =>
@@ -70,12 +111,13 @@ export const AccountsView: React.FC = () => {
       return true;
     } catch (loadError) {
       console.error("Could not load accounts:", loadError);
-      setError("Accounts could not be loaded. Please refresh and try again.");
+      setLoadError(true);
+      setError("Accounts could not load. Retry loading.");
       return false;
     } finally {
       setIsLoading(false);
     }
-  }, [sourceAccountId]);
+  }, []);
 
   useEffect(() => {
     void loadAccounts();
@@ -96,9 +138,11 @@ export const AccountsView: React.FC = () => {
       });
     };
     window.addEventListener("online", handleOnline);
+    window.addEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
     window.addEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
     return () => {
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
       window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
     };
   }, [loadAccounts]);
@@ -107,25 +151,28 @@ export const AccountsView: React.FC = () => {
     e.preventDefault();
     setError("");
     setMessage("");
+    setMessageQueued(false);
     if (!accountName.trim()) {
       setError("Account name is required.");
       return;
     }
-    const parsed = openingAmount ? parseInputToPaisa(openingAmount) : { paisa: 0, isValid: true };
+    const parsed = parseInputToPaisa(openingAmount.trim() || '0', { allowZero: true });
     if (!parsed.isValid) {
       setError("Enter a valid opening balance.");
       return;
     }
     await run(async () => {
       try {
-        await ledgerService.createPaymentAccount({
+        const { isQueuedOffline } = await ledgerService.createPaymentAccount({
           name: accountName.trim(),
           type: accountType,
           openingBalancePaisa: parsed.paisa,
       });
       setAccountName("");
       setOpeningAmount("");
-      setMessage("Account created successfully.");
+      setMessageQueued(isQueuedOffline);
+      setMessage(isQueuedOffline ? "Account pending on this device. It will sync when connected." : "Account added.");
+      setActiveTool(null);
       await loadAccounts();
     } catch (createErr) {
       setError(createErr instanceof Error ? createErr.message : "Could not create account.");
@@ -137,6 +184,7 @@ export const AccountsView: React.FC = () => {
     e.preventDefault();
     setError("");
     setMessage("");
+    setMessageQueued(false);
     if (!sourceAccountId || !destinationAccountId) {
       setError("Please select both source and destination accounts.");
       return;
@@ -153,14 +201,16 @@ export const AccountsView: React.FC = () => {
 
     await run(async () => {
       try {
-        await ledgerService.transferBetweenAccounts({
+        const queued = await ledgerService.transferBetweenAccounts({
           fromAccountId: sourceAccountId,
           toAccountId: destinationAccountId,
           amountPaisa: parsed.paisa,
           notes: "Treasury transfer",
       });
       setTransferAmount("");
-      setMessage("Funds transferred successfully.");
+      setMessageQueued(queued);
+      setMessage(queued ? "Transfer pending on this device. It will sync when connected." : "Transfer posted.");
+      setActiveTool(null);
       await loadAccounts();
     } catch (transferErr) {
       setError(transferErr instanceof Error ? transferErr.message : "Transfer failed.");
@@ -169,19 +219,22 @@ export const AccountsView: React.FC = () => {
   };
 
   const handleSaveName = async (accountId: string) => {
-    if (!editingName.trim()) return;
+    setNameError("");
+    if (!editingName.trim()) { setNameError("Enter an account name."); return; }
+    setError("");
+    setMessage("");
+    setMessageQueued(false);
     await run(async () => {
       try {
         const isQueuedOffline = await ledgerService.updatePaymentAccount(accountId, {
           name: editingName.trim(),
       });
-      setEditingAccountId("");
-      setEditingName("");
+      closeNameEditor();
+      setMessageQueued(isQueuedOffline);
       setMessage(isQueuedOffline ? "Account change saved offline. It will sync when you reconnect." : "Account name updated.");
       await loadAccounts();
     } catch (updateError) {
-      console.error("Could not update account name:", updateError);
-      setError("Could not update account name.");
+      setNameError(updateError instanceof Error ? updateError.message : "Could not update account name. Try again.");
     }
     });
   };
@@ -192,14 +245,17 @@ export const AccountsView: React.FC = () => {
 
   const handleDeactivate = async (account: LedgerAccount) => {
     if (account.is_active && !canDeactivate(account)) return setError("Move the balance and keep at least one active account.");
-    if (account.is_active && !await confirm({ title: `Deactivate ${account.name}?`, description: "This account will no longer be available for new entries. Its existing transactions are kept.", action: "Deactivate account" })) return;
+    if (account.is_active && !await confirm({ title: `Deactivate ${account.name || 'this account'}?`, description: "This account will no longer be available for new entries. Its existing transactions are kept.", action: "Deactivate account" })) return;
+    returnStatusFocus.current = true;
     setError("");
     setMessage("");
+    setMessageQueued(false);
     await run(async () => {
       try {
         const isQueuedOffline = await ledgerService.updatePaymentAccount(account.id, {
           is_active: !account.is_active,
       });
+      setMessageQueued(isQueuedOffline);
       setMessage(isQueuedOffline ? "Account change saved offline. It will sync when you reconnect." : account.is_active ? "Account deactivated." : "Account reactivated.");
       await loadAccounts();
     } catch (updateError) {
@@ -216,14 +272,14 @@ export const AccountsView: React.FC = () => {
       {confirmationDialog}
       <div className="page-title">
         <div className="accounts-page-heading">
-          <h1>Accounts</h1><p className="sp-page-subtitle">Cash, bank and wallets. All in view.</p>
+          <h1 ref={pageHeading} tabIndex={-1}>Accounts</h1>
         </div>
 
         <div className="title-actions">
           <div className="balance-total">
-            <small>Total balance</small>
-            <strong>
-              <AnimatedAmount amountPaisa={totalBalancePaisa} loading={isLoading && accounts.length === 0} />
+            <small>Active account total</small>
+            <strong data-long={Number.isSafeInteger(totalBalancePaisa) && formatPaisa(totalBalancePaisa).length > 18}>
+              <AnimatedAmount amountPaisa={totalBalancePaisa} loading={isLoading && accounts.length === 0} error={loadError} />
             </strong>
           </div>
 
@@ -231,33 +287,37 @@ export const AccountsView: React.FC = () => {
       </div>
 
       {message && (
-        <div className="toast-note" role="status">
-          <Check className="h-4 w-4" />
+        <div className={`toast-note ${messageQueued ? "account-message--pending" : ""}`} role="status">
+          {messageQueued ? <Clock3 className="h-4 w-4" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}
           <span>{message}</span>
         </div>
       )}
 
       {error && (
-        <div className="toast-note" role="alert" style={{ background: "var(--danger-bg)", borderColor: "var(--danger)", color: "var(--danger)" }}>
+        <div ref={readFeedback} tabIndex={-1} className="toast-note account-read-feedback" role="alert" style={{ background: "var(--danger-bg)", borderColor: "var(--danger)", color: "var(--danger)" }}>
           <span>{error}</span>
+          {loadError && <Button ref={readRetry} type="button" variant="outline" disabled={isLoading} onClick={() => { requestedReadRetry.current = true; void loadAccounts(); }}>
+            <RefreshCw size={16} aria-hidden="true" />Retry loading</Button>}
         </div>
       )}
 
       <div className="accounts-quick-actions" role="group" aria-label="Account management">
         <button type="button" aria-expanded={activeTool === "add"} aria-controls={activeTool === "add" ? "aq-account-create" : undefined}
-          onClick={() => setActiveTool((current) => current === "add" ? null : "add")}>
+          onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "add" ? null : "add"); }}>
           <Plus className="h-4 w-4" aria-hidden="true"/> New account
         </button>
         <button type="button" aria-expanded={activeTool === "transfer"} aria-controls={activeTool === "transfer" ? "aq-account-transfer" : undefined}
-          onClick={() => setActiveTool((current) => current === "transfer" ? null : "transfer")}>
+          disabled={isLoading || activeAccounts.length < 2} onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "transfer" ? null : "transfer"); }}>
           <ArrowLeftRight className="h-4 w-4" aria-hidden="true"/> Move money
         </button>
       </div>
       {/* Account Grid */}
-      <div className="account-grid">
+      {loadError && accounts.length > 0 && <p className="account-refresh-note">Previously loaded accounts may be out of date.</p>}
+      {isLoading && accounts.length > 0 && <p className="account-refresh-note" role="status">Refreshing accounts…</p>}
+      <div className="account-grid" aria-busy={isLoading}>
         {isLoading && accounts.length === 0 && (
           <div className="empty-state" role="status">
-            <RefreshCw className="h-6 w-6 animate-spin" />
+            <RefreshCw className="h-6 w-6 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             <p>Loading accounts...</p>
           </div>
         )}
@@ -267,117 +327,24 @@ export const AccountsView: React.FC = () => {
             <p>{error || "Add an account to start tracking money."}</p>
           </div>
         )}
-        {accounts.map((acc) => {
-          const brand = findAccountProvider(acc.name);
-          const accountMarkLabel = brand?.name
-            ? `${brand.name} ${brand.logo ? "logo" : "brand mark"}`
-            : acc.type === "CASH"
-              ? "Cash account"
-              : acc.type === "BANK"
-                ? "Bank account"
-                : "Digital wallet account";
-          const accountMarkClass = brand
-            ? brand.logo
-              ? `account-brand--${brand.key}`
-              : "account-brand--provider"
-            : `account-brand--${acc.type.toLowerCase().replace("_", "-")}`;
-          const isEditing = editingAccountId === acc.id;
-          const deactivateBlocked = acc.is_active && !canDeactivate(acc);
-          return (
-            <div
-              className="account-card"
-              key={acc.id}
-            >
-              <div className="account-top">
-                <div
-                  className={`account-brand ${accountMarkClass}`}
-                  role="img"
-                  aria-label={accountMarkLabel}
-                  style={brand && !brand.logo ? { "--account-brand-color": brand.color } as React.CSSProperties : undefined}
-                >
-                  {brand?.logo ? (
-                    <img src={brand.logo} alt="" />
-                  ) : brand ? (
-                    <span className="account-brand-wordmark" aria-hidden="true">{brand.mark}</span>
-                  ) : acc.type === "CASH" ? (
-                    <Banknote aria-hidden="true" />
-                  ) : acc.type === "BANK" ? (
-                    <Landmark aria-hidden="true" />
-                  ) : (
-                    <WalletCards aria-hidden="true" />
-                  )}
-                </div>
-                <div className="account-actions">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isEditing) {
-                        void handleSaveName(acc.id);
-                        return;
-                      }
-                      setEditingAccountId(acc.id);
-                      setEditingName(acc.name);
-                    }}
-                    disabled={busy}
-                    className="account-action-button account-edit-button"
-                    aria-label={isEditing ? `Save ${acc.name}` : `Edit ${acc.name}`}
-                    title={isEditing ? "Save account name" : "Edit account name"}
-                  >
-                    {isEditing ? <Check aria-hidden="true" /> : <Pencil aria-hidden="true" />}
-                  </button>
-                  <button
-                    type="button"
-                    className={`account-action-button account-status-button${acc.is_active ? " is-deactivate" : " is-reactivate"}`}
-                    onClick={() => void handleDeactivate(acc)}
-                    disabled={deactivateBlocked || busy}
-                    aria-label={`${acc.is_active ? "Deactivate" : "Reactivate"} ${acc.name}`}
-                    title={
-                      deactivateBlocked
-                        ? "Move the balance and keep at least one active account"
-                        : `${acc.is_active ? "Deactivate" : "Reactivate"} account`
-                    }
-                  >
-                    <Power aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              {isEditing ? (
-                <input
-                  type="text"
-                  aria-label={`${acc.name} account name`}
-                  value={editingName}
-                  onChange={(e) => setEditingName(e.target.value)}
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 700,
-                    margin: "4px 0 10px",
-                    width: "100%",
-                    padding: "4px 6px",
-                    border: "1px solid var(--accent-line)",
-                    borderRadius: 6,
-                  }}
-                />
-              ) : (
-                <h2>{acc.name}</h2>
-              )}
-
-              <strong className="metric-amount">
-                <AnimatedAmount amountPaisa={Number(acc.balance_paisa) || 0} />
-              </strong>
-            </div>
-          );
-        })}
+        {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy}
+          editing={editingAccountId === account.id} name={editingName} error={nameError}
+          deactivateReason={!account.is_active ? '' : activeAccounts.length <= 1 ? 'Keep at least one active account.'
+            : account.balance_paisa !== 0 ? "Move this account's balance before deactivating it." : ''}
+          onEdit={trigger => { nameTrigger.current = trigger; setNameError(''); setEditingAccountId(account.id); setEditingName(account.name || ''); }}
+          onNameChange={name => { setEditingName(name); setNameError(''); }} onSave={() => void handleSaveName(account.id)}
+          onCancel={closeNameEditor} onStatusChange={trigger => { statusTrigger.current = trigger; void handleDeactivate(account); }} />)}
       </div>
 
       {!error && !isLoading && accounts.length > 0 &&
-        <PaymentAccountInsights accounts={accounts} onRefresh={() => { void loadAccounts(); }} isRefreshing={isLoading} />}
+        <PaymentAccountInsights accounts={accounts} onRefresh={() => { requestedReadRetry.current = true; void loadAccounts(); }} isRefreshing={isLoading} />}
 
-      {activeTool && <Modal isOpen isBusy={busy} onClose={() => { if (!busy) setActiveTool(null); }} title={activeTool === "add" ? "Add an account" : "Transfer funds"} maxWidth="lg">
+      {activeTool && <Modal isOpen isBusy={busy} onClose={() => { if (!busy) setActiveTool(null); }} title={activeTool === "add" ? "Add an account" : "Move money"} maxWidth="lg" returnFocusRef={toolTrigger}>
+        {error && <p ref={toolError} tabIndex={-1} role="alert" className="account-form-error">{error}</p>}
         {activeTool === "add" && <section id="aq-account-create" className="account-tool-panel">
 
-          <form onSubmit={handleCreateAccount}>
-            <div className="form-grid">
+          <form onSubmit={handleCreateAccount} aria-busy={busy}>
+            <fieldset className="form-grid" disabled={busy}>
               <label className="full">
                 Account name
                 <input
@@ -401,9 +368,9 @@ export const AccountsView: React.FC = () => {
                   value={accountType}
                   onChange={(e) => setAccountType(e.target.value as AccountKind)}
                 >
-                  <option value="CASH">Cash in Drawer</option>
-                  <option value="BANK">Bank Account</option>
-                  <option value="DIGITAL_WALLET">Digital Wallet (JazzCash / EasyPaisa)</option>
+                  <option value="CASH">Cash</option>
+                  <option value="BANK">Bank</option>
+                  <option value="DIGITAL_WALLET">Digital wallet</option>
                 </Select>
               </label>
 
@@ -411,16 +378,17 @@ export const AccountsView: React.FC = () => {
                 Opening balance
                 <input
                   type="text"
+                  inputMode="decimal"
                   value={openingAmount}
                   onChange={(e) => setOpeningAmount(e.target.value)}
                   placeholder="0.00"
                 />
               </label>
-            </div>
+            </fieldset>
 
             <div className="modal-actions">
               <button type="submit" className="button button-primary account-tool-submit" disabled={isLoading || busy}>
-                Add account
+                {busy ? "Adding…" : "Add account"}
               </button>
             </div>
           </form>
@@ -428,8 +396,8 @@ export const AccountsView: React.FC = () => {
 
         {activeTool === "transfer" && <section id="aq-account-transfer" className="account-tool-panel">
 
-          <form onSubmit={handleTransfer}>
-            <div className="form-grid">
+          <form onSubmit={handleTransfer} aria-busy={busy}>
+            <fieldset className="form-grid" disabled={busy}>
               <label>
                 From
                 <Select
@@ -476,14 +444,16 @@ export const AccountsView: React.FC = () => {
                 Amount
                 <input
                   type="text"
+                  inputMode="decimal"
                   required
                   value={transferAmount}
                   onChange={(e) => setTransferAmount(e.target.value)}
                   placeholder="0.00"
                 />
               </label>
-            </div>
+            </fieldset>
 
+            <TransferPreview from={activeAccounts.find(a => a.id === sourceAccountId)} to={activeAccounts.find(a => a.id === destinationAccountId)} amount={transferAmount} />
             <div className="modal-actions">
               <button
                 type="submit"
@@ -491,7 +461,7 @@ export const AccountsView: React.FC = () => {
                 disabled={isLoading || busy || activeAccounts.length < 2}
               >
                 <ArrowLeftRight className="h-4 w-4" />
-                Transfer funds
+                {busy ? "Posting…" : "Post transfer"}
               </button>
             </div>
           </form>
