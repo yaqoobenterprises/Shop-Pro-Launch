@@ -1,6 +1,6 @@
 # LedgerMate history and response recovery
 
-3 December 2026 (Asia/Karachi). Branch `codex/ledgermate-response-recovery`, stacked on Cashbook loading/Undo PR #126 at `ac3c404`. No production merge, migration, release or customer-data mutation was performed. Provider, dependencies, financial service boundaries and cloud schema are unchanged.
+3 December 2026 (Asia/Karachi). [Draft PR #127](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/127), branch `codex/ledgermate-response-recovery`, stacked on Cashbook loading/Undo PR #126 at `ac3c404`. No production merge, migration, release or customer-data mutation was performed. Provider, dependencies, financial service boundaries and cloud schema are unchanged.
 
 ## Implemented
 

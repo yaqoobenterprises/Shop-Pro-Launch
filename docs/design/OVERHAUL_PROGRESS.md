@@ -21,7 +21,7 @@ Updated 3 December 2026 (Asia/Karachi). This is a continuation index, not a new 
 | Cashbook exact review/clarification amounts, retained edits and failed-row routing, pending/error/focus recovery | Draft [#125](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/125), stacked on #124; [progress/QA](CASHBOOK_REVIEW_RECOVERY_PROGRESS.md). Local full 573 tests/88 files, final focused 24/4, static checks/build and scoped theme/width/state QA passed. Final published-head CI/preview status is recorded in the draft PR. |
 | Cashbook daily loading/supporting-read recovery and immediate Undo expiry/pending/error/focus | Draft [#126](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/126), stacked on #125; [progress/QA](CASHBOOK_LOADING_UNDO_PROGRESS.md). Full local 593 tests/91 files, final focused 35/7, static checks/build and scoped theme/width/state QA passed. Final published-head checks are recorded in the draft PR. |
 
-| LedgerMate explicit history/response recovery, cancellation and incomplete-output handling | Branch `codex/ledgermate-response-recovery`, stacked on #126; [progress](LEDGERMATE_RECOVERY_PROGRESS.md). Automated checks recorded separately; visual verification blocked and pending. |
+| LedgerMate explicit history/response recovery, cancellation and incomplete-output handling | Draft [#127](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/127), stacked on #126; [progress](LEDGERMATE_RECOVERY_PROGRESS.md). Automated checks recorded separately; visual verification blocked and pending. |
 
 Implemented, automated-tested and visually verified are different claims. Each batch's report states its exact evidence and limitations. Existing draft #108 is an alternative older redesign and remains separate from this stack.
 
