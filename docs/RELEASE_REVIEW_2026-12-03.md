@@ -1,6 +1,6 @@
 # Shop Pro release review — 3 December 2026
 
-**Decision: preview review ready; production release blocked.** The owner requested taking the completed work live. This records the concrete candidate and missing evidence before a production action. It does not authorize a merge or database change.
+**Historical pre-release review:** the initial recommendation was to hold production for the missing evidence below. The owner subsequently requested the completed application release and concise-copy cleanup; that application is now [released through #129](RELEASED_2026-12-03.md). The findings below remain follow-up work, not completed verification. No database change was authorized or applied.
 
 **Subsequent owner instruction, 3 December:** after receiving this review and the explicit pending-gate summary, the owner again requested making Shop Pro live, then requested the concise-copy cleanup and an immediate release of completed work with further changes later. Proceed with that application release through the existing Git-linked production project, using the updated exact head and green checks in its release PR. No database migration or live financial writes are authorized in this release. The original readiness findings below remain true and are retained as follow-up work; deployment is not full-overhaul certification.
 
