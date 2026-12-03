@@ -899,10 +899,11 @@ export class LedgerService {
     ).length;
   }
 
-  getPaymentAccounts(options: LedgerReadOptions = {}): Promise<LedgerAccount[]> {
+  getPaymentAccounts(options: LedgerReadOptions & { includeInactive?: boolean } = {}): Promise<LedgerAccount[]> {
     const principal = getSecurityPrincipal();
     const key = `accounts:${principal?.organizationId}:${principal?.id}:${principal?.role}:${isOnline()}:${Boolean(options.requireCloudSource)}`;
-    return coalesceLedgerRead(key, () => this.loadPaymentAccounts(options));
+    return coalesceLedgerRead(key, () => this.loadPaymentAccounts(options))
+      .then(accounts => options.includeInactive ? accounts : accounts.filter(account => account.is_active));
   }
 
   private async loadPaymentAccounts(options: LedgerReadOptions): Promise<LedgerAccount[]> {
@@ -922,7 +923,7 @@ export class LedgerService {
         .from('payment_accounts')
         .select('*')
         .eq('organization_id', principal.organizationId)
-        .eq('is_active', true)
+        .order('is_active', { ascending: false })
         .order('is_default', { ascending: false })
         .order('name', { ascending: true });
 
@@ -991,14 +992,21 @@ export class LedgerService {
     for (const operation of operations) {
       if (operation.kind === 'CREATE' && !accountMap.has(operation.account.id)) {
         accountMap.set(operation.account.id, operation.account);
+      } else if (operation.kind === 'CREATE' && !accountMap.get(operation.account.id)?.name) {
+        const current = accountMap.get(operation.account.id)!;
+        accountMap.set(operation.account.id, { ...current, name: operation.account.name });
       } else if (operation.kind === 'UPDATE') {
         const cached = cachedAccounts.find((account) => account.id === operation.accountId);
         const current = accountMap.get(operation.accountId) || cached;
-        if (current) accountMap.set(operation.accountId, { ...current, ...operation.changes });
+        const changes = { ...operation.changes };
+        // Older status-only patches included name: undefined. Never erase a known name.
+        if (changes.name === undefined) delete changes.name;
+        if (changes.is_active === undefined) delete changes.is_active;
+        if (current) accountMap.set(operation.accountId, { ...current, ...changes });
       }
     }
     await cacheAccounts([...accountMap.values()]);
-    return [...accountMap.values()].filter((account) => account.is_active);
+    return [...accountMap.values()];
   }
 
   async createPaymentAccount(input: {
@@ -1061,7 +1069,10 @@ export class LedgerService {
       throw new Error('Account name cannot be empty.');
     }
 
-    const normalizedChanges = { ...changes, name: changes.name?.trim() };
+    const normalizedChanges = {
+      ...(changes.name !== undefined ? { name: changes.name.trim() } : {}),
+      ...(changes.is_active !== undefined ? { is_active: changes.is_active } : {}),
+    };
     const operation: OfflineAccountOperation = {
       id: generateUUID(),
       kind: 'UPDATE',
