@@ -1,314 +1,179 @@
-import React, { useState, useEffect } from "react";
-import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
-import { Select } from "../common/Select";
-import { Modal } from "../common/Modal";
-import { Input } from "../common/Input";
-import { DatePicker } from "../common/DatePicker";
-import { getProfileDisplayName } from "../../lib/profileDisplay";
-import { Button } from "../common/Button";
-import { useAuth } from "../../context/AuthContext";
-import { useApp } from "../../context/AppContext";
-import { ledgerService } from "../../services/ledgerService";
-import { Category, LedgerAccount } from "../../types/ledger";
-import { formatPaisa, parseInputToPaisa } from "../../lib/money";
-import { getKarachiBusinessDate } from "../../lib/dates";
-import { useI18n } from "../../i18n";
-import { Check, AlertCircle } from "lucide-react";
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Check, ChevronDown, LoaderCircle, ReceiptText, RefreshCw } from 'lucide-react';
+import { useSubmissionGuard } from '../../hooks/useSubmissionGuard';
+import { useAuth } from '../../context/AuthContext';
+import { useApp } from '../../context/AppContext';
+import { ledgerService } from '../../services/ledgerService';
+import { formatPaisa, parseInputToPaisa } from '../../lib/money';
+import { formatDisplayDate, getKarachiBusinessDate } from '../../lib/dates';
+import { getProfileDisplayName } from '../../lib/profileDisplay';
+import { useI18n } from '../../i18n';
+import { Modal } from '../common/Modal';
+import { Input } from '../common/Input';
+import { Select } from '../common/Select';
+import { DatePicker } from '../common/DatePicker';
+import { Button } from '../common/Button';
+import { useExpenseOptions } from './useExpenseOptions';
+
+const emptyExpense = () => ({ amount: '', description: '', categoryId: '', accountId: '', reference: '', notes: '', date: getKarachiBusinessDate() });
 
 export const QuickExpenseModal: React.FC = () => {
   const { t } = useI18n();
   const { organization, user } = useAuth();
-  const { isQuickExpenseOpen, setIsQuickExpenseOpen, refreshData, showToast } =
-    useApp();
-
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
+  const { isQuickExpenseOpen, setIsQuickExpenseOpen, refreshData, showToast } = useApp();
+  const options = useExpenseOptions(isQuickExpenseOpen, organization.id);
+  const [form, setForm] = useState(emptyExpense);
   const [draftId, setDraftId] = useState<string | null>(null);
+  const [amountError, setAmountError] = useState('');
+  const [descriptionError, setDescriptionError] = useState('');
+  const [postingError, setPostingError] = useState('');
+  const amountInput = useRef<HTMLInputElement>(null);
+  const descriptionInput = useRef<HTMLInputElement>(null);
+  const postingFeedback = useRef<HTMLDivElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const requestedRetry = useRef(false);
+  const { busy, run } = useSubmissionGuard();
 
-  const [categoryId, setCategoryId] = useState("");
-  const [accountId, setAccountId] = useState("");
-  const [isLoadingMetadata, setIsLoadingMetadata] = useState(false);
-  const [metadataError, setMetadataError] = useState("");
-  const [amount, setAmount] = useState<string>("");
-  const [description, setDescription] = useState("");
-  const [referenceNumber, setReferenceNumber] = useState("");
-  const [date, setDate] = useState(getKarachiBusinessDate());
-  const [notes, setNotes] = useState("");
-  const { busy: isSubmitting, run } = useSubmissionGuard();
   useEffect(() => {
-    if (isQuickExpenseOpen) {
-      let isCurrent = true;
-      async function loadMeta() {
-        setIsLoadingMetadata(true);
-        setMetadataError("");
-        try {
-          const [cats, accs] = await Promise.all([
-            ledgerService.getCategories(),
-            ledgerService.getPaymentAccounts(),
-          ]);
-          if (!isCurrent) return;
-          const expenseCategories = cats.filter((category) => category.kind === "expense" && category.is_active);
-          const activeAccounts = accs.filter((account) => account.is_active && account.organization_id === organization.id);
-          setCategories(expenseCategories);
-          setAccounts(activeAccounts);
-          setCategoryId((current) =>
-            expenseCategories.some((category) => category.id === current)
-              ? current
-              : expenseCategories[0]?.id || "",
-          );
-          setAccountId((current) =>
-            activeAccounts.some((account) => account.id === current)
-              ? current
-              : (activeAccounts.find((account) => account.is_default) || activeAccounts[0])?.id || "",
-          );
-        } catch (error) {
-          console.error("Could not load expense categories and accounts:", error);
-          if (isCurrent) {
-            setMetadataError(
-              "Expense categories and accounts could not be loaded. Close this form and try again.",
-            );
-          }
-        } finally {
-          if (isCurrent) setIsLoadingMetadata(false);
-        }
-      }
-      void loadMeta();
-      setCategories([]);
-      setAccounts([]);
-      setDraftId(null);
-      setAmount("");
-      setDescription("");
-      setReferenceNumber("");
-      setNotes("");
-      setDate(getKarachiBusinessDate());
-      return () => {
-        isCurrent = false;
-      };
-    }
+    if (!isQuickExpenseOpen) return;
+    setForm(emptyExpense());
+    setDraftId(null);
+    setAmountError('');
+    setDescriptionError('');
+    setPostingError('');
+    requestedRetry.current = false;
   }, [isQuickExpenseOpen, organization.id]);
 
+  useEffect(() => {
+    if (!isQuickExpenseOpen || options.loading || options.error) return;
+    setForm(current => ({
+      ...current,
+      categoryId: options.categories.some(category => category.id === current.categoryId)
+        ? current.categoryId : options.categories[0]?.id || '',
+      accountId: options.accounts.some(account => account.id === current.accountId)
+        ? current.accountId : (options.accounts.find(account => account.is_default) || options.accounts[0])?.id || '',
+    }));
+  }, [isQuickExpenseOpen, options.loading, options.error, options.categories, options.accounts]);
+
+  useEffect(() => {
+    if (!isQuickExpenseOpen || options.loading || !requestedRetry.current) return;
+    requestedRetry.current = false;
+    const dialog = amountInput.current?.closest('[role="dialog"]');
+    if (document.activeElement === document.body || document.activeElement === dialog) {
+      (options.error ? retryButton.current : amountInput.current)?.focus();
+    }
+  }, [isQuickExpenseOpen, options.loading, options.error]);
+
+  useEffect(() => {
+    if (!busy && postingError) postingFeedback.current?.focus();
+  }, [busy, postingError]);
+
   if (!isQuickExpenseOpen) return null;
+  const change = (field: keyof typeof form, value: string) => setForm(current => ({ ...current, [field]: value }));
+  const category = options.categories.find(item => item.id === form.categoryId);
+  const account = options.accounts.find(item => item.id === form.accountId);
+  const parsed = parseInputToPaisa(form.amount);
+  const locked = busy || Boolean(draftId);
+  const unavailable = options.loading || Boolean(options.error) || !category || !account;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsedAmount = parseInputToPaisa(amount);
-    if (!parsedAmount.isValid) {
-      showToast(
-        "error",
-        "Invalid Amount",
-        "Enter a positive amount with up to two decimal places.",
-      );
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || unavailable) return;
+    setAmountError('');
+    setDescriptionError('');
+    setPostingError('');
+    if (!parsed.isValid) {
+      setAmountError('Enter a positive amount with up to two decimal places.');
+      amountInput.current?.focus();
       return;
     }
-    if (!description.trim()) {
-      showToast(
-        "error",
-        "Description Required",
-        "Please explain what this expense was for.",
-      );
+    if (!form.description.trim()) {
+      setDescriptionError('Describe what this expense was for.');
+      descriptionInput.current?.focus();
       return;
     }
-    const selectedCategory = categories.find((category) => category.id === categoryId);
-    if (!selectedCategory || !accounts.some((account) => account.id === accountId) || !user) {
-      showToast(
-        "error",
-        "Missing Selection",
-        "Please select both a category and payment account.",
-      );
+    if (!user) {
+      setPostingError('Your session is unavailable. Close this form and sign in again.');
       return;
     }
-
     await run(async () => {
       try {
         let postingDraftId = draftId;
         if (!postingDraftId) {
           const draft = await ledgerService.createTransactionDraft({
-            type: "expense",
-            categoryId: selectedCategory.id,
-            categoryName: selectedCategory.name,
-            amountPaisa: parsedAmount.paisa,
-            businessDate: date,
-            rawText: description.trim(),
-            note: [referenceNumber.trim() ? `Receipt: ${referenceNumber.trim()}` : "", notes.trim()].filter(Boolean).join("\n") || null,
+            type: 'expense', categoryId: category.id, categoryName: category.name,
+            amountPaisa: parsed.paisa, businessDate: form.date, rawText: form.description.trim(),
+            note: [form.reference.trim() ? `Receipt: ${form.reference.trim()}` : '', form.notes.trim()].filter(Boolean).join('\n') || null,
             createdByName: getProfileDisplayName(user),
           }, user.id);
           postingDraftId = draft.id;
           setDraftId(draft.id);
         }
-        const result = await ledgerService.postTransactionDraft(postingDraftId, accountId);
-        showToast(
-          result.isQueuedOffline ? "warning" : "success",
-          result.isQueuedOffline ? "Expense pending" : "Expense posted",
-          result.isQueuedOffline
-            ? "Retained on this device. It will post when connected."
-            : `${formatPaisa(parsedAmount.paisa)} paid from ${accounts.find((account) => account.id === accountId)?.name}`,
-        );
+        const result = await ledgerService.postTransactionDraft(postingDraftId, account.id);
+        showToast(result.isQueuedOffline ? 'warning' : 'success',
+          result.isQueuedOffline ? 'Expense pending' : 'Expense posted',
+          result.isQueuedOffline ? 'Retained on this device. It will post when connected.'
+            : `${formatPaisa(parsed.paisa)} paid from ${account.name}`);
         setIsQuickExpenseOpen(false);
         refreshData();
-      } catch (err: unknown) {
-        showToast("error", "Expense not posted", err instanceof Error ? err.message : "Could not post expense. Try again.");
+      } catch (error) {
+        setPostingError(error instanceof Error ? error.message : 'Could not post this expense. Try again.');
       }
     });
   };
 
-  const selectedAccount = accounts.find((a) => a.id === accountId);
-
-  return (
-    <Modal
-      isOpen={isQuickExpenseOpen}
-      isBusy={isSubmitting}
-      onClose={() => setIsQuickExpenseOpen(false)}
-      title="Log Business Expense"
-      description="Record a business expense and its payment source."
-      maxWidth="md"
-    >
-      <form onSubmit={handleSubmit} className="space-y-4 py-1">
-      {draftId && <p role="status" className="text-sm text-secondary">Draft retained. Retry this expense, or find it in Cashbook after closing.</p>}
-      <fieldset disabled={isSubmitting || Boolean(draftId)} className="space-y-4">
-      {metadataError && (
-        <p role="alert" className="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger">
-          {metadataError}
-        </p>
-      )}
-      {!isLoadingMetadata && !metadataError && categories.length === 0 && (
-        <p role="status" className="rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-warning">
-          No expense categories are configured for this shop yet.
-        </p>
-      )}
-      {!isLoadingMetadata && !metadataError && accounts.length === 0 && (
-        <p role="status" className="rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-warning">
-          Add an active payment account before recording an expense.
-        </p>
-      )}
-
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-        <label className="block space-y-1 text-xs font-semibold text-secondary">
-          <span>{t("expenses.category")}</span>
-          <Select
-            required
-            value={categoryId}
-            onChange={(event) => setCategoryId(event.target.value)}
-            disabled={isLoadingMetadata || categories.length === 0}
-            className="workspace-control h-10 w-full px-3 text-sm font-normal text-on-surface focus:border-primary focus:outline-none disabled:opacity-60"
-          >
-            <option value="">
-              {isLoadingMetadata ? "Loading categories…" : "Select category"}
-            </option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="block space-y-1 text-xs font-semibold text-secondary">
-          <span>{t("expenses.paidFrom")}</span>
-          <Select
-            required
-            value={accountId}
-            onChange={(event) => setAccountId(event.target.value)}
-            disabled={isLoadingMetadata || accounts.length === 0}
-            className="workspace-control h-10 w-full px-3 text-sm font-normal text-on-surface focus:border-primary focus:outline-none disabled:opacity-60"
-          >
-            <option value="">
-              {isLoadingMetadata ? "Loading accounts…" : "Select account"}
-            </option>
-            {accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <Input
-              label={`Amount (${organization.currency_symbol})`}
-              type="text"
-              inputMode="decimal"
-              required
-              autoFocus
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="font-mono text-base font-bold text-danger"
-            />
-          </div>
-
-          <div>
-            <label className="block w-full space-y-1.5 text-left">
-              <span className="block text-xs font-semibold text-on-surface">Expense Date</span>
-              <DatePicker
-                value={date}
-                onChange={setDate}
-                ariaLabel="Expense date"
-                required
-              />
-            </label>
-          </div>
+  return <Modal isOpen isBusy={busy} onClose={() => setIsQuickExpenseOpen(false)}
+    title="New expense" description="Amount, purpose and payment account." maxWidth="lg">
+    <form onSubmit={submit} className="expense-entry" aria-label="New expense" aria-busy={busy}>
+      {options.loading && <p className="expense-entry__status" role="status"><LoaderCircle size={16} aria-hidden="true" />Loading categories and accounts…</p>}
+      {options.error && <div className="expense-entry__error" role="alert"><p>{options.error}</p>
+        <Button ref={retryButton} type="button" variant="outline" onClick={() => { requestedRetry.current = true; options.retry(); }}><RefreshCw size={16} aria-hidden="true" />Retry loading</Button></div>}
+      {!options.loading && !options.error && !options.categories.length && <p className="expense-entry__notice" role="status">No expense categories are configured for this shop yet. Add one in Settings → Categories.</p>}
+      {!options.loading && !options.error && !options.accounts.length && <p className="expense-entry__notice" role="status">Add an active payment account in Accounts before recording an expense.</p>}
+      {draftId && !busy && <p className="expense-entry__notice" role="status">Pending on this device. Retry posting with the same details, or find this expense in Cashbook.</p>}
+      <fieldset disabled={locked} className="expense-entry__fields">
+        <div className="expense-entry__amount">
+          <span className="expense-entry__mark" aria-hidden="true"><ReceiptText size={26} /><ArrowUpRight size={16} /></span>
+          <Input ref={amountInput} label={`Amount (${organization.currency_symbol})`} type="text" inputMode="decimal"
+            required placeholder="0.00" autoComplete="off" value={form.amount} error={amountError}
+            onChange={event => { change('amount', event.target.value); setAmountError(''); }} />
         </div>
-        <Input
-          label="Description / Purpose"
-          required
-          placeholder="e.g. Restocking, transport, maintenance"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-        <details className="rounded-lg border border-border-standard px-3 py-2">
-          <summary className="cursor-pointer text-xs font-semibold text-secondary">
-            Add receipt reference or notes
-          </summary>
-          <div className="mt-3 space-y-3">
-          <Input
-            label="Bill / Receipt Ref # (Optional)"
-            placeholder="e.g. INV-12345"
-            value={referenceNumber}
-            onChange={(e) => setReferenceNumber(e.target.value)}
-          />
-
-          <Input
-            label="Additional Notes / Payee (Optional)"
-            placeholder="e.g. Supplier or payee"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
-          </div>
+        <Input ref={descriptionInput} label="Description" required placeholder="Courier, supplies, shop rent…"
+          value={form.description} error={descriptionError} onChange={event => { change('description', event.target.value); setDescriptionError(''); }} />
+        <div className="expense-entry__routing">
+          <label><span>{t('expenses.category')}</span><Select required value={form.categoryId}
+            disabled={locked || options.loading || !options.categories.length} onChange={event => change('categoryId', event.target.value)}>
+            <option value="">{options.loading ? 'Loading categories…' : 'Choose category'}</option>
+            {options.categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </Select></label>
+          <label><span>{t('expenses.paidFrom')}</span><Select required value={form.accountId}
+            disabled={locked || options.loading || !options.accounts.length} onChange={event => change('accountId', event.target.value)}>
+            <option value="">{options.loading ? 'Loading accounts…' : 'Choose account'}</option>
+            {options.accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </Select></label>
+        </div>
+        <label className="expense-entry__date"><span>Expense date</span><DatePicker value={form.date}
+          onChange={value => change('date', value)} ariaLabel="Expense date" required disabled={locked} /></label>
+        <details className="expense-entry__extras">
+          <summary><ReceiptText size={16} aria-hidden="true" /><span>Receipt & notes</span>
+            {(form.reference || form.notes) && <small>Added</small>}<ChevronDown size={16} aria-hidden="true" /></summary>
+          <div><Input label="Receipt reference (optional)" placeholder="INV-12345" value={form.reference} onChange={event => change('reference', event.target.value)} />
+            <Input label="Notes / payee (optional)" placeholder="Supplier or extra details" value={form.notes} onChange={event => change('notes', event.target.value)} /></div>
         </details>
-        </fieldset>
-        <div className="flex items-start gap-2 rounded-lg border border-border-standard bg-surface p-3 text-xs text-text-muted">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          <span>
-            Posting this expense deducts from{" "}
-            <strong className="text-on-surface">
-              {selectedAccount ? selectedAccount.name : "the selected account"}
-            </strong>. Offline entries stay pending until posted.
-          </span>
-        </div>
-        <div className="flex items-center justify-end gap-2 border-t border-border-standard pt-3">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => setIsQuickExpenseOpen(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            isLoading={isSubmitting}
-            disabled={
-              isLoadingMetadata ||
-              Boolean(metadataError) ||
-              categories.length === 0 ||
-              accounts.length === 0
-            }
-          >
-            <Check className="h-4 w-4" />
-            <span>{draftId ? "Retry expense" : t("expenses.save")}</span>
-          </Button>
-        </div>
-      </form>
-    </Modal>
-  );
+      </fieldset>
+      <section className="expense-entry__preview" aria-label="Expense preview">
+        <div><span>Money out</span><strong>{parsed.isValid ? `−${formatPaisa(parsed.paisa)}` : 'Enter an amount'}</strong></div>
+        <p>Paid from <strong>{account?.name || 'Choose an account'}</strong></p>
+        <small>{category?.name || 'Choose a category'} · {formatDisplayDate(form.date)}</small>
+      </section>
+      {postingError && <div ref={postingFeedback} tabIndex={-1} className="expense-entry__error" role="alert"><strong>{draftId ? 'Posting not confirmed' : 'Expense not posted'}</strong><p>{postingError}</p></div>}
+      <footer className="expense-entry__actions">
+        <p>{busy ? 'Posting expense…' : 'Offline entries stay pending until posted.'}</p>
+        <Button type="button" variant="ghost" disabled={busy} onClick={() => setIsQuickExpenseOpen(false)}>Cancel</Button>
+        <Button type="submit" isLoading={busy} disabled={unavailable}>
+          {!busy && <Check size={16} aria-hidden="true" />}<span>{busy ? t('expenses.posting') : draftId ? t('expenses.retry') : t('expenses.post')}</span>
+        </Button>
+      </footer>
+    </form>
+  </Modal>;
 };
