@@ -17,7 +17,6 @@ import {
   Landmark,
   Banknote,
   WalletCards,
-  ArrowLeftRight,
 } from "lucide-react";
 
 import { overviewRange, useOverviewComparison } from "./useOverviewComparison";
@@ -70,7 +69,7 @@ export const LedgerDashboardView: React.FC = () => {
       <div className="page-title">
         <div className="overview-page-heading">
           <h1 ref={heading} tabIndex={-1}>Overview</h1>
-
+          <p className="overview-chart-range">{selectedRangeLabel}</p>
         </div>
         <OverviewPeriodControls
           period={period}
@@ -86,7 +85,6 @@ export const LedgerDashboardView: React.FC = () => {
         />
       </div>
 
-      <div className="sp-overview-toolbar"><span>{selectedRangeLabel}</span><button type="button" className="overview-compare" aria-pressed={compare} onClick={() => setCompare(value => !value)}><ArrowLeftRight size={16} aria-hidden="true" />Compare periods</button></div>
       {compare && <p className="sp-comparison-note" role="status">{comparison.error || (comparison.totals ? "Compared with the previous period of the same length" : "Loading comparison…")} {comparison.error && <button className="sp-chart-link" type="button" onClick={() => void retry(comparison.retry)}>Retry comparison</button>}</p>}
       {dailyData && "is_partial" in dailyData && dailyData.is_partial && <p role="status" className="sp-comparison-note">Device totals · Daily figures include pending entries on this device only.</p>}
       {loadError && (
@@ -142,7 +140,7 @@ export const LedgerDashboardView: React.FC = () => {
                 <p className="aq-overview__empty">No expenses for this period.</p>
               ) : (
                 <>
-                  <CategoryDonut items={expenseBreakdowns.map(b => ({ key: b.category_id || b.category_name, label: b.category_name, amountPaisa: b.total_paisa }))} />
+                  <CategoryDonut compact items={expenseBreakdowns.map(b => ({ key: b.category_id || b.category_name, label: b.category_name, amountPaisa: b.total_paisa }))} />
                   {!isLoading && !loadError && activeSummary && activeExpense !== expenseBreakdownTotal && (
                     <p className="aq-overview__coverage">Category totals do not match the period expense total. Review the source entries.</p>
                   )}
@@ -162,7 +160,7 @@ export const LedgerDashboardView: React.FC = () => {
             : accountsError ? <div role="alert" className="aq-overview__error"><strong>Accounts unavailable</strong><span>{accountsError}</span><button className="button button-secondary" type="button" onClick={() => void retry(data.loadAccounts)}>Retry accounts</button></div>
               : activeAccounts.length === 0 ? <p className="aq-overview__empty">No active accounts.</p>
                 : <>
-                  {positiveAccounts.length > 0 && <><CategoryDonut label="Positive balances" itemKind="account" listLabel="Current balances by account" items={positiveAccounts.map(account => ({ key: account.id, label: `${account.name} · ${account.type === "CASH" ? "Cash" : account.type === "BANK" ? "Bank" : "Wallet"}${account.is_default ? " · Primary" : ""}`, amountPaisa: account.balance_paisa }))} /><p className="overview-insight-note">Current loaded active accounts. The chart shows positive balances only{listedAccounts.length ? "; zero and negative balances are listed below" : ""}.</p></>}
+                  {positiveAccounts.length > 0 && <><CategoryDonut compact label="Positive balances" itemKind="account" listLabel="Current balances by account" items={positiveAccounts.map(account => ({ key: account.id, label: `${account.name} · ${account.type === "CASH" ? "Cash" : account.type === "BANK" ? "Bank" : "Wallet"}${account.is_default ? " · Primary" : ""}`, amountPaisa: account.balance_paisa }))} /><p className="overview-insight-note">Current loaded active accounts. The chart shows positive balances only{listedAccounts.length ? "; zero and negative balances are listed below" : ""}.</p></>}
                   {listedAccounts.length > 0 && <ul aria-label={positiveAccounts.length ? "Zero and negative account balances" : "Current balances by account"} className="aq-overview__accounts">
                     {listedAccounts.map((acc) => (
                       <li className="transaction" key={acc.id}>

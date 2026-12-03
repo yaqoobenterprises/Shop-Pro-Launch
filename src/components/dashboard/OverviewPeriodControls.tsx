@@ -1,7 +1,6 @@
 import React from "react";
 import { DatePicker } from "../common/DatePicker";
-import { MoreHorizontal } from "lucide-react";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from "../ui/dropdown-menu";
+import { ArrowLeftRight } from "lucide-react";
 import { MonthPicker } from "../common/MonthPicker";
 
 export type OverviewPeriod = "day" | "week" | "month" | "custom";
@@ -80,6 +79,6 @@ export const OverviewPeriodControls: React.FC<OverviewPeriodControlsProps> = ({
         />
       )}
     </div>
-    {onComparisonChange && <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className="icon-button" aria-label="Period options"><MoreHorizontal size={18} /></button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuCheckboxItem checked={comparison} onCheckedChange={onComparisonChange}>Earlier period comparison</DropdownMenuCheckboxItem></DropdownMenuContent></DropdownMenu>}
+    {onComparisonChange && <button type="button" className="overview-compare" aria-pressed={Boolean(comparison)} onClick={() => onComparisonChange(!comparison)}><ArrowLeftRight size={16} aria-hidden="true" />Compare periods</button>}
   </div>
 );

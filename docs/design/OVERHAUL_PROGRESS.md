@@ -20,14 +20,14 @@ Updated 3 December 2026 (Asia/Karachi). This is a continuation index, not a new 
 | Overview independent-source recovery, comparison retry/refresh and long-data layout | Draft [#124](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/124), stacked on #123; [progress/QA](OVERVIEW_RECOVERY_PROGRESS.md). Local 562 tests/87 files, static checks/build and scoped theme/width/state QA passed. Latest published-head CI/preview status is recorded in the PR. |
 | Cashbook exact review/clarification amounts, retained edits and failed-row routing, pending/error/focus recovery | Draft [#125](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/125), stacked on #124; [progress/QA](CASHBOOK_REVIEW_RECOVERY_PROGRESS.md). Local full 573 tests/88 files, final focused 24/4, static checks/build and scoped theme/width/state QA passed. Final published-head CI/preview status is recorded in the draft PR. |
 | Cashbook daily loading/supporting-read recovery and immediate Undo expiry/pending/error/focus | Draft [#126](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/126), stacked on #125; [progress/QA](CASHBOOK_LOADING_UNDO_PROGRESS.md). Full local 593 tests/91 files, final focused 35/7, static checks/build and scoped theme/width/state QA passed. Final published-head checks are recorded in the draft PR. |
-
 | LedgerMate explicit history/response recovery, cancellation and incomplete-output handling | Draft [#127](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/127), stacked on #126; [progress](LEDGERMATE_RECOVERY_PROGRESS.md). Automated checks recorded separately; visual verification blocked and pending. |
-
 | Overview income sources, account distribution, signed movement explanation and visible comparison | Draft [#128](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/128), stacked on #127; [progress](OVERVIEW_BUSINESS_INSIGHTS_PROGRESS.md). Implemented/automated-tested; new visual matrix pending because browser access is blocked. |
 
 Implemented, automated-tested and visually verified are different claims. Each batch's report states its exact evidence and limitations. Existing draft #108 is an alternative older redesign and remains separate from this stack.
 
 ## 1. Frontend completion — in progress
+
+- Owner screenshot/field-outline feedback is implemented in the [Overview density and focus batch](OVERVIEW_DENSITY_FOCUS_PROGRESS.md): unified date/comparison controls, compact single-source distribution, nonzero movement chart/disclosed zero rows and single field-focus indicators. Automated results and visual limitations are recorded separately. The shared focus change reopens scoped focus-appearance checks; it does not invalidate unaffected earlier workflow evidence.
 
 - Owner feedback on 3 December: Overview and other screens need stronger understanding and enjoyment. The first [Overview understanding batch](OVERVIEW_BUSINESS_INSIGHTS_PROGRESS.md) is implemented/automated-tested; its visual review and refinement remain the next design priority under the [financial storytelling brief](OVERVIEW_INSIGHTS_BRIEF.md): meaningful income/expense trends, income sources, expense distribution, account balances and movement explanations with purposeful motion. Existing recovery QA does not mean final design approval.
 
@@ -41,7 +41,7 @@ Implemented, automated-tested and visually verified are different claims. Each b
 
 ## 2. Hosted and real-device journeys — access pending
 
-- Shop Pro's connected Supabase project has no development branches; no separate staging project was visible. No new resource was provisioned. Await an existing isolated shop/staging URL and real test identity, or prepare a concrete staging proposal if none exists.
+- The owner chose to connect the existing Shop Pro owner account and supply an isolated test shop. The latest read-only check of all three linked Supabase accounts did not expose Shop Pro project `ienwbrrzsutbispaiymi`; original Vercel team access also remains unresolved from the previous check. No resource was provisioned. Await restored owner access plus the isolated shop/staging URL and real test identity. Do not treat a promised connection as validated access.
 - Verify email sign-in/session restoration/sign-out/account switching, real Google redirect/popup, MFA, recovery-token delivery/expiry, cloud reads/writes/exports, offline/reconnect and physical desktop/phone behavior with that isolated shop.
 - Trace entry → acknowledgement → account movement → Overview → report → export with exact fractional amounts. Exercise loss before/after commit, reload, two tabs, expired/revoked identity and safe retries. A public demo or skipped Supabase Preview does not satisfy this step.
 
@@ -68,6 +68,8 @@ Implemented, automated-tested and visually verified are different claims. Each b
 - Continue extracting responsibilities behind stable contracts and consolidating styles in their owning components. Preserve useful regression coverage and understandable setup/recovery instructions.
 
 ## 7. Concrete release review — pending
+
+- The [3 December candidate review](../RELEASE_REVIEW_2026-12-03.md) records the current stack, verified baseline, automated evidence, missing gates, database-history constraints and rollback proposal. It is preview-ready review material, not production approval; hosted/restore evidence is still absent.
 
 - Resolve CI/runtime alignment and R10's merge-gate weaknesses. Verify the final preview and authenticated isolated-shop outcomes, exact reviewed SQL, backup/restore evidence and before/after financial invariants.
 - Present application/database sequencing, migration-history differences, rollback steps and remaining risks. Obtain the owner's explicit approval before any production merge, migration or release. Never blindly push archived migrations or merge the competing redesign.

@@ -1,5 +1,7 @@
 # Production rollout
 
+**Current candidate review:** [3 December release review](RELEASE_REVIEW_2026-12-03.md). Preview preparation is in progress; production release remains blocked by recorded visual, hosted, financial, authorization and recovery gates. The live metadata below retains its stated 2 December verification date.
+
 **Latest read-only verification:** 2 December 2026. See the [audit](audit/2026-12-02.md) and historical [28 November release record](design/REFINEMENT_ROLLOUT.md). The December audit branch has not been released to production.
 
 ## Production baseline

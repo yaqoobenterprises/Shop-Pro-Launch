@@ -181,7 +181,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               if (!isOpen) openCalendar();
             }
           }}
-          className={cn("workspace-control w-full cursor-pointer px-3 pe-10 text-sm", className)}
+          className={cn("workspace-control sp-date-input w-full cursor-pointer px-3 pe-10 text-sm", className)}
         />
         <button
           type="button"
