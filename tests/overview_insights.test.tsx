@@ -71,6 +71,15 @@ describe('Overview financial understanding', () => {
     expect(screen.getByText('No income for this period.')).toBeTruthy();
   });
 
+  it('does not claim no income when category coverage is missing or amounts are invalid', () => {
+    const { rerender } = render(<OverviewIncomeSources breakdowns={[]} loading={false} error={null} incomePaisa={30091} range="Today" onRetry={vi.fn()} />);
+    expect(screen.getByText(/Income is recorded, but its category breakdown is missing/)).toBeTruthy();
+    expect(screen.queryByText('No income for this period.')).toBeNull();
+    rerender(<OverviewIncomeSources breakdowns={[{ ...income, total_paisa: NaN }]} loading={false} error={null} range="Today" onRetry={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Category amounts could not be verified');
+    expect(screen.queryByText('No income for this period.')).toBeNull();
+  });
+
   it('describes account distribution as accounts and supports exact keyboard-operable legend selection', () => {
     render(<CategoryDonut label="Positive balances" itemKind="account" listLabel="Current balances by account"
       items={[{ key: 'cash', label: 'Till', amountPaisa: Number.MAX_SAFE_INTEGER }]} />);

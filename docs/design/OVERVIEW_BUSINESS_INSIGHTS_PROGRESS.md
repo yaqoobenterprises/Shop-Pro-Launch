@@ -21,9 +21,9 @@ All new visuals reuse registered ECharts SVG primitives and the current theme co
 
 ## Automated verification
 
-- Initial Overview recovery/chart/insights checks: **19 tests / 3 files passed**. Final focused run after negative-account coverage: **20 tests / 3 files passed**.
+- Initial Overview recovery/chart/insights checks: **19 tests / 3 files passed**. Final focused run after negative-account coverage: **21 tests / 3 files passed**.
 - Full local suite before the final coverage assertion/expense note: **615 tests / 94 files passed**. Final published-head CI repeats the whole suite. Static checks passed: lint, strict TypeScript, token check, 313-file size check, build and whitespace. Main entry remains 803.88 kB raw / 242.18 kB gzip; additional mounted chart interactions still need performance measurement.
-- New regressions cover exact signed operating/non-operating contributions, negative net movement, unsupported aggregate precision, loading/error/zero-chart states, separate income filtering and coverage, selected account wording/exact maximum amount and positive-versus-negative account shares.
+- New regressions cover exact signed operating/non-operating contributions, negative net movement, unsupported aggregate precision, loading/error/zero-chart states, separate income filtering and coverage, selected account wording/exact maximum amount positive-versus-negative account shares, missing income coverage and invalid category amounts.
 
 ## Not yet visually verified
 
