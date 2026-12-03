@@ -1,6 +1,6 @@
 # Charts, entry receipts and keyboard return
 
-3 December 2026 (Asia/Karachi). Draft continuation on `codex/chart-receipt-resilience`, stacked on PR #119 at `949f6da`. Existing public/Settings QA was preserved. No merge, production deployment, migration or customer-data mutation was performed.
+3 December 2026 (Asia/Karachi). [Draft PR #120](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/120) on `codex/chart-receipt-resilience`, stacked on PR #119 at `949f6da`. Existing public/Settings QA was preserved. No merge, production deployment, migration or customer-data mutation was performed.
 
 ## Implemented
 
@@ -31,7 +31,7 @@ The fixture development tab logged Fast Refresh/createRoot warnings while its te
 
 ## Automated validation
 
-- Full local suite: **501 tests across 80 files passed** after the implementation changes. A later receipt-to-edit focus regression also passed in the final **11-test** receipt run. Earlier receipt/shared-dialog checks passed **31 tests across five files**. The published CI run must verify the final 502-test inventory together.
+- Full local suite: **501 tests across 80 files passed** after the implementation changes. A later receipt-to-edit focus regression also passed in the final **11-test** receipt run. Earlier receipt/shared-dialog checks passed **31 tests across five files**. Published [PR CI](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47034566266) verified **502 tests across 80 files**, all static checks, dependency audit (zero vulnerabilities) and build at code commit `499cc4e`; its companion push CI also passed.
 - Final production build (including TypeScript), lint, strict TypeScript, generated tokens, the 289-file size ratchet and whitespace checks passed. The last change after those implementation checks adds only the replacement-focus test and progress text; lint was repeated for that test.
 - Final local main JavaScript: **803.13kB raw / 241.93kB gzip**. These are bundle measurements, not evidence of improved interaction or field performance.
 - The React review checked hook ownership, native semantics, focus, duplicate-request guards, shared formatting and retained service boundaries. No dependency was added. Existing host Node experimental localStorage notices still appear in test runs.
@@ -39,6 +39,8 @@ The fixture development tab logged Fast Refresh/createRoot warnings while its te
 ## Remaining work and hosted access
 
 The [overhaul worklist](OVERHAUL_PROGRESS.md) tracks the remaining sequence. The source audit's financial, authorization, AI, recovery and performance gates remain open. This batch does not validate authenticated cloud posting, database permissions, real OAuth/MFA/recovery, offline/reconnect or a cloud restore.
+
+Vercel deployment `dpl_5kH6LkE7LCbSEGGi6cM4LtNFciHq` was READY with source `499cc4e` and a non-production target. An authenticated connected-tool request returned HTTP 200 and Shop Pro's HTML/asset markup. Direct browser access reached Vercel's login/protection page. That HTTP delivery check is not hosted rendering, a signed-in journey or database validation. No protection setting was changed. Supabase Preview was skipped. Follow-up documentation-only commits still require their own final CI status check.
 
 Connected Supabase metadata showed no development branches for Shop Pro and no separate staging project. No project, branch, schema or test identity was created. The owner was asked whether an existing isolated shop/staging URL and test identity can be supplied, or whether a separate staging proposal is needed. Supabase Preview being skipped is not database integration evidence.
 

@@ -13,7 +13,7 @@ Updated 3 December 2026 (Asia/Karachi). This is a continuation index, not a new 
 | Accounts transfer previews/pending feedback and LedgerMate interface | Draft #117; [progress](ACCOUNTS_LEDGERMATE_PROGRESS.md) |
 | Settings, account access and paginated record exports | Draft #118; [progress](SETTINGS_ACCESS_PROGRESS.md) |
 | Public entry, loading/recovery, auth focus and inherited Settings QA | Draft #119 at `949f6da`; [QA](PUBLIC_SETTINGS_VISUAL_QA.md) |
-| Long-data charts/receipts, exact boundary formatting, paper pagination and modal focus return | `codex/chart-receipt-resilience`, stacked on #119; [progress/QA](CHART_RECEIPT_PROGRESS.md) |
+| Long-data charts/receipts, exact boundary formatting, paper pagination and modal focus return | Draft [#120](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/120), stacked on #119; [progress/QA](CHART_RECEIPT_PROGRESS.md). Code `499cc4e`: 502 CI tests, static checks/build and Vercel preview passed. |
 
 Implemented, automated-tested and visually verified are different claims. Each batch's report states its exact evidence and limitations. Existing draft #108 is an alternative older redesign and remains separate from this stack.
 
