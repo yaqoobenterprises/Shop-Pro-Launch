@@ -21,7 +21,7 @@ Motion should guide attention: short chart entry/selection transitions, clear pe
 
 ## Acceptance and status
 
-- Planned design work; the visuals above are **not all implemented** by the LedgerMate recovery batch.
+- The follow-on [Overview business-insights batch](OVERVIEW_BUSINESS_INSIGHTS_PROGRESS.md) implements income sources, account distribution, signed movement explanation and direct comparison access. It remains visually unverified. Final composition/refinement and owner acceptance are still pending.
 - Keep existing source failures independent and preserve exact integer minor units. Use checked aggregates/BigInt where totals can exceed safe integer bounds.
 - Verify the new composition visually before claiming it complete. Current chat's browser automation is unavailable; the Windows fallback stopped because it could not confidently determine the browser URL. Automated tests do not replace that visual review.
 - After Overview, revisit remaining screens for the same standard of understanding and enjoyment without discarding validated workflows. Hosted/authenticated financial reconciliation remains a separate release gate.

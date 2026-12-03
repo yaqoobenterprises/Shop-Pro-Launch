@@ -2,7 +2,8 @@ import { useOverviewData } from "./useOverviewData";
 import React, { useState, useRef, useMemo } from "react";
 import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
 import { formatPaisa } from "../../lib/money";
-import { AnimatedAmount } from "../common/AnimatedAmount";
+import { OverviewIncomeSources } from "./OverviewIncomeSources";
+import { OverviewMovement } from "./OverviewMovement";
 import { OverviewPeriodControls, type OverviewPeriod } from "./OverviewPeriodControls";
 import { OverviewMetricCard } from "./OverviewMetricCard";
 import { OverviewBalanceCard } from "./OverviewBalanceCard";
@@ -16,6 +17,7 @@ import {
   Landmark,
   Banknote,
   WalletCards,
+  ArrowLeftRight,
 } from "lucide-react";
 
 import { overviewRange, useOverviewComparison } from "./useOverviewComparison";
@@ -42,12 +44,10 @@ export const LedgerDashboardView: React.FC = () => {
   const activeIncome = activeSummary?.income_paisa || 0;
   const activeExpense = activeSummary?.expense_paisa || 0;
   const activeProfit = activeSummary?.net_profit_paisa || 0;
-  const activeCapital = activeSummary?.capital_in_paisa || 0;
-  const activeWithdrawal = activeSummary?.withdrawal_paisa || 0;
-  const activeAdjIn = activeSummary?.adjustment_in_paisa || 0;
-  const activeAdjOut = activeSummary?.adjustment_out_paisa || 0;
 
   const activeAccounts = accounts.filter((account) => account.is_active);
+  const positiveAccounts = activeAccounts.filter(account => account.balance_paisa > 0);
+  const listedAccounts = positiveAccounts.length ? activeAccounts.filter(account => account.balance_paisa <= 0) : activeAccounts;
   const totalBalancePaisa = Number(activeAccounts.reduce(
     (sum, account) => sum + BigInt(account.balance_paisa), 0n,
   ));
@@ -86,7 +86,7 @@ export const LedgerDashboardView: React.FC = () => {
         />
       </div>
 
-      <div className="sp-overview-toolbar"><span>{selectedRangeLabel}</span></div>
+      <div className="sp-overview-toolbar"><span>{selectedRangeLabel}</span><button type="button" className="overview-compare" aria-pressed={compare} onClick={() => setCompare(value => !value)}><ArrowLeftRight size={16} aria-hidden="true" />Compare periods</button></div>
       {compare && <p className="sp-comparison-note" role="status">{comparison.error || (comparison.totals ? "Compared with the previous period of the same length" : "Loading comparison…")} {comparison.error && <button className="sp-chart-link" type="button" onClick={() => void retry(comparison.retry)}>Retry comparison</button>}</p>}
       {dailyData && "is_partial" in dailyData && dailyData.is_partial && <p role="status" className="sp-comparison-note">Device totals · Daily figures include pending entries on this device only.</p>}
       {loadError && (
@@ -117,7 +117,7 @@ export const LedgerDashboardView: React.FC = () => {
         <section className={`panel cash-panel ${period === "day" ? "cash-panel--day" : ""} ${period === "day" && !isLoading && !loadError && dailyData && !activeIncome && !activeExpense ? "cash-panel--empty" : ""}`}>
           <div className="panel-heading">
             <div>
-              <h2>Cash flow</h2>
+              <h2>Income & expenses</h2>
               <p className="overview-chart-range">{selectedRangeLabel}</p>
             </div>
           </div>
@@ -125,13 +125,14 @@ export const LedgerDashboardView: React.FC = () => {
             : loadError ? <div className="clarity-chart-empty">Chart unavailable.</div>
             : <OverviewAreaChart rows={trendRows} range={selectedRangeLabel} />}
           {period === "day" && <button className="sp-chart-link" type="button" onClick={() => setPeriod("week")}>Explore weekly trend</button>}
+          <p className="overview-insight-note">{period === "day" ? "One day's totals. Explore the week to see how income and expenses change over time." : "Select a date for exact figures. Switch to Lines for the trend or Net result for income minus expenses."}</p>
 
         </section>
 
         <section className={`panel aq-overview__distribution ${!categoriesLoading && !categoriesError && expenseBreakdowns.length === 0 ? "aq-overview__distribution--empty" : ""}`}>
           <div className="panel-heading">
             <div>
-              <h2>Expenses by category</h2>
+              <h2>Where money went</h2>
               <p className="overview-chart-range">{selectedRangeLabel}</p>
             </div>
           </div>
@@ -147,35 +148,33 @@ export const LedgerDashboardView: React.FC = () => {
                   )}
                 </>
               )}
+          <p className="overview-insight-note">Operating expenses by category. Owner withdrawals and balance corrections appear in money movement below.</p>
         </section>
       </div>
 
       <div className="aq-overview__details">
+        <OverviewIncomeSources breakdowns={breakdowns} loading={categoriesLoading} error={categoriesError}
+          incomePaisa={!isLoading && !loadError && activeSummary ? activeIncome : undefined}
+          range={selectedRangeLabel} onRetry={() => void retry(data.loadCategories)} />
         <section className="panel transactions-panel">
           <div className="panel-heading"><h2>Cash & bank accounts</h2><span className="aq-overview__basis">Current balances</span></div>
           {accountsLoading ? <p role="status" className="aq-overview__empty">Loading accounts…</p>
             : accountsError ? <div role="alert" className="aq-overview__error"><strong>Accounts unavailable</strong><span>{accountsError}</span><button className="button button-secondary" type="button" onClick={() => void retry(data.loadAccounts)}>Retry accounts</button></div>
               : activeAccounts.length === 0 ? <p className="aq-overview__empty">No active accounts.</p>
-                : <ul aria-label="Current balances by account" className="aq-overview__accounts">
-                    {activeAccounts.map((acc) => (
+                : <>
+                  {positiveAccounts.length > 0 && <><CategoryDonut label="Positive balances" itemKind="account" listLabel="Current balances by account" items={positiveAccounts.map(account => ({ key: account.id, label: `${account.name} · ${account.type === "CASH" ? "Cash" : account.type === "BANK" ? "Bank" : "Wallet"}${account.is_default ? " · Primary" : ""}`, amountPaisa: account.balance_paisa }))} /><p className="overview-insight-note">Current loaded active accounts. The chart shows positive balances only{listedAccounts.length ? "; zero and negative balances are listed below" : ""}.</p></>}
+                  {listedAccounts.length > 0 && <ul aria-label={positiveAccounts.length ? "Zero and negative account balances" : "Current balances by account"} className="aq-overview__accounts">
+                    {listedAccounts.map((acc) => (
                       <li className="transaction" key={acc.id}>
                         <span className="transaction-icon">{acc.type === "CASH" ? <Banknote size={18} aria-hidden="true" /> : acc.type === "BANK" ? <Landmark size={18} aria-hidden="true" /> : <WalletCards size={18} aria-hidden="true" />}</span>
                         <div><strong>{acc.name}</strong><small>{acc.type === "CASH" ? "Cash" : acc.type === "BANK" ? "Bank" : "Wallet"}{acc.is_default ? " · Primary" : ""}</small></div>
                         <strong className="num">{formatPaisa(acc.balance_paisa)}</strong>
                       </li>
                     ))}
-                  </ul>}
-        </section>
-        <section className="panel health-panel">
-          <div className="panel-heading"><h2>Capital & adjustments</h2></div>
-          <div className="health-items">
-            <span>Capital added<strong><AnimatedAmount amountPaisa={activeCapital} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
-            <span>Owner withdrawals<strong><AnimatedAmount amountPaisa={activeWithdrawal} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
-            <span>Balance increases<strong><AnimatedAmount amountPaisa={activeAdjIn} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
-            <span>Balance decreases<strong><AnimatedAmount amountPaisa={activeAdjOut} loading={isLoading} error={Boolean(loadError) || !activeSummary} /></strong></span>
-          </div>
+                  </ul>}</>}
         </section>
       </div>
+      <OverviewMovement totals={activeSummary} loading={isLoading} unavailable={Boolean(loadError)} range={selectedRangeLabel} />
     </div>
   );
 };

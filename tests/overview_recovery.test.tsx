@@ -18,7 +18,7 @@ vi.mock('../src/services/ledgerService', () => ({
 }));
 vi.mock('../src/services/periodAnalyticsService', () => ({ loadPeriodAnalytics: vi.fn() }));
 vi.mock('../src/components/dashboard/OverviewAreaChart', () => ({ OverviewAreaChart: () => <div>Cash flow chart</div> }));
-vi.mock('../src/components/charts/CategoryDonut', () => ({ CategoryDonut: () => <div>Category chart</div> }));
+vi.mock('../src/components/charts/EChart', () => ({ EChart: () => null }));
 
 const summary: DailySummary = { business_date: '2026-12-03', income_paisa: 30001, expense_paisa: 10002,
   net_profit_paisa: 19999, capital_in_paisa: 0, withdrawal_paisa: 0, adjustment_in_paisa: 0,
@@ -42,6 +42,17 @@ beforeEach(() => {
 });
 
 describe('Overview source recovery', () => {
+  it('keeps negative balances out of donut shares while including them in the combined balance', async () => {
+    vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([
+      { ...account, balance_paisa: 20000 }, { ...account, id: 'bank', name: 'Overdrawn bank', type: 'BANK', balance_paisa: -10001 },
+    ]);
+    render(<LedgerDashboardView />);
+    const positive = await screen.findByRole('list', { name: 'Current balances by account' });
+    expect(positive).toHaveTextContent('Till'); expect(positive).not.toHaveTextContent('Overdrawn bank');
+    expect(screen.getByRole('list', { name: 'Zero and negative account balances' })).toHaveTextContent('Overdrawn bank');
+    expect(screen.getByRole('region', { name: 'Total balance' })).toHaveTextContent('Rs 99.99');
+    expect(screen.getByText(/chart shows positive balances only/)).toBeTruthy();
+  });
   it('loads period totals without waiting for accounts and lets the user open Accounts', async () => {
     const pending = deferred<LedgerAccount[]>();
     vi.mocked(ledgerService.getPaymentAccounts).mockReturnValue(pending.promise);
@@ -58,10 +69,10 @@ describe('Overview source recovery', () => {
     render(<LedgerDashboardView />);
     const retry = await screen.findByRole('button', { name: 'Retry accounts' });
     expect(screen.getByText('Rs 300.01')).toBeTruthy();
-    expect(screen.getByText('Category chart')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Expense totals by category' })).toBeTruthy();
     retry.focus();
     fireEvent.click(retry);
-    await screen.findByText('Till');
+    await screen.findByRole('list', { name: 'Current balances by account' });
     expect(ledgerService.getDailySummary).toHaveBeenCalledTimes(1);
     expect(ledgerService.getCategoryBreakdown).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Overview' }));
@@ -71,7 +82,7 @@ describe('Overview source recovery', () => {
     vi.mocked(ledgerService.getCategoryBreakdown).mockRejectedValueOnce(new Error('Category read failed.'));
     render(<LedgerDashboardView />);
     fireEvent.click(await screen.findByRole('button', { name: 'Retry categories' }));
-    await screen.findByText('Category chart');
+    await screen.findByRole('list', { name: 'Expense totals by category' });
     expect(screen.queryByText('No expenses for this period.')).toBeNull();
     expect(screen.getByText('Rs 300.01')).toBeTruthy();
     expect(ledgerService.getDailySummary).toHaveBeenCalledTimes(1);
@@ -82,8 +93,8 @@ describe('Overview source recovery', () => {
     vi.mocked(ledgerService.getDailySummary).mockRejectedValueOnce(new Error('Totals could not be verified.'));
     render(<LedgerDashboardView />);
     const retry = await screen.findByRole('button', { name: 'Retry totals' });
-    expect(screen.getByText('Till')).toBeTruthy();
-    expect(screen.getByText('Category chart')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Current balances by account' })).toHaveTextContent('Till');
+    expect(screen.getByRole('list', { name: 'Expense totals by category' })).toBeTruthy();
     expect(screen.queryByText('Rs 0')).toBeNull();
     fireEvent.click(retry);
     await screen.findByText('Rs 300.01');
