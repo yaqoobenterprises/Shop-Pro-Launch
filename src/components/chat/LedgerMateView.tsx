@@ -50,6 +50,6 @@ export const LedgerMateView: React.FC = () => {
   return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
     {loading && <span className="sr-only" role="status">Loading Shop Pro ledger context…</span>}
     {loadError && <div role="status" title={loadError} className="border-b border-warning-border bg-warning-bg px-4 py-2 text-xs text-warning">Today's summary is unavailable.</div>}
-    <AiAccountantPanel summary={summary} userId={user?.id || ""} organizationId={organization.id} isCloudAccount={isCloudAccount} />
+    <AiAccountantPanel key={`${organization.id}:${user?.id}:${isCloudAccount}`} summary={summary} userId={user?.id || ""} organizationId={organization.id} isCloudAccount={isCloudAccount} />
   </div>;
 };

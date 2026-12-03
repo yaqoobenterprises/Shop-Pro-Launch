@@ -14,6 +14,10 @@ export function useLedgerMateChatHistory({ userId, organizationId, isCloudAccoun
   const [session, setSession] = useState<{ threadId: string | null; messages: ChatMessage[] }>({ threadId: null, messages: [] });
   const [syncStatus, setSyncStatus] = useState<"loading" | "synced" | "local" | "error">("local");
   const [error, setError] = useState<string | null>(null);
+  const [listLoading, setListLoading] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const listRequest = useRef(0);
   const activeThreadRef = useRef<string | null>(null);
   const threadsRef = useRef<LocalThread[]>([]);
   const messagesRef = useRef<ChatMessage[]>([]);
@@ -38,13 +42,27 @@ export function useLedgerMateChatHistory({ userId, organizationId, isCloudAccoun
   }, [saveMessages]);
   const startFresh = useCallback(() => {
     generation.current += 1; creation.current = null; activeThreadRef.current = null; messagesRef.current = [];
-    setSession({ threadId: null, messages: [] }); setError(null); setSyncStatus(isCloudAccount ? "synced" : "local");
+    setSession({ threadId: null, messages: [] }); setError(null); setHistoryError(null); setSyncStatus(isCloudAccount ? "synced" : "local");
   }, [isCloudAccount]);
 
+  const refreshThreads = useCallback(async () => {
+    if (!isCloudAccount || !userId || !organizationId) return;
+    const request = ++listRequest.current, scope = scopeKey;
+    setListLoading(true); setListError(null);
+    try {
+      const remote = await listSyncedAiAccountantConversations({ userId, organizationId }, 50);
+      if (request !== listRequest.current || scopeRef.current !== scope) return;
+      saveThreads([...threadsRef.current, ...remote].sort((a, b) => b.updated_at.localeCompare(a.updated_at)));
+    } catch {
+      if (request === listRequest.current && scopeRef.current === scope) setListError("Cloud conversations could not load. Device history is still available.");
+    } finally {
+      if (request === listRequest.current && scopeRef.current === scope) setListLoading(false);
+    }
+  }, [isCloudAccount, userId, organizationId, scopeKey, saveThreads]);
+
   useEffect(() => {
-    const scope = scopeKey;
     startFresh();
-    let active = true;
+    setListLoading(false); setListError(null);
     let local = readThreads(threadListKey);
     // Preserve pre-thread history as an explicit history item, never inject it into another conversation.
     const legacy = readMessages(`shop-pro.ai-accountant.chat.v1.${scopeKey}`);
@@ -53,18 +71,13 @@ export function useLedgerMateChatHistory({ userId, organizationId, isCloudAccoun
       saveMessages(imported.id, legacy); local = [imported];
     }
     saveThreads(local);
-    if (isCloudAccount && userId && organizationId) {
-      void listSyncedAiAccountantConversations({ userId, organizationId }, 50).then(remote => {
-        if (!active || scopeRef.current !== scope) return;
-        saveThreads([...threadsRef.current, ...remote].sort((a, b) => b.updated_at.localeCompare(a.updated_at)));
-      }).catch(() => { if (active && scopeRef.current === scope) setError("Saved cloud conversations could not load. Your new chat is ready."); });
-    }
-    return () => { active = false; generation.current += 1; };
-  }, [isCloudAccount, organizationId, saveMessages, saveThreads, scopeKey, startFresh, threadListKey, userId]);
+    void refreshThreads();
+    return () => { generation.current += 1; listRequest.current += 1; };
+  }, [saveMessages, saveThreads, scopeKey, startFresh, threadListKey, refreshThreads]);
 
   const activateThread = useCallback(async (thread: LocalThread) => {
     const request = ++generation.current, scope = scopeKey;
-    activeThreadRef.current = thread.id; setError(null);
+    activeThreadRef.current = thread.id; setError(null); setHistoryError(null);
     const local = readMessages(`${storageRoot}.${thread.id}`);
     setMessages(local);
     if (!isCloudAccount || thread.localOnly || thread.id.startsWith("local-")) { setSyncStatus("local"); return; }
@@ -76,6 +89,7 @@ export function useLedgerMateChatHistory({ userId, organizationId, isCloudAccoun
       setMessages(reconciled.messages.map(item => ({ ...item, createdAt: item.createdAt || now() })));
       for (const pending of reconciled.pending) {
         if (request !== generation.current || scopeRef.current !== scope) return;
+        if ("responseState" in pending && pending.responseState === "interrupted") continue;
         const id = await appendSyncedAiAccountantMessage({ userId, organizationId }, thread.id, pending);
         if (request !== generation.current || scopeRef.current !== scope) return;
         setMessages(current => {
@@ -89,7 +103,7 @@ export function useLedgerMateChatHistory({ userId, organizationId, isCloudAccoun
       setSyncStatus("synced");
     } catch (failure) {
       if (request !== generation.current || scopeRef.current !== scope) return;
-      setSyncStatus("error"); setError(failure instanceof Error ? failure.message : "This conversation could not be loaded.");
+      setSyncStatus("error"); setHistoryError(failure instanceof Error && failure.message ? failure.message : "This conversation could not be loaded.");
     }
   }, [isCloudAccount, organizationId, scopeKey, setMessages, storageRoot, userId]);
 
@@ -144,5 +158,7 @@ export function useLedgerMateChatHistory({ userId, organizationId, isCloudAccoun
     } catch (failure) { if (request === generation.current) { setSyncStatus("error"); setError(failure instanceof Error ? failure.message : "The conversation could not be cleared."); } }
   };
   const activeThread = useMemo(() => threads.find(item => item.id === session.threadId) || null, [threads, session.threadId]);
-  return { threads, activeThreadId: session.threadId, activeThread, messages: session.messages, setMessages, syncStatus, setSyncStatus, error, setError, activeThreadRef, threadsRef, messagesRef, syncMessage, activateThread, createThread: async () => startFresh(), clearHistory };
+  return { threads, activeThreadId: session.threadId, activeThread, messages: session.messages, setMessages, syncStatus, setSyncStatus, error, setError, activeThreadRef, threadsRef, messagesRef, syncMessage, activateThread, createThread: async () => startFresh(), clearHistory,
+    listLoading, listError, historyError, refreshThreads,
+    retryHistory: async () => { const thread = threadsRef.current.find(item => item.id === activeThreadRef.current); if (thread) await activateThread(thread); } };
 }

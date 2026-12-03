@@ -10,6 +10,8 @@ Palette direction: warm paper, deep ink, and a jade action accent, with distinct
 
 Daily work should feel enjoyable and worth returning to. Build that satisfaction into the task: enter an amount and purpose, see an exact preview, receive an honest acknowledgement and see the current figures update. Use small receipt/entry responses, purposeful motion and a clear sense of completion. Keep the experience clean, lively and professional; respect reduced motion and never delay work for an effect. The [expense-entry batch](EXPENSE_ENTRY_PROGRESS.md) applies this direction to one frequent workflow.
 
+The owner requested a further Overview design pass on 3 December: clearer business understanding through purposeful graphs, donuts, lines and animations. Follow [the Overview insights brief](OVERVIEW_INSIGHTS_BRIEF.md); existing recovery QA is preserved and does not represent final design approval.
+
 ## Information hierarchy
 
 1. **What happened:** the recorded entry and its account/date/type.
