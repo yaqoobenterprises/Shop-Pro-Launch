@@ -1,6 +1,6 @@
 # Cashbook loading and immediate Undo recovery
 
-3 December 2026 (Asia/Karachi). Branch `codex/cashbook-loading-undo`, stacked on Cashbook review PR #125 at `c86ee8f`. Existing audit/design/QA evidence is preserved. No production merge, migration, release or customer-data mutation was performed.
+3 December 2026 (Asia/Karachi). [Draft PR #126](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/126), branch `codex/cashbook-loading-undo`, stacked on Cashbook review PR #125 at `c86ee8f`. Existing audit/design/QA evidence is preserved. No production merge, migration, release or customer-data mutation was performed.
 
 ## Implemented
 
@@ -15,7 +15,7 @@
 ## Automated checks
 
 - Full local suite: **593 tests / 91 files passed**. Nineteen new tests cover daily loading/empty/failure/supporting reads/late results/day changes, Undo expiry/focus/pending/error/replacement and the parent-to-void service boundary. Final focused checks after the layout corrections: **35 tests / 7 files passed**.
-- Lint, strict TypeScript, tokens, file-size check (306 files), build and whitespace checks passed locally; latest exact-head CI/preview results are recorded in the draft PR. Main entry remains 803.88 kB raw / 242.18 kB gzip; this batch does not claim a measured performance improvement. Local logs remain under `artifacts/cashbook-loading-undo-qa/`.
+- Lint, strict TypeScript, tokens, file-size check (306 files), build and whitespace checks passed locally; latest exact-head CI/preview results are recorded in [draft PR #126](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/126). Main entry remains 803.88 kB raw / 242.18 kB gzip; this batch does not claim a measured performance improvement. Local logs remain under `artifacts/cashbook-loading-undo-qa/`.
 - The request-contract test verifies one call with the acknowledged optimistic-concurrency version, plus successful dismissal while a follow-up summary read remains blocked. These mocks do not validate database authorization, reconciliation, lost acknowledgements or concurrency across sessions.
 
 ## Visually verified
