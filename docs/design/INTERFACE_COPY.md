@@ -18,6 +18,9 @@ Use short, concrete labels. Let amounts, status, grouping and familiar icons exp
 | Sum excludes inactive accounts | Active account total | Accounts balance heading |
 | Recover a failed supporting read | Retry loading | Account and expense recovery |
 | Commit an edited account label | Save name | Inline account editor |
+| Export is being prepared | Preparing CSV… | Disabled Entries export action |
+| Browser download requested | CSV download requested | Entry export acknowledgement; never claim the file was saved |
+| Read failed before a reliable count | Count unavailable / Page unavailable | Register pagination; avoid fabricated zero records |
 | View a record | Entry receipt | Receipt dialog |
 | Income minus expenses | Net result | Cashbook, Overview and Reports |
 | Owner puts money in | Capital added | Classification label |
