@@ -112,7 +112,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     };
   }, [isOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!required || disabled) return;
     const form = inputRef.current?.closest("form");
     if (!form) return;

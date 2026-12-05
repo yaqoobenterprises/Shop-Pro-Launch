@@ -48,6 +48,7 @@ const LedgerSettingsView = lazy(() =>
 const AccountsView = lazy(() =>
   import("./components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
+const FinanceWorkspace = lazy(() => import('./components/finance/FinanceWorkspace').then(module => ({ default: module.FinanceWorkspace })));
 
 const I18nPreferenceSync: React.FC = () => {
   const { user, isCloudAccount } = useAuth();
@@ -69,7 +70,7 @@ const I18nPreferenceSync: React.FC = () => {
 };
 
 const MainShell: React.FC = () => {
-  const { currentView, isQuickExpenseOpen, isShortcutsHelpOpen } = useApp();
+  const { currentView, booksActive, isQuickExpenseOpen, isShortcutsHelpOpen } = useApp();
   const { organization, user } = useAuth();
   const regionSettingsEnabled = isFeatureEnabled("regionSettings");
   const [showRegionalSetup, setShowRegionalSetup] = React.useState(false);
@@ -113,6 +114,8 @@ const MainShell: React.FC = () => {
 
   const renderActiveView = () => {
     switch (currentView) {
+      case 'books':
+        return <FinanceWorkspace />;
       case "chat":
         return <ChatView />;
       case "ai":
@@ -158,6 +161,7 @@ const MainShell: React.FC = () => {
                 <WorkspaceSkeleton />
               }
             >
+              {booksActive && currentView !== 'books' && currentView !== 'settings' && <p className="mx-4 mt-4 rounded-lg border border-input bg-muted p-3 text-sm" role="status">Historical cashbook: these records are separate from the new business books. New financial entries belong in Business books.</p>}
               {renderActiveView()}
             </Suspense></WorkspaceErrorBoundary>
           </main>

@@ -1,0 +1,21 @@
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Button } from '../ui/button';
+import { formatPKR } from '../../lib/financeMoney';
+import type { FinanceDocumentDetail, FinanceStatement } from '../../types/finance';
+
+function PrintPage({ children, asOf }: { children: ReactNode; asOf: string }) {
+  return createPortal(<article data-finance-print-root className="hidden"><header><h1>Yaqoob Enterprises</h1><p>PKR · Asia/Karachi</p></header>{children}<footer>Shop Pro · Cloud records as of {new Date(asOf).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })}</footer></article>, document.body);
+}
+export function FinanceDocumentPrint({ detail }: { detail: FinanceDocumentDetail }) {
+  const doc = detail.document, invoice = ['SALE', 'AGENCY', 'PURCHASE', 'ASSET_PURCHASE', 'OPENING_AR', 'OPENING_AP'].includes(doc.kind);
+  const title = ({ SALE: 'Sales invoice', PURCHASE: 'Purchase record', RECEIPT: 'Customer receipt', PAYMENT: 'Supplier payment', AGENCY: 'Ticket booking receipt', SALE_RETURN: 'Sales credit note', PURCHASE_RETURN: 'Supplier return record', AGENCY_REFUND: 'Booking refund', CUSTOMER_REFUND: 'Customer advance refund', SUPPLIER_REFUND: 'Supplier refund received' } as Record<string, string>)[doc.kind] || doc.kind.replaceAll('_', ' ');
+  const ready = detail.source === 'CLOUD' && detail.complete === true;
+  return <><Button variant="outline" disabled={!ready} onClick={() => window.print()}>Print / save PDF</Button>{ready && <PrintPage asOf={detail.asOf}><h2>{title} · {doc.number}</h2>{detail.reversed && <p><strong>REVERSED — retained for history</strong></p>}<p>Date: {doc.businessDate}{doc.dueDate && ` · Agreed due date: ${doc.dueDate}`}</p><p>{detail.partyName || 'Walk-in customer'}</p>{detail.referenceNumber && <p>Source: {detail.referenceNumber}</p>}
+    {!!detail.lines.length && <table><thead><tr><th>Description</th><th>Quantity / unit</th><th>Amount</th></tr></thead><tbody>{detail.lines.map(line => <tr key={line.id}><td>{line.description}{line.discountMinor !== '0' && <small>Discount: {formatPKR(line.discountMinor)}</small>}</td><td>{line.enteredQuantity || line.quantity} {line.enteredUnit || ''}{line.rateMinor !== '0' && <small>@ {formatPKR(line.rateMinor)}</small>}</td><td>{formatPKR(line.totalMinor)}</td></tr>)}</tbody></table>}
+    <p className="finance-print-total">Document total: {formatPKR(doc.totalMinor)}</p>{invoice && <p>Balance due now: {formatPKR(detail.outstandingMinor || '0')}</p>}{!!detail.payments?.length && <section><h3>Cash / bank / wallet movements</h3>{detail.payments.map(payment => <p key={payment.accountId}>{payment.name}: {BigInt(payment.amountMinor) < 0n ? 'Paid out' : 'Received'} {formatPKR((BigInt(payment.amountMinor) < 0n ? -BigInt(payment.amountMinor) : BigInt(payment.amountMinor)).toString())}</p>)}</section>}{!!detail.allocations?.length && <section><h3>Bills settled / credited</h3>{detail.allocations.map((allocation, index) => <p key={index}>{allocation.number}: {formatPKR(allocation.amountMinor)}</p>)}</section>}
+  </PrintPage>}</>;
+}
+export function FinanceStatementPrint({ statement }: { statement: FinanceStatement }) {
+  return <PrintPage asOf={statement.asOf}><h2>{statement.mode === 'ACCOUNT' ? 'Account' : statement.mode === 'CUSTOMER' ? 'Customer' : 'Supplier'} statement</h2><p>{statement.name} · {statement.from} to {statement.to}</p><p>Opening balance: {formatPKR(statement.openingMinor)}</p><table><thead><tr><th>Date / document</th><th>Movement</th><th>Balance</th></tr></thead><tbody>{statement.rows.map(row => <tr key={row.id}><td>{row.businessDate} · {row.number}<small>{row.kind.replaceAll('_', ' ')}{row.reversed ? ' · Reversed' : ''}</small></td><td>{formatPKR(row.movementMinor)}</td><td>{formatPKR(row.balanceMinor)}</td></tr>)}</tbody></table><p className="finance-print-total">Closing balance: {formatPKR(statement.closingMinor)}</p><p>{statement.mode === 'ACCOUNT' ? 'Positive movements increase the account; negative movements decrease it.' : statement.mode === 'CUSTOMER' ? 'Positive balances are due from the customer. Negative balances are customer credit / advances.' : 'Positive balances are owed to the supplier. Negative balances are supplier credit / advances.'}</p></PrintPage>;
+}

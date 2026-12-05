@@ -88,10 +88,12 @@ describe('Entries recovery, pagination and export', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
     await waitFor(() => expect(utils.exportToCSV).toHaveBeenCalledOnce());
     const [, headers, rows] = vi.mocked(utils.exportToCSV).mock.calls[0];
-    expect(headers.slice(-3)).toEqual(['Account ID', 'Account', 'Adjustment Direction']);
+    expect(headers.slice(10, 13)).toEqual(['Account ID', 'Account', 'Adjustment Direction']);
+    expect(headers.slice(13)).toEqual(['Source', 'Snapshot as of', 'Pending work']);
     expect(rows[0][5]).toBe('90071992547409.91');
     expect(utils.serializeCSV(headers, rows)).toContain('"90071992547409.91"');
-    expect(rows[0].slice(-3)).toEqual(['cash', 'Counter cash', 'out']);
+    expect(rows[0].slice(10, 13)).toEqual(['cash', 'Counter cash', 'out']);
+    expect(rows[0].at(-1)).toBe('Excluded');
     expect(await screen.findByRole('status')).toHaveTextContent('CSV download requested for 1 entry.');
   });
   it('guards a pending export from duplicate requests and reports an empty result', async () => {

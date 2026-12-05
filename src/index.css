@@ -142,3 +142,23 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* The selected financial document is rendered as a direct body child. */
+@media print {
+  html:has([data-finance-print-root]), body:has(> [data-finance-print-root]) { background: #fff !important; color: #000 !important; }
+  body:has(> [data-finance-print-root]) > :not([data-finance-print-root]) { display: none !important; }
+  [data-finance-print-root] { display: block !important; color: #000; background: #fff; font: 11pt/1.5 Arial, sans-serif; padding: 8mm; }
+  [data-finance-print-root] header { border-bottom: 1pt solid #000; margin-bottom: 6mm; padding-bottom: 3mm; }
+  [data-finance-print-root] h1 { font-size: 22pt; font-weight: bold; }
+  [data-finance-print-root] h2 { font-size: 15pt; font-weight: bold; margin-bottom: 4mm; }
+  [data-finance-print-root] h3 { font-size: 12pt; font-weight: bold; margin-top: 4mm; }
+  [data-finance-print-root] h1, [data-finance-print-root] h2, [data-finance-print-root] h3 { color: #000 !important; }
+  [data-finance-print-root] table { width: 100%; border-collapse: collapse; margin: 5mm 0; }
+  [data-finance-print-root] thead { display: table-header-group; }
+  [data-finance-print-root] tr { break-inside: avoid; }
+  [data-finance-print-root] th, [data-finance-print-root] td { border-bottom: .5pt solid #aaa; padding: 2.5mm 1mm; text-align: left; }
+  [data-finance-print-root] th:last-child, [data-finance-print-root] td:last-child { text-align: right; }
+  [data-finance-print-root] small { display: block; font-size: 9pt; }
+  [data-finance-print-root] .finance-print-total { font-size: 13pt; font-weight: bold; margin-top: 5mm; }
+  [data-finance-print-root] footer { border-top: .5pt solid #aaa; padding-top: 3mm; margin-top: 7mm; font-size: 8pt; }
+}

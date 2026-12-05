@@ -1,4 +1,6 @@
 import { getSupabaseClient } from "../lib/supabase";
+import { resolveLedgerMatePeriods } from './ledgerMateDateResolver';
+import { shopToday } from '../lib/financeMoney';
 
 export interface LedgerMateAiMessage {
   role: "user" | "assistant";
@@ -65,13 +67,15 @@ function applyEvent(
 
 export async function sendLedgerMateMessage(
   messages: LedgerMateAiMessage[],
-  context: string,
+  _context: string,
   onDelta: (delta: string) => void,
   signal?: AbortSignal,
 ): Promise<{ reply: string; model: string }> {
   signal?.throwIfAborted();
   const token = await getAccessToken();
   signal?.throwIfAborted();
+  const periods = resolveLedgerMatePeriods(messages.at(-1)?.content || '', messages.slice(0, -1), shopToday()).periods
+    .slice(0, 3).map(period => ({ from: period.startDate, to: period.endDate }));
   const response = await fetch("/api/ai-chat", {
     method: "POST",
     headers: {
@@ -79,7 +83,7 @@ export async function sendLedgerMateMessage(
       Authorization: `Bearer ${token}`,
       Accept: "text/event-stream, application/json",
     },
-    body: JSON.stringify({ messages: messages.slice(-30).map(({ role, content }) => ({ role, content })), context }),
+    body: JSON.stringify({ messages: messages.slice(-30).map(({ role, content }) => ({ role, content })), context: '', periods }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(95000)]) : AbortSignal.timeout(95000),
   });
 

@@ -8,9 +8,11 @@ export async function prepareSettingsExport(format: "csv" | "json") {
     { status: "all" },
     { requireCloudSource: true },
   );
+  const snapshot = rows.snapshot;
+  if (!snapshot || snapshot.source !== 'CLOUD' || !snapshot.complete) throw new Error('A complete cloud snapshot is required for this export.');
   const content = format === "json"
-    ? JSON.stringify(rows, null, 2)
-    : `\uFEFF${serializeCSV(
+    ? JSON.stringify({ format: 'shop-pro-legacy-record-export-v1', ...snapshot, recoveryArchive: false, transactions: rows }, null, 2)
+    : `\uFEFF${serializeCSV(['Source', 'As of', 'Scope', 'Complete', 'Pending entries included', 'Current user legacy queue on this device'], [[snapshot.source, snapshot.asOf, snapshot.scope, 'Yes', 'No', snapshot.pendingLegacyOnDevice ?? 'Unknown']])}\r\n\r\n${serializeCSV(
       ["ID", "Business Date", "Device Time", "Type", "Category", "Amount (Paisa)", "Raw Text", "Status", "Void Reason", "Created By Name"],
       rows.map(row => [
         row.id, row.business_date, row.device_entry_time, row.type,
