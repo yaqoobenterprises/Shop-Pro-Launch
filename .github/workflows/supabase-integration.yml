@@ -28,7 +28,23 @@ jobs:
       - name: Verify real Auth, MFA, PostgREST and concurrent postings
         env:
           SHOP_PRO_ISOLATED_TESTS: '1'
+          SHOP_PRO_RESTORE_FIXTURE_FILE: ${{ runner.temp }}/restore-fixture.json
         run: node scripts/test_supabase_stack.mjs "$RUNNER_TEMP/supabase-status.json"
+      - name: Install age for isolated encryption proof
+        run: sudo apt-get update -qq && sudo apt-get install -y age
+      - name: Rehearse encrypted full recovery in a separate synthetic database
+        env:
+          SHOP_PRO_ISOLATED_TESTS: '1'
+          SHOP_PRO_RESTORE_FIXTURE_FILE: ${{ runner.temp }}/restore-fixture.json
+        run: node scripts/test_recovery.mjs "$RUNNER_TEMP/supabase-status.json"
+      - name: Keep only the non-sensitive recovery result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-recovery-result
+          path: backups/recovery-result.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Stop isolated containers
         if: always()
         run: ./node_modules/.bin/supabase stop --no-backup

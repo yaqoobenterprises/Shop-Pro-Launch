@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { createHmac, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
@@ -23,7 +24,7 @@ async function user(role, organizationId = shop) {
   await ok(admin.from('organization_members').insert({ organization_id: organizationId, user_id: user.id, role, is_active: true }));
   await ok(admin.from('profiles').insert({ id: user.id, organization_id: organizationId, email, full_name: `Synthetic ${role}`, role, is_active: true }));
   const connection = client(); await ok(connection.auth.signInWithPassword({ email, password }));
-  return { connection, id: user.id };
+  return { connection, id: user.id, email };
 }
 function totp(secret) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';
@@ -93,4 +94,5 @@ const staleToken = (await owner.connection.auth.getSession()).data.session.acces
 await ok(owner.connection.auth.signOut({ scope: 'global' }));
 const revoked = await fetch(`${apiUrl}/rest/v1/rpc/finance_workspace`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${staleToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_org: shop, p_section: 'STATUS', p_query: {} }) });
 assert.equal(revoked.ok, false); assert.match((await revoked.json()).message, /expired or revoked/);
+if (process.env.SHOP_PRO_RESTORE_FIXTURE_FILE) await writeFile(process.env.SHOP_PRO_RESTORE_FIXTURE_FILE, JSON.stringify({ shop, today, email: owner.email, password, factorId: factor.id, secret: factor.totp.secret, expectedProfitMinor: '3900' }), { mode: 0o600 });
 console.log('Isolated Auth + MFA + PostgREST verified: concurrent stock, receipts, allocations, reconciliation, AI scope/allowance, private invitations, access versions, last-owner protection, role removal and revoked sessions.');
