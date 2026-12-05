@@ -1,4 +1,4 @@
-param([string]$IdentityPath = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Yaqoob-Enterprises-Recovery\shop-pro-backup.key'))
+param([string]$IdentityPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Yaqoob-Enterprises-Recovery\shop-pro-backup.key'))
 $ErrorActionPreference = 'Stop'
 $resolvedIdentity = [IO.Path]::GetFullPath($IdentityPath)
 $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Path $parentDirectory -Force | Out-Null
 $startInfo = [Diagnostics.ProcessStartInfo]::new((Get-Command ssh-keygen -ErrorAction Stop).Source)
 $startInfo.UseShellExecute = $false
 $startInfo.CreateNoWindow = $true
-foreach ($argument in @('-t','ed25519','-N','','-C','Yaqoob Enterprises backup decryption only','-f',$resolvedIdentity)) { $startInfo.ArgumentList.Add($argument) }
+foreach ($argument in @('-q','-t','ed25519','-N','','-C','Yaqoob Enterprises backup decryption only','-f',$resolvedIdentity)) { $startInfo.ArgumentList.Add($argument) }
 $keyProcess = [Diagnostics.Process]::Start($startInfo)
 $keyProcess.WaitForExit()
 if ($keyProcess.ExitCode -ne 0) { throw 'Recovery identity creation failed.' }

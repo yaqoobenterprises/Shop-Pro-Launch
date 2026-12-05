@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "reviewed": false,
+  "application": {
+    "productionCommit": "411b89e88fcbb5234376319af81eac1ad907b641",
+    "domains": [],
+    "note": "Replace with the actual deployed head and verified domains at activation."
+  },
+  "database": {
+    "projectRef": "xarbzazjzcaezcpstiga",
+    "serverVersionAtAudit": "17.11.0.003",
+    "extensionsAtAudit": ["plpgsql", "pg_stat_statements", "uuid-ossp", "pgcrypto", "supabase_vault"],
+    "migrationHistory": "Record the exact live versions and extension versions at activation."
+  },
+  "auth": {
+    "providerNames": [],
+    "redirectUrls": [],
+    "passwordAndMfaSettings": "PENDING verification of hosted settings",
+    "smtpRecovery": "PENDING provider/settings and independent credential reference"
+  },
+  "storage": {
+    "bucketsAtAudit": 0,
+    "objectsAtAudit": 0,
+    "recovery": "Recheck bucket configuration and limits; snapshot includes verified metadata and file bytes."
+  },
+  "platform": {
+    "vercelProjectId": "prj_fq84w97pNqaU0ErXTHmYnLcsAdoN",
+    "vercelTeamId": "team_4hXmcf8Pp025mdnXFoF1pwa9",
+    "nodeAtAudit": "24",
+    "functionRegionAtAudit": "iad1",
+    "environmentReferences": "PENDING verified variable names, scopes and independent secret references",
+    "dnsRecovery": "PENDING verified domain/DNS recovery steps"
+  },
+  "secretCustody": {
+    "references": [],
+    "jwtAndMfaRecoveryPlan": "PENDING target-specific verification: managed signing/encryption keys may require new sessions and MFA re-enrollment.",
+    "decryptionKey": "Owner password manager plus a separate offline copy. Never include the key here."
+  }
+}

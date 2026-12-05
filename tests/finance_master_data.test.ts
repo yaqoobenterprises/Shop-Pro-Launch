@@ -20,6 +20,16 @@ describe('versioned master records with preserved accounting history', () => {
     await expect(f.record('ACCOUNT', { name: 'Unauthorized bank', kind: 'BANK' })).rejects.toThrow(/permission/);
   });
 
+  it('loads customer, supplier and booking-provider selections without SQL name collisions', async () => {
+    const buyer = await f.record('PARTY', { name: 'Customer', customer: true });
+    const supplier = await f.record('PARTY', { name: 'Supplier', supplier: true });
+    expect((await f.rpc('finance_workspace', [FINANCE_SHOP, 'PARTIES', '{}'])).rows[0].id).toBe(buyer.id);
+    expect((await f.rpc('finance_workspace', [FINANCE_SHOP, 'PARTIES', '{"supplier":true}'])).rows[0].id).toBe(supplier.id);
+    await f.identity(CASHIER);
+    const providers = await f.rpc('finance_workspace', [FINANCE_SHOP, 'PROVIDERS', '{}']);
+    expect(providers.rows[0]).toMatchObject({ id: supplier.id, name: supplier.name, phone: '' });
+  });
+
   it('archives zero balances, prevents nonzero closure and keeps the last cash drawer', async () => {
     const wallet = await f.record('ACCOUNT', { name: 'Spare wallet', kind: 'WALLET' });
     const archived = await update('ACCOUNT', wallet, { name: wallet.name, active: false });

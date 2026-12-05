@@ -3,8 +3,13 @@ import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { databaseConfig, financeChecks } from '../scripts/recovery/database.mjs';
 import { snapshotDatabase } from '../scripts/snapshot_database.mjs';
+import { validateRecoveryConfig } from '../scripts/recovery/config.mjs';
 
 describe('production recovery safeguards', () => {
+  it('refuses a bare reviewed flag without the required recovery coverage', () => {
+    expect(() => validateRecoveryConfig({ reviewed: true })).toThrow(/versioned/);
+    expect(() => validateRecoveryConfig({ reviewed: true, schemaVersion: 1, application: { productionCommit: 'a'.repeat(40) } })).toThrow(/database/);
+  });
   it('rejects transaction poolers and keeps hosted TLS verification enabled despite URL options', () => {
     expect(() => databaseConfig('postgres://user:private@example.invalid:6543/postgres')).toThrow(/direct connection/);
     expect(() => databaseConfig('postgres://user:private@localhost/postgres')).toThrow(/hosted/);

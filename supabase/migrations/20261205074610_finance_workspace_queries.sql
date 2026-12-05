@@ -2,7 +2,7 @@ CREATE FUNCTION private.finance_workspace(shop UUID, section TEXT, query JSONB D
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor UUID; member_role TEXT; result JSONB; rows JSONB; page_size INTEGER;
   after_id UUID:=(query->>'afterId')::UUID; needle TEXT:=COALESCE(query->>'search',''); target UUID:=(query->>'id')::UUID;
-  supplier BOOLEAN:=COALESCE((query->>'supplier')::BOOLEAN,false); doc public.finance_documents;
+  supplier_filter BOOLEAN:=COALESCE((query->>'supplier')::BOOLEAN,false); doc public.finance_documents;
 BEGIN
   actor:=private.finance_actor(shop,'WRITE'); member_role:=private.get_org_role(shop);
   page_size:=least(greatest(COALESCE((query->>'limit')::INTEGER,50),1),100);
@@ -24,12 +24,12 @@ BEGIN
       FROM public.finance_items i WHERE i.organization_id=shop AND (after_id IS NULL OR i.id>after_id)
         AND (query->>'includeInactive'='true' OR i.active) AND i.name ILIKE '%'||needle||'%' ORDER BY i.id LIMIT page_size+1) page;
   ELSIF section='PARTIES' THEN
-    IF supplier THEN PERFORM private.finance_actor(shop,'FINANCE'); END IF;
+    IF supplier_filter THEN PERFORM private.finance_actor(shop,'FINANCE'); END IF;
     SELECT COALESCE(jsonb_agg(data ORDER BY id),'[]') INTO rows FROM (
       SELECT p.id,jsonb_build_object('id',p.id,'name',p.name,'customer',p.customer,'supplier',p.supplier,'phone',p.phone,
         'termsDays',p.terms_days,'active',p.active,'version',p.version) data FROM public.finance_parties p
       WHERE p.organization_id=shop AND (after_id IS NULL OR p.id>after_id) AND (query->>'includeInactive'='true' OR p.active)
-        AND (CASE WHEN supplier THEN p.supplier ELSE p.customer END) AND p.name ILIKE '%'||needle||'%' ORDER BY p.id LIMIT page_size+1) page;
+        AND (CASE WHEN supplier_filter THEN p.supplier ELSE p.customer END) AND p.name ILIKE '%'||needle||'%' ORDER BY p.id LIMIT page_size+1) page;
   ELSIF section='JOBS' THEN
     SELECT COALESCE(jsonb_agg(data ORDER BY id),'[]') INTO rows FROM (
       SELECT j.id,jsonb_build_object('id',j.id,'partyId',j.party_id,'title',j.title,'status',j.status,'dueDate',j.due_date,
@@ -37,7 +37,7 @@ BEGIN
       WHERE j.organization_id=shop AND (after_id IS NULL OR j.id>after_id) AND j.title ILIKE '%'||needle||'%'
         AND (query->>'status' IS NULL OR j.status=query->>'status') ORDER BY j.id LIMIT page_size+1) page;
   ELSIF section IN ('DOCUMENTS','OPEN_INVOICES') THEN
-    IF supplier THEN PERFORM private.finance_actor(shop,'FINANCE'); END IF;
+    IF supplier_filter THEN PERFORM private.finance_actor(shop,'FINANCE'); END IF;
     SELECT COALESCE(jsonb_agg(data ORDER BY created_at DESC,id DESC),'[]') INTO rows FROM (
       SELECT d.id,d.created_at,jsonb_build_object('id',d.id,'number',d.number,'kind',d.kind,'businessDate',d.business_date,'dueDate',d.due_date,
         'partyId',d.party_id,'referenceId',d.reference_id,'jobId',d.job_id,'totalMinor',d.total_paisa::TEXT,
@@ -49,7 +49,7 @@ BEGIN
         AND (query->>'partyId' IS NULL OR d.party_id=(query->>'partyId')::UUID)
         AND (query->>'from' IS NULL OR d.business_date>=(query->>'from')::DATE)
         AND (query->>'to' IS NULL OR d.business_date<=(query->>'to')::DATE)
-        AND (section<>'OPEN_INVOICES' OR ((CASE WHEN supplier THEN d.kind IN ('PURCHASE','ASSET_PURCHASE','OPENING_AP','AGENCY_AP')
+        AND (section<>'OPEN_INVOICES' OR ((CASE WHEN supplier_filter THEN d.kind IN ('PURCHASE','ASSET_PURCHASE','OPENING_AP','AGENCY_AP')
           ELSE d.kind IN ('SALE','AGENCY','OPENING_AR') END) AND private.finance_outstanding(d.id)>0
           AND NOT EXISTS(SELECT 1 FROM public.finance_documents r WHERE r.organization_id=shop AND r.kind='REVERSAL'
             AND r.reference_id=COALESCE(CASE WHEN d.kind IN ('AGENCY_AP','OPENING_AR','OPENING_AP') THEN d.reference_id END,d.id))))

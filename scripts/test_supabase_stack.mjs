@@ -49,6 +49,9 @@ const vendor = await records('PARTY', { name: 'Synthetic vendor', supplier: true
 const buyer = await records('PARTY', { name: 'Synthetic customer', customer: true });
 const item = await records('ITEM', { name: 'Synthetic stationery', kind: 'GOODS' });
 const service = await records('ITEM', { name: 'Synthetic copy service', kind: 'SERVICE', priceMinor: '1000' });
+assert.equal((await ok(rpc(owner.connection,'finance_workspace',{ p_section:'PARTIES',p_query:{} }))).rows[0].id,buyer.id);
+assert.equal((await ok(rpc(owner.connection,'finance_workspace',{ p_section:'PARTIES',p_query:{supplier:true} }))).rows[0].id,vendor.id);
+assert.equal((await ok(rpc(cashier.connection,'finance_workspace',{ p_section:'PROVIDERS',p_query:{} }))).rows[0].name,'Synthetic vendor');
 const accounts = (await ok(rpc(owner.connection, 'finance_workspace', { p_section: 'ACCOUNTS', p_query: {} }))).rows;
 const wallet = await records('ACCOUNT', { name: 'Synthetic wallet', kind: 'WALLET' });
 await ok(rpc(owner.connection, 'finance_save_record', { p_kind: 'ACCOUNT', p_id: wallet.id, p_version: wallet.version, p_data: { name: 'Renamed synthetic wallet', kind: 'WALLET' } }));
