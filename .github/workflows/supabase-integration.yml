@@ -22,7 +22,8 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Start isolated Supabase (no linked or hosted configuration)
-        run: ./node_modules/.bin/supabase start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,imgproxy,realtime
+        # Admin-generated private links and password/MFA tests do not send email.
+        run: ./node_modules/.bin/supabase start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,imgproxy,realtime,mailpit
       - name: Capture local connection details without logging keys
         run: ./node_modules/.bin/supabase status --output json > "$RUNNER_TEMP/supabase-status.json"
       - name: Verify real Auth, MFA, PostgREST and concurrent postings
