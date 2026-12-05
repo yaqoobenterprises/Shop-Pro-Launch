@@ -19,8 +19,8 @@ Source: owner discussion and explicit approval in this chat. Do not replace thes
 | D13 | Offline drafts | No automatic financial posting on reconnect; review then finalize. |
 | D14 | No separately added sales tax currently | Tax calculation disabled; legal registration/treatment is not established by this fact. |
 | D15 | Existing stack/design, one shop/location, PKR/Asia-Karachi | No framework rewrite or unnecessary ERP modules. |
-| D17 | Private backup key: password manager plus a separate offline copy | Explicit owner selection in this chat. Verify both copies and decryption before activation. |
 | D16 | Controlled production release | Approval of this implementation plan is not approval of unreviewed production SQL, data reassignment, paid resources or deployment. |
+| D17 | Private backup key: password manager plus a separate offline copy | Explicit owner selection in this chat. Verify both copies and decryption before activation. |
 
 ## Audit evidence to preserve
 

@@ -1,76 +1,60 @@
 # Shop Pro implementation progress
 
-Approved plan: [SHOP_PRO_PLAN.md](SHOP_PRO_PLAN.md). Decisions: [SHOP_PRO_DECISIONS.md](SHOP_PRO_DECISIONS.md).
+Approved plan: [SHOP_PRO_PLAN.md](SHOP_PRO_PLAN.md). Decisions: [SHOP_PRO_DECISIONS.md](SHOP_PRO_DECISIONS.md). Release gates: [SHOP_PRO_RELEASE.md](SHOP_PRO_RELEASE.md). Owner walkthrough: [SHOP_PRO_ACCEPTANCE.md](SHOP_PRO_ACCEPTANCE.md).
 
-Started 5 December 2026, branch `codex/yaqoob-enterprises-foundation`, base `414f631` (application baseline `411b89e`). User approved implementation after switching out of Plan mode.
+Started 5 December 2026 on `codex/yaqoob-enterprises-foundation`, application baseline `411b89e88fcbb5234376319af81eac1ad907b641`. The owner approved implementation. Production application/schema/data/Auth/environment changes remain subject to the concrete release gates.
 
-## Status
+## Current state
 
 | Milestone | State | Evidence / remaining gate |
 | --- | --- | --- |
-| 1. Secure foundation | In progress | Canonical membership/session changes, protected legacy fields, Node 24 CI/configuration and security headers implemented. Owner-managed private invitations, access versions and last-owner guards are implemented and verified in isolated Auth CI. Main branch protection now enforces both checks, including administrators. Hosted configuration/release gates remain. |
-| 2. Accounting core | Implemented, isolated SQL tested | Atomic balanced writers, durable receipts/cancellation, verified openings, immutable history, month locks and reconciliation. Real Auth/PostgREST concurrency, receipt, membership and reconciliation verification passed; no production migrations applied. |
-| 3. Everyday trading | Implemented, verification in progress | Sales, purchases, credit/collections, advances, weighted costs, returns and paper use implemented with lazy UI. Browser/hosted acceptance pending. |
-| 4. Operations | Implemented in part | Jobs/deposits, agency settlements/refunds, equipment/loans, daily checks and reports implemented. Printable receipts/credit notes, complete customer/supplier/account statements, verified CSV exports and master-data/draft correction are implemented and locally tested. Bank CSV comparison, stale-statement guards, owner opening-debt corrections/debt waivers and dated item/service performance are now implemented and locally SQL tested. Browser and owner acceptance remain. |
-| 5. Production readiness | In progress | Real isolated Auth integration and encrypted Auth/Storage recovery passed. Server-scoped AI and budgets verified. Production backup activation, live-derived recovery, browser/accessibility/performance and monitoring acceptance remain. |
-| 6. Cutover | Pending | Concrete migration/release approval and verified openings. |
+| 1. Secure foundation | Implemented; isolated verification passed | Canonical membership/current sessions, private owner invitations, access versions, last-owner guards, MFA and protected legacy fields. Main protection enforces both required checks, including administrators. Hosted Auth/environment verification remains. |
+| 2. Accounting core | Implemented; real isolated SQL/API verification passed | Atomic balanced journals, exact money, durable receipts/cancellation, verified openings, immutable corrections, locks and control-account reconciliation. No live migration applied. |
+| 3. Everyday trading | Implemented; representative browser flow passed | Mixed bills, optional paid customers, AR/AP/partials/advances, weighted stock costs, returns and daily paper usage. Actual owner login/MFA, sale, stored receipt, printing and phone draft editing passed against isolated Supabase. Owner acceptance remains. |
+| 4. Operations | Implemented; isolated verification passed | Jobs/deposits, agency provider money, equipment/loans, daily/monthly checks, statements, bank CSV comparison, owner debt corrections, reports, safe exports and master/draft editing. Full representative-day owner walkthrough remains. |
+| 5. Production readiness | Partially verified | Complete synthetic encrypted Auth/Storage recovery passed. Server-scoped AI/usage limits passed. Production-derived recovery, isolated hosted preview, hosted configuration, notifications and owner acceptance remain. |
+| 6. Cutover | Pending | Exact release approval, verified openings, legacy pending-work resolution and first-day reconciliation. |
 
 ## Continuation contract
 
-Read the plan and decisions before making product choices. Work locally/on isolated fixtures. Never silently change agreed accounting behavior or treat test/demo evidence as hosted proof. Keep this table current with exact checks and outstanding work. Preserve all legacy data and pending device work. Do not run production DDL/DML, activate new books, merge/release, change paid resources, or reassign historical data without the stated release gates.
+Read the plan and decisions before making product choices. Use isolated synthetic fixtures. Distinguish implemented, isolated verified, hosted verified and released. Preserve all legacy data, chats and pending device work. Do not apply production DDL/DML, activate books, merge/deploy, change paid resources or reassign historical rows without the release gates. Do not treat “continue” as an answer to an outstanding custody/configuration question.
 
-## Environment and external prerequisites
+## Latest complete verification
 
-- Docker absent from PATH during planning; real Supabase Auth/PostgREST testing needs an isolated Docker environment locally or in CI.
-- Branch protection/enforced checks, isolated preview configuration, backup credentials/destination, MFA/password settings and production migrations must be prepared and verified as concrete changes before any final release approval request.
-- No production mutation, external message, paid resource or deployment has been performed in this implementation.
+Both required checks passed on **`de5f60f0164351a490e93b0052f998f41488f029`**:
 
-## Verification recorded 5 December 2026
+- [Application CI](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47528620469): **712 tests / 115 files**, Node 24, dependency audit, TypeScript, strict checks, lint, design tokens, size limits and production build. Zero known dependency vulnerabilities were reported.
+- [Isolated Supabase CI](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47528620471): all migrations, actual password/MFA Auth, public-signup denial, PostgREST, role/session removal, cross-tenant denial, concurrent stock/cash checks, idempotent receipts, allocations/reconciliation, private staff access and chat policies, AI scope/budgets and encrypted recovery.
+- The same isolated job passed a real Chromium flow: owner password/MFA sign-in, one posted sale matched to its stored server document, print/PDF output, then 375 px phone navigation and keyboard draft save/edit. No uncaught browser errors or horizontal overflow were observed. This is a representative flow, not a claim of complete accessibility conformance or every business workflow's browser coverage.
+- The job also rebuilt and tested the **recorded live-shaped migration history**, excluding the two unapplied historical proposals. The unrelated hosted project was untouched.
+- Synthetic encrypted recovery took **5 seconds**: exact table counts, journal/stock/account checks, separate restored database and Auth/PostgREST/Storage services, file hashes, password/MFA, authorized report and retained ACLs. This does **not** establish production RPO/RTO.
+- The one-page A4 synthetic receipt was rendered and visually inspected. Final polish makes its full page white for printing, preserves selected bill items through a catalog refresh, and positions the phone evidence at the draft heading. The selected-item regression passed locally; the final polished commit must pass both exact-head CI checks again. Check the PR and generated release manifest for that final head.
 
-- Full regression run: **661 tests / 100 files passed** on the original local Node 26 runtime. Subsequent focused SQL/draft/UI tests passed after further changes; rerun the full final head on Node 24 before release.
-- Focused real isolated PostgreSQL (PGlite): mixed goods/services, FIFO advances, moving-average costs, refunds, supplier price variance, agency payable/settlement/recovery, dependent reversals, jobs, tenant/role/MFA/session checks, month close/reopen and cancellation.
-- IndexedDB tests: per-user/shop drafts, persistence across sign-out, immutable intent after a lost response, exact retries and no automatic posting on reconnect. A retry's authorization error does not resolve an earlier unknown outcome.
-- React sale tests: mixed paid walk-in sale, named customer required for credit, confirmed receipt prevents duplicate submission, lost response locks amounts and retries the original operation.
-- TypeScript, strict configured checks, lint and production build passed at the recorded intermediate head. File-size check passed. Dependency audit: zero known vulnerabilities after the minimatch patch.
-- Build: initial JS ~801 kB / 242 kB gzip; accounting screens load separately (~1–8 kB each). Existing chart chunk remains ~581 kB / 200 kB gzip and needs further performance review.
-- Docker/psql are unavailable locally. The isolated Supabase CI job **passed** on `ea06903`: all migrations, real Auth/email signup denial, MFA, PostgREST, concurrent stock, idempotent receipts, allocations, reconciliation, membership removal and revoked-session checks. [Run](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47501289336). It exposed and resolved a deferred-trigger permission problem that the embedded fixture did not reproduce.
-- The implementation branch explicitly disables Vercel automatic deployment in `vercel.json`. Default preview configuration still shares production browser Supabase settings; do not enable previews until isolated settings are established.
+Meaningful earlier CI failures were fixed: deferred trigger privileges, local email-login configuration, supplier-filter ambiguity, production HTTPS isolation, mobile form labels and browser selectors. Failed runs are not presented as successful evidence.
 
-## Outstanding implementation and release work
+## External state verified read-only
 
-1. Keep isolated integration CI green as work continues. Review SQL permissions/grants against hosted catalog without applying DDL.
-2. Draft/master correction, printable customer documents/statements, bank CSV comparison and owner unpaid/opening-debt corrections are implemented. Complete browser acceptance and resolve any issues it exposes. Corrections of settled openings deliberately require related collections to be reviewed/reversed first.
-3. Owner-managed invitations/access, last-owner protection and legacy read-only client messaging are implemented. Stable cloud legacy snapshots and explicit export metadata are implemented, with no cache fallback or unsafe numeric conversion. A narrow chat migration now reconciles the verified live uniqueness constraint and restores response-content updates, with private role/session policies; isolated CI verification remains.
-4. AI active membership/MFA, server-scoped context, exact display amounts and durable usage limits are implemented and locally tested. Isolated Auth CI verifies these RPCs, and new books skip legacy action preparation. The reviewed chat compatibility migration is prepared; verify it in isolated CI.
-5. Encrypted consistent snapshots, 90-day private retention/age checks, signed provenance and the recovery runbook are implemented. Synthetic recovery passed. Establish independent production key custody/configuration, enable a verified initial backup and rehearse production-derived isolated recovery before claiming RPO/RTO.
-6. Verify end-to-end UI on desktop/phone/keyboard, CSP/bootstrap/PWA, role changes and accessibility; complete appropriate final checks on Node 24.
-7. Prepare exact release package, protected checks, isolated preview and production configuration changes. Obtain concrete migration/cutover/release approval only after recoverability and owner acceptance.
+- Production app/main remains **`411b89e88fcbb5234376319af81eac1ad907b641`**. The intended database is **Shop-Pro-Launch**, `xarbzazjzcaezcpstiga`, PostgreSQL 17.11.
+- The public production JavaScript and readable server `SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_URL` all identify `xarbzazjzcaezcpstiga.supabase.co`. Sensitive browser variables were not decrypted. Matching URL evidence alone does not verify service-key correctness or hosted Auth configuration.
+- GitHub's skipped Supabase Preview check points to **Yaqoob Enterprises Web**, `ienwbrrzsutbispaiymi`. Resolve that repository association before merge; its presence alone does not prove which project a merge would migrate.
+- The implementation branch disables automatic Vercel deployment. Default previews share production browser settings and are unsuitable for testing financial writes.
+- Live history has 11 applied migrations. The release package excludes two older unapplied proposals and records hashes for the 24 new migrations. Never run an unfiltered `supabase db push` from this checkout.
+- The audit found 1,556 legacy transactions / 1,525 active, with reconciled movements/transfers. The 1,001 unrelated historical rows lacking active membership/Auth creators remain untouched. Storage had no buckets/objects at inspection.
+- Main protection is applied from `config/branch-protection.json`; both Actions checks are required, PRs/linear history are enforced, force pushes/deletion are disabled. No application merge/deployment or live schema/data/Auth/environment mutation has occurred.
 
-## Latest completed verification
+## Recovery custody
 
-- Both full application CI and isolated Supabase/Auth/recovery passed on `98ff279`: [application](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47519929184), [Auth and recovery](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47519929086).
-- Synthetic encrypted full recovery completed in 5 seconds with exact table counts, journal/stock/account checks, Storage file hashes, separate restored services, password/MFA sign-in and preserved ACLs. This does not demonstrate production RTO. See [recovery runbook](SHOP_PRO_RECOVERY.md).
-- Subsequent work: actionlint validates the backup/monitor workflows. Sixteen focused Node 24 tests pass for backup guards, versioned accounts/parties, customer/supplier/account statements, returns/printing data and safe draft correction. TypeScript, lint and file-size checks passed at the intermediate head. The next pushed head must pass full CI and real isolated integration again.
-- Production metadata read-only check: PostgreSQL 17.11; no Storage buckets or objects at inspection. No production dump, migration, data mutation or deployment has been performed.
+The owner selected a password manager plus an offline copy and confirmed **both copies saved**. A dedicated private identity exists outside Git/OneDrive in local AppData, with owner/SYSTEM-only Windows ACLs. Official portable `age` was verified against its published SHA-256. Encrypting/decrypting a harmless check file with the working identity passed without exposing private contents.
 
-- Local full regression run on Node 24: **691 tests / 108 files passed**. The latest receipts/statements build passed; initial JS is ~802 kB / 243 kB gzip, with the new screens loaded separately. New SQL/role changes after that run require the next exact-head CI checks.
-- Read-only live chat catalog confirms the one-conversation constraint and absence of a message UPDATE policy. The new migration checks the exact constraint definition before removing it, preserves all message rows, restricts updates to intended columns and verifies canonical membership/session/MFA for private chat access. It is not applied live.
+The **owner-retained copy still needs its own decryption check**. A popup requests the connected offline copy's full path; no path has been supplied yet. Do not regenerate the identity, confuse the working key with the retained copy, or enable backups based only on the confirmation that copies exist. The identity creation script uses the tested native DACL-only method after the original SACL-privilege error.
 
-## Accounting and UI verification continuation
+## Remaining work in order
 
-- Exact-head application CI and isolated Auth/accounting/encrypted recovery passed on `f99dd27`: [application](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47523122088), [isolated integration](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47523121914).
-- Added cash/wallet availability checks across business dates and reversals. Bank credit balances remain visible and are presented as overdrafts in liabilities. Stale balance/sequence checks prevent saving a bank review against changed entries.
-- Bank CSV comparison handles quoted/multiline UTF-8 CSV, explicit date/column mapping, exact signed amounts and unique-only automatic matching. Matching stays on the device; a saved count records the source fingerprint, review totals and explanation without changing book money.
-- Owner debt waivers reduce source AR/AP through allocations and explicit expense/other-income accounts. Opening debt corrections use opening equity; increases create collectible opening documents. Settled reductions require reviewing/reversing collections first. Immutable history, locks, MFA, durable receipts and dependent-reversal checks are retained.
-- Performance follows sales, returns and reversals by their posting dates. Shared paper/toner costs are not presented as exact job margins. Every bounded report detail list exposes completeness.
-- Full Node 24 run after these changes: 706 of 707 passed; the sole failure was an old CSV-column assertion after appending snapshot metadata. Existing column positions are unchanged; that assertion is updated and must pass the next exact-head CI. Strict TypeScript, lint, size checks and production build passed at intermediate heads.
-- Browser verification is now scripted for real isolated owner sign-in/MFA, one posted sale with a matching server document, receipt print/PDF and phone/keyboard draft correction. No browser pass is claimed until the new CI step succeeds. Test credentials and sessions are not uploaded; only synthetic print/screenshots may be retained.
-- Owner chose a password manager plus a separate offline recovery-key copy. Custody/decryption verification and the initial production backup remain pending; no production key has been generated or snapshot taken.
+1. Finish final polished exact-head checks, inspect its synthetic mobile/print evidence, and generate a clean exact-commit release package with migration hashes and check links.
+2. Verify the retained key copy; complete reviewed recovery configuration, credential custody and a private backup destination. No secret belongs in chat/Git.
+3. Resolve the wrong-project repository association and establish an isolated hosted preview. Verify actual Auth/MFA/password/redirect/SMTP settings, matching server/browser credentials, CSP and domain configuration. Quote any nonzero resource cost before obtaining approval.
+4. After concrete approval, take the first signed encrypted live snapshot and restore it in an isolated target. Measure actual RPO/RTO, reconcile data and demonstrate backup-failure/age notification delivery. Production backup schedules remain disabled until then.
+5. Complete the [owner walkthrough](SHOP_PRO_ACCEPTANCE.md), representative staff/access workflows and device/print acceptance. Initial bundle remains approximately 802 kB / 243 kB gzip, with a separate chart chunk around 581 kB / 200 kB gzip; measure hosted performance before setting a performance claim.
+6. Obtain approval of the exact release package, Auth/environment changes, deployment target and rollback procedure. Keep PR 131 in draft until then. Apply only the approved package, keep new books in SETUP, verify openings/pending legacy work, and let the owner select cutover.
 
-- Exact-head application CI on `0968504` passed all **707 tests** and checks: [run](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47526055262). Its isolated job applied every migration and passed Auth/accounting/recovery; the new browser test stopped on an ambiguous sign-in locator before login. The selector is corrected; no browser pass is claimed.
-- Main protection is applied and verified from `config/branch-protection.json`. The Supabase GitHub preview check points at **Yaqoob Enterprises Web** (`ienwbrrzsutbispaiymi`), while the approved database is **Shop-Pro-Launch** (`xarbzazjzcaezcpstiga`). That association must be checked/corrected before merge; the other project is untouched. See [release gates](SHOP_PRO_RELEASE.md).
-- The isolated job now also rehearses the actual recorded live migration history without the two unapplied historical proposals. Inline customer/supplier creation preserves an in-progress bill; the new credit-customer UI regression passes.
-
-- Browser run on `9e0ff51` verified invited-owner sign-in/MFA, a paid sale, its stored document and print/PDF output against real isolated Supabase. It then exposed a mobile select-label association problem; labels now have explicit control IDs and separate hint descriptions. Mobile navigation opens the new books' Sale/Jobs/Payments directly after cutover. Focused UI/navigation checks pass; the next exact-head browser run remains required.
-- Owner recovery identity created outside Git/OneDrive under local AppData. Its Windows ACL is verified for owner/SYSTEM only. Portable official `age` was checked against the publisher's release SHA-256; encryption/decryption of a harmless file passed without displaying private contents. Owner confirms password-manager and offline copies are saved. A retained-copy path/decryption check remains pending; production backup activation remains disabled.
-- PowerShell's original Set-Acl operation required an unavailable SACL privilege; the identity was immediately restricted with native icacls and verified. The creation script now uses that tested DACL-only approach.
+Source history retains earlier intermediate test results. This document's current state supersedes their outdated “pending” labels; it does not waive any hosted or owner release gate.

@@ -37,6 +37,15 @@ describe('fast mixed sale entry', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Choose a customer'); expect(post).not.toHaveBeenCalled();
   });
 
+  it('preserves a selected catalog entry when a metadata refresh only returns the first page', async () => {
+    const props = { org, kind: 'SALE' as const, parties: [], accounts, jobs: [], onPosted: vi.fn() };
+    const view = render(<FinanceTradeForm {...props} items={items} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Stamp paper' }));
+    view.rerender(<FinanceTradeForm {...props} items={[]} />);
+    expect(screen.getByRole('region', { name: 'Bill line 1' })).toHaveTextContent('Stamp paper');
+    expect(screen.getByLabelText('Quantity (sheet)')).toHaveValue('1');
+  });
+
   it('adds a new credit customer without losing bill lines or accidentally posting the outer form', async () => {
     const create = vi.spyOn(financeService, 'saveRecord').mockResolvedValue({ id: 'new-customer', name: 'Regular customer', phone: '', customer: true, supplier: false, active: true, version: 1, terms_days: null });
     const post = vi.spyOn(financeService, 'post').mockImplementation(async (_org, operation) => confirmed(operation));

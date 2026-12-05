@@ -5,6 +5,7 @@ The implementation remains a draft in [PR 131](https://github.com/yaqoobenterpri
 ## Current deployment boundary
 
 - Production application head remains `411b89e88fcbb5234376319af81eac1ad907b641` at the last verified read. The intended Supabase project is **Shop-Pro-Launch**, `xarbzazjzcaezcpstiga`.
+- The public production JavaScript and readable server URL variables identify the intended project. Service-key correctness and actual hosted Auth/environment settings still require verification; URL consistency alone does not establish that gate.
 - Implementation-branch Vercel automatic deployment is explicitly disabled. Default preview settings still point at production; do not enable them without an isolated database and environment.
 - GitHub's **Supabase Preview** check links to `ienwbrrzsutbispaiymi`, **Yaqoob Enterprises Web**. This is the other project and is outside this change's data scope. The check is skipped for this branch. Its presence does not establish which database a merge would migrate. Inspect and correct/disconnect that repository association before any merge; do not run migrations against it.
 - Main now requires up-to-date `Verify application` and `Verify isolated Auth and accounting` checks from the GitHub Actions app. Administrators are included. PRs are required, force pushes/deletion are disabled, and history must remain linear. No second-person approval is required because the owner is a sole maintainer; owner business acceptance and concrete release approval are still separate gates.
@@ -22,13 +23,15 @@ Do not use an unfiltered `supabase db push` from this checkout. Prepare a stagin
 
 Fresh-stack CI intentionally tests the entire local history. The release rehearsal must also test the actual live-shaped history without the two unapplied proposals, followed by the new migrations. A green fresh-stack job alone does not prove live migration compatibility.
 
+Both histories passed in the isolated job on `de5f60f`: [evidence](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47528620471). Check the final exact-commit manifest for subsequent verification. Run `node scripts/prepare_release_package.mjs` only from a clean, committed tree after both required exact-head checks pass. It creates a new ignored `backups/release-<commit>/` directory with the 11 recorded applied migrations, 24 new files and byte-exact SHA-256 hashes; it never links or applies a database migration. Re-read live history before approval because the recorded baseline can become stale.
+
 ## Required sequence
 
 1. Finish exact-head application, live-shaped migration, Auth/accounting/recovery and browser checks. Review synthetic desktop/phone/print evidence and representative role workflows.
 2. Resolve the wrong-project GitHub association and establish isolated preview configuration. Any paid resource requires the owner's approval of actual cost.
 3. Establish the selected password-manager and offline recovery-key copies. Verify decryption with the retained copy. Configure the reviewed private backup destination, credentials and recovery manifest without placing secrets in chat/Git.
 4. Take an approved, signed encrypted production snapshot and rehearse restoration in an isolated target. Record actual snapshot time, table/file checks, reconciliation, Auth/MFA/API checks and elapsed recovery time. Synthetic timing does not establish production RPO/RTO.
-5. Obtain owner acceptance of a representative trading day and the actual release package: exact commit, migration hashes/order, Auth/environment changes, deployment target and rollback procedure. Keep the PR in draft until these are reviewable and accepted.
+5. Obtain owner acceptance of the [representative trading day](SHOP_PRO_ACCEPTANCE.md) and the actual release package: exact commit, migration hashes/order, Auth/environment changes, deployment target and rollback procedure. Keep the PR in draft until these are reviewable and accepted.
 6. Apply only that approved migration package, verify security/catalog invariants and deploy the approved application. Keep new books in SETUP until opening balances are verified. Preserve the historical cashbook and pending device work.
 7. Review cash, bank/wallet, stock at cost, equipment/loans and customer/supplier balances. Resolve each device's old pending work. The owner chooses cutover and posts the verified opening entry once.
 8. Reconcile the first trading day and monitor auth/API failures, stock/AR/AP/control differences, unresolved drafts, backup age and daily checks. A rollback must preserve posted documents; do not redeploy an old financial writer or drop new tables after activation.

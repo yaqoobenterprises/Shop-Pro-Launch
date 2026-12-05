@@ -70,6 +70,7 @@ test('invited owner signs in with MFA, posts one sale, prints a receipt and edit
   await page.getByRole('button', { name: 'Save changes to draft', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit saved entry', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('heading', { name: 'Drafts on this device', exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'backups/browser-evidence/mobile-drafts.png', fullPage: true });
   expect(errors).toEqual([]);
 });
