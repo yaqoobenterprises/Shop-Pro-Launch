@@ -13,12 +13,18 @@ foreach ($argument in @('-q','-t','ed25519','-N','','-C','Yaqoob Enterprises bac
 $keyProcess = [Diagnostics.Process]::Start($startInfo)
 $keyProcess.WaitForExit()
 if ($keyProcess.ExitCode -ne 0) { throw 'Recovery identity creation failed.' }
-$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-$access = Get-Acl -LiteralPath $resolvedIdentity
-$access.SetAccessRuleProtection($true, $false)
-$access.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($currentIdentity, 'FullControl', 'Allow'))
-$access.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new('NT AUTHORITY\SYSTEM', 'FullControl', 'Allow'))
-Set-Acl -LiteralPath $resolvedIdentity -AclObject $access
+$ownerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+# icacls changes the DACL without requesting privileged SACL access.
+& icacls.exe $resolvedIdentity /inheritance:r /grant:r "*${ownerSid}:(F)" '*S-1-5-18:(F)' | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Could not restrict the recovery identity ACL.' }
+foreach ($rule in (Get-Acl -LiteralPath $resolvedIdentity).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+  if ($rule.IdentityReference.Value -notin @($ownerSid,'S-1-5-18')) {
+    & icacls.exe $resolvedIdentity /remove ('*' + $rule.IdentityReference.Value) | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not remove an additional identity ACL entry.' }
+  }
+}
+$rules = (Get-Acl -LiteralPath $resolvedIdentity).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+if (@($rules | Where-Object { $_.IsInherited -or $_.IdentityReference.Value -notin @($ownerSid,'S-1-5-18') -or $_.AccessControlType -ne 'Allow' }).Count) { throw 'Recovery identity ACL verification failed.' }
 Write-Output "Private recovery identity: $resolvedIdentity"
 Write-Output 'Store it in independent private custody before enabling backups. Never put it in GitHub or the backup repository.'
 Write-Output 'Public encryption recipient (safe for the GitHub variable BACKUP_AGE_RECIPIENT):'

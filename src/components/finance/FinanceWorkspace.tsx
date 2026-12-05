@@ -4,7 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { SelectField } from './FinanceFields';
 import { Button } from '../ui/button';
 import { financeService } from '../../services/financeService';
-import { WORKSPACE_NAVIGATION } from '../../lib/workspaceRouting';
+import { WORKSPACE_NAVIGATION, writeViewUrl } from '../../lib/workspaceRouting';
 import type { FinanceAccount, FinanceItem, FinanceJob, FinanceParty, FinanceStatus } from '../../types/finance';
 const Trade = lazy(() => import('./FinanceTradeForm').then(m => ({ default: m.FinanceTradeForm })));
 const Payment = lazy(() => import('./FinancePaymentForm').then(m => ({ default: m.FinancePaymentForm })));
@@ -72,7 +72,7 @@ function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) 
   if (status.state === 'NOT_CONFIGURED' && !owner) return <p className="p-6">Ask the owner to prepare and verify the new business books.</p>;
   const allowed = (Object.keys(LABELS) as Tab[]).filter(value => (!['suppliers', 'purchase', 'catalog', 'reports'].includes(value) || manager) && (!['setup', 'staff', 'accounts'].includes(value) || owner) && (status.state === 'ACTIVE' || (status.state === 'NOT_CONFIGURED' ? ['setup', 'staff', 'accounts'].includes(value) : ['setup', 'staff', 'accounts', 'catalog', 'customers', 'suppliers', 'drafts'].includes(value))));
   const current = allowed.includes(tab) ? tab : status.state !== 'ACTIVE' && owner ? 'setup' : allowed[0];
-  function navigate(value: Tab) { setTab(value); const url = new URL(window.location.href); url.searchParams.set('view', 'books'); url.searchParams.set('tab', value); window.history.pushState({}, '', url); }
+  function navigate(value: Tab) { setTab(value); writeViewUrl('books', value); }
   function content() {
     const common = { org, onPosted: changed };
     if (current === 'statements') return <Statements org={org} accounts={data.accounts} parties={data.parties} manager={manager} onPosted={changed} />;

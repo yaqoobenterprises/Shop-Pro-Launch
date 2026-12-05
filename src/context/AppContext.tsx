@@ -32,7 +32,7 @@ export interface ToastMessage {
 interface AppContextType {
   currentView: AppView;
   booksActive: boolean;
-  setCurrentView: (view: AppView) => void;
+  setCurrentView: (view: AppView, tab?: string) => void;
   entryMode: EntryMode;
   setEntryMode: (mode: EntryMode) => void;
   dataVersion: number;
@@ -62,7 +62,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const { user, isCloudAccount } = useAuth();
   const entryModesEnabled = isFeatureEnabled("entryModes");
   const [currentView, updateCurrentView] = useState<AppView>(viewFromUrl);
-  const setCurrentView = useCallback((view: AppView) => { writeViewUrl(view); updateCurrentView(view); }, []);
+  const setCurrentView = useCallback((view: AppView, tab?: string) => { writeViewUrl(view, tab); updateCurrentView(view); }, []);
   const [entryMode, setEntryMode] = useState<EntryMode>("chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
