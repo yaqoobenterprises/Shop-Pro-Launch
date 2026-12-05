@@ -13,8 +13,9 @@ const Opening = lazy(() => import('./FinanceOpening').then(m => ({ default: m.Fi
 const Catalog = lazy(() => import('./FinanceRecords').then(m => ({ default: m.FinanceCatalog })));
 const Parties = lazy(() => import('./FinanceRecords').then(m => ({ default: m.FinanceParties })));
 const Jobs = lazy(() => import('./FinanceRecords').then(m => ({ default: m.FinanceJobs })));
+const Staff = lazy(() => import('./FinanceStaff').then(m => ({ default: m.FinanceStaff })));
 const Drafts = lazy(() => import('./FinanceDrafts').then(m => ({ default: m.FinanceDrafts })));
-const LABELS = { sale: 'New sale', agency: 'Ticket booking', jobs: 'Jobs', payment: 'Payments', customers: 'Customers', suppliers: 'Suppliers', purchase: 'Purchases', catalog: 'Catalog & stock', money: 'Money & checks', documents: 'Documents', reports: 'Reports', drafts: 'Device drafts', setup: 'Opening balances' };
+const LABELS = { sale: 'New sale', agency: 'Ticket booking', jobs: 'Jobs', payment: 'Payments', customers: 'Customers', suppliers: 'Suppliers', purchase: 'Purchases', catalog: 'Catalog & stock', money: 'Money & checks', documents: 'Documents', reports: 'Reports', drafts: 'Device drafts', setup: 'Opening balances', staff: 'Team access' };
 type Tab = keyof typeof LABELS;
 type Collection = 'ITEMS' | 'CUSTOMERS' | 'SUPPLIERS' | 'JOBS';
 type Data = { accounts: FinanceAccount[]; items: FinanceItem[]; parties: FinanceParty[]; jobs: FinanceJob[] };
@@ -65,11 +66,12 @@ function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) 
   if (demo) return <section className="p-6"><h1 className="text-2xl font-semibold">Yaqoob Enterprises business books</h1><p className="mt-3">The demo shows the historical cashbook. Sign in to your invited shop account to use the new books.</p></section>;
   if (!status) return <section className="space-y-3 p-6"><h1 className="text-2xl font-semibold">Business books</h1>{error ? <><p role="alert">The accounting workspace could not be verified. The server update and your shop access must be available.</p><p className="text-sm text-muted-foreground">{error}</p><Button variant="outline" onClick={() => setVersion(v => v + 1)}>Retry</Button></> : <p role="status">Checking your shop access…</p>}</section>;
   if (status.state === 'NOT_CONFIGURED' && !owner) return <p className="p-6">Ask the owner to prepare and verify the new business books.</p>;
-  const allowed = (Object.keys(LABELS) as Tab[]).filter(value => (!['suppliers', 'purchase', 'catalog', 'reports'].includes(value) || manager) && (value !== 'setup' || owner) && (status.state === 'ACTIVE' || (status.state === 'NOT_CONFIGURED' ? value === 'setup' : ['setup', 'catalog', 'customers', 'suppliers', 'drafts'].includes(value))));
+  const allowed = (Object.keys(LABELS) as Tab[]).filter(value => (!['suppliers', 'purchase', 'catalog', 'reports'].includes(value) || manager) && (!['setup', 'staff'].includes(value) || owner) && (status.state === 'ACTIVE' || (status.state === 'NOT_CONFIGURED' ? ['setup', 'staff'].includes(value) : ['setup', 'staff', 'catalog', 'customers', 'suppliers', 'drafts'].includes(value))));
   const current = allowed.includes(tab) ? tab : status.state !== 'ACTIVE' && owner ? 'setup' : allowed[0];
   function navigate(value: Tab) { setTab(value); const url = new URL(window.location.href); url.searchParams.set('view', 'books'); url.searchParams.set('tab', value); window.history.pushState({}, '', url); }
   function content() {
     const common = { org, onPosted: changed };
+    if (current === 'staff') return <Staff org={org} />;
     if (current === 'setup') return <Opening org={org} status={status!} {...data} onChanged={changed} />;
     if (current === 'catalog') return <Catalog org={org} items={data.items} onChanged={changed} />;
     if (current === 'customers' || current === 'suppliers') return <Parties key={current} org={org} parties={data.parties} suppliers={current === 'suppliers'} onChanged={changed} />;

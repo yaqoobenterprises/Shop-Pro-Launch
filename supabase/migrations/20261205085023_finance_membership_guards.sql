@@ -1,4 +1,5 @@
 -- Serialize membership administration with postings and prevent the last owner being lost.
+ALTER TABLE public.organization_members ADD COLUMN IF NOT EXISTS access_version INTEGER NOT NULL DEFAULT 1;
 CREATE FUNCTION private.finance_membership_guard()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE shop UUID; before_owner BOOLEAN; loses_owner BOOLEAN;
@@ -10,6 +11,8 @@ BEGIN
   END IF;
   IF TG_OP='UPDATE' AND (NEW.organization_id<>OLD.organization_id OR NEW.user_id<>OLD.user_id) THEN
     RAISE EXCEPTION 'Membership identity cannot be moved; issue a separate invitation'; END IF;
+  IF TG_OP='UPDATE' THEN NEW.access_version:=OLD.access_version+1;
+  ELSIF TG_OP='INSERT' THEN NEW.access_version:=1; END IF;
   before_owner:=TG_OP<>'INSERT' AND OLD.role='OWNER' AND OLD.is_active IS TRUE;
   IF TG_OP='DELETE' THEN loses_owner:=true;
   ELSE loses_owner:=NEW.role IS DISTINCT FROM 'OWNER' OR NEW.is_active IS DISTINCT FROM TRUE; END IF;

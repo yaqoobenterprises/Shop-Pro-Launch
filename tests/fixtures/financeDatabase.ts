@@ -14,13 +14,14 @@ export async function financeDatabase(cutover = '2026-12-01') {
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE SCHEMA auth; CREATE SCHEMA private;
-    CREATE TABLE auth.users(id UUID PRIMARY KEY,email_confirmed_at TIMESTAMPTZ DEFAULT now(),deleted_at TIMESTAMPTZ,banned_until TIMESTAMPTZ);
+    CREATE TABLE auth.users(id UUID PRIMARY KEY,email_confirmed_at TIMESTAMPTZ DEFAULT now(),deleted_at TIMESTAMPTZ,banned_until TIMESTAMPTZ,email TEXT);
     CREATE TABLE auth.sessions(id UUID,user_id UUID,not_after TIMESTAMPTZ);
     CREATE FUNCTION auth.jwt() RETURNS JSONB LANGUAGE sql STABLE AS $$ SELECT COALESCE(NULLIF(current_setting('request.jwt.claims',true),''),'{}')::JSONB; $$;
     CREATE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE AS $$ SELECT NULLIF(auth.jwt()->>'sub','')::UUID; $$;
     CREATE TABLE public.organizations(id UUID PRIMARY KEY,name TEXT,timezone TEXT);
-    CREATE TABLE public.organization_members(organization_id UUID,user_id UUID,role TEXT,is_active BOOLEAN);
-    CREATE TABLE public.profiles(id UUID PRIMARY KEY,organization_id UUID);
+    CREATE TABLE public.organization_members(organization_id UUID,user_id UUID,role TEXT,is_active BOOLEAN,UNIQUE(organization_id,user_id));
+    CREATE TABLE public.profiles(id UUID PRIMARY KEY,organization_id UUID,full_name TEXT,email TEXT,role TEXT,is_active BOOLEAN);
+    CREATE TABLE public.shop_members(user_id UUID PRIMARY KEY,organization_id UUID);
     CREATE FUNCTION private.get_org_role(shop UUID) RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
       SELECT role FROM public.organization_members WHERE organization_id=shop AND user_id=auth.uid() AND is_active; $$;
     CREATE FUNCTION private.current_user_meets_mfa_requirement() RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
@@ -30,7 +31,7 @@ export async function financeDatabase(cutover = '2026-12-01') {
     INSERT INTO auth.users(id) VALUES('${OWNER}'),('${CASHIER}'),('${OUTSIDER}');
     INSERT INTO auth.sessions VALUES('${SESSION}','${OWNER}',NULL),('${SESSION}','${CASHIER}',NULL),('${SESSION}','${OUTSIDER}',NULL);
     INSERT INTO public.organization_members VALUES('${FINANCE_SHOP}','${OWNER}','OWNER',true),('${FINANCE_SHOP}','${CASHIER}','CASHIER',true),('${OTHER_SHOP}','${OUTSIDER}','OWNER',true);
-    INSERT INTO public.profiles VALUES('${OWNER}','${FINANCE_SHOP}'),('${CASHIER}','${FINANCE_SHOP}'),('${OUTSIDER}','${OTHER_SHOP}');
+    INSERT INTO public.profiles(id,organization_id) VALUES('${OWNER}','${FINANCE_SHOP}'),('${CASHIER}','${FINANCE_SHOP}'),('${OUTSIDER}','${OTHER_SHOP}');
   `);
   const directory = new URL('../../supabase/migrations/', import.meta.url);
   for (const file of readdirSync(directory).filter(name => name.startsWith('20261205') && name.includes('_finance_')).sort()) {
