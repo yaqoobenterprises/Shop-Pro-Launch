@@ -33,15 +33,15 @@ Read the plan and decisions before making product choices. Work locally/on isola
 - React sale tests: mixed paid walk-in sale, named customer required for credit, confirmed receipt prevents duplicate submission, lost response locks amounts and retries the original operation.
 - TypeScript, strict configured checks, lint and production build passed at the recorded intermediate head. File-size check passed. Dependency audit: zero known vulnerabilities after the minimatch patch.
 - Build: initial JS ~801 kB / 242 kB gzip; accounting screens load separately (~1–8 kB each). Existing chart chunk remains ~581 kB / 200 kB gzip and needs further performance review.
-- Docker/psql are unavailable locally. Added `supabase/config.toml`, an isolated GitHub Actions job and `scripts/test_supabase_stack.mjs` for real Auth/MFA/PostgREST/concurrent-stock/session-revocation checks. These are prepared, **not yet executed**.
+- Docker/psql are unavailable locally. The isolated Supabase CI job **passed** on `ea06903`: all migrations, real Auth/email signup denial, MFA, PostgREST, concurrent stock, idempotent receipts, allocations, reconciliation, membership removal and revoked-session checks. [Run](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47501289336). It exposed and resolved a deferred-trigger permission problem that the embedded fixture did not reproduce.
 - The implementation branch explicitly disables Vercel automatic deployment in `vercel.json`. Default preview configuration still shares production browser Supabase settings; do not enable previews until isolated settings are established.
 
 ## Outstanding implementation and release work
 
-1. Execute isolated integration CI, repair any fresh-migration incompatibilities and verify real cross-request concurrency. Review SQL permissions/grants against hosted catalog without applying DDL.
+1. Keep isolated integration CI green as work continues. Review SQL permissions/grants against hosted catalog without applying DDL.
 2. Complete safe editing/cancellation of saved drafts and master data, printable customer documents/statements, account statements and CSV reconciliation; resolve opening/party corrections without breaking subledgers.
 3. Finish owner-managed invitations/access (including last-owner protection), legacy read-only client messaging, reliable stable legacy exports and multi-chat migration reconciliation.
-4. Harden AI with active membership/MFA, server-scoped context, deterministic values and durable usage limits; never label browser-provided context as verified.
+4. AI active membership/MFA, server-scoped context, exact display amounts and durable usage limits are implemented and locally tested. Extend isolated CI to verify the new RPCs; finish chat-schema compatibility and prevent legacy action preparation after cutover.
 5. Implement encrypted consistent backups, independent key custody, private retention/age/failure checks and an Auth/Storage/config recovery manifest; rehearse isolated restore and measure RPO/RTO. Existing JSON export does not meet this requirement.
 6. Verify end-to-end UI on desktop/phone/keyboard, CSP/bootstrap/PWA, role changes and accessibility; complete appropriate final checks on Node 24.
 7. Prepare exact release package, protected checks, isolated preview and production configuration changes. Obtain concrete migration/cutover/release approval only after recoverability and owner acceptance.

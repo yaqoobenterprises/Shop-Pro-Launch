@@ -14,9 +14,16 @@ function responseStub() {
   };
 }
 
+const verifiedSnapshot = { source: 'SERVER_DATABASE', asOf: '2026-12-05T08:00:00Z', periods: [{ basis: 'ACCRUAL', totals: { profitMinor: '1000000000000' } }] };
+function contextResponse(input: RequestInfo | URL) {
+  if (String(input).endsWith('/finance_ai_context')) return new Response(JSON.stringify(verifiedSnapshot), { status: 200 });
+  if (String(input).endsWith('/finance_ai_reserve')) return new Response('null', { status: 200 });
+  return null;
+}
 function authenticatedFetch(groqResponse?: Response) {
   return vi.fn(async (input: RequestInfo | URL) => {
     if (String(input).endsWith("/auth/v1/user")) return new Response("{}", { status: 200 });
+    const context = contextResponse(input); if (context) return context;
     return groqResponse || new Response("provider down", { status: 503 });
   });
 }
@@ -25,6 +32,21 @@ describe("LedgerMate Groq API boundary", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  it('denies inactive membership and exhausted durable allowance before a provider call', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://tenant.supabase.co'); vi.stubEnv('SUPABASE_ANON_KEY', 'public-key'); vi.stubEnv('GROQ_API_KEY', 'server-only-key');
+    for (const limited of [false, true]) {
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith('/auth/v1/user')) return new Response('{}', { status: 200 });
+        if (String(input).endsWith('/finance_ai_context') && limited) return new Response(JSON.stringify(verifiedSnapshot));
+        return new Response(JSON.stringify({ code: 'P0001', message: limited ? 'AI usage allowance reached' : 'Active shop membership required' }), { status: 400 });
+      });
+      vi.stubGlobal('fetch', fetchMock); const res = responseStub();
+      await handler({ method: 'POST', headers: { authorization: 'Bearer valid' }, body: { messages: [{ role: 'user', content: 'Income?' }], context: 'fabricated' } } as never, res as never);
+      expect(res.statusCode).toBe(limited ? 429 : 403);
+      expect(fetchMock.mock.calls.some(call => String(call[0]).includes('api.groq.com'))).toBe(false);
+    }
   });
 
   it("rejects invalid sessions before accessing Groq", async () => {
@@ -78,9 +100,13 @@ describe("LedgerMate Groq API boundary", () => {
     expect(res.headers["Content-Type"]).toContain("text/event-stream");
     expect(res.output).toContain('event: delta\ndata: {"delta":"Rs 1,250.00"}');
     expect(res.output).toContain('event: done\ndata: {"done":true,"model":"openai/gpt-oss-20b"}');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const providerRequest = fetchMock.mock.calls[1][1] as RequestInit;
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    const providerRequest = fetchMock.mock.calls[3][1] as RequestInit;
     expect((providerRequest.headers as Record<string, string>).Authorization).toBe("Bearer server-only-key");
+    expect(String(providerRequest.body)).toContain('SERVER_DATABASE');
+    expect(String(providerRequest.body)).not.toContain('verified data');
+    expect(String(providerRequest.body)).toContain('1000000000000');
+    expect(String(providerRequest.body)).toContain('Rs 10,000,000,000.00');
   });
 
   it("reports ready only when the configured model is available", async () => {
@@ -89,6 +115,7 @@ describe("LedgerMate Groq API boundary", () => {
     vi.stubEnv("GROQ_API_KEY", "server-only-key");
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).endsWith("/auth/v1/user")) return new Response("{}", { status: 200 });
+      const context = contextResponse(input); if (context) return context;
       return new Response(JSON.stringify({ data: [{ id: "openai/gpt-oss-20b", active: true }] }), { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -98,9 +125,9 @@ describe("LedgerMate Groq API boundary", () => {
 
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.output)).toMatchObject({ status: "ready", model: "openai/gpt-oss-20b", provider: "Groq" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1][0]).toBe("https://api.groq.com/openai/v1/models");
-    expect((fetchMock.mock.calls[1][1] as RequestInit).headers).toMatchObject({ Authorization: "Bearer server-only-key" });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][0]).toBe("https://api.groq.com/openai/v1/models");
+    expect((fetchMock.mock.calls[2][1] as RequestInit).headers).toMatchObject({ Authorization: "Bearer server-only-key" });
   });
 
   it("reports offline when Groq does not list the configured model", async () => {
@@ -109,6 +136,7 @@ describe("LedgerMate Groq API boundary", () => {
     vi.stubEnv("GROQ_API_KEY", "server-only-key");
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).endsWith("/auth/v1/user")) return new Response("{}", { status: 200 });
+      const context = contextResponse(input); if (context) return context;
       return new Response(JSON.stringify({ data: [{ id: "openai/gpt-oss-120b", active: true }] }), { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);

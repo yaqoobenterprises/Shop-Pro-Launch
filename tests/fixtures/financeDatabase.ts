@@ -20,6 +20,7 @@ export async function financeDatabase(cutover = '2026-12-01') {
     CREATE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE AS $$ SELECT NULLIF(auth.jwt()->>'sub','')::UUID; $$;
     CREATE TABLE public.organizations(id UUID PRIMARY KEY,name TEXT,timezone TEXT);
     CREATE TABLE public.organization_members(organization_id UUID,user_id UUID,role TEXT,is_active BOOLEAN);
+    CREATE TABLE public.profiles(id UUID PRIMARY KEY,organization_id UUID);
     CREATE FUNCTION private.get_org_role(shop UUID) RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
       SELECT role FROM public.organization_members WHERE organization_id=shop AND user_id=auth.uid() AND is_active; $$;
     CREATE FUNCTION private.current_user_meets_mfa_requirement() RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
@@ -29,6 +30,7 @@ export async function financeDatabase(cutover = '2026-12-01') {
     INSERT INTO auth.users(id) VALUES('${OWNER}'),('${CASHIER}'),('${OUTSIDER}');
     INSERT INTO auth.sessions VALUES('${SESSION}','${OWNER}',NULL),('${SESSION}','${CASHIER}',NULL),('${SESSION}','${OUTSIDER}',NULL);
     INSERT INTO public.organization_members VALUES('${FINANCE_SHOP}','${OWNER}','OWNER',true),('${FINANCE_SHOP}','${CASHIER}','CASHIER',true),('${OTHER_SHOP}','${OUTSIDER}','OWNER',true);
+    INSERT INTO public.profiles VALUES('${OWNER}','${FINANCE_SHOP}'),('${CASHIER}','${FINANCE_SHOP}'),('${OUTSIDER}','${OTHER_SHOP}');
   `);
   const directory = new URL('../../supabase/migrations/', import.meta.url);
   for (const file of readdirSync(directory).filter(name => name.startsWith('20261205') && name.includes('_finance_')).sort()) {

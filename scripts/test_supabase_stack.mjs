@@ -70,6 +70,11 @@ await ok(post(cashier.connection, 'finance_post_trade', 'SALE', { partyId: buyer
 const report = await ok(rpc(owner.connection, 'finance_report', { p_from: today, p_to: today }));
 assert.deepEqual(report.reconciliation, { inventoryDifferenceMinor: '0', receivablesDifferenceMinor: '0', payablesDifferenceMinor: '0' });
 assert.equal(report.profitMinor, '3900');
+const assistantContext = await ok(owner.connection.rpc('finance_ai_context', { p_periods: [{ from: today, to: today }] }));
+assert.equal(assistantContext.source, 'SERVER_DATABASE'); assert.equal(assistantContext.periods[0].totals.profitMinor, '3900');
+assert.equal(JSON.stringify(assistantContext).includes('Synthetic customer'), false);
+await deny(cashier.connection.rpc('finance_ai_context', { p_periods: [] }), /permission/);
+await ok(owner.connection.rpc('finance_ai_reserve', { p_units: 1000 }));
 await ok(admin.from('organization_members').update({ is_active: false }).eq('user_id', cashier.id).eq('organization_id', shop));
 await deny(rpc(cashier.connection, 'finance_workspace', { p_section: 'STATUS', p_query: {} }), /membership/);
 const staleToken = (await owner.connection.auth.getSession()).data.session.access_token;

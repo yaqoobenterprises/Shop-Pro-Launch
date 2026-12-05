@@ -20,7 +20,7 @@ export const AiAccountantPanel: React.FC<{
   organizationId: string;
   isCloudAccount: boolean;
 }> = ({ summary, userId, organizationId, isCloudAccount }) => {
-  const { showToast } = useApp();
+  const { showToast, booksActive } = useApp();
   const { confirm, confirmationDialog } = useConfirmation();
   const reduced = useReducedMotion();
   const followLatest = useRef(true);
@@ -131,7 +131,7 @@ export const AiAccountantPanel: React.FC<{
     else chat.setMessages((current) => current.map((item, index) => index === replaceIndex ? { ...previousMessage!, content: "", responseState: "interrupted" } : item));
 
     try {
-      const context = await waitForLedgerMateContext(buildLedgerMateContext(question, baseMessages.slice(0, -1).filter(item => !item.responseState), summary.business_date), controller.signal);
+      const context = await waitForLedgerMateContext(booksActive ? Promise.resolve('') : buildLedgerMateContext(question, baseMessages.slice(0, -1).filter(item => !item.responseState), summary.business_date), controller.signal);
       controller.signal.throwIfAborted();
       if (!current()) return;
       let result: Awaited<ReturnType<typeof sendLedgerMateMessage>>;
@@ -213,7 +213,7 @@ export const AiAccountantPanel: React.FC<{
         nextMessages[nextMessages.length - 1] = syncedUser;
         chat.setMessages(nextMessages.slice());
       }
-      const action = await prepareLedgerMateAction(content, chat.messages.filter(item => !item.responseState), summary);
+      const action = booksActive ? null : await prepareLedgerMateAction(content, chat.messages.filter(item => !item.responseState), summary);
       if (sendEpoch !== epoch.current) return;
       if (action && "clarification" in action) {
         const synced = await chat.syncMessage({ role: "assistant", content: action.clarification, createdAt: now() });
