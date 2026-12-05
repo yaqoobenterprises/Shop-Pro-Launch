@@ -36,6 +36,7 @@ Meaningful earlier CI failures were fixed: deferred trigger privileges, local em
 
 - Production app/main remains **`411b89e88fcbb5234376319af81eac1ad907b641`**. The intended database is **Shop-Pro-Launch**, `xarbzazjzcaezcpstiga`, PostgreSQL 17.11.
 - The public production JavaScript and readable server `SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_URL` all identify `xarbzazjzcaezcpstiga.supabase.co`. Sensitive browser variables were not decrypted. Matching URL evidence alone does not verify service-key correctness or hosted Auth configuration.
+- Public Auth settings still report `disable_signup: false`, with email sign-in enabled and email auto-confirm disabled. The concrete release configuration must disable global public signup while preserving email login. No hosted Auth change was applied; password/MFA/SMTP/redirect settings remain separately unverified.
 - GitHub's skipped Supabase Preview check points to **Yaqoob Enterprises Web**, `ienwbrrzsutbispaiymi`. Resolve that repository association before merge; its presence alone does not prove which project a merge would migrate.
 - The implementation branch disables automatic Vercel deployment. Default previews share production browser settings and are unsuitable for testing financial writes.
 - Live history has 11 applied migrations. The release package excludes two older unapplied proposals and records hashes for the 24 new migrations. Never run an unfiltered `supabase db push` from this checkout.

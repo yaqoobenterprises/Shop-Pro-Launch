@@ -10,6 +10,12 @@ The implementation remains a draft in [PR 131](https://github.com/yaqoobenterpri
 - GitHub's **Supabase Preview** check links to `ienwbrrzsutbispaiymi`, **Yaqoob Enterprises Web**. This is the other project and is outside this change's data scope. The check is skipped for this branch. Its presence does not establish which database a merge would migrate. Inspect and correct/disconnect that repository association before any merge; do not run migrations against it.
 - Main now requires up-to-date `Verify application` and `Verify isolated Auth and accounting` checks from the GitHub Actions app. Administrators are included. PRs are required, force pushes/deletion are disabled, and history must remain linear. No second-person approval is required because the owner is a sole maintainer; owner business acceptance and concrete release approval are still separate gates.
 
+## Hosted Auth change to review
+
+A read-only request to the intended project's public Auth settings on 5 December 2026 reports `disable_signup: false`, email enabled, email auto-confirm disabled, and anonymous/phone/OAuth providers disabled. Public registration therefore remains enabled in the hosted configuration; removing the app's signup screen alone does not establish invite-only Auth.
+
+For release, disable **Allow new users to sign up** (`disable_signup: true`) while retaining the email sign-in provider and email confirmation. Supabase distinguishes the global signup control from provider settings; see [general configuration](https://supabase.com/docs/guides/auth/general-configuration). Do not disable email login. This proposed configuration change has not been applied. Verify existing-owner password/MFA sign-in and the private invitation/password setup flow in isolation before applying it to the intended hosted project. The public settings endpoint does not expose enough information to verify password policy, MFA enforcement, SMTP credentials or the redirect allowlist; those require separate review.
+
 ## Migration drift
 
 Read-only live migration history contains 11 versions: `20261016094952`, `20261016122204`, `20261020055612`, `20261020060229`, `20261116195744`, `20261116195839`, `20261128073445`, `20261128073506`, `20261128073648`, `20261128073704`, `20261128074259`.
