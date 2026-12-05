@@ -9,7 +9,7 @@ export interface FinanceParty { id: string; name: string; customer: boolean; sup
 export interface FinanceAccount { id: string; code: string; name: string; kind: string; payment: boolean; paymentKind?: 'CASH' | 'BANK' | 'WALLET'; active: boolean }
 export interface FinanceJob { id: string; partyId: string | null; title: string; status: 'OPEN' | 'READY' | 'DELIVERED' | 'CANCELLED'; dueDate: string | null; notes: string; version: number }
 export interface FinanceDocument { id: string; number: string; kind: string; businessDate: string; dueDate: string | null; partyId: string | null; referenceId: string | null; jobId: string | null; totalMinor: Minor; outstandingMinor: Minor; reversed: boolean; createdAt: string }
-export interface FinanceDocumentLine { id: string; itemId: string | null; description: string; quantity: string; rateMinor: Minor; discountMinor: Minor; totalMinor: Minor; costMinor?: Minor }
+export interface FinanceDocumentLine { id: string; itemId: string | null; description: string; quantity: string; rateMinor: Minor; discountMinor: Minor; totalMinor: Minor; costMinor?: Minor; enteredQuantity?: string; enteredUnit?: string; conversionFactor?: string }
 export interface FinanceDocumentDetail { source: 'CLOUD'; asOf: string; document: Pick<FinanceDocument, 'id' | 'number' | 'kind' | 'partyId' | 'businessDate' | 'dueDate' | 'totalMinor'> & { details: FinancePayload }; lines: FinanceDocumentLine[] }
 export interface FinanceBalance extends FinanceAccount { balanceMinor: Minor; movementMinor: Minor }
 export interface FinanceReport {

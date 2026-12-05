@@ -4,6 +4,8 @@ RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor UUID; existing public.finance_operations; intent JSONB;
 BEGIN
   actor:=private.finance_actor(shop,'WRITE');
+  PERFORM 1 FROM public.organizations WHERE id=shop FOR KEY SHARE;
+  actor:=private.finance_actor(shop,'WRITE');
   IF operation IS NULL OR NULLIF(btrim(reason),'') IS NULL OR length(reason)>1000 THEN RAISE EXCEPTION 'Cancellation identity and reason required'; END IF;
   PERFORM 1 FROM public.finance_settings WHERE organization_id=shop FOR UPDATE;
   SELECT * INTO existing FROM public.finance_operations WHERE organization_id=shop AND operation_id=operation;

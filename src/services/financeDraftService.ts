@@ -46,9 +46,10 @@ async function mutate(scope: Scope, id: string, update: (draft?: FinanceDraft) =
 export const financeDraftService = {
   async list(org: string): Promise<FinanceDraft[]> {
     const scope = scopeFor(org), db = await openDatabase();
+    const role = requireOrganization(org).role;
     return new Promise((resolve, reject) => {
       const request = db.transaction('drafts').objectStore('drafts').index('scope').getAll([scope.organizationId, scope.userId]);
-      request.onsuccess = () => resolve((request.result as FinanceDraft[]).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+      request.onsuccess = () => resolve((request.result as FinanceDraft[]).filter(draft => role !== 'CASHIER' || ['SALE', 'AGENCY', 'RECEIPT', 'EXPENSE', 'STOCK_USE', 'CASH_COUNT', 'DAY_CHECK'].includes(draft.kind)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
       request.onerror = () => reject(new Error('Could not read saved drafts.'));
     });
   },

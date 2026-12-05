@@ -62,6 +62,8 @@ CREATE TABLE public.finance_document_lines (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(), organization_id UUID NOT NULL, document_id UUID NOT NULL,
   position BIGINT GENERATED ALWAYS AS IDENTITY,
   item_id UUID, description TEXT NOT NULL, quantity NUMERIC(20,6) NOT NULL CHECK(quantity>0),
+  entered_quantity NUMERIC(20,6) NOT NULL DEFAULT 1 CHECK(entered_quantity>0),
+  conversion_factor NUMERIC(20,6) NOT NULL DEFAULT 1 CHECK(conversion_factor>0), entered_unit TEXT NOT NULL DEFAULT 'unit',
   rate_paisa BIGINT NOT NULL CHECK(rate_paisa>=0), listed_rate_paisa BIGINT NOT NULL DEFAULT 0 CHECK(listed_rate_paisa>=0),
   discount_paisa BIGINT NOT NULL DEFAULT 0 CHECK(discount_paisa>=0),
   total_paisa BIGINT NOT NULL CHECK(total_paisa>=0), cost_paisa BIGINT NOT NULL DEFAULT 0 CHECK(cost_paisa>=0),

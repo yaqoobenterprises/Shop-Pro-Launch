@@ -3,6 +3,8 @@ RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor UUID; settings public.finance_settings;
 BEGIN
   actor:=private.finance_actor(shop,'OWNER');
+  PERFORM 1 FROM public.organizations WHERE id=shop FOR KEY SHARE;
+  actor:=private.finance_actor(shop,'OWNER');
   IF cutover IS NULL OR cutover>(now() AT TIME ZONE 'Asia/Karachi')::DATE OR fiscal_month NOT BETWEEN 1 AND 12 THEN
     RAISE EXCEPTION 'Choose a valid cutover date and fiscal year'; END IF;
   INSERT INTO public.finance_settings(organization_id,cutover_date,fiscal_start_month,created_by)
@@ -35,6 +37,8 @@ RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor UUID; result JSONB; target UUID:=COALESCE(record_id,gen_random_uuid()); changed INTEGER;
   required_role TEXT:=CASE WHEN record_kind='JOB' OR (record_kind='PARTY' AND record_id IS NULL AND data->>'supplier' IS DISTINCT FROM 'true') THEN 'WRITE' ELSE 'FINANCE' END;
 BEGIN
+  actor:=private.finance_actor(shop,required_role);
+  PERFORM 1 FROM public.organizations WHERE id=shop FOR KEY SHARE;
   actor:=private.finance_actor(shop,required_role);
   PERFORM 1 FROM public.finance_settings WHERE organization_id=shop FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Initialize accounting setup first'; END IF;

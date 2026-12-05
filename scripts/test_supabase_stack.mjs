@@ -35,6 +35,7 @@ function totp(secret) {
 }
 const owner = await user('OWNER'), cashier = await user('CASHIER'), outsider = await user('OWNER', otherShop);
 const rpc = (connection, name, args = {}) => connection.rpc(name, { p_org: shop, ...args });
+await deny(client().auth.signUp({ email: `uninvited-${randomUUID()}@example.invalid`, password }), /disabled|not allowed/i);
 await deny(rpc(owner.connection, 'finance_initialize', { p_cutover: today, p_fiscal_month: 7 }), /MFA|verified/);
 const factor = await ok(owner.connection.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Isolated test MFA' }));
 const challenge = await ok(owner.connection.auth.mfa.challenge({ factorId: factor.id }));

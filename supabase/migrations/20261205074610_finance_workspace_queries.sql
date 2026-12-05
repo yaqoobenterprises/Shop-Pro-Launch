@@ -59,6 +59,7 @@ BEGIN
     IF NOT FOUND OR (member_role='CASHIER' AND doc.kind NOT IN ('SALE','RECEIPT','AGENCY','SALE_RETURN','AGENCY_REFUND','EXPENSE','STOCK_USE','CASH_COUNT','DAY_CHECK')) THEN
       RAISE EXCEPTION 'Document is unavailable'; END IF;
     SELECT COALESCE(jsonb_agg(jsonb_build_object('id',l.id,'itemId',l.item_id,'description',l.description,'quantity',l.quantity::TEXT,
+      'enteredQuantity',l.entered_quantity::TEXT,'conversionFactor',l.conversion_factor::TEXT,'enteredUnit',l.entered_unit,
       'rateMinor',l.rate_paisa::TEXT,'discountMinor',l.discount_paisa::TEXT,'totalMinor',l.total_paisa::TEXT)||
       CASE WHEN member_role<>'CASHIER' THEN jsonb_build_object('costMinor',l.cost_paisa::TEXT) ELSE '{}'::JSONB END ORDER BY l.position),'[]')
       INTO rows FROM public.finance_document_lines l WHERE l.organization_id=shop AND l.document_id=target;

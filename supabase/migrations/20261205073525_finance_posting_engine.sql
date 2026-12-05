@@ -25,6 +25,8 @@ DECLARE actor UUID; settings public.finance_settings; existing public.finance_op
 BEGIN
   actor:=private.finance_actor(shop,required_role);
   IF operation IS NULL OR jsonb_typeof(payload) IS DISTINCT FROM 'object' OR octet_length(payload::TEXT)>262144 THEN RAISE EXCEPTION 'Invalid posting identity or oversized request'; END IF;
+  PERFORM 1 FROM public.organizations WHERE id=shop FOR KEY SHARE;
+  actor:=private.finance_actor(shop,required_role);
   SELECT * INTO settings FROM public.finance_settings WHERE organization_id=shop FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Finish accounting setup first'; END IF;
   SELECT * INTO existing FROM public.finance_operations WHERE organization_id=shop AND operation_id=operation;
@@ -115,7 +117,7 @@ DECLARE product public.finance_items; doc public.finance_documents; value_change
 BEGIN
   SELECT * INTO doc FROM public.finance_documents WHERE id=document;
   SELECT * INTO product FROM public.finance_items WHERE organization_id=doc.organization_id AND id=item FOR UPDATE;
-  IF NOT FOUND OR (NOT product.active AND doc.kind NOT IN ('SALE_RETURN','PURCHASE_RETURN')) OR product.kind NOT IN ('GOODS','PAPER') OR change=0 OR scale(change)>6 THEN
+  IF NOT FOUND OR (NOT product.active AND doc.kind NOT IN ('SALE_RETURN','PURCHASE_RETURN')) OR product.kind NOT IN ('GOODS','PAPER') OR change=0 OR change<>round(change,6) THEN
     RAISE EXCEPTION 'Invalid stock item or quantity'; END IF;
   IF product.last_stock_date>doc.business_date THEN RAISE EXCEPTION 'A later stock movement exists; review the posting date'; END IF;
   IF product.quantity+change<0 THEN RAISE EXCEPTION 'Insufficient stock for %',product.name; END IF;
@@ -153,7 +155,7 @@ END;
 $$;
 
 CREATE FUNCTION private.finance_balanced_journal()
-RETURNS TRIGGER LANGUAGE plpgsql SET search_path='' AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
   IF (SELECT COALESCE(sum(amount_paisa),0) FROM public.finance_journal_lines WHERE journal_id=NEW.id)<>0 THEN
     RAISE EXCEPTION 'Unbalanced journal at transaction boundary'; END IF;

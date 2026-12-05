@@ -14,7 +14,7 @@ export function FinanceDrafts({ org, items, parties, accounts, onPosted }: { org
     setBusy(draft.id); setError('');
     try { await financeDraftService.submit(org, draft.id); onPosted(); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not confirm posting.'); }
-    finally { setDrafts(await financeDraftService.list(org)); setBusy(''); setReviewed(''); }
+    finally { setDrafts(await financeDraftService.list(org).catch(() => [])); setBusy(''); setReviewed(''); }
   }
   async function cancel(draft: FinanceDraft) {
     if (reviewed !== draft.id) return;

@@ -21,7 +21,7 @@ type Data = { accounts: FinanceAccount[]; items: FinanceItem[]; parties: Finance
 const EMPTY: Data = { accounts: [], items: [], parties: [], jobs: [] };
 export function FinanceWorkspace() {
   const { user, organization, isDemoMode } = useAuth();
-  return <FinanceWorkspaceForUser key={`${organization.id}:${user?.id}`} org={organization.id} demo={isDemoMode} />;
+  return <FinanceWorkspaceForUser key={`${organization.id}:${user?.id}:${user?.role}`} org={organization.id} demo={isDemoMode} />;
 }
 function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) {
   const { newEntryRequestId, refreshData } = useApp();
@@ -35,14 +35,15 @@ function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) 
     let active = true; setError('');
     if (demo) return;
     void financeService.status(org).then(async state => {
-      if (!active) return; setStatus(state);
-      if (state.state === 'NOT_CONFIGURED') return;
+      if (!active) return;
+      if (state.state === 'NOT_CONFIGURED') { setStatus(state); return; }
       const [accounts, items, customers, suppliers, jobs] = await Promise.all([
         financeService.page<FinanceAccount>(org, 'ACCOUNTS'), financeService.page<FinanceItem>(org, 'ITEMS', { limit: 100 }),
         financeService.page<FinanceParty>(org, 'PARTIES', { limit: 100 }), state.role !== 'CASHIER' ? financeService.page<FinanceParty>(org, 'PARTIES', { limit: 100, supplier: true }) : Promise.resolve(null),
         financeService.page<FinanceJob>(org, 'JOBS', { limit: 100 }),
       ]);
       if (active) {
+        setStatus(state);
         setData({ accounts: accounts.rows, items: items.rows, parties: [...new Map([...customers.rows, ...(suppliers?.rows || [])].map(p => [p.id, p])).values()], jobs: jobs.rows });
         const cursors: Partial<Record<Collection, string>> = {};
         for (const [key, page] of Object.entries({ ITEMS: items, CUSTOMERS: customers, SUPPLIERS: suppliers, JOBS: jobs })) if (page?.hasMore) cursors[key as Collection] = page.rows.at(-1)!.id;

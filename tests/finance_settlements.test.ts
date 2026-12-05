@@ -113,6 +113,16 @@ describe('source-linked returns and operational accounting', () => {
     await expect(query('STATUS')).rejects.toThrow(/membership/);
   });
 
+  it('refunds a cancelled job deposit before allowing cancellation', async () => {
+    const buyer = await person(); await f.activate();
+    const job = await f.record('JOB', { partyId: buyer.id, title: 'Customer cancelled typing' });
+    await f.payment('RECEIPT', { partyId: buyer.id, jobId: job.id, amountMinor: '500', payments: [{ accountId: await f.account('1000'), amountMinor: '500' }] });
+    const cancel = () => f.rpc('finance_save_record', [FINANCE_SHOP, 'JOB', job.id, job.version, JSON.stringify({ title: job.title, partyId: buyer.id, status: 'CANCELLED' })]);
+    await expect(cancel()).rejects.toThrow(/Resolve this job advance/);
+    await f.payment('CUSTOMER_REFUND', { partyId: buyer.id, jobId: job.id, amountMinor: '500', reason: 'Customer cancelled', payments: [{ accountId: await f.account('1000'), amountMinor: '500' }] });
+    expect((await cancel()).status).toBe('CANCELLED'); await assertReconciled();
+  });
+
   it('requires reconciled daily checks, closes a month, rejects backdated writes and audits reopening', async () => {
     await f.activate();
     await expect(period('DAY_CHECK', { businessDate: '2026-11-01', paperReviewed: true })).rejects.toThrow(/Recount cash/);

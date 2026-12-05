@@ -2,7 +2,7 @@ CREATE FUNCTION private.finance_post_trade(shop UUID, operation UUID, trade_kind
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE receipt JSONB; document UUID; party UUID:=(payload->>'partyId')::UUID; provider UUID:=(payload->>'providerId')::UUID;
   entry JSONB; prepared JSONB:='[]'; product public.finance_items; job public.finance_jobs;
-  quantity NUMERIC; rate BIGINT; discount BIGINT; line_total BIGINT; total BIGINT:=0; paid BIGINT; cost BIGINT;
+  quantity NUMERIC; entered NUMERIC; factor NUMERIC; rate BIGINT; discount BIGINT; line_total BIGINT; total BIGINT:=0; paid BIGINT; cost BIGINT;
   advance BIGINT:=private.finance_minor(COALESCE(payload->>'applyAdvanceMinor','0'));
   provider_value BIGINT; fee BIGINT; provider_bill UUID;
 BEGIN
@@ -28,13 +28,17 @@ BEGIN
     FOR entry IN SELECT * FROM jsonb_array_elements(payload->'lines') LOOP
       SELECT * INTO product FROM public.finance_items WHERE organization_id=shop AND id=(entry->>'itemId')::UUID AND active;
       IF NOT FOUND OR (trade_kind='SALE' AND product.kind='TONER') THEN RAISE EXCEPTION 'Choose an active item/service'; END IF;
-      quantity:=private.finance_quantity(entry->>'quantity'); rate:=private.finance_minor(entry->>'rateMinor');
+      entered:=private.finance_quantity(entry->>'quantity'); rate:=private.finance_minor(entry->>'rateMinor');
+      factor:=CASE WHEN COALESCE((entry->>'pack')::BOOLEAN,false) THEN product.pack_quantity ELSE 1 END;
+      quantity:=entered*factor;
+      IF quantity<>round(quantity,6) THEN RAISE EXCEPTION 'Pack conversion exceeds six decimal places'; END IF;
       discount:=private.finance_minor(COALESCE(entry->>'discountMinor','0'));
-      line_total:=round(quantity*rate)::BIGINT-discount;
+      line_total:=round(entered*rate)::BIGINT-discount;
       IF line_total<0 THEN RAISE EXCEPTION 'Discount exceeds this line amount'; END IF;
       total:=total+line_total;
       prepared:=prepared||jsonb_build_array(jsonb_build_object('itemId',product.id,'quantity',quantity::TEXT,
-        'rate',rate::TEXT,'listed',product.price_paisa::TEXT,'discount',discount::TEXT,'total',line_total::TEXT,'name',product.name,'kind',product.kind));
+        'entered',entered::TEXT,'factor',factor::TEXT,'unit',CASE WHEN factor=1 THEN product.unit ELSE 'pack' END,
+        'rate',rate::TEXT,'listed',round(product.price_paisa*factor)::BIGINT::TEXT,'discount',discount::TEXT,'total',line_total::TEXT,'name',product.name,'kind',product.kind));
     END LOOP;
   END IF;
   document:=private.finance_document(shop,operation,trade_kind,payload,party,total);
@@ -62,9 +66,9 @@ BEGIN
           PERFORM private.finance_code(document,'1200',cost);
         ELSE PERFORM private.finance_code(document,'6000',line_total); END IF;
       END IF;
-      INSERT INTO public.finance_document_lines(organization_id,document_id,item_id,description,quantity,rate_paisa,
+      INSERT INTO public.finance_document_lines(organization_id,document_id,item_id,description,quantity,entered_quantity,conversion_factor,entered_unit,rate_paisa,
         listed_rate_paisa,discount_paisa,total_paisa,cost_paisa)
-      VALUES(shop,document,(entry->>'itemId')::UUID,entry->>'name',quantity,(entry->>'rate')::BIGINT,
+      VALUES(shop,document,(entry->>'itemId')::UUID,entry->>'name',quantity,(entry->>'entered')::NUMERIC,(entry->>'factor')::NUMERIC,entry->>'unit',(entry->>'rate')::BIGINT,
         (entry->>'listed')::BIGINT,(entry->>'discount')::BIGINT,line_total,cost);
     END LOOP;
   END IF;

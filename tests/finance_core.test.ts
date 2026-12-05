@@ -39,6 +39,18 @@ describe('new accounting core on real isolated PostgreSQL', () => {
     expect(await f.admin('SELECT sum(amount_paisa)::TEXT net FROM finance_journal_lines')).toEqual([{ net: '0' }]);
   });
 
+  it('preserves pack prices without rounding their base-unit rate before costing stock', async () => {
+    const item = await f.record('ITEM', { name: 'Box of 12 pens', kind: 'GOODS', unit: 'pen', packQuantity: '12' }), vendor = await supplier(); await f.activate();
+    const purchase = await f.trade('PURCHASE', { partyId: vendor.id, lines: [{ itemId: item.id, quantity: '1.000000', pack: true, rateMinor: '10000' }] });
+    expect(purchase.totalMinor).toBe('10000');
+    const lines = await f.admin('SELECT quantity::TEXT q,entered_quantity::TEXT entered,rate_paisa::TEXT rate,cost_paisa::TEXT cost FROM finance_document_lines WHERE document_id=$1', [purchase.id]);
+    expect(lines).toEqual([{ q: '12.000000', entered: '1.000000', rate: '10000', cost: '10000' }]);
+    await f.trade('SALE', { lines: [{ itemId: item.id, quantity: '11', rateMinor: '1000' }], payments: [{ accountId: await f.account('1000'), amountMinor: '11000' }] });
+    await f.trade('SALE', { lines: [{ itemId: item.id, quantity: '1', rateMinor: '1000' }], payments: [{ accountId: await f.account('1000'), amountMinor: '1000' }] });
+    expect((await balances()).find(row => row.code === '5000').balance).toBe('10000');
+    expect(await f.admin('SELECT value_paisa::TEXT value FROM finance_items WHERE id=$1', [item.id])).toEqual([{ value: '0' }]);
+  });
+
   it('returns the original receipt after a lost acknowledgement and rejects a changed intent', async () => {
     const item = await service(); await f.activate(); const key = crypto.randomUUID();
     const payload = { lines: [{ itemId: item.id, quantity: '1', rateMinor: '1000' }], payments: [{ accountId: await f.account('1000'), amountMinor: '1000' }] };
@@ -94,6 +106,13 @@ describe('new accounting core on real isolated PostgreSQL', () => {
     await f.identity(); await expect(f.db.query('SELECT * FROM finance_items')).rejects.toThrow(/permission denied/);
     await f.admin('DELETE FROM auth.sessions WHERE user_id=$1', [OWNER]);
     await expect(f.activate()).rejects.toThrow(/expired or revoked/);
+  });
+
+  it('keeps a last active owner and rejects staff membership administration', async () => {
+    await expect(f.admin('UPDATE organization_members SET role=$1 WHERE user_id=$2', ['CASHIER', OWNER])).rejects.toThrow(/at least one active owner/);
+    await expect(f.admin('DELETE FROM organization_members WHERE user_id=$1', [OWNER])).rejects.toThrow(/at least one active owner/);
+    await expect(f.admin('UPDATE organization_members SET is_active=NULL WHERE user_id=$1', [OWNER])).rejects.toThrow(/at least one active owner/);
+    expect(await f.admin('SELECT role FROM organization_members WHERE user_id=$1', [OWNER])).toEqual([{ role: 'OWNER' }]);
   });
 
   it('rejects imbalance, non-exact inputs and anonymous credit without leaving partial documents', async () => {

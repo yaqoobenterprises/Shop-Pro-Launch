@@ -28,6 +28,11 @@ export function packToBase(quantity: string, pack: string): string {
   const micros = result / SCALE;
   return `${micros / SCALE}.${(micros % SCALE).toString().padStart(6, '0')}`;
 }
+export function ratePerBaseMinor(packRate: string, pack: string): string {
+  const factor = quantityMicros(pack);
+  if (factor <= 0n || !/^\d+$/.test(packRate)) throw new Error('Choose a valid pack size and rate.');
+  return ((BigInt(packRate) * SCALE + factor / 2n) / factor).toString();
+}
 export function lineTotalMinor(quantity: string, rate: string, discount = '0'): string {
   const micros = quantityMicros(quantity);
   if (micros <= 0n || !/^\d+$/.test(rate) || !/^\d+$/.test(discount)) throw new Error('Enter a positive quantity and exact amounts.');
