@@ -7,6 +7,11 @@ export function minorFromRupees(value: string): string {
   if (amount > MAX_MINOR) throw new Error('Amount exceeds the supported limit.');
   return amount.toString();
 }
+export function signedMinorFromRupees(value: string): string {
+  const text = value.trim(), negative = text.startsWith('-');
+  const amount = minorFromRupees(negative ? text.slice(1) : text);
+  return negative && amount !== '0' ? `-${amount}` : amount;
+}
 export function rupeesFromMinor(value: string): string {
   const amount = BigInt(value), absolute = amount < 0n ? -amount : amount;
   return `${amount < 0n ? '-' : ''}${absolute / 100n}.${(absolute % 100n).toString().padStart(2, '0')}`;

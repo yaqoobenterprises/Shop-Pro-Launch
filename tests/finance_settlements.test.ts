@@ -69,6 +69,8 @@ describe('source-linked returns and operational accounting', () => {
     const payable = (await query('OPEN_INVOICES', { supplier: true })).rows[0];
     await f.payment('PAYMENT', { partyId: vendor.id, amountMinor: '500000', payments: [{ accountId: await f.account('1000'), amountMinor: '500000' }], allocations: [{ invoiceId: payable.id, amountMinor: '500000' }] });
     const refund = { businessDate: DAY, referenceId: booking.id, providerRefundMinor: '400000', feeRefundMinor: '0', providerConfirmed: true, reason: 'Confirmed cancellation less provider fee', payments: [{ accountId: await f.account('1000'), amountMinor: '400000' }] };
+    await expect(f.rpc('finance_refund_booking', [FINANCE_SHOP, crypto.randomUUID(), JSON.stringify(refund)])).rejects.toThrow(/funds are insufficient/);
+    await f.control('CAPITAL', { amountMinor: '300000', payments: [{ accountId: await f.account('1000'), amountMinor: '300000' }] });
     await f.rpc('finance_refund_booking', [FINANCE_SHOP, crypto.randomUUID(), JSON.stringify(refund)]);
     await expect(f.rpc('finance_refund_booking', [FINANCE_SHOP, crypto.randomUUID(), JSON.stringify(refund)])).rejects.toThrow(/exceeds/);
     await f.payment('SUPPLIER_REFUND', { partyId: vendor.id, amountMinor: '400000', reason: 'Provider refunded the booking', payments: [{ accountId: await f.account('1000'), amountMinor: '400000' }] });

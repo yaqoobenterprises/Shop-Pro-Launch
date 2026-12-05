@@ -1,6 +1,6 @@
 export type Minor = string;
 export type FinancePayload = Record<string, unknown>;
-export type FinanceCommand = 'trade' | 'payment' | 'control' | 'return' | 'reverse' | 'period' | 'bookingRefund';
+export type FinanceCommand = 'trade' | 'payment' | 'control' | 'return' | 'reverse' | 'period' | 'bookingRefund' | 'balanceAdjust';
 export interface FinanceReceipt { id: string; organizationId: string; operationId: string; number: string; kind: string; businessDate: string; totalMinor: Minor; postedAt: string }
 export interface FinanceStatus { state: 'NOT_CONFIGURED' | 'SETUP' | 'ACTIVE'; cutoverDate?: string; fiscalStartMonth?: number; currency?: string; timezone?: string; source: 'CLOUD'; asOf: string; role: string }
 export interface FinancePage<T> { source: 'CLOUD'; asOf: string; scope: 'PAGE'; hasMore: boolean; rows: T[] }
@@ -13,7 +13,7 @@ export interface FinanceDocumentLine { id: string; itemId: string | null; descri
 export interface FinanceDocumentDetail { source: 'CLOUD'; asOf: string; complete?: boolean; partyName?: string | null; referenceNumber?: string | null; outstandingMinor?: Minor; reversed?: boolean; payments?: { accountId: string; name: string; amountMinor: Minor }[]; allocations?: { number: string; amountMinor: Minor }[]; document: Pick<FinanceDocument, 'id' | 'number' | 'kind' | 'partyId' | 'businessDate' | 'dueDate' | 'totalMinor'> & { details: FinancePayload }; lines: FinanceDocumentLine[] }
 export interface FinanceStatement {
   source: 'CLOUD'; asOf: string; complete: boolean; totalRows: string; mode: 'ACCOUNT' | 'CUSTOMER' | 'SUPPLIER';
-  targetId: string; name: string; from: string; to: string; currency: 'PKR'; openingMinor: Minor; closingMinor: Minor;
+  targetId: string; name: string; lastSequence?: string; from: string; to: string; currency: 'PKR'; openingMinor: Minor; closingMinor: Minor;
   rows: { id: string; number: string; kind: string; businessDate: string; totalMinor: Minor; movementMinor: Minor; balanceMinor: Minor; reversed: boolean }[];
 }
 export interface FinanceBalance extends FinanceAccount { balanceMinor: Minor; movementMinor: Minor }
@@ -24,5 +24,7 @@ export interface FinanceReport {
   stock: { id: string; name: string; unit: string; quantity: string; valueMinor: Minor }[];
   partyBalances: { partyId: string; name: string; code: string; balanceMinor: Minor }[];
   cashCounts: { documentId: string; accountId: string; businessDate: string; expectedMinor: Minor; countedMinor: Minor; differenceMinor: Minor }[];
+  detailCompleteness?: { stock: boolean; partyBalances: boolean; cashCounts: boolean; aging: boolean; performance: boolean };
+  performance?: { complete: boolean; rows: { id: string; name: string; kind: string; unit: string; quantity: string; salesMinor: Minor; stockCostMinor: Minor }[] };
   reconciliation: { inventoryDifferenceMinor: Minor; receivablesDifferenceMinor: Minor; payablesDifferenceMinor: Minor };
 }

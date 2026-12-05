@@ -1,4 +1,5 @@
 import type { LedgerAccount } from "../types/ledger";
+import type { Transaction } from '../types/ledger';
 import { getSecurityPrincipal } from '../lib/security';
 import { hasConfiguredCloudSession, isSupabaseConfigured, SupabaseSessionRequiredError } from '../lib/supabase';
 import { DEMO_ORGANIZATION_ID, isDemoSessionActive } from './demoModeService';
@@ -10,6 +11,8 @@ export interface LedgerReadOptions {
   supportingAccounts?: readonly LedgerAccount[];
   totalCount?: number;
 }
+export interface LedgerSnapshotMetadata { source: 'CLOUD' | 'DEMO'; asOf: string; complete: true; scope: 'SHOP_LEGACY' | 'DEMO'; pendingIncluded: false; pendingLegacyOnDevice?: number | null }
+export type SnapshotTransactions = Transaction[] & { snapshot?: LedgerSnapshotMetadata };
 
 export function isOnline(): boolean {
   return typeof navigator === 'undefined' || navigator.onLine;

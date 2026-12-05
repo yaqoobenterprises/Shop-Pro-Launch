@@ -1,7 +1,7 @@
 -- Stable, complete-or-explicitly-bounded statements. No writes or balance mutations.
 CREATE FUNCTION private.finance_statement(shop UUID,mode TEXT,target UUID,since DATE,until DATE)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE label TEXT; events JSONB; opening BIGINT; closing BIGINT; total BIGINT; multiplier INTEGER:=CASE WHEN mode='SUPPLIER' THEN -1 ELSE 1 END;
+DECLARE label TEXT; events JSONB; opening BIGINT; closing BIGINT; total BIGINT; last_sequence BIGINT; multiplier INTEGER:=CASE WHEN mode='SUPPLIER' THEN -1 ELSE 1 END;
 BEGIN
   PERFORM private.finance_actor(shop,CASE WHEN mode='CUSTOMER' THEN 'WRITE' ELSE 'FINANCE' END);
   IF mode NOT IN ('ACCOUNT','CUSTOMER','SUPPLIER') OR target IS NULL OR since IS NULL OR until IS NULL
@@ -35,10 +35,10 @@ BEGIN
     COALESCE((SELECT sum(movement) FROM history),0),(SELECT count(*) FROM selected),
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'number',number,'kind',kind,'businessDate',business_date,
       'totalMinor',total_paisa::TEXT,'movementMinor',movement::TEXT,'balanceMinor',running::TEXT,'reversed',reversed) ORDER BY business_date,sequence_number)
-      FROM (SELECT * FROM selected ORDER BY business_date,sequence_number LIMIT 5000) bounded),'[]')
-    INTO opening,closing,total,events;
+      FROM (SELECT * FROM selected ORDER BY business_date,sequence_number LIMIT 5000) bounded),'[]'),(SELECT COALESCE(max(sequence_number),0) FROM history)
+    INTO opening,closing,total,events,last_sequence;
   RETURN jsonb_build_object('source','CLOUD','asOf',now(),'mode',mode,'targetId',target,'name',label,'from',since,'to',until,
-    'currency','PKR','openingMinor',opening::TEXT,'closingMinor',closing::TEXT,'complete',total<=5000,'totalRows',total::TEXT,'rows',events);
+    'currency','PKR','lastSequence',last_sequence::TEXT,'openingMinor',opening::TEXT,'closingMinor',closing::TEXT,'complete',total<=5000,'totalRows',total::TEXT,'rows',events);
 END;
 $$;
 CREATE FUNCTION public.finance_statement(p_org UUID,p_mode TEXT,p_target UUID,p_from DATE,p_to DATE)

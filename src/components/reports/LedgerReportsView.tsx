@@ -114,7 +114,7 @@ export const LedgerReportsView: React.FC = () => {
   const handleExport = async () => {
     setIsExporting(true); setExportError(null);
     try {
-      const records = recordsLoaded ? transactions : await getRecords();
+      const records = await getRecords();
       await exportReportsWorkbook({
         transactions: records,
         categories,
@@ -122,8 +122,9 @@ export const LedgerReportsView: React.FC = () => {
         toDate: filters.toDate,
         type: filters.type,
         categoryId: filters.categoryId,
-        trend,
+        trend: buildReportTrend(records, filters.fromDate, filters.toDate),
         grouping,
+        snapshot: records.snapshot,
       });
     } catch (error) {
       setExportError(error instanceof Error ? error.message : "Could not create the Excel workbook.");

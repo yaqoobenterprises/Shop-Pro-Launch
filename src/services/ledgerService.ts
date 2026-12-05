@@ -1,3 +1,5 @@
+import { loadLegacySnapshot } from './legacySnapshotService';
+import type { SnapshotTransactions } from './ledgerReadPolicy';
 import { assertLegacyFinancialWrite, legacyBooksReadOnly } from './financeCutoverState';
 import { coalesceLedgerRead } from "./ledgerReadCoalescer";
 import { transactionSearchFilter, matchesTransactionSearch } from "./ledgerSearch";
@@ -1448,7 +1450,8 @@ export class LedgerService {
   async getAllFilteredTransactions(
     filter: Omit<TransactionFilter, 'limit' | 'offset'> = {},
     options?: LedgerReadOptions,
-  ): Promise<Transaction[]> {
+  ): Promise<SnapshotTransactions> {
+    if (!isDemoOrganization(getSecurityPrincipal()?.organizationId)) return loadLegacySnapshot(filter);
     const pageSize = 1000;
     const transactions: Transaction[] = [];
     let offset = 0;
@@ -1466,6 +1469,7 @@ export class LedgerService {
       offset += page.transactions.length;
     } while (offset < count);
 
+    Object.defineProperty(transactions, 'snapshot', { value: { source: 'DEMO', scope: 'DEMO', asOf: new Date().toISOString(), complete: true, pendingIncluded: false }, enumerable: false });
     return transactions;
   }
 

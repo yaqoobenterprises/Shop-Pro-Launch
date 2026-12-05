@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
+import { SelectField } from './FinanceFields';
 import { Button } from '../ui/button';
 import { financeService } from '../../services/financeService';
 import { WORKSPACE_NAVIGATION } from '../../lib/workspaceRouting';
@@ -74,7 +75,7 @@ function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) 
   function navigate(value: Tab) { setTab(value); const url = new URL(window.location.href); url.searchParams.set('view', 'books'); url.searchParams.set('tab', value); window.history.pushState({}, '', url); }
   function content() {
     const common = { org, onPosted: changed };
-    if (current === 'statements') return <Statements org={org} accounts={data.accounts} parties={data.parties} manager={manager} />;
+    if (current === 'statements') return <Statements org={org} accounts={data.accounts} parties={data.parties} manager={manager} onPosted={changed} />;
     if (current === 'accounts') return <Accounts org={org} accounts={data.accounts} onChanged={changed} />;
     if (current === 'staff') return <Staff org={org} />;
     if (current === 'setup') return <Opening org={org} status={status!} {...data} onChanged={changed} />;
@@ -88,5 +89,5 @@ function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) 
     if (current === 'drafts') return <Drafts {...common} {...data} />;
     return <Trade key={`${current}:${newEntryRequestId}`} {...common} {...data} kind={current === 'purchase' ? 'PURCHASE' : current === 'agency' ? 'AGENCY' : 'SALE'} />;
   }
-  return <section className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6"><header><p className="text-sm text-muted-foreground">Yaqoob Enterprises · PKR · Asia/Karachi</p><h1 className="mt-1 text-2xl font-semibold">Business books</h1><p className="mt-2 text-sm text-muted-foreground">{status.state === 'ACTIVE' ? `New books active from ${status.cutoverDate}. Historical cashbook records remain separate.` : 'Prepare your catalog and verify opening balances before activation.'}</p></header><nav className="flex flex-wrap gap-2" aria-label="Business books sections">{allowed.map(value => <Button key={value} variant={current === value ? 'default' : 'outline'} size="sm" aria-current={current === value ? 'page' : undefined} onClick={() => navigate(value)}>{LABELS[value]}</Button>)}</nav>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}{Object.entries(more).filter(([, cursor]) => cursor).map(([collection]) => <Button key={collection} size="sm" variant="outline" disabled={busy} onClick={() => void loadMore(collection as Collection)}>Load more {collection.toLowerCase()}</Button>)}<Suspense fallback={<p role="status">Opening section…</p>}>{content()}</Suspense></section>;
+  return <section className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6"><header><p className="text-sm text-muted-foreground">Yaqoob Enterprises · PKR · Asia/Karachi</p><h1 className="mt-1 text-2xl font-semibold">Business books</h1><p className="mt-2 text-sm text-muted-foreground">{status.state === 'ACTIVE' ? `New books active from ${status.cutoverDate}. Historical cashbook records remain separate.` : 'Prepare your catalog and verify opening balances before activation.'}</p></header><nav aria-label="Business books sections"><div className="sm:hidden"><SelectField label="Business section" value={current} onChange={value => navigate(value as Tab)}>{allowed.map(value => <option key={value} value={value}>{LABELS[value]}</option>)}</SelectField></div><div className="hidden flex-wrap gap-2 sm:flex">{allowed.map(value => <Button key={value} variant={current === value ? 'default' : 'outline'} size="sm" aria-current={current === value ? 'page' : undefined} onClick={() => navigate(value)}>{LABELS[value]}</Button>)}</div></nav>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}{Object.entries(more).filter(([, cursor]) => cursor).map(([collection]) => <Button key={collection} size="sm" variant="outline" disabled={busy} onClick={() => void loadMore(collection as Collection)}>Load more {collection.toLowerCase()}</Button>)}<Suspense fallback={<p role="status">Opening section…</p>}>{content()}</Suspense></section>;
 }

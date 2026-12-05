@@ -24,10 +24,11 @@ export const financeService = {
   saveRecord: <T>(org: string, kind: string, data: FinancePayload, id: string | null = null, version: number | null = null) => rpc<T>(org, 'finance_save_record', { p_kind: kind, p_id: id, p_version: version, p_data: data }),
   report: (org: string, from: string, to: string) => rpc<FinanceReport>(org, 'finance_report', { p_from: from, p_to: to }),
   statement: (org: string, mode: string, target: string, from: string, to: string) => rpc<FinanceStatement>(org, 'finance_statement', { p_mode: mode, p_target: target, p_from: from, p_to: to }),
+  legacySnapshot: <T>(org: string, filter: FinancePayload) => rpc<T>(org, 'legacy_transaction_snapshot', { p_filter: filter }),
   receipt: async (org: string, operation: string) => (await rpc<{ receipt: FinanceReceipt | null }>(org, 'finance_workspace', { p_section: 'RECEIPT', p_query: { id: operation } })).receipt,
   cancel: (org: string, operation: string, reason: string) => rpc<{ status: 'CANCELLED' | 'POSTED'; receipt?: FinanceReceipt }>(org, 'finance_cancel_operation', { p_operation: operation, p_reason: reason }),
   post: async (org: string, operation: string, command: FinanceCommand, kind: string, payload: FinancePayload) => {
-    const endpoint = { trade: 'finance_post_trade', payment: 'finance_post_payment', control: 'finance_post_control', return: 'finance_post_return', reverse: 'finance_reverse', period: 'finance_period_control', bookingRefund: 'finance_refund_booking' }[command];
+    const endpoint = { trade: 'finance_post_trade', payment: 'finance_post_payment', control: 'finance_post_control', return: 'finance_post_return', reverse: 'finance_reverse', period: 'finance_period_control', bookingRefund: 'finance_refund_booking', balanceAdjust: 'finance_adjust_balance' }[command];
     const args: FinancePayload = { p_operation: operation, p_payload: payload };
     if (!['reverse', 'bookingRefund'].includes(command)) args.p_kind = kind;
     const receipt = await rpc<FinanceReceipt>(org, endpoint, args);

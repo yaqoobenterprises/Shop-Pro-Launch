@@ -17,7 +17,7 @@ const shop = randomUUID(), otherShop = randomUUID();
 const password = `Synthetic-${randomUUID()}!`;
 async function ok(response) { const { data, error } = await response; if (error) throw new Error(error.message); return data; }
 async function deny(response, pattern) { const { error } = await response; assert(error, 'Expected request to be denied.'); if (pattern) assert.match(error.message, pattern); }
-await ok(admin.from('organizations').insert([{ id: shop, name: 'Synthetic Yaqoob shop', owner_name: 'Test owner' }, { id: otherShop, name: 'Other synthetic shop', owner_name: 'Other owner' }]));
+await ok(admin.from('organizations').insert([{ id: shop, name: 'Synthetic Yaqoob shop', owner_name: 'Test owner', region_configured: true }, { id: otherShop, name: 'Other synthetic shop', owner_name: 'Other owner', region_configured: true }]));
 async function user(role, organizationId = shop) {
   const email = `isolated-${randomUUID()}@example.invalid`;
   const { user } = await ok(admin.auth.admin.createUser({ email, password, email_confirm: true }));
@@ -42,6 +42,8 @@ const factor = await ok(owner.connection.auth.mfa.enroll({ factorType: 'totp', f
 const challenge = await ok(owner.connection.auth.mfa.challenge({ factorId: factor.id }));
 await ok(owner.connection.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.id, code: totp(factor.totp.secret) }));
 await ok(rpc(owner.connection, 'finance_initialize', { p_cutover: today, p_fiscal_month: 7 }));
+const legacySnapshot = await ok(rpc(owner.connection, 'legacy_transaction_snapshot', { p_filter: { status: 'all' } }));
+assert.equal(legacySnapshot.source, 'CLOUD'); assert.equal(legacySnapshot.complete, true); assert.equal(legacySnapshot.totalCount, '0');
 const records = (kind, data) => ok(rpc(owner.connection, 'finance_save_record', { p_kind: kind, p_id: null, p_version: null, p_data: data }));
 const vendor = await records('PARTY', { name: 'Synthetic vendor', supplier: true });
 const buyer = await records('PARTY', { name: 'Synthetic customer', customer: true });
@@ -55,6 +57,10 @@ await deny(rpc(cashier.connection, 'finance_save_record', { p_kind: 'ACCOUNT', p
 const account = code => accounts.find(a => a.code === code).id;
 const post = (connection, name, kind, payload, operation = randomUUID()) => rpc(connection, name, { p_kind: kind, p_operation: operation, p_payload: { businessDate: today, ...payload } });
 await ok(post(owner.connection, 'finance_post_control', 'OPENING', { verified: true, legacyReviewed: true, journal: [{ accountId: account('1000'), amountMinor: '100000' }, { accountId: account('3000'), amountMinor: '-100000' }] }));
+await deny(post(owner.connection, 'finance_post_control', 'EXPENSE', { amountMinor: '100001', reason: 'Insufficient physical cash', payments: [{ accountId: account('1000'), amountMinor: '100001' }] }), /funds are insufficient/);
+const withdrawals = await Promise.all([1, 2].map(() => post(cashier.connection, 'finance_post_control', 'EXPENSE', { amountMinor: '60000', reason: 'Concurrent synthetic expense', payments: [{ accountId: account('1000'), amountMinor: '60000' }] })));
+assert.equal(withdrawals.filter(result => !result.error).length, 1); assert.equal(withdrawals.filter(result => /funds are insufficient/.test(result.error?.message || '')).length, 1);
+await ok(rpc(owner.connection, 'finance_reverse', { p_operation: randomUUID(), p_payload: { businessDate: today, referenceId: withdrawals.find(result => !result.error).data.id, reason: 'Reset synthetic cash fixture' } }));
 await deny(cashier.connection.from('finance_items').select('*'), /permission|denied/);
 await deny(rpc(outsider.connection, 'finance_workspace', { p_section: 'STATUS', p_query: {} }), /membership/);
 await ok(post(owner.connection, 'finance_post_trade', 'PURCHASE', { partyId: vendor.id, lines: [{ itemId: item.id, quantity: '10', rateMinor: '100' }] }));
@@ -80,6 +86,13 @@ assert.equal(customerStatement.complete, true); assert.equal(customerStatement.c
 await deny(rpc(cashier.connection, 'finance_statement', { p_mode: 'ACCOUNT', p_target: account('1000'), p_from: today, p_to: today }), /permission/);
 const printedSale = await ok(rpc(cashier.connection, 'finance_workspace', { p_section: 'DOCUMENT', p_query: { id: receipt.id } }));
 assert.equal(printedSale.complete, true); assert.equal(printedSale.partyName, 'Synthetic customer'); assert.equal(printedSale.outstandingMinor, '0'); assert.equal('costMinor' in printedSale.lines[0], false);
+const uncollectible = await ok(post(owner.connection, 'finance_post_trade', 'SALE', { partyId: buyer.id, lines: [{ itemId: service.id, quantity: '1', rateMinor: '100' }] }));
+await ok(post(owner.connection, 'finance_adjust_balance', 'BALANCE_CREDIT', { referenceId: uncollectible.id, amountMinor: '100', reason: 'Synthetic debt waiver', waiverConfirmed: true }));
+await deny(post(cashier.connection, 'finance_adjust_balance', 'BALANCE_CREDIT', { referenceId: uncollectible.id, amountMinor: '1', reason: 'Denied waiver', waiverConfirmed: true }), /permission/);
+assert.equal((await ok(rpc(owner.connection, 'finance_report', { p_from: today, p_to: today }))).profitMinor, '3900');
+const bankStatement = await ok(rpc(owner.connection, 'finance_statement', { p_mode: 'ACCOUNT', p_target: account('1010'), p_from: today, p_to: today }));
+for (const kind of ['CAPITAL','DRAWING']) await ok(post(owner.connection, 'finance_post_control', kind, { amountMinor: '100', payments: [{ accountId: account('1010'), amountMinor: '100' }] }));
+await deny(post(owner.connection, 'finance_post_control', 'CASH_COUNT', { counts: [{ accountId: account('1010'), countedMinor: '0', expectedMinor: '0', expectedSequence: bankStatement.lastSequence }] }), /entries changed/);
 const assistantContext = await ok(owner.connection.rpc('finance_ai_context', { p_periods: [{ from: today, to: today }] }));
 assert.equal(assistantContext.source, 'SERVER_DATABASE'); assert.equal(assistantContext.periods[0].totals.profitMinor, '3900');
 assert.equal(JSON.stringify(assistantContext).includes('Synthetic customer'), false);

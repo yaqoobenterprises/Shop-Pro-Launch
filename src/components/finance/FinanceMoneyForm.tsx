@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '../ui/button';
 import { financeService } from '../../services/financeService';
 import { useFinanceCommand } from '../../hooks/useFinanceCommand';
-import { minorFromRupees, shopToday } from '../../lib/financeMoney';
+import { minorFromRupees, signedMinorFromRupees, shopToday } from '../../lib/financeMoney';
 import { AccountField, CommandFeedback, PartyField, SelectField, TextField } from './FinanceFields';
 import type { FinanceAccount, FinanceItem, FinanceParty } from '../../types/finance';
 
@@ -18,7 +18,7 @@ export function FinanceMoneyForm({ org, accounts, parties, items, manager, owner
     try {
       const payload: Record<string, unknown> = { businessDate: date, reason };
       if (stock) payload.lines = [{ itemId: item, quantity, direction, ...(direction === 'IN' ? { valueMinor: minorFromRupees(amount) } : {}) }];
-      else if (count) payload.counts = [{ accountId: account, countedMinor: minorFromRupees(amount) }];
+      else if (count) payload.counts = [{ accountId: account, countedMinor: (accounts.find(a => a.id === account)?.paymentKind === 'BANK' ? signedMinorFromRupees : minorFromRupees)(amount) }];
       else if (day) payload.paperReviewed = paperReviewed;
       else {
         payload.amountMinor = minorFromRupees(amount); payload.partyId = party || null;
