@@ -1,0 +1,33 @@
+name: Supabase integration
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: supabase-integration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated:
+    name: Verify isolated Auth and accounting
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start isolated Supabase (no linked or hosted configuration)
+        run: ./node_modules/.bin/supabase start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,imgproxy,realtime
+      - name: Capture local connection details without logging keys
+        run: ./node_modules/.bin/supabase status --output json > "$RUNNER_TEMP/supabase-status.json"
+      - name: Verify real Auth, MFA, PostgREST and concurrent postings
+        env:
+          SHOP_PRO_ISOLATED_TESTS: '1'
+        run: node scripts/test_supabase_stack.mjs "$RUNNER_TEMP/supabase-status.json"
+      - name: Stop isolated containers
+        if: always()
+        run: ./node_modules/.bin/supabase stop --no-backup

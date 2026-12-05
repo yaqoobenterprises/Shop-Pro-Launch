@@ -29,12 +29,13 @@ afterEach(() => {
 });
 
 describe('public entry', () => {
-  it('routes sign-in and account creation to their intended modes', () => {
+  it('routes internal business access to sign-in without public account creation', () => {
     const open = vi.fn();
     render(<LandingPage onOpenAuth={open} onTryDemo={vi.fn()} />);
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign in', exact: true })[0]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Create account', exact: true })[0]);
-    expect(open.mock.calls).toEqual([['signIn'], ['signUp']]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Open Yaqoob Enterprises', exact: true })[0]);
+    expect(open.mock.calls).toEqual([['signIn'], ['signIn']]);
+    expect(screen.queryByRole('button', { name: 'Create account', exact: true })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Sample accounting workspace' })).toHaveTextContent('Sample data');
     expect(screen.getByRole('table', { name: /Illustrative monthly/ })).toBeInTheDocument();
   });
@@ -73,8 +74,8 @@ describe('public entry', () => {
     expect(screen.getByRole('button', { name: 'Try demo' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
     expect(screen.queryByLabelText('Email address')).toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Create account', exact: true })[0]);
-    expect(screen.getByRole('heading', { name: 'Create your account' })).toHaveFocus();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Open Yaqoob Enterprises', exact: true })[0]);
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
     expect(screen.getByRole('button', { name: 'Try demo' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();

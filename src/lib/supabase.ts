@@ -29,7 +29,7 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(
     url &&
       anonKey &&
-      url.startsWith('https://') &&
+      (url.startsWith('https://') || (import.meta.env.DEV && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url))) &&
       !url.includes('your-project.supabase.co') &&
       !url.includes('your-tenant-id.supabase.co') &&
       !anonKey.toLowerCase().includes('sb_secret_') &&

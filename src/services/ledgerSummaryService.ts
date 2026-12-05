@@ -42,8 +42,7 @@ export async function getMonthlyLedgerSummary(year: number, month: number, optio
     if (options.requireCloudSource) return null;
 
     const queue = (await getOfflineQueue()).filter((tx) =>
-      !principal ||
-      (tx.organizationId === principal.organizationId && tx.createdBy === principal.id),
+      principal && tx.organizationId === principal.organizationId && tx.createdBy === principal.id,
     );
     const prefix = `${year}-${String(month).padStart(2, '0')}`;
     const monthlyTxs = queue.filter((tx) => tx.businessDate.startsWith(prefix));
