@@ -1,15 +1,17 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join, resolve, relative } from 'node:path';
+import { join, resolve, relative, isAbsolute } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { databaseConfig, connect, pgTool, inventory, financeChecks, digest, fileDigest } from './recovery/database.mjs';
 import { storageInventory, exportStorage } from './recovery/storage.mjs';
 
 export async function snapshotDatabase({ databaseUrl, apiUrl, serviceKey, directory, isolated = false, container, recoveryConfig = {} }) {
   const root = resolve('backups'), target = resolve(directory);
-  if (!relative(root, target) || relative(root, target).startsWith('..') || resolve(root, relative(root, target)) !== target) throw new Error('Backup output must be a new directory inside the ignored backups directory.');
+  const child = relative(root, target);
+  if (!child || child.startsWith('..') || isAbsolute(child) || resolve(root, child) !== target) throw new Error('Backup output must be a new directory inside the ignored backups directory.');
   if (!isolated && (!recoveryConfig.reviewed || !process.env.SHOP_PRO_BACKUP_PROJECT_REF)) throw new Error('Review the recovery configuration and source project before enabling production backups.');
   const source = new URL(databaseUrl), api = new URL(apiUrl), expected = process.env.SHOP_PRO_BACKUP_PROJECT_REF;
-  if (!isolated && (api.protocol !== 'https:' || api.hostname !== `${expected}.supabase.co` || !(source.hostname === `db.${expected}.supabase.co` || decodeURIComponent(source.username) === `postgres.${expected}`))) throw new Error('Backup project and connection do not match the approved source.');
+  if (!isolated && (api.protocol !== 'https:' || api.hostname !== `${expected}.supabase.co` || !['postgres:', 'postgresql:'].includes(source.protocol)
+    || !(source.hostname === `db.${expected}.supabase.co` || (source.hostname.endsWith('.pooler.supabase.com') && decodeURIComponent(source.username) === `postgres.${expected}`)))) throw new Error('Backup project and connection do not match the approved source.');
   await mkdir(root, { recursive: true }); await mkdir(target, { mode: 0o700 });
   const config = databaseConfig(databaseUrl, isolated), client = await connect(config);
   try {

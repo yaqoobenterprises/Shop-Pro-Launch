@@ -38,11 +38,19 @@ export async function inventory(client) {
   return counts;
 }
 export async function financeChecks(client) {
-  if (!(await client.query("SELECT to_regclass('public.finance_journal_lines') present")).rows[0].present) return { books: 'LEGACY_ONLY' };
+  let legacy = { available: false };
+  if ((await client.query("SELECT to_regclass('public.account_ledger_entries') present")).rows[0].present) {
+    const balances = (await client.query(`SELECT a.organization_id::TEXT,a.id::TEXT,a.balance_paisa::TEXT balance,COALESCE(sum(l.amount_paisa),0)::TEXT movements
+      FROM public.payment_accounts a LEFT JOIN public.account_ledger_entries l ON l.account_id=a.id AND l.organization_id=a.organization_id GROUP BY a.id ORDER BY a.organization_id,a.id`)).rows;
+    const unbalancedTransfers = (await client.query('SELECT count(*)::TEXT count FROM (SELECT transfer_id FROM public.account_ledger_entries WHERE transfer_id IS NOT NULL GROUP BY transfer_id HAVING sum(amount_paisa)<>0) invalid')).rows[0].count;
+    if (balances.some(row => row.balance !== row.movements) || unbalancedTransfers !== '0') throw new Error('The historical account ledger does not reconcile.');
+    legacy = { available: true, balances, unbalancedTransfers };
+  }
+  if (!(await client.query("SELECT to_regclass('public.finance_journal_lines') present")).rows[0].present) return { books: 'LEGACY_ONLY', legacy };
   const imbalance = (await client.query('SELECT count(*)::TEXT count FROM (SELECT journal_id FROM public.finance_journal_lines GROUP BY journal_id HAVING sum(amount_paisa)<>0) invalid')).rows[0].count;
   const stockErrors = (await client.query(`SELECT count(*)::TEXT count FROM public.finance_items i WHERE i.quantity<>COALESCE((SELECT sum(m.quantity) FROM public.finance_stock_movements m WHERE m.organization_id=i.organization_id AND m.item_id=i.id),0) OR i.value_paisa<>COALESCE((SELECT sum(m.value_paisa) FROM public.finance_stock_movements m WHERE m.organization_id=i.organization_id AND m.item_id=i.id),0)`)).rows[0].count;
   const balances = (await client.query('SELECT organization_id::TEXT,account_id::TEXT,sum(amount_paisa)::TEXT balance FROM public.finance_journal_lines GROUP BY organization_id,account_id ORDER BY organization_id,account_id')).rows;
   if (imbalance !== '0' || stockErrors !== '0') throw new Error('The books do not reconcile; this snapshot cannot be marked verified.');
-  return { imbalance, stockErrors, balances };
+  return { imbalance, stockErrors, balances, legacy };
 }
 export async function fileDigest(path) { const hash = createHash('sha256'); for await (const chunk of createReadStream(path)) hash.update(chunk); return hash.digest('hex'); }
