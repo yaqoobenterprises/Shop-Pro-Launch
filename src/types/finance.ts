@@ -6,11 +6,16 @@ export interface FinanceStatus { state: 'NOT_CONFIGURED' | 'SETUP' | 'ACTIVE'; c
 export interface FinancePage<T> { source: 'CLOUD'; asOf: string; scope: 'PAGE'; hasMore: boolean; rows: T[] }
 export interface FinanceItem { id: string; name: string; kind: 'GOODS' | 'PAPER' | 'SERVICE' | 'TONER'; unit: string; packQuantity: string; priceMinor: Minor; quantity: string; valueMinor?: Minor; lowStock: string; tonerLevel?: 'OK' | 'LOW' | 'REPLACE'; lastReplaced?: string; active: boolean; version: number }
 export interface FinanceParty { id: string; name: string; customer: boolean; supplier: boolean; phone: string; termsDays: number | null; active: boolean; version: number }
-export interface FinanceAccount { id: string; code: string; name: string; kind: string; payment: boolean; paymentKind?: 'CASH' | 'BANK' | 'WALLET'; active: boolean }
+export interface FinanceAccount { id: string; code: string; name: string; kind: string; payment: boolean; paymentKind?: 'CASH' | 'BANK' | 'WALLET'; active: boolean; version?: number }
 export interface FinanceJob { id: string; partyId: string | null; title: string; status: 'OPEN' | 'READY' | 'DELIVERED' | 'CANCELLED'; dueDate: string | null; notes: string; version: number }
 export interface FinanceDocument { id: string; number: string; kind: string; businessDate: string; dueDate: string | null; partyId: string | null; referenceId: string | null; jobId: string | null; totalMinor: Minor; outstandingMinor: Minor; reversed: boolean; createdAt: string }
 export interface FinanceDocumentLine { id: string; itemId: string | null; description: string; quantity: string; rateMinor: Minor; discountMinor: Minor; totalMinor: Minor; costMinor?: Minor; enteredQuantity?: string; enteredUnit?: string; conversionFactor?: string }
-export interface FinanceDocumentDetail { source: 'CLOUD'; asOf: string; document: Pick<FinanceDocument, 'id' | 'number' | 'kind' | 'partyId' | 'businessDate' | 'dueDate' | 'totalMinor'> & { details: FinancePayload }; lines: FinanceDocumentLine[] }
+export interface FinanceDocumentDetail { source: 'CLOUD'; asOf: string; complete?: boolean; partyName?: string | null; referenceNumber?: string | null; outstandingMinor?: Minor; reversed?: boolean; payments?: { accountId: string; name: string; amountMinor: Minor }[]; allocations?: { number: string; amountMinor: Minor }[]; document: Pick<FinanceDocument, 'id' | 'number' | 'kind' | 'partyId' | 'businessDate' | 'dueDate' | 'totalMinor'> & { details: FinancePayload }; lines: FinanceDocumentLine[] }
+export interface FinanceStatement {
+  source: 'CLOUD'; asOf: string; complete: boolean; totalRows: string; mode: 'ACCOUNT' | 'CUSTOMER' | 'SUPPLIER';
+  targetId: string; name: string; from: string; to: string; currency: 'PKR'; openingMinor: Minor; closingMinor: Minor;
+  rows: { id: string; number: string; kind: string; businessDate: string; totalMinor: Minor; movementMinor: Minor; balanceMinor: Minor; reversed: boolean }[];
+}
 export interface FinanceBalance extends FinanceAccount { balanceMinor: Minor; movementMinor: Minor }
 export interface FinanceReport {
   source: 'CLOUD'; asOf: string; from: string; to: string; currency: string; profitMinor: Minor;

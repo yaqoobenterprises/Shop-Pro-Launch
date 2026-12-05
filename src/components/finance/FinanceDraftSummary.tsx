@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatPKR } from '../../lib/financeMoney';
 import type { FinanceAccount, FinanceItem, FinanceParty, FinancePayload } from '../../types/finance';
-const LABELS: Record<string, string> = { businessDate: 'Business date', documentDate: 'Original document date', dueDate: 'Agreed due date',
+export const FINANCE_DRAFT_LABELS: Record<string, string> = { businessDate: 'Business date', documentDate: 'Original document date', dueDate: 'Agreed due date',
   partyId: 'Customer / supplier', providerId: 'Ticket provider', itemId: 'Item / service', accountId: 'Account', fromAccountId: 'From account', toAccountId: 'To account',
   referenceId: 'Source document', lineId: 'Source bill line', invoiceId: 'Unpaid bill', jobId: 'Job', quantity: 'Quantity', rateMinor: 'Rate', discountMinor: 'Discount',
   amountMinor: 'Amount', totalMinor: 'Total', valueMinor: 'Stock carrying cost', costMinor: 'Original cost', depreciationMinor: 'Depreciation to date',
@@ -23,7 +23,7 @@ export function FinanceDraftSummary({ payload, items, parties, accounts }: { pay
       return entry;
     }
     if (Array.isArray(entry)) return <ol className="space-y-3">{entry.map((row, index) => <li key={index} className="rounded-lg border border-input p-3">{value('', row, depth + 1)}</li>)}</ol>;
-    if (typeof entry === 'object' && depth < 5) return <dl className="space-y-2">{Object.entries(entry).filter(([field]) => field !== 'jobVersion').map(([field, child]) => <div key={field} className="grid gap-1 sm:grid-cols-[minmax(8rem,1fr)_2fr]"><dt className="text-muted-foreground">{LABELS[field] || field}</dt><dd className="min-w-0 break-words">{value(field, child, depth + 1)}</dd></div>)}</dl>;
+    if (typeof entry === 'object' && depth < 5) return <dl className="space-y-2">{Object.entries(entry).filter(([field]) => field !== 'jobVersion').map(([field, child]) => <div key={field} className="grid gap-1 sm:grid-cols-[minmax(8rem,1fr)_2fr]"><dt className="text-muted-foreground">{FINANCE_DRAFT_LABELS[field] || field}</dt><dd className="min-w-0 break-words">{value(field, child, depth + 1)}</dd></div>)}</dl>;
     return String(entry);
   }
   return <div className="text-sm">{value('', payload, 0)}</div>;

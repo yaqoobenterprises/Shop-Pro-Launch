@@ -15,7 +15,7 @@ export function SelectField({ label, value, onChange, children, required = false
   return <Field label={label}><select className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm" value={value} onChange={event => onChange(event.target.value)} required={required}>{children}</select></Field>;
 }
 export function PartyField({ parties, value, onChange, supplier = false, optional = false }: { parties: FinanceParty[]; value: string; onChange: (value: string) => void; supplier?: boolean; optional?: boolean }) {
-  return <SelectField label={supplier ? 'Supplier / provider' : 'Customer'} value={value} onChange={onChange} required={!optional}><option value="">{optional ? 'Walk-in / anonymous' : 'Choose a party'}</option>{parties.filter(p => supplier ? p.supplier : p.customer).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</SelectField>;
+  return <SelectField label={supplier ? 'Supplier / provider' : 'Customer'} value={value} onChange={onChange} required={!optional}><option value="">{optional ? 'Walk-in / anonymous' : 'Choose a party'}</option>{parties.filter(p => p.active && (supplier ? p.supplier : p.customer)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</SelectField>;
 }
 export function AccountField({ accounts, value, onChange, label = 'Payment account' }: { accounts: FinanceAccount[]; value: string; onChange: (value: string) => void; label?: string }) {
   return <SelectField label={label} value={value} onChange={onChange} required><option value="">Choose an account</option>{accounts.filter(a => a.payment && a.active).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</SelectField>;

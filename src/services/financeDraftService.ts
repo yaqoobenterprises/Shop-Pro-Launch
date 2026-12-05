@@ -23,6 +23,7 @@ function openDatabase(): Promise<IDBDatabase> {
   return database;
 }
 function scopeFor(org: string): Scope { return { organizationId: org, userId: requireOrganization(org).id }; }
+function assertScope(scope: Scope) { if (scopeFor(scope.organizationId).userId !== scope.userId) throw new Error('Sign-in changed. Reopen drafts for the current user.'); }
 function owns(draft: FinanceDraft, scope: Scope) { return draft.organizationId === scope.organizationId && draft.userId === scope.userId; }
 async function mutate(scope: Scope, id: string, update: (draft?: FinanceDraft) => FinanceDraft): Promise<FinanceDraft> {
   const db = await openDatabase();
@@ -38,7 +39,7 @@ async function mutate(scope: Scope, id: string, update: (draft?: FinanceDraft) =
         store.put(result);
       } catch (error) { failure = error; transaction.abort(); }
     };
-    transaction.oncomplete = () => resolve(result);
+    transaction.oncomplete = () => { try { assertScope(scope); resolve(result); } catch (error) { reject(error); } };
     transaction.onabort = () => reject(failure || new Error('Could not save the draft. Keep this screen open and check device storage.'));
     transaction.onerror = () => { failure ||= transaction.error; };
   });
@@ -46,10 +47,11 @@ async function mutate(scope: Scope, id: string, update: (draft?: FinanceDraft) =
 export const financeDraftService = {
   async list(org: string): Promise<FinanceDraft[]> {
     const scope = scopeFor(org), db = await openDatabase();
+    assertScope(scope);
     const role = requireOrganization(org).role;
     return new Promise((resolve, reject) => {
       const request = db.transaction('drafts').objectStore('drafts').index('scope').getAll([scope.organizationId, scope.userId]);
-      request.onsuccess = () => resolve((request.result as FinanceDraft[]).filter(draft => role !== 'CASHIER' || ['SALE', 'AGENCY', 'RECEIPT', 'EXPENSE', 'STOCK_USE', 'CASH_COUNT', 'DAY_CHECK'].includes(draft.kind)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+      request.onsuccess = () => { try { assertScope(scope); resolve((request.result as FinanceDraft[]).filter(draft => role !== 'CASHIER' || ['SALE', 'AGENCY', 'RECEIPT', 'EXPENSE', 'STOCK_USE', 'CASH_COUNT', 'DAY_CHECK'].includes(draft.kind)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))); } catch (error) { reject(error); } };
       request.onerror = () => reject(new Error('Could not read saved drafts.'));
     });
   },
@@ -59,6 +61,13 @@ export const financeDraftService = {
       if (existing && (existing.state !== 'DRAFT' || existing.revision !== revision)) throw new Error('This draft changed or was submitted. Reopen its saved version.');
       return { id, ...scope, command, kind, payload: structuredClone(payload), state: 'DRAFT', revision: 0, updatedAt: '' };
     });
+  },
+  async copyCancelled(org: string, id: string) {
+    const scope = scopeFor(org);
+    const original = (await financeDraftService.list(org)).find(draft => draft.id === id);
+    assertScope(scope);
+    if (!original || original.state !== 'DISCARDED' || original.receipt) throw new Error('Confirm cancellation of the original entry before creating a replacement.');
+    return financeDraftService.save(org, original.command, original.kind, original.payload);
   },
   async submit(org: string, id: string): Promise<FinanceReceipt> {
     const scope = scopeFor(org);
@@ -70,6 +79,7 @@ export const financeDraftService = {
       firstAttempt = existing.state === 'DRAFT';
       return { ...existing, state: 'SUBMITTING', error: undefined };
     });
+    assertScope(scope);
     if (draft.receipt) return draft.receipt;
     try {
       const receipt = await financeService.post(org, id, draft.command, draft.kind, draft.payload);

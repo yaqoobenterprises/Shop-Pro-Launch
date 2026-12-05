@@ -1,7 +1,7 @@
 import { requireOrganization, getSecurityPrincipal } from '../lib/security';
 import { getSupabaseClient } from '../lib/supabase';
 import { requireAuthoritativeCloudRead } from './ledgerReadPolicy';
-import type { FinanceCommand, FinancePayload, FinanceReceipt, FinanceReport, FinanceStatus, FinancePage } from '../types/finance';
+import type { FinanceCommand, FinancePayload, FinanceReceipt, FinanceReport, FinanceStatus, FinancePage, FinanceStatement } from '../types/finance';
 import { rememberActiveBooks } from './financeCutoverState';
 
 export class FinanceRequestError extends Error {
@@ -23,6 +23,7 @@ export const financeService = {
   initialize: (org: string, cutover: string, fiscalMonth: number) => rpc(org, 'finance_initialize', { p_cutover: cutover, p_fiscal_month: fiscalMonth }),
   saveRecord: <T>(org: string, kind: string, data: FinancePayload, id: string | null = null, version: number | null = null) => rpc<T>(org, 'finance_save_record', { p_kind: kind, p_id: id, p_version: version, p_data: data }),
   report: (org: string, from: string, to: string) => rpc<FinanceReport>(org, 'finance_report', { p_from: from, p_to: to }),
+  statement: (org: string, mode: string, target: string, from: string, to: string) => rpc<FinanceStatement>(org, 'finance_statement', { p_mode: mode, p_target: target, p_from: from, p_to: to }),
   receipt: async (org: string, operation: string) => (await rpc<{ receipt: FinanceReceipt | null }>(org, 'finance_workspace', { p_section: 'RECEIPT', p_query: { id: operation } })).receipt,
   cancel: (org: string, operation: string, reason: string) => rpc<{ status: 'CANCELLED' | 'POSTED'; receipt?: FinanceReceipt }>(org, 'finance_cancel_operation', { p_operation: operation, p_reason: reason }),
   post: async (org: string, operation: string, command: FinanceCommand, kind: string, payload: FinancePayload) => {
