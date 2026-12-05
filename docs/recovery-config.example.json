@@ -9,14 +9,44 @@
   "database": {
     "projectRef": "xarbzazjzcaezcpstiga",
     "serverVersionAtAudit": "17.11.0.003",
-    "extensionsAtAudit": ["plpgsql", "pg_stat_statements", "uuid-ossp", "pgcrypto", "supabase_vault"],
+    "extensionsAtAudit": [
+      "plpgsql",
+      "pg_stat_statements",
+      "uuid-ossp",
+      "pgcrypto",
+      "supabase_vault"
+    ],
     "migrationHistory": "Record the exact live versions and extension versions at activation."
   },
   "auth": {
-    "providerNames": [],
-    "redirectUrls": [],
-    "passwordAndMfaSettings": "PENDING verification of hosted settings",
-    "smtpRecovery": "PENDING provider/settings and independent credential reference"
+    "providerNames": [
+      "email"
+    ],
+    "redirectUrls": [
+      "https://shop-pro-launch-only-me-5f44.vercel.app/",
+      "https://shop-pro-launch-only-me-5f44.vercel.app/**",
+      "https://shop-*-pro-launch-only-me-5f44.vercel.app",
+      "https://shop-*-pro-launch-only-me-5f44.vercel.app/**"
+    ],
+    "passwordAndMfaSettings": {
+      "observedOn": "2026-12-05",
+      "publicSignupEnabled": true,
+      "emailConfirmationRequired": true,
+      "minimumPasswordLength": 6,
+      "secureEmailChange": true,
+      "securePasswordChange": false,
+      "requireCurrentPassword": false,
+      "leakedPasswordProtection": false,
+      "magicLinksAndEmailOtp": true,
+      "emailOtpExpirySeconds": 3600,
+      "emailOtpDigits": 8,
+      "totpEnabled": true,
+      "maxFactorsPerUser": 10,
+      "limitAal1Duration": true,
+      "releaseReview": "PENDING approval and verification of final hosted Auth policy; these are observed current values, not approved target settings."
+    },
+    "smtpRecovery": "PENDING reliable delivery and independent credential reference; custom SMTP was disabled at audit.",
+    "siteUrlAtAudit": "https://shop-pro-launch-only-me-5f44.vercel.app/"
   },
   "storage": {
     "bucketsAtAudit": 0,

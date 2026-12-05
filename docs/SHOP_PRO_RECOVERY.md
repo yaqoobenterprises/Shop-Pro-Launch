@@ -19,14 +19,14 @@ This is not a measured production RTO. Before release, rehearse a production-der
 
 ## Activation prerequisites
 
-Review the concrete configuration before enabling production reads. Do not put credentials in chat or Git.
+Review the concrete configuration before enabling production reads. Do not put credentials in chat or Git. On 5 December 2026, this user-owned repository had no repository secrets, variables or environments; the expected `production-backups` environment is not configured yet. The table specifies required destinations, not already-existing credentials. Hosted configuration evidence is in [the configuration review](SHOP_PRO_HOSTED_CONFIGURATION.md).
 
 | Setting | Destination | Purpose |
 | --- | --- | --- |
 | `SUPABASE_DB_URL` | GitHub secret | Direct/session connection for `xarbzazjzcaezcpstiga`; no transaction pooler. |
 | `SUPABASE_DB_CA_CERT` | GitHub secret/config | Public CA PEM if required for strict verification. |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Existing GitHub secrets | Verify/download Storage; never browser variables. |
-| `BACKUP_REPO_NAME`, `BACKUP_REPO_TOKEN` | Existing GitHub secrets | Restricted private destination. Its privacy is checked before export and again before upload. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | GitHub secrets | Verify/download Storage; never browser variables. |
+| `BACKUP_REPO_NAME`, `BACKUP_REPO_TOKEN` | GitHub secrets | Restricted private destination. Its privacy is checked before export and again before upload. |
 | `BACKUP_AGE_RECIPIENT` | GitHub variable | Public `age` or dedicated SSH Ed25519 encryption recipient. |
 | `BACKUP_RECOVERY_CONFIG_JSON` | GitHub secret | Reviewed recovery configuration and references to separately held secrets. Must contain `reviewed: true`. |
 | `SHOP_PRO_BACKUPS_ENABLED` | GitHub variable | Enable schedules only after the first verified backup and owner custody confirmation. |
