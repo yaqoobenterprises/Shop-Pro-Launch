@@ -14,8 +14,8 @@ test('invited owner signs in with MFA, posts one sale, prints a receipt and edit
   assert.equal(process.env.SHOP_PRO_ISOLATED_TESTS, '1');
   const fixture = JSON.parse(await readFile(process.env.SHOP_PRO_RESTORE_FIXTURE_FILE!, 'utf8'));
   const status = JSON.parse(await readFile(process.env.SHOP_PRO_BROWSER_STATUS_FILE!, 'utf8'));
-  const api = new URL(status.API_URL || status.api_url);
-  assert(['localhost','127.0.0.1'].includes(api.hostname));
+  assert(['localhost','127.0.0.1'].includes(new URL(status.API_URL || status.api_url).hostname));
+  const api = new URL('https://127.0.0.1:54329');
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return [api.origin,'http://127.0.0.1:3101'].includes(url.origin) ? route.continue() : route.abort();
