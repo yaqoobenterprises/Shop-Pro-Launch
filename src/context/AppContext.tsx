@@ -66,13 +66,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [entryMode, setEntryMode] = useState<EntryMode>("chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [isQuickExpenseOpen, setIsQuickExpenseOpen] = useState<boolean>(false);
+  const [isQuickExpenseOpen, updateQuickExpenseOpen] = useState<boolean>(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] =
     useState<boolean>(false);
   const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] =
     useState<boolean>(false);
   const [newEntryRequestId, setNewEntryRequestId] = useState(0);
   const booksActive = useFinanceBookState(user?.organization_id, user?.id, Boolean(isCloudAccount), dataVersion) === 'ACTIVE';
+  const setIsQuickExpenseOpen = useCallback((open: boolean) => {
+    if (open && booksActive) { writeViewUrl('books', 'money'); updateCurrentView('books'); }
+    else updateQuickExpenseOpen(open);
+  }, [booksActive]);
   useEffect(() => { const restore = () => updateCurrentView(viewFromUrl()); window.addEventListener('popstate', restore); return () => window.removeEventListener('popstate', restore); }, []);
   useEffect(() => { if (booksActive && !new URLSearchParams(window.location.search).has('view')) setCurrentView('books'); }, [booksActive, setCurrentView]);
 
@@ -115,7 +119,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const startNewEntry = useCallback(() => {
-    if (booksActive) { const url = new URL(window.location.href); url.searchParams.set('tab', 'sale'); window.history.replaceState({}, '', url); }
+    if (booksActive) writeViewUrl('books', 'sale');
     setCurrentView(booksActive ? "books" : "chat");
     setNewEntryRequestId((requestId) => requestId + 1);
   }, [booksActive, setCurrentView]);
@@ -172,6 +176,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     isQuickExpenseOpen,
     isShortcutsHelpOpen,
     startNewEntry,
+    setIsQuickExpenseOpen,
   ]);
 
   return (

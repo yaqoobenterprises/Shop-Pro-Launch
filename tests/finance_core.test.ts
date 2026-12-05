@@ -21,6 +21,14 @@ describe('new accounting core on real isolated PostgreSQL', () => {
     expect(await f.admin('SELECT state FROM finance_settings')).toEqual([{ state: 'ACTIVE' }]);
   });
 
+  it('freezes historical writers on activation and preserves their records separately', async () => {
+    await f.admin('INSERT INTO transactions(organization_id,type,business_date,amount_paisa) VALUES($1,$2,$3,$4)', [FINANCE_SHOP, 'income', '2026-11-30', '12345']);
+    await f.activate();
+    await expect(f.admin('UPDATE transactions SET amount_paisa=99999 WHERE organization_id=$1', [FINANCE_SHOP])).rejects.toThrow(/read-only after accounting cutover/);
+    await expect(f.admin('DELETE FROM transactions WHERE organization_id=$1', [FINANCE_SHOP])).rejects.toThrow(/read-only after accounting cutover/);
+    expect(await f.admin('SELECT amount_paisa::TEXT amount FROM transactions WHERE organization_id=$1', [FINANCE_SHOP])).toEqual([{ amount: '12345' }]);
+  });
+
   it('keeps stock purchase, COGS, mixed service revenue and credit in one balanced transaction', async () => {
     const item = await goods(), typing = await service(), vendor = await supplier(), buyer = await customer();
     await f.activate();

@@ -99,7 +99,7 @@ export const Select: React.FC<SelectProps> = ({
     return () => document.removeEventListener("mousedown", closeOutside);
   }, [isOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!required || disabled) return;
     const form = triggerRef.current?.closest("form");
     if (!form) return;

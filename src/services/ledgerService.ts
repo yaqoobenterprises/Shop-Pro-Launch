@@ -1,3 +1,4 @@
+import { assertLegacyFinancialWrite, legacyBooksReadOnly } from './financeCutoverState';
 import { coalesceLedgerRead } from "./ledgerReadCoalescer";
 import { transactionSearchFilter, matchesTransactionSearch } from "./ledgerSearch";
 /**
@@ -193,6 +194,7 @@ export class LedgerService {
     userId: string,
   ): Promise<TransactionDraft> {
     const principal = getSecurityPrincipal();
+    assertLegacyFinancialWrite(principal?.organizationId);
     if (!principal) throw new Error('Sign in to a shop before saving this entry.');
     if (!Number.isSafeInteger(payload.amountPaisa) || payload.amountPaisa <= 0) {
       throw new Error('Enter an amount greater than zero.');
@@ -282,6 +284,7 @@ export class LedgerService {
     accountId: string,
   ): Promise<{ transaction?: Transaction; isQueuedOffline: boolean }> {
     const principal = getSecurityPrincipal();
+    assertLegacyFinancialWrite(principal?.organizationId);
     if (!principal) throw new Error('Sign in to post this transaction.');
     if (!accountId) throw new Error('Choose an account before posting this transaction.');
     const localDraft = (await getOfflineDrafts(principal.organizationId))
@@ -438,6 +441,7 @@ export class LedgerService {
     const businessDate = payload.businessDate || getKarachiBusinessDate();
     const deviceEntryTime = new Date().toISOString();
     const principal = getSecurityPrincipal();
+    assertLegacyFinancialWrite(principal?.organizationId);
     const createdBy = principal?.id || userId;
     if (!payload.accountId) throw new Error('Choose an account before saving this transaction.');
     if (!principal) throw new Error('Sign in to a shop before saving this transaction.');
@@ -595,6 +599,7 @@ export class LedgerService {
    */
   async flushOfflineQueue(): Promise<{ syncedCount: number; errors: unknown[] }> {
     const principal = getSecurityPrincipal();
+    if (legacyBooksReadOnly(principal?.organizationId)) return { syncedCount: 0, errors: [new Error('Historical pending work needs owner review after cutover.')] };
     if (!principal || isDemoOrganization(principal.organizationId) || !(await hasConfiguredCloudSession(principal.id))) {
       return { syncedCount: 0, errors: [] };
     }
@@ -1015,6 +1020,7 @@ export class LedgerService {
     openingBalancePaisa: number;
   }): Promise<{ account: LedgerAccount; isQueuedOffline: boolean }> {
     const principal = getSecurityPrincipal();
+    assertLegacyFinancialWrite(principal?.organizationId);
     if (!principal) throw new Error('Sign in to manage shop accounts.');
     if (!input.name.trim()) throw new Error('Enter an account name.');
     if (!Number.isSafeInteger(input.openingBalancePaisa) || input.openingBalancePaisa < 0) {
@@ -1064,6 +1070,7 @@ export class LedgerService {
     changes: { name?: string; is_active?: boolean },
   ): Promise<boolean> {
     const principal = getSecurityPrincipal();
+    assertLegacyFinancialWrite(principal?.organizationId);
     if (!principal) throw new Error('Sign in to manage shop accounts.');
     if (changes.name !== undefined && !changes.name.trim()) {
       throw new Error('Account name cannot be empty.');
@@ -1111,6 +1118,7 @@ export class LedgerService {
     notes?: string;
   }): Promise<boolean> {
     const principal = getSecurityPrincipal();
+    assertLegacyFinancialWrite(principal?.organizationId);
     if (!principal) throw new Error('Sign in to transfer shop funds.');
     if (!input.fromAccountId || !input.toAccountId || input.fromAccountId === input.toAccountId) {
       throw new Error('Choose different source and destination accounts.');
@@ -1472,6 +1480,7 @@ export class LedgerService {
       throw new Error('Voiding transactions requires a connection. No changes were made; reconnect and try again.');
     }
     const principal = getSecurityPrincipal();
+    assertLegacyFinancialWrite(principal?.organizationId);
     if (!principal) throw new Error('Sign in to this shop before voiding a transaction.');
     if (isDemoOrganization(principal.organizationId)) throw new Error('Voiding transactions is unavailable in the demo.');
     if (!(await hasConfiguredCloudSession(principal.id))) throw new SupabaseSessionRequiredError();
@@ -1512,6 +1521,7 @@ export class LedgerService {
       throw new Error('Restoring transactions requires a connection. No changes were made; reconnect and try again.');
     }
     const principal = getSecurityPrincipal();
+    assertLegacyFinancialWrite(principal?.organizationId);
     if (!principal) throw new Error('Sign in to this shop before restoring a transaction.');
     if (isDemoOrganization(principal.organizationId)) throw new Error('Restoring transactions is unavailable in the demo.');
     if (!(await hasConfiguredCloudSession(principal.id))) throw new SupabaseSessionRequiredError();
@@ -1556,6 +1566,7 @@ export class LedgerService {
       throw new Error('Editing transactions requires a connection. No changes were made; reconnect and try again.');
     }
     const principal = getSecurityPrincipal();
+    assertLegacyFinancialWrite(principal?.organizationId);
     if (!principal) throw new Error('Sign in to this shop before editing a transaction.');
     if (isDemoOrganization(principal.organizationId)) throw new Error('Editing transactions is unavailable in the demo.');
     if (!(await hasConfiguredCloudSession(principal.id))) throw new SupabaseSessionRequiredError();

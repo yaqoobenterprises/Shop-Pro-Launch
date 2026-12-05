@@ -2,6 +2,7 @@ import { requireOrganization, getSecurityPrincipal } from '../lib/security';
 import { getSupabaseClient } from '../lib/supabase';
 import { requireAuthoritativeCloudRead } from './ledgerReadPolicy';
 import type { FinanceCommand, FinancePayload, FinanceReceipt, FinanceReport, FinanceStatus, FinancePage } from '../types/finance';
+import { rememberActiveBooks } from './financeCutoverState';
 
 export class FinanceRequestError extends Error {
   constructor(message: string, public readonly definitive: boolean) { super(message); this.name = 'FinanceRequestError'; }
@@ -16,7 +17,7 @@ async function rpc<T>(organizationId: string, name: string, args: FinancePayload
   return data as T;
 }
 export const financeService = {
-  status: (org: string) => rpc<FinanceStatus>(org, 'finance_workspace', { p_section: 'STATUS', p_query: {} }),
+  status: async (org: string) => { const status = await rpc<FinanceStatus>(org, 'finance_workspace', { p_section: 'STATUS', p_query: {} }); if (status.state === 'ACTIVE') rememberActiveBooks(org); return status; },
   page: <T>(org: string, section: string, query: FinancePayload = {}) => rpc<FinancePage<T>>(org, 'finance_workspace', { p_section: section, p_query: query }),
   query: <T>(org: string, section: string, query: FinancePayload = {}) => rpc<T>(org, 'finance_workspace', { p_section: section, p_query: query }),
   initialize: (org: string, cutover: string, fiscalMonth: number) => rpc(org, 'finance_initialize', { p_cutover: cutover, p_fiscal_month: fiscalMonth }),

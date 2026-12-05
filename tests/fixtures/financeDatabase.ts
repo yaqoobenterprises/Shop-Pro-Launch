@@ -22,6 +22,7 @@ export async function financeDatabase(cutover = '2026-12-01') {
     CREATE TABLE public.organization_members(organization_id UUID,user_id UUID,role TEXT,is_active BOOLEAN,UNIQUE(organization_id,user_id));
     CREATE TABLE public.profiles(id UUID PRIMARY KEY,organization_id UUID,full_name TEXT,email TEXT,role TEXT,is_active BOOLEAN);
     CREATE TABLE public.shop_members(user_id UUID PRIMARY KEY,organization_id UUID);
+    CREATE TABLE public.transactions(id UUID PRIMARY KEY DEFAULT gen_random_uuid(),organization_id UUID,type TEXT,status TEXT DEFAULT 'active',business_date DATE,amount_paisa BIGINT);
     CREATE FUNCTION private.get_org_role(shop UUID) RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
       SELECT role FROM public.organization_members WHERE organization_id=shop AND user_id=auth.uid() AND is_active; $$;
     CREATE FUNCTION private.current_user_meets_mfa_requirement() RETURNS BOOLEAN LANGUAGE sql STABLE AS $$

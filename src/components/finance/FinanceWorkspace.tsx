@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { Button } from '../ui/button';
 import { financeService } from '../../services/financeService';
+import { WORKSPACE_NAVIGATION } from '../../lib/workspaceRouting';
 import type { FinanceAccount, FinanceItem, FinanceJob, FinanceParty, FinanceStatus } from '../../types/finance';
 const Trade = lazy(() => import('./FinanceTradeForm').then(m => ({ default: m.FinanceTradeForm })));
 const Payment = lazy(() => import('./FinancePaymentForm').then(m => ({ default: m.FinancePaymentForm })));
@@ -53,7 +54,7 @@ function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) 
     }).catch(failure => { if (active) setError(failure.message); });
     return () => { active = false; };
   }, [org, demo, version]);
-  useEffect(() => { const handle = () => { const requested = new URLSearchParams(window.location.search).get('tab'); if (requested && requested in LABELS) setTab(requested as Tab); }; window.addEventListener('popstate', handle); return () => window.removeEventListener('popstate', handle); }, []);
+  useEffect(() => { const handle = () => { const requested = new URLSearchParams(window.location.search).get('tab'); if (requested && requested in LABELS) setTab(requested as Tab); }; window.addEventListener('popstate', handle); window.addEventListener(WORKSPACE_NAVIGATION, handle); return () => { window.removeEventListener('popstate', handle); window.removeEventListener(WORKSPACE_NAVIGATION, handle); }; }, []);
   useEffect(() => { if (newEntryRequestId) setTab('sale'); }, [newEntryRequestId]);
   async function loadMore(collection: Collection) {
     setBusy(true); setError('');

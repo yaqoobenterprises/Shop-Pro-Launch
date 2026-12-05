@@ -57,7 +57,7 @@ END;
 $$;
 DO $$ DECLARE t TEXT; BEGIN
   FOREACH t IN ARRAY ARRAY['transactions','payment_accounts','account_transfers','account_ledger_entries','account_transactions',
-    'sales','sale_items','stock_movements','expenses','daily_closings'] LOOP
+    'sales','sale_items','stock_movements','expenses','daily_closings','products','services','service_components','customers'] LOOP
     IF to_regclass('public.'||t) IS NOT NULL THEN
       EXECUTE format('CREATE TRIGGER a_finance_legacy_guard BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION private.finance_legacy_guard()',t);
     END IF;
