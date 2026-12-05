@@ -37,6 +37,23 @@ describe('fast mixed sale entry', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Choose a customer'); expect(post).not.toHaveBeenCalled();
   });
 
+  it('adds a new credit customer without losing bill lines or accidentally posting the outer form', async () => {
+    const create = vi.spyOn(financeService, 'saveRecord').mockResolvedValue({ id: 'new-customer', name: 'Regular customer', phone: '', customer: true, supplier: false, active: true, version: 1, terms_days: null });
+    const post = vi.spyOn(financeService, 'post').mockImplementation(async (_org, operation) => confirmed(operation));
+    open(); fireEvent.click(screen.getByRole('button', { name: 'Black & white copy' }));
+    fireEvent.change(screen.getByLabelText('Customer payment'), { target: { value: 'CREDIT' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add customer without leaving this bill' }));
+    fireEvent.change(screen.getByLabelText('New customer name'), { target: { value: 'Regular customer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and select' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(create).toHaveBeenCalledOnce(); expect(post).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Customer')).toHaveValue('new-customer');
+    expect(screen.getByRole('region', { name: 'Bill line 1' })).toHaveTextContent('Black & white copy');
+    fireEvent.click(screen.getByRole('button', { name: 'Post sale' }));
+    await screen.findByRole('heading', { name: 'YE-2026-000123 posted' });
+    expect(post.mock.calls[0][4]).toMatchObject({ partyId: 'new-customer', payments: [], lines: [{ itemId: 'copy', quantity: '1', rateMinor: '500' }] });
+  });
+
   it('locks the original quantities after a lost response and retries the same operation', async () => {
     const post = vi.spyOn(financeService, 'post').mockRejectedValueOnce(new Error('Response lost')).mockImplementationOnce(async (_org, operation) => confirmed(operation));
     open(); fireEvent.click(screen.getByRole('button', { name: 'Black & white copy' }));

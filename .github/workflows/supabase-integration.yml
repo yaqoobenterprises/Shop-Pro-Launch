@@ -64,6 +64,17 @@ jobs:
           path: backups/recovery-result.json
           if-no-files-found: ignore
           retention-days: 14
+      - name: Verify migration upgrade with the recorded live history
+        env:
+          SHOP_PRO_ISOLATED_TESTS: '1'
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/supabase stop --no-backup
+          mkdir -p "$RUNNER_TEMP/unapplied-history"
+          mv supabase/migrations/20261017062800_launch_authorization_hardening.sql supabase/migrations/20261117054753_ledgermate_multi_conversation_history.sql "$RUNNER_TEMP/unapplied-history/"
+          ./node_modules/.bin/supabase start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,imgproxy,realtime,mailpit
+          ./node_modules/.bin/supabase status --output json > "$RUNNER_TEMP/live-shaped-status.json"
+          node scripts/test_supabase_stack.mjs "$RUNNER_TEMP/live-shaped-status.json"
       - name: Stop isolated containers
         if: always()
         run: ./node_modules/.bin/supabase stop --no-backup

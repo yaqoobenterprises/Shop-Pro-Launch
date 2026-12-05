@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createHmac } from 'node:crypto';
 
+test.afterEach(async ({ page }, info) => {
+  if (info.status !== info.expectedStatus) {
+    await mkdir('backups/browser-evidence', { recursive: true });
+    await page.screenshot({ path: 'backups/browser-evidence/failure.png', fullPage: true, mask: [page.locator('input[type="password"]'), page.locator('#aq-mfa-code')] });
+  }
+});
+
 test('invited owner signs in with MFA, posts one sale, prints a receipt and edits a mobile draft', async ({ page }) => {
   assert.equal(process.env.SHOP_PRO_ISOLATED_TESTS, '1');
   const fixture = JSON.parse(await readFile(process.env.SHOP_PRO_RESTORE_FIXTURE_FILE!, 'utf8'));
@@ -16,7 +23,7 @@ test('invited owner signs in with MFA, posts one sale, prints a receipt and edit
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/?view=books&tab=sale');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByLabel('Email address', { exact: true }).fill(fixture.email);
   await page.getByLabel('Password', { exact: true }).fill(fixture.password);
   await page.locator('form').getByRole('button', { name: 'Sign in', exact: true }).click();

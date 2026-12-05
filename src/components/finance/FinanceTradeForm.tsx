@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FinanceQuickParty } from './FinanceQuickParty';
 import { Button } from '../ui/button';
 import { useFinanceCommand } from '../../hooks/useFinanceCommand';
 import { formatPKR, lineTotalMinor, minorFromRupees, packToBase, ratePerBaseMinor, rupeesFromMinor, shopToday } from '../../lib/financeMoney';
@@ -6,13 +7,15 @@ import { AccountField, CommandFeedback, PartyField, SelectField, TextField } fro
 import type { FinanceAccount, FinanceItem, FinanceJob, FinanceParty } from '../../types/finance';
 
 interface Line { id: string; itemId: string; quantity: string; rate: string; discount: string; pack: boolean }
-export function FinanceTradeForm({ org, kind, items, parties, accounts, jobs, onPosted }: { org: string; kind: 'SALE' | 'PURCHASE' | 'AGENCY'; items: FinanceItem[]; parties: FinanceParty[]; accounts: FinanceAccount[]; jobs: FinanceJob[]; onPosted: () => void }) {
+export function FinanceTradeForm({ org, kind, items, parties, accounts, jobs, onPosted, onPartyCreated }: { org: string; kind: 'SALE' | 'PURCHASE' | 'AGENCY'; items: FinanceItem[]; parties: FinanceParty[]; accounts: FinanceAccount[]; jobs: FinanceJob[]; onPosted: () => void; onPartyCreated?: () => void }) {
   const state = useFinanceCommand(org, onPosted), purchase = kind === 'PURCHASE';
   const [lines, setLines] = useState<Line[]>([]), [search, setSearch] = useState(''), [party, setParty] = useState('');
   const [date, setDate] = useState(shopToday()), [due, setDue] = useState(''), [jobId, setJobId] = useState('');
   const [payments, setPayments] = useState([{ id: crypto.randomUUID(), accountId: accounts.find(a => a.payment)?.id || '', amount: '0' }]);
   const [paymentMode, setPaymentMode] = useState('FULL'), [advance, setAdvance] = useState('0');
   const [provider, setProvider] = useState(''), [providerAmount, setProviderAmount] = useState('0'), [fee, setFee] = useState('0'), [description, setDescription] = useState('');
+  const [extraParties, setExtraParties] = useState<FinanceParty[]>([]);
+  const availableParties = [...new Map([...parties, ...extraParties].map(p => [p.id, p])).values()];
   const job = jobs.find(j => j.id === jobId);
   function preparedLines() { return lines.map(line => { if (line.pack) packToBase(line.quantity, items.find(i => i.id === line.itemId)!.packQuantity); return { itemId: line.itemId, quantity: line.quantity, pack: line.pack, rateMinor: minorFromRupees(line.rate), discountMinor: minorFromRupees(line.discount) }; }); }
   let total = '0', balance = '0', calculationError = '';
@@ -42,9 +45,10 @@ export function FinanceTradeForm({ org, kind, items, parties, accounts, jobs, on
   return <form className="space-y-5" onSubmit={event => { event.preventDefault(); void save(false); }}>
     <h2 className="text-xl font-semibold">{purchase ? 'Receive a purchase' : kind === 'AGENCY' ? 'Ticket booking' : 'New sale'}</h2>
     <fieldset disabled={state.locked} className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><TextField label="Business date" type="date" value={date} onChange={setDate} required /><PartyField parties={parties} value={party} onChange={setParty} supplier={purchase} optional={!purchase} /><TextField label="Agreed due date (optional)" type="date" value={due} onChange={setDue} hint="Blank uses the party's saved terms, if any." /></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><TextField label="Business date" type="date" value={date} onChange={setDate} required /><PartyField parties={availableParties} value={party} onChange={setParty} supplier={purchase} optional={!purchase} /><TextField label="Agreed due date (optional)" type="date" value={due} onChange={setDue} hint="Blank uses the party's saved terms, if any." /></div>
+      <FinanceQuickParty org={org} supplier={purchase} disabled={state.locked} onCreated={created => { setExtraParties(current => [...current, created]); setParty(created.id); onPartyCreated?.(); }} />
       {kind === 'SALE' && <SelectField label="Complete a job (optional)" value={jobId} onChange={value => { setJobId(value); const selected = jobs.find(j => j.id === value); if (selected?.partyId) setParty(selected.partyId); }}><option value="">Immediate sale</option>{jobs.filter(j => ['OPEN', 'READY'].includes(j.status)).map(j => <option key={j.id} value={j.id}>{j.title}</option>)}</SelectField>}
-      {kind === 'AGENCY' ? <div className="grid gap-4 sm:grid-cols-2"><PartyField parties={parties} value={provider} onChange={setProvider} supplier /><TextField label="Booking reference / description" value={description} onChange={setDescription} required /><TextField label="Provider share (PKR)" value={providerAmount} onChange={setProviderAmount} /><TextField label="Your fee / commission (PKR)" value={fee} onChange={setFee} /></div> : <>
+      {kind === 'AGENCY' ? <div className="grid gap-4 sm:grid-cols-2"><PartyField parties={availableParties} value={provider} onChange={setProvider} supplier /><TextField label="Booking reference / description" value={description} onChange={setDescription} required /><TextField label="Provider share (PKR)" value={providerAmount} onChange={setProviderAmount} /><TextField label="Your fee / commission (PKR)" value={fee} onChange={setFee} /></div> : <>
         <TextField label="Find an item or service" value={search} onChange={setSearch} />
         <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto" aria-label="Catalog suggestions">{items.filter(i => i.active && (purchase || i.kind !== 'TONER') && i.name.toLowerCase().includes(search.toLowerCase())).map(item => <Button key={item.id} type="button" variant="outline" size="sm" onClick={() => setLines(current => [...current, { id: crypto.randomUUID(), itemId: item.id, quantity: '1', rate: purchase ? '0' : rupeesFromMinor(item.priceMinor), discount: '0', pack: false }])}>{item.name}</Button>)}</div>
         {!items.length && <p className="text-sm text-muted-foreground">Add your services and stock items in Catalog first.</p>}
