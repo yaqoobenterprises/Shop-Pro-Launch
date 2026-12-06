@@ -7,6 +7,7 @@ export async function getMonthlyLedgerSummary(year: number, month: number, optio
     const principal = getSecurityPrincipal();
     const isDemo = isDemoOrganization(principal?.organizationId);
     if (options.requireCloudSource) await requireAuthoritativeCloudRead(principal, 'monthly ledger summaries');
+    if (!principal) return null;
     if (!isDemo && principal && await hasConfiguredCloudSession(principal.id)) {
       try {
         const supabase = getSupabaseClient();
@@ -42,8 +43,7 @@ export async function getMonthlyLedgerSummary(year: number, month: number, optio
     if (options.requireCloudSource) return null;
 
     const queue = (await getOfflineQueue()).filter((tx) =>
-      !principal ||
-      (tx.organizationId === principal.organizationId && tx.createdBy === principal.id),
+      tx.organizationId === principal.organizationId && tx.createdBy === principal.id,
     );
     const prefix = `${year}-${String(month).padStart(2, '0')}`;
     const monthlyTxs = queue.filter((tx) => tx.businessDate.startsWith(prefix));

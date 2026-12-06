@@ -62,5 +62,22 @@ export function parseInputToPaisa(input: string, options: { allowZero?: boolean 
 
 /** Calculate Net Profit strictly as Income - Expense */
 export function calculateNetProfitPaisa(incomePaisa: number, expensePaisa: number): number {
-  return incomePaisa - expensePaisa;
+  return addMinorUnits(incomePaisa, -expensePaisa);
+}
+
+export function requirePositiveMinorUnits(value: unknown): number {
+  const amount = Number(value);
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    throw new Error('Amounts must be positive safe integer minor units.');
+  }
+  return amount;
+}
+
+/** Fail before an aggregate silently rounds outside supported integer precision. */
+export function addMinorUnits(total: number, amount: number): number {
+  const result = total + amount;
+  if (!Number.isSafeInteger(total) || !Number.isSafeInteger(amount) || !Number.isSafeInteger(result)) {
+    throw new Error('Totals exceed the supported integer precision.');
+  }
+  return result;
 }

@@ -1,4 +1,5 @@
 import type { Transaction } from "../types/ledger";
+import { addMinorUnits as addAmount, requirePositiveMinorUnits } from "./money";
 export interface ReportTrendBucket {
   key: string;
   label: string;
@@ -32,8 +33,7 @@ export type TrendGrouping = "day" | "week" | "month";
 export const getTrendGrouping = (startDate: string, endDate: string): TrendGrouping => {
   const days = dateDifference(startDate, endDate) + 1;
   if (days <= 31) return "day";
-  if (days <= 120) return "week";
-  return "month";
+  return days <= 120 ? "week" : "month";
 };
 const bucketStart = (date: string, grouping: TrendGrouping): string => {
   const parsed = parseIsoDate(date);
@@ -99,7 +99,9 @@ export const buildReportTrend = (
     }
   }
   for (const transaction of transactions) {
+    if (transaction.status !== "active") continue;
     if (transaction.business_date < startDate || transaction.business_date > endDate) continue;
+    const amount = requirePositiveMinorUnits(transaction.amount_paisa);
     const key = bucketStart(transaction.business_date, grouping);
     let bucket = buckets.get(key);
     if (!bucket) {
@@ -119,11 +121,11 @@ export const buildReportTrend = (
     }
     bucket.transaction_count += 1;
     if (transaction.type === "income") {
-      bucket.income_paisa += Number(transaction.amount_paisa) || 0;
-      bucket.net_profit_paisa += Number(transaction.amount_paisa) || 0;
+      bucket.income_paisa = addAmount(bucket.income_paisa, amount);
+      bucket.net_profit_paisa = addAmount(bucket.net_profit_paisa, amount);
     } else if (transaction.type === "expense") {
-      bucket.expense_paisa += Number(transaction.amount_paisa) || 0;
-      bucket.net_profit_paisa -= Number(transaction.amount_paisa) || 0;
+      bucket.expense_paisa = addAmount(bucket.expense_paisa, amount);
+      bucket.net_profit_paisa = addAmount(bucket.net_profit_paisa, -amount);
     }
   }
   return [...buckets.values()].sort((left, right) => left.key.localeCompare(right.key));
@@ -133,6 +135,8 @@ export const buildReportCategoryBreakdown = (
 ): ReportCategoryBucket[] => {
   const grouped = new Map<string, ReportCategoryBucket>();
   for (const transaction of transactions) {
+    if (transaction.status !== "active") continue;
+    const amount = requirePositiveMinorUnits(transaction.amount_paisa);
     const categoryId = transaction.category_id || null;
     const categoryName = transaction.category_name || (
       transaction.type === "income" ? "General Income" :
@@ -141,7 +145,7 @@ export const buildReportCategoryBreakdown = (
     const key = `${categoryId || "uncategorised"}:${transaction.type}`;
     const existing = grouped.get(key);
     if (existing) {
-      existing.total_paisa += Number(transaction.amount_paisa) || 0;
+      existing.total_paisa = addAmount(existing.total_paisa, amount);
       existing.entry_count += 1;
     } else {
       grouped.set(key, {
@@ -149,7 +153,7 @@ export const buildReportCategoryBreakdown = (
         category_id: categoryId,
         category_name: categoryName,
         type: transaction.type,
-        total_paisa: Number(transaction.amount_paisa) || 0,
+        total_paisa: amount,
         entry_count: 1,
       });
     }
@@ -158,26 +162,27 @@ export const buildReportCategoryBreakdown = (
 };
 export const calculateReportTotals = (transactions: Transaction[]) => {
   return transactions.reduce((totals, transaction) => {
-    const amount = Number(transaction.amount_paisa) || 0;
+    if (transaction.status !== "active") return totals;
+    const amount = requirePositiveMinorUnits(transaction.amount_paisa);
     totals.transaction_count += 1;
     switch (transaction.type) {
       case "income":
-        totals.income_paisa += amount;
-        totals.net_profit_paisa += amount;
+        totals.income_paisa = addAmount(totals.income_paisa, amount);
+        totals.net_profit_paisa = addAmount(totals.net_profit_paisa, amount);
         break;
       case "expense":
-        totals.expense_paisa += amount;
-        totals.net_profit_paisa -= amount;
+        totals.expense_paisa = addAmount(totals.expense_paisa, amount);
+        totals.net_profit_paisa = addAmount(totals.net_profit_paisa, -amount);
         break;
       case "capital_in":
-        totals.capital_in_paisa += amount;
+        totals.capital_in_paisa = addAmount(totals.capital_in_paisa, amount);
         break;
       case "withdrawal":
-        totals.withdrawal_paisa += amount;
+        totals.withdrawal_paisa = addAmount(totals.withdrawal_paisa, amount);
         break;
       case "adjustment":
-        if (transaction.adjustment_dir === "in") totals.adjustment_in_paisa += amount;
-        else if (transaction.adjustment_dir === "out") totals.adjustment_out_paisa += amount;
+        if (transaction.adjustment_dir === "in") totals.adjustment_in_paisa = addAmount(totals.adjustment_in_paisa, amount);
+        else if (transaction.adjustment_dir === "out") totals.adjustment_out_paisa = addAmount(totals.adjustment_out_paisa, amount);
         break;
     }
     return totals;
