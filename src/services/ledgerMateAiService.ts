@@ -65,7 +65,7 @@ function applyEvent(
 
 export async function sendLedgerMateMessage(
   messages: LedgerMateAiMessage[],
-  context: string,
+  _context: string,
   onDelta: (delta: string) => void,
   signal?: AbortSignal,
 ): Promise<{ reply: string; model: string }> {
@@ -79,7 +79,7 @@ export async function sendLedgerMateMessage(
       Authorization: `Bearer ${token}`,
       Accept: "text/event-stream, application/json",
     },
-    body: JSON.stringify({ messages: messages.slice(-30).map(({ role, content }) => ({ role, content })), context }),
+    body: JSON.stringify({ messages: messages.slice(-30).map(({ role, content }) => ({ role, content })) }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(95000)]) : AbortSignal.timeout(95000),
   });
 

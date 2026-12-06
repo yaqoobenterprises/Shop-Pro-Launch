@@ -54,5 +54,5 @@ await ok(admin.from('organization_members').update({is_active:false}).eq('user_i
 const stale=(await owner.connection.auth.getSession()).data.session.access_token;await ok(owner.connection.auth.signOut({scope:'global'}));
 const response=await fetch(apiUrl+'/rest/v1/rpc/inventory_read',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+stale,'Content-Type':'application/json'},body:JSON.stringify({p_org:shop,p_query:{}})});assert.equal(response.ok,false);
 assert.deepEqual(await ok(admin.from('transactions').select('id',{count:'exact'}).eq('organization_id',shop)),legacyBefore);
-if(process.env.SHOP_PRO_RESTORE_FIXTURE_FILE)await writeFile(process.env.SHOP_PRO_RESTORE_FIXTURE_FILE,JSON.stringify({shop,email:owner.email,password,secret:factor.totp.secret}),{mode:0o600});
+if(process.env.SHOP_PRO_RESTORE_FIXTURE_FILE)await writeFile(process.env.SHOP_PRO_RESTORE_FIXTURE_FILE,JSON.stringify({shop,email:owner.email,password,secret:factor.totp.secret,factorId:factor.id}),{mode:0o600});
 console.log('Isolated inventory verified: real Auth/MFA, roles/tenants, revoked sessions, concurrent stock, exact retries, stale counts and unchanged cashbook.');

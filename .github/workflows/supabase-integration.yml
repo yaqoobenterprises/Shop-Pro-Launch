@@ -31,6 +31,11 @@ jobs:
           SHOP_PRO_ISOLATED_TESTS: '1'
           SHOP_PRO_RESTORE_FIXTURE_FILE: ${{ runner.temp }}/inventory-fixture.json
         run: node scripts/test_inventory_stack.mjs "$RUNNER_TEMP/supabase-status.json"
+      - name: Verify server-authorized LedgerMate and durable quotas
+        env:
+          SHOP_PRO_ISOLATED_TESTS: '1'
+          SHOP_PRO_RESTORE_FIXTURE_FILE: ${{ runner.temp }}/inventory-fixture.json
+        run: node scripts/test_ledger_mate_stack.mjs "$RUNNER_TEMP/supabase-status.json"
       - name: Install isolated browser
         run: npx playwright install --with-deps chromium
       - name: Verify original app and Inventory on desktop and phone
@@ -71,7 +76,8 @@ jobs:
           mv supabase/migrations/20261017062800_launch_authorization_hardening.sql supabase/migrations/20261117054753_ledgermate_multi_conversation_history.sql "$RUNNER_TEMP/unapplied-history/"
           ./node_modules/.bin/supabase start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,imgproxy,realtime,mailpit
           ./node_modules/.bin/supabase status --output json > "$RUNNER_TEMP/live-shaped-status.json"
-          node scripts/test_inventory_stack.mjs "$RUNNER_TEMP/live-shaped-status.json"
+          SHOP_PRO_RESTORE_FIXTURE_FILE="$RUNNER_TEMP/live-shaped-fixture.json" node scripts/test_inventory_stack.mjs "$RUNNER_TEMP/live-shaped-status.json"
+          SHOP_PRO_RESTORE_FIXTURE_FILE="$RUNNER_TEMP/live-shaped-fixture.json" node scripts/test_ledger_mate_stack.mjs "$RUNNER_TEMP/live-shaped-status.json"
       - name: Stop isolated containers
         if: always()
         run: ./node_modules/.bin/supabase stop --no-backup
