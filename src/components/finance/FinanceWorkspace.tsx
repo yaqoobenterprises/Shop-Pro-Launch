@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
-import { SelectField } from './FinanceFields';
 import { Button } from '../ui/button';
 import { financeService } from '../../services/financeService';
-import { WORKSPACE_NAVIGATION, writeViewUrl } from '../../lib/workspaceRouting';
+import { useBusinessTab } from '../../hooks/useBusinessTab';
+import { financeLinks, financeNavigation, type FinanceTab } from '../layout/businessSections';
+import './finance.css';
 import type { FinanceAccount, FinanceItem, FinanceJob, FinanceParty, FinanceStatus } from '../../types/finance';
 const Trade = lazy(() => import('./FinanceTradeForm').then(m => ({ default: m.FinanceTradeForm })));
 const Payment = lazy(() => import('./FinancePaymentForm').then(m => ({ default: m.FinancePaymentForm })));
@@ -19,8 +20,7 @@ const Statements = lazy(() => import('./FinanceStatements').then(m => ({ default
 const Accounts = lazy(() => import('./FinanceAccounts').then(m => ({ default: m.FinanceAccounts })));
 const Staff = lazy(() => import('./FinanceStaff').then(m => ({ default: m.FinanceStaff })));
 const Drafts = lazy(() => import('./FinanceDrafts').then(m => ({ default: m.FinanceDrafts })));
-const LABELS = { sale: 'New sale', agency: 'Ticket booking', jobs: 'Jobs', payment: 'Payments', customers: 'Customers', suppliers: 'Suppliers', purchase: 'Purchases', catalog: 'Inventory', money: 'Money & checks', documents: 'Documents', reports: 'Reports', drafts: 'Device drafts', setup: 'Opening balances', staff: 'Team access', accounts: 'Payment accounts', statements: 'Statements' };
-type Tab = keyof typeof LABELS;
+const Overview = lazy(() => import('./FinanceOverview').then(m => ({ default: m.FinanceOverview })));
 type Collection = 'ITEMS' | 'CUSTOMERS' | 'SUPPLIERS' | 'PROVIDERS' | 'JOBS';
 type Data = { accounts: FinanceAccount[]; items: FinanceItem[]; parties: FinanceParty[]; jobs: FinanceJob[] };
 const EMPTY: Data = { accounts: [], items: [], parties: [], jobs: [] };
@@ -31,7 +31,7 @@ export function FinanceWorkspace() {
 function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) {
   const { newEntryRequestId, refreshData } = useApp();
   const [status, setStatus] = useState<FinanceStatus | null>(null), [data, setData] = useState<Data>(EMPTY);
-  const [tab, setTab] = useState<Tab>(() => { const requested = new URLSearchParams(window.location.search).get('tab'); return requested && requested in LABELS ? requested as Tab : 'sale'; });
+  const tab = useBusinessTab() as FinanceTab;
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [version, setVersion] = useState(0);
   const [more, setMore] = useState<Partial<Record<Collection, string>>>({});
   const manager = status?.role === 'OWNER' || status?.role === 'MANAGER', owner = status?.role === 'OWNER';
@@ -57,8 +57,6 @@ function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) 
     }).catch(failure => { if (active) setError(failure.message); });
     return () => { active = false; };
   }, [org, demo, version]);
-  useEffect(() => { const handle = () => { const requested = new URLSearchParams(window.location.search).get('tab'); if (requested && requested in LABELS) setTab(requested as Tab); }; window.addEventListener('popstate', handle); window.addEventListener(WORKSPACE_NAVIGATION, handle); return () => { window.removeEventListener('popstate', handle); window.removeEventListener(WORKSPACE_NAVIGATION, handle); }; }, []);
-  useEffect(() => { if (newEntryRequestId) setTab('sale'); }, [newEntryRequestId]);
   async function loadMore(collection: Collection) {
     setBusy(true); setError('');
     try {
@@ -68,13 +66,14 @@ function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) 
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not load more records.'); } finally { setBusy(false); }
   }
   if (demo) return <section className="p-6"><h1 className="text-2xl font-semibold">Yaqoob Enterprises business books</h1><p className="mt-3">The demo shows the historical cashbook. Sign in to your invited shop account to use the new books.</p></section>;
-  if (!status) return <section className="space-y-3 p-6"><h1 className="text-2xl font-semibold">Business books</h1>{error ? <><p role="alert">The accounting workspace could not be verified. The server update and your shop access must be available.</p><p className="text-sm text-muted-foreground">{error}</p><Button variant="outline" onClick={() => setVersion(v => v + 1)}>Retry</Button></> : <p role="status">Checking your shop access…</p>}</section>;
+  if (!status) return <section className="page-content"><h1>Opening your workspace</h1>{error ? <><p role="alert">The accounting workspace could not be verified. The server update and your shop access must be available.</p><p className="text-sm text-muted-foreground">{error}</p><Button variant="outline" onClick={() => setVersion(v => v + 1)}>Retry</Button></> : <p role="status">Checking your shop access…</p>}</section>;
   if (status.state === 'NOT_CONFIGURED' && !owner) return <p className="p-6">Ask the owner to prepare and verify the new business books.</p>;
-  const allowed = (Object.keys(LABELS) as Tab[]).filter(value => (!['suppliers', 'purchase', 'catalog', 'reports'].includes(value) || manager) && (!['setup', 'staff', 'accounts'].includes(value) || owner) && (status.state === 'ACTIVE' || (status.state === 'NOT_CONFIGURED' ? ['setup', 'staff', 'accounts'].includes(value) : ['setup', 'staff', 'accounts', 'catalog', 'customers', 'suppliers', 'drafts'].includes(value))));
+  const allowed = financeLinks(status.role,status.state === 'ACTIVE').map(link=>link.tab).filter(value=>status.state !== 'NOT_CONFIGURED'||['setup','staff','accounts'].includes(value));
   const current = allowed.includes(tab) ? tab : status.state !== 'ACTIVE' && owner ? 'setup' : allowed[0];
-  function navigate(value: Tab) { setTab(value); writeViewUrl('books', value); }
+  const page = financeNavigation.find(link=>link.tab === current)!;
   function content() {
     const common = { org, onPosted: changed };
+    if (current === 'overview') return <Overview org={org} items={data.items} jobs={data.jobs} partial={Boolean(more.ITEMS||more.JOBS)} />;
     if (current === 'statements') return <Statements org={org} accounts={data.accounts} parties={data.parties} manager={manager} onPosted={changed} />;
     if (current === 'accounts') return <Accounts org={org} accounts={data.accounts} onChanged={changed} />;
     if (current === 'staff') return <Staff org={org} />;
@@ -89,5 +88,5 @@ function FinanceWorkspaceForUser({ org, demo }: { org: string; demo: boolean }) 
     if (current === 'drafts') return <Drafts {...common} {...data} />;
     return <Trade onPartyCreated={changed} key={`${current}:${newEntryRequestId}`} {...common} {...data} kind={current === 'purchase' ? 'PURCHASE' : current === 'agency' ? 'AGENCY' : 'SALE'} />;
   }
-  return <section className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6"><header><p className="text-sm text-muted-foreground">Yaqoob Enterprises · PKR · Asia/Karachi</p><h1 className="mt-1 text-2xl font-semibold">Business books</h1><p className="mt-2 text-sm text-muted-foreground">{status.state === 'ACTIVE' ? `New books active from ${status.cutoverDate}. Historical cashbook records remain separate.` : 'Prepare your catalog and verify opening balances before activation.'}</p></header><nav aria-label="Business books sections"><div className="sm:hidden"><SelectField label="Business section" value={current} onChange={value => navigate(value as Tab)}>{allowed.map(value => <option key={value} value={value}>{LABELS[value]}</option>)}</SelectField></div><div className="hidden flex-wrap gap-2 sm:flex">{allowed.map(value => <Button key={value} variant={current === value ? 'default' : 'outline'} size="sm" aria-current={current === value ? 'page' : undefined} onClick={() => navigate(value)}>{LABELS[value]}</Button>)}</div></nav>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}{Object.entries(more).filter(([, cursor]) => cursor).map(([collection]) => <Button key={collection} size="sm" variant="outline" disabled={busy} onClick={() => void loadMore(collection as Collection)}>Load more {collection.toLowerCase()}</Button>)}<Suspense fallback={<p role="status">Opening section…</p>}>{content()}</Suspense></section>;
+  return <section className="page-content finance-page"><header className="page-title"><div><h1>{page.label}</h1><p className="sp-page-subtitle">{page.description}</p></div><span className="finance-shop-label">Yaqoob Enterprises · PKR</span></header>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}{status.state !== 'ACTIVE'&&<p role="status" className="finance-setup-note">Setup in progress. Review your starting balances before activating the shop.</p>}{Object.entries(more).filter(([, cursor]) => cursor).map(([collection]) => <Button key={collection} size="sm" variant="outline" disabled={busy} onClick={() => void loadMore(collection as Collection)}>Load more {collection.toLowerCase()}</Button>)}<div className={`finance-content ${current === 'overview' ? '' : 'panel'}`}><Suspense fallback={<p role="status">Opening {page.label.toLowerCase()}…</p>}>{content()}</Suspense></div></section>;
 }

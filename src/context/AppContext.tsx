@@ -78,7 +78,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     else updateQuickExpenseOpen(open);
   }, [booksActive]);
   useEffect(() => { const restore = () => updateCurrentView(viewFromUrl()); window.addEventListener('popstate', restore); return () => window.removeEventListener('popstate', restore); }, []);
-  useEffect(() => { if (booksActive && !new URLSearchParams(window.location.search).has('view')) setCurrentView('books'); }, [booksActive, setCurrentView]);
+  useEffect(() => { if (booksActive && !new URLSearchParams(window.location.search).has('view')) setCurrentView('books',user?.role==='CASHIER'?'sale':'overview'); }, [booksActive, setCurrentView, user?.role]);
 
   useEffect(() => {
     let active = true;

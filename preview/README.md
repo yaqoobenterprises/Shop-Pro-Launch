@@ -2,6 +2,8 @@
 
 This separate Vite entry builds the existing business-book components and financial SQL against an in-browser PGlite **synthetic test database**. It is for reviewing the new workflow without provisioning a paid database or connecting a preview to live Supabase.
 
+It shares the real application's `WorkspaceFrame`, sidebar, header, theme/profile controls, finance pages and phone navigation. This is an isolated transport/data entry point, not a separate product design. The historical-search module is replaced with the exact active-book `FinancePageSearch` implementation so the old ledger transport is not bundled into this sample. Historical records, account settings, real sign-in, invitations and LedgerMate remain available only in the signed-in application.
+
 - `envDir: false` and a non-VITE environment prefix exclude all production browser configuration. The build rejects either known live project reference.
 - A build-only resolver substitutes the Auth/App context, Supabase transport, authoritative-read policy and staff-invitation service **only in this preview entry**. The normal app and its security boundary are unchanged. The preview uses synthetic owner claims from the same scaffold as the SQL regression suite; it does not implement real sign-in.
 - Finance commands, reports, cancellation and receipt validation reuse the application service and SQL. Staff invitations are blocked; no email or external AI request can be sent.

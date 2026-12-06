@@ -1,14 +1,16 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { BusinessShortcuts } from '../src/components/layout/BusinessShortcuts';
+import { FinanceNavigation } from '../src/components/layout/FinanceNavigation';
+import { AppSidebar } from '../src/components/layout/AppSidebar';
+import { TooltipProvider } from '../src/components/ui/tooltip';
 import { writeViewUrl } from '../src/lib/workspaceRouting';
 const state=vi.hoisted(()=>({role:'OWNER',active:true,demo:false,navigate:vi.fn()}));
-vi.mock('../src/context/AuthContext',()=>({useAuth:()=>({user:{role:state.role},isDemoMode:state.demo})}));
-vi.mock('../src/context/AppContext',()=>({useApp:()=>({booksActive:state.active,currentView:'books',setCurrentView:state.navigate})}));
+vi.mock('../src/context/AuthContext',()=>({useAuth:()=>({user:{role:state.role},organization:{name:'Test shop'},isDemoMode:state.demo})}));
+vi.mock('../src/context/AppContext',()=>({useApp:()=>({booksActive:state.active,currentView:'books',setCurrentView:state.navigate,startNewEntry:vi.fn()})}));
 beforeEach(()=>{state.role='OWNER';state.active=true;state.demo=false;state.navigate.mockReset();state.navigate.mockImplementation(writeViewUrl);window.history.replaceState({},'','/?view=books&tab=catalog');});
 afterEach(cleanup);
 it('opens inventory, customer and supplier sections directly with the correct selected state',()=>{
-  render(<BusinessShortcuts/>);
+  render(<TooltipProvider><FinanceNavigation group="Stock & contacts"/></TooltipProvider>);
   expect(screen.getByRole('button',{name:'Inventory'})).toHaveAttribute('aria-current','page');
   fireEvent.click(screen.getByRole('button',{name:'Customers'}));
   expect(state.navigate).toHaveBeenLastCalledWith('books','customers');
@@ -17,11 +19,25 @@ it('opens inventory, customer and supplier sections directly with the correct se
   fireEvent.click(screen.getByRole('button',{name:'Suppliers'}));
   expect(state.navigate).toHaveBeenLastCalledWith('books','suppliers');
 });
-it('shows only customer access to cashiers and hides shortcuts before activation or in the legacy demo',()=>{
-  state.role='CASHIER';const view=render(<BusinessShortcuts/>);
+it('keeps cashier stock restrictions and makes only preparation pages available before activation',()=>{
+  state.role='CASHIER';const view=render(<TooltipProvider><FinanceNavigation group="Stock & contacts"/></TooltipProvider>);
   expect(screen.getByRole('button',{name:'Customers'})).toBeVisible();
   expect(screen.queryByRole('button',{name:'Inventory'})).not.toBeInTheDocument();
   expect(screen.queryByRole('button',{name:'Suppliers'})).not.toBeInTheDocument();
-  state.active=false;view.rerender(<BusinessShortcuts/>);expect(screen.queryAllByRole('button')).toHaveLength(0);
-  state.active=true;state.demo=true;view.rerender(<BusinessShortcuts/>);expect(screen.queryAllByRole('button')).toHaveLength(0);
+  state.role='OWNER';state.active=false;view.rerender(<TooltipProvider><FinanceNavigation group="Stock & contacts"/><FinanceNavigation group="Manage"/></TooltipProvider>);
+  expect(screen.getByRole('button',{name:'Opening balances'})).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Inventory'})).toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Purchases'})).not.toBeInTheDocument();
+  state.active=true;state.demo=true;view.rerender(<TooltipProvider><FinanceNavigation group="Stock & contacts"/></TooltipProvider>);expect(screen.queryAllByRole('button')).toHaveLength(0);
+});
+it('integrates the new pages into the original sidebar instead of adding a separate books workspace',()=>{
+  render(<TooltipProvider><AppSidebar/></TooltipProvider>);
+  expect(screen.getByLabelText('Shop Pro overview')).toBeVisible();
+  for(const name of ['Overview','Inventory','Customers','Suppliers','Purchases','Payments','Entries'])expect(screen.getByRole('button',{name,exact:true})).toBeVisible();
+  expect(screen.queryByRole('button',{name:'Business books',exact:true})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Payments',exact:true}));
+  expect(state.navigate).toHaveBeenLastCalledWith('books','payment');
+  fireEvent.click(screen.getByText('Historical cashbook',{exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:'Historical cashbook',exact:true}));
+  expect(state.navigate).toHaveBeenLastCalledWith('chat');
 });

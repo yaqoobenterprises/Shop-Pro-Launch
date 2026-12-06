@@ -35,7 +35,7 @@ test('invited owner signs in with MFA, posts one sale, prints a receipt and edit
   const code = ((hash.readUInt32BE(offset) & 0x7fffffff) % 1000000).toString().padStart(6, '0');
   await page.getByLabel('6-digit authenticator code').fill(code);
   await page.getByRole('button', { name: 'Verify and continue' }).click();
-  await expect(page.getByRole('heading', { name: 'Business books', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New sale', level: 1, exact: true })).toBeVisible();
   const sidebar = page.getByRole('complementary', { name: 'Workspace sidebar' });
   await sidebar.getByRole('button', { name: 'Minimize navigation' }).click();
   await expect.poll(() => sidebar.evaluate(element => Math.round(element.getBoundingClientRect().width))).toBe(80);
@@ -53,8 +53,7 @@ test('invited owner signs in with MFA, posts one sale, prints a receipt and edit
   const stored = await page.request.post(`${api.origin}/rest/v1/rpc/finance_workspace`, { headers: { apikey: status.ANON_KEY || status.anon_key, authorization }, data: { p_org: fixture.shop, p_section: 'DOCUMENT', p_query: { id: receipt.id } } });
   expect(stored.ok()).toBe(true); const document = await stored.json();
   expect(document.document.totalMinor).toBe('1000'); expect(document.outstandingMinor).toBe('0'); expect(document.payments[0].amountMinor).toBe('1000');
-  const nav = page.getByRole('navigation', { name: 'Business books sections' });
-  await nav.getByRole('button', { name: 'Documents', exact: true }).click();
+  await sidebar.getByRole('button', { name: 'Entries', exact: true }).click();
   await page.getByRole('button', { name: new RegExp(receipt.number) }).click();
   await expect(page.getByRole('button', { name: 'Print / save PDF', exact: true })).toBeEnabled();
   await page.emulateMedia({ media: 'print' });
@@ -64,12 +63,13 @@ test('invited owner signs in with MFA, posts one sale, prints a receipt and edit
   await page.pdf({ path: 'backups/browser-evidence/receipt.pdf', format: 'A4', printBackground: true });
   await page.emulateMedia({ media: 'screen' });
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByLabel('Business section', { exact: true }).selectOption('sale');
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Sale', exact: true }).click();
   const item = page.getByRole('button', { name: 'Synthetic copy service', exact: true });
   await item.focus(); await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Save draft on this device', exact: true }).click();
   await expect(page.getByText('Saved on this device. Review and post when ready.', { exact: true })).toBeVisible();
-  await page.getByLabel('Business section', { exact: true }).selectOption('drafts');
+  await page.getByRole('button', { name: 'More navigation options' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Device drafts', exact: true }).click();
   await page.getByRole('button', { name: 'Edit saved entry', exact: true }).click();
   await page.getByLabel('Quantity', { exact: true }).fill('2');
   await page.getByRole('button', { name: 'Save changes to draft', exact: true }).click();

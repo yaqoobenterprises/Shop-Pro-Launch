@@ -15,6 +15,7 @@ const replacements = new Map([
   ['src/lib/supabase', 'preview/client.mjs'],
   ['src/services/ledgerReadPolicy', 'preview/read-policy.mjs'],
   ['src/services/financeStaffService', 'preview/staff.mjs'],
+  ['src/components/layout/WorkspaceSearch', 'preview/search.jsx'],
 ].map(([from,to]) => [normalizePath(resolve(root,from)), resolve(root,to)]));
 export default defineConfig({
   root: resolve(root,'preview'), envDir: false, envPrefix: 'NO_PREVIEW_ENV_', publicDir: false,

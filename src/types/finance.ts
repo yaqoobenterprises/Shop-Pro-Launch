@@ -16,7 +16,7 @@ export interface FinanceStatement {
   targetId: string; name: string; lastSequence?: string; from: string; to: string; currency: 'PKR'; openingMinor: Minor; closingMinor: Minor;
   rows: { id: string; number: string; kind: string; businessDate: string; totalMinor: Minor; movementMinor: Minor; balanceMinor: Minor; reversed: boolean }[];
 }
-export interface FinanceBalance extends FinanceAccount { balanceMinor: Minor; movementMinor: Minor }
+export interface FinanceBalance extends Omit<FinanceAccount, 'active' | 'version'> { balanceMinor: Minor; movementMinor: Minor }
 export interface FinanceReport {
   source: 'CLOUD'; asOf: string; from: string; to: string; currency: string; profitMinor: Minor;
   trialBalance: FinanceBalance[]; provisional: boolean; uncheckedDays: string[];
