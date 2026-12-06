@@ -1,5 +1,13 @@
 # Yaqoob Enterprises recovery runbook
 
+## Current cashbook and Inventory rehearsal — 6 December 2026
+
+The current application has no expanded finance engine. Recovery verification now reconciles original cashbook accounts and transfer nets, standard Inventory quantities and every movement's running balance. The restore test uses the actual current Auth/MFA, account reads, Inventory RPC and server-authorized cashbook AI snapshot; references to removed finance reports have been replaced. Zero-stock items with no movement history are valid. Drift or damaged historical balances fail verification.
+
+CI rehearses the complete encrypted database/Storage archive into a separate database and separate same-version Auth/PostgREST/Storage services. It validates all table counts, decrypted archive and file hashes, the restored user's password/MFA, account balances, stock quantities, the exact test receipt and direct-table denial. Only a synthetic summary is uploaded; plaintext backups, test credentials and decryption identities stay inside the disposable runner.
+
+This establishes current-code recovery compatibility after CI passes. A production-derived snapshot and independently retained recovery key still need verification. Read-only checks confirmed that GitHub backup secrets/variables and a private backup repository are absent, and the existing version-2 key custody metadata remains `DEFERRED_BY_OWNER`. The owner has now requested completion of pre-release work; preserve the existing identities and obtain the remaining private custody/credential inputs through a user-controlled setup, never chat or Git. The D:/Google Drive copy is not an offline copy.
+
 Status: implemented and synthetically rehearsed; production activation remains gated. On 6 December 2026 the owner deferred the complicated manual key-custody setup and requested completion of all other work. Preserve the local identities; do not restart that setup or claim custody/recovery is verified. Read [progress](SHOP_PRO_PROGRESS.md) and the [approved plan](SHOP_PRO_PLAN.md).
 
 ## What has been demonstrated

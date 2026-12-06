@@ -36,4 +36,22 @@ describe('production recovery safeguards', () => {
       await expect(financeChecks(db)).rejects.toThrow(/historical account ledger/);
     } finally { await db.close(); }
   });
+
+  it('rejects standard inventory drift and a changed historical movement balance', async () => {
+    const db = new PGlite();
+    try {
+      await db.exec(`CREATE TABLE inventory_items(id UUID PRIMARY KEY,organization_id UUID,quantity NUMERIC(15,3),active BOOLEAN);
+        CREATE TABLE inventory_movements(sequence BIGINT,organization_id UUID,item_id UUID,change NUMERIC(15,3),balance NUMERIC(15,3));
+        INSERT INTO inventory_items VALUES('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222',0,true);`);
+      expect((await financeChecks(db)).standardInventory.available).toBe(true);
+      await db.exec(`UPDATE inventory_items SET quantity=7;
+        INSERT INTO inventory_movements SELECT 1,organization_id,id,10,10 FROM inventory_items;
+        INSERT INTO inventory_movements SELECT 2,organization_id,id,-3,7 FROM inventory_items;`);
+      expect((await financeChecks(db)).standardInventory.items[0].quantity).toBe('7.000');
+      await db.exec('UPDATE inventory_items SET quantity=8');
+      await expect(financeChecks(db)).rejects.toThrow(/Inventory quantities/);
+      await db.exec('UPDATE inventory_items SET quantity=7; UPDATE inventory_movements SET balance=11 WHERE sequence=1');
+      await expect(financeChecks(db)).rejects.toThrow(/movement history/);
+    } finally { await db.close(); }
+  });
 });

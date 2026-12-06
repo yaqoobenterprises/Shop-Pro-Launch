@@ -38,6 +38,7 @@ export async function inventory(client) {
   return counts;
 }
 export async function financeChecks(client) {
+  const standardInventory = await inventoryChecks(client);
   let legacy = { available: false };
   if ((await client.query("SELECT to_regclass('public.account_ledger_entries') present")).rows[0].present) {
     const balances = (await client.query(`SELECT a.organization_id::TEXT,a.id::TEXT,a.balance_paisa::TEXT balance,COALESCE(sum(l.amount_paisa),0)::TEXT movements
@@ -46,11 +47,23 @@ export async function financeChecks(client) {
     if (balances.some(row => row.balance !== row.movements) || unbalancedTransfers !== '0') throw new Error('The historical account ledger does not reconcile.');
     legacy = { available: true, balances, unbalancedTransfers };
   }
-  if (!(await client.query("SELECT to_regclass('public.finance_journal_lines') present")).rows[0].present) return { books: 'LEGACY_ONLY', legacy };
+  if (!(await client.query("SELECT to_regclass('public.finance_journal_lines') present")).rows[0].present) return { books: standardInventory.available ? 'CASHBOOK_WITH_INVENTORY' : 'LEGACY_ONLY', legacy, standardInventory };
   const imbalance = (await client.query('SELECT count(*)::TEXT count FROM (SELECT journal_id FROM public.finance_journal_lines GROUP BY journal_id HAVING sum(amount_paisa)<>0) invalid')).rows[0].count;
   const stockErrors = (await client.query(`SELECT count(*)::TEXT count FROM public.finance_items i WHERE i.quantity<>COALESCE((SELECT sum(m.quantity) FROM public.finance_stock_movements m WHERE m.organization_id=i.organization_id AND m.item_id=i.id),0) OR i.value_paisa<>COALESCE((SELECT sum(m.value_paisa) FROM public.finance_stock_movements m WHERE m.organization_id=i.organization_id AND m.item_id=i.id),0)`)).rows[0].count;
   const balances = (await client.query('SELECT organization_id::TEXT,account_id::TEXT,sum(amount_paisa)::TEXT balance FROM public.finance_journal_lines GROUP BY organization_id,account_id ORDER BY organization_id,account_id')).rows;
   if (imbalance !== '0' || stockErrors !== '0') throw new Error('The books do not reconcile; this snapshot cannot be marked verified.');
-  return { imbalance, stockErrors, balances, legacy };
+  return { imbalance, stockErrors, balances, legacy, standardInventory };
+}
+async function inventoryChecks(client) {
+  if (!(await client.query("SELECT to_regclass('public.inventory_items') present")).rows[0].present) return { available: false };
+  const items = (await client.query(`SELECT i.organization_id::TEXT,i.id::TEXT,i.quantity::TEXT,i.active,
+    i.quantity=COALESCE(sum(m.change),0) AND (i.active OR i.quantity=0) AS reconciled
+    FROM public.inventory_items i LEFT JOIN public.inventory_movements m ON m.organization_id=i.organization_id AND m.item_id=i.id
+    GROUP BY i.id ORDER BY i.organization_id,i.id`)).rows;
+  const invalidHistory = (await client.query(`SELECT count(*)::TEXT count FROM (
+    SELECT balance,sum(change) OVER(PARTITION BY organization_id,item_id ORDER BY sequence ROWS UNBOUNDED PRECEDING) expected
+    FROM public.inventory_movements) history WHERE balance<>expected`)).rows[0].count;
+  if (items.some(item => !item.reconciled) || invalidHistory !== '0') throw new Error('Inventory quantities or movement history do not reconcile.');
+  return { available: true, items, invalidHistory };
 }
 export async function fileDigest(path) { const hash = createHash('sha256'); for await (const chunk of createReadStream(path)) hash.update(chunk); return hash.digest('hex'); }
