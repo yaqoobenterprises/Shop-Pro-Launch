@@ -20,6 +20,7 @@ import {
   TransactionDraft,
 } from '../types/ledger';
 import { getKarachiBusinessDate } from '../lib/dates';
+import { buildReportCategoryBreakdown } from '../lib/reportAnalytics';
 import { SeedCategory, SEED_CATEGORIES } from '../parser/matcher';
 import {
   DEMO_ORGANIZATION_ID,
@@ -122,6 +123,10 @@ function queuedTransactionToLedgerTransaction(item: QueuedTransaction): Transact
 }
 
 function isNetworkFailure(error: unknown): boolean {
+  // A response can arrive just as the browser switches offline. An explicit
+  // database/API rejection remains definitive regardless of navigator.onLine.
+  if (typeof error === 'object' && error !== null && 'code' in error &&
+      /^(?:[0-9A-Z]{5}|PGRST\d+)$/.test(String(error.code))) return false;
   const message = error instanceof Error
     ? error.message
     : typeof error === 'object' && error !== null && 'message' in error
@@ -543,8 +548,14 @@ export class LedgerService {
           existing.account_id !== payload.accountId ||
           existing.type !== payload.type ||
           Number(existing.amount_paisa) !== payload.amountPaisa ||
-          existing.category_id !== payload.categoryId ||
-          existing.raw_text !== payload.rawText
+          existing.category_id !== record.category_id ||
+          existing.adjustment_dir !== record.adjustment_dir ||
+          existing.business_date !== record.business_date ||
+          existing.note !== record.note ||
+          existing.raw_text !== payload.rawText ||
+          existing.organization_id !== principal.organizationId ||
+          existing.idempotency_key !== idempotencyKey ||
+          !['active', 'voided'].includes(existing.status)
         ) {
           throw new Error('This transaction key is already used by a different entry.');
         }
@@ -559,7 +570,7 @@ export class LedgerService {
       if (error) throw error;
       return { transaction: data, isQueuedOffline: false };
     } catch (err) {
-      if (!isUnavailableOrUnauthorized(err)) throw err;
+      if (!isNetworkFailure(err) || isPermissionOrAuthError(err)) throw err;
       const accounts = await getCachedAccounts(principal.organizationId);
       if (!accounts.some((account) => account.id === payload.accountId && account.is_active)) {
         console.warn('Network or auth error recording transaction; refusing to queue without a cached active account:', err);
@@ -809,7 +820,6 @@ export class LedgerService {
    * Fetches transactions for a specific business date (defaults to today Karachi)
    */
   async getTransactionsForDate(dateStr: string = getKarachiBusinessDate()): Promise<Transaction[]> {
-    const supabase = getSupabaseClient();
     let accounts: LedgerAccount[] = [];
     try {
       accounts = await this.getPaymentAccounts();
@@ -819,54 +829,22 @@ export class LedgerService {
 
     const principal = getSecurityPrincipal();
     const isDemo = principal ? (principal.organizationId === DEMO_ORGANIZATION_ID || isDemoSessionActive()) : false;
-    let cloudTransactions: any[] = [];
+    let cloudTransactions: Transaction[] = [];
     if (!isDemo && principal && await hasConfiguredCloudSession(principal.id)) {
-      try {
-        let { data, error } = await supabase
-          .from('transactions')
-          .select('*, categories(name)')
-          .eq('organization_id', principal.organizationId)
-          .eq('business_date', dateStr)
-          .order('device_entry_time', { ascending: true });
-
-        if (error) {
-          const fallback = await supabase
-            .from('transactions')
-            .select('*')
-            .eq('organization_id', principal.organizationId)
-            .eq('business_date', dateStr)
-            .order('device_entry_time', { ascending: true });
-          if (!fallback.error && fallback.data) {
-            data = fallback.data;
-            error = null;
-          }
-        }
-
-        if (error) {
-          if (!isUnavailableOrUnauthorized(error)) {
-            console.error('Error fetching transactions for date:', error);
-          }
-        } else if (data) {
-          cloudTransactions = data.map((row: any) => ({
-            ...row,
-            category_name: row.categories?.name || undefined,
-            account_name: accounts.find((account) => account.id === row.account_id)?.name,
-          }));
-        }
-      } catch (err) {
-        if (!isUnavailableOrUnauthorized(err)) {
-          console.error('Error fetching transactions for date:', err);
-        }
-      }
+      cloudTransactions = await this.getAllFilteredTransactions(
+        { startDate: dateStr, endDate: dateStr, status: 'all' },
+        { requireCloudSource: true, supportingAccounts: accounts },
+      );
     }
 
     const queuedTransactions = await this.getQueuedTransactionsForDate(dateStr);
     const cloudIds = new Set(cloudTransactions.map((transaction) => transaction.id));
+    const cloudKeys = new Set(cloudTransactions.map((transaction) => transaction.idempotency_key));
 
     return [
       ...cloudTransactions,
       ...queuedTransactions
-        .filter((item) => !cloudIds.has(item.id))
+        .filter((item) => !cloudIds.has(item.id) && !cloudKeys.has(item.idempotencyKey))
         .map((item) => ({
           ...queuedTransactionToLedgerTransaction(item),
           account_name: accounts.find((account) => account.id === item.accountId)?.name,
@@ -1053,7 +1031,7 @@ export class LedgerService {
       await this.syncOfflineAccountOperation(operation);
       return { account, isQueuedOffline: false };
     } catch (error) {
-      if (!isUnavailableOrUnauthorized(error)) throw error;
+      if (!isNetworkFailure(error) || isPermissionOrAuthError(error)) throw error;
       await enqueueOfflineAccountOperation(operation, account);
       return { account, isQueuedOffline: true };
     }
@@ -1095,7 +1073,7 @@ export class LedgerService {
       await this.syncOfflineAccountOperation(operation);
       return false;
     } catch (error) {
-      if (!isUnavailableOrUnauthorized(error)) throw error;
+      if (!isNetworkFailure(error) || isPermissionOrAuthError(error)) throw error;
       const accounts = await getCachedAccounts(principal.organizationId);
       const account = accounts.find((item) => item.id === accountId);
       if (!account) throw new Error('Load this shop account before changing it offline.', { cause: error });
@@ -1148,7 +1126,7 @@ export class LedgerService {
       await this.syncOfflineAccountOperation(operation);
       return false;
     } catch (error) {
-      if (!isUnavailableOrUnauthorized(error)) throw error;
+      if (!isNetworkFailure(error) || isPermissionOrAuthError(error)) throw error;
       const accounts = await getCachedAccounts(principal.organizationId);
       const activeAccountIds = new Set(accounts
         .filter((account) => account.is_active)
@@ -1228,7 +1206,10 @@ export class LedgerService {
       transaction_count: Number(data?.transaction_count || 0),
     };
 
-    const queuedTransactions = await this.getQueuedTransactionsForDate(dateStr);
+    // A queued receipt may already have committed when its acknowledgement was
+    // lost. Cloud aggregates contain posted entries only; adding pending amounts
+    // would double count those receipts and present unsaved work as posted cash.
+    const queuedTransactions = verified ? [] : await this.getQueuedTransactionsForDate(dateStr);
     for (const transaction of queuedTransactions) {
       if (transaction.type === 'income') {
         summary.income_paisa += transaction.amountPaisa;
@@ -1260,35 +1241,18 @@ export class LedgerService {
           .from('view_category_breakdown')
           .select('*')
           .eq('business_date', dateStr);
-        if (!error && data && data.length > 0) {
-          return data;
-        }
-      } catch {
-        // Fall back to local calculation
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error('Category totals returned an incomplete response.');
+        return data;
+      } catch (error) {
+        throw new Error('Category totals could not be verified. Please reconnect and retry.', { cause: error });
       }
     }
 
     const txs = await this.getTransactionsForDate(dateStr);
-    const catMap = new Map<string, { category_id: string; category_name: string; type: Transaction['type']; total_paisa: number; entry_count: number }>();
-    for (const tx of txs) {
-      if (tx.status === 'voided') continue;
-      const catId = tx.category_id || 'uncategorized';
-      const catName = tx.category_name || (tx.type === 'income' ? 'General Income' : 'General Expense');
-      const type = tx.type;
-      const existing = catMap.get(catId) || {
-        category_id: catId,
-        category_name: catName,
-        type,
-        total_paisa: 0,
-        entry_count: 0,
-      };
-      existing.total_paisa += tx.amount_paisa;
-      existing.entry_count += 1;
-      catMap.set(catId, existing);
-    }
-    return [...catMap.values()].map((c) => ({
+    return buildReportCategoryBreakdown(txs).map((c) => ({
       business_date: dateStr,
-      category_id: c.category_id,
+      category_id: c.category_id || 'uncategorized',
       category_name: c.category_name,
       type: c.type,
       total_paisa: c.total_paisa,
@@ -1445,7 +1409,7 @@ export class LedgerService {
     const transactions: Transaction[] = [];
     let offset = 0;
     let count: number | undefined;
-    const supportingAccounts = await this.getPaymentAccounts(options);
+    const supportingAccounts = options?.supportingAccounts ?? await this.getPaymentAccounts(options);
 
     do {
       const pageFilter = { ...filter, limit: pageSize, offset };

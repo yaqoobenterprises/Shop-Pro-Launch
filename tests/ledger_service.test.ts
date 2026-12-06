@@ -118,12 +118,15 @@ function createQuery(result: { data: unknown; error: unknown }) {
   const query = {
     select: vi.fn(),
     eq: vi.fn(),
+    gte: vi.fn().mockReturnThis(),
+    lte: vi.fn().mockReturnThis(),
+    range: vi.fn().mockResolvedValue(result),
     order: vi.fn(),
     maybeSingle: vi.fn().mockResolvedValue(result),
   };
   query.select.mockReturnValue(query);
   query.eq.mockReturnValue(query);
-  query.order.mockResolvedValue(result);
+  query.order.mockReturnValue(query);
   return query;
 }
 
@@ -323,6 +326,7 @@ describe('ledger mutation concurrency', () => {
   });
 
   it('returns the existing transaction when a review resolution is retried', async () => {
+    const categoryId = '11111111-1111-1111-1111-111111111111';
     const existing = {
       id: 'resolved-review-entry',
       organization_id: organizationId,
@@ -330,9 +334,13 @@ describe('ledger mutation concurrency', () => {
       account_id: 'account-1',
       type: 'expense',
       amount_paisa: 3000,
-      category_id: 'category-paper',
+      category_id: categoryId,
       raw_text: 'PAPER 30',
       idempotency_key: 'review-queue-item-1',
+      adjustment_dir: null,
+      business_date: '2026-10-04',
+      note: null,
+      status: 'active',
     };
     const existingQuery = {
       eq: vi.fn().mockReturnThis(),
@@ -354,9 +362,10 @@ describe('ledger mutation concurrency', () => {
       {
         type: 'expense',
         amountPaisa: 3000,
-        categoryId: 'category-paper',
+        categoryId,
         accountId: 'account-1',
         rawText: 'PAPER 30',
+        businessDate: '2026-10-04',
         createdByName: 'Test Owner',
         idempotencyKey: 'review-queue-item-1',
       },
@@ -439,7 +448,7 @@ describe('ledger mutation concurrency', () => {
     }
   });
 
-  it('shows queued chat transactions immediately in the feed and daily totals', async () => {
+  it('shows queued transactions in the feed while daily cloud totals include posted entries only', async () => {
     const pendingIncome = makeQueuedTransaction();
     const pendingExpense = makeQueuedTransaction({
       id: 'queued-tx-2',
@@ -516,13 +525,13 @@ describe('ledger mutation concurrency', () => {
       'queued-tx-1',
       'queued-tx-2',
     ]);
-    expect(transactionQuery.select).toHaveBeenCalledWith('*, categories(name)');
+    expect(transactionQuery.select).toHaveBeenCalledWith('*, categories(name)', { count: 'exact' });
     expect(transactions[0].account_name).toBe('Cash Wallet');
     expect(transactions[1].created_at).toBe('');
-    expect(summary.income_paisa).toBe(13000);
-    expect(summary.expense_paisa).toBe(1500);
-    expect(summary.net_profit_paisa).toBe(11500);
-    expect(summary.transaction_count).toBe(3);
+    expect(summary.income_paisa).toBe(10000);
+    expect(summary.expense_paisa).toBe(0);
+    expect(summary.net_profit_paisa).toBe(10000);
+    expect(summary.transaction_count).toBe(1);
   });
 
   it('flushes queued transactions with their original organization and creator', async () => {
