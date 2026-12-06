@@ -30,6 +30,8 @@ Tax calculation stays disabled as agreed. This implementation does not establish
 
 The latest required checks on the PR and the generated exact-commit release manifest are the final verification record. Do not infer final success from intermediate run counts in older documents.
 
+On source `bb19f57aaaf1621e0be778044573446fa16a6772`, [application CI](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47628545326) passed 717 tests / 117 files and [isolated verification](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/47628545378) passed both migration histories, Auth/accounting/recovery and browser workflows. A [published fictional sample](https://shop-pro-preview-i0fjopr3w-only-me-5f44.vercel.app) also passed the remote Chrome sale/print/mobile/reset test, without external-origin requests or uncaught browser errors. It provides separate Inventory, Customers and Suppliers shortcuts. See [preview isolation and deployment evidence](SHOP_PRO_PREVIEW.md); this is separate from the unreleased live application.
+
 ## Live state and release boundary
 
 Read-only recheck on 6 December: production/main remains `411b89e88fcbb5234376319af81eac1ad907b641`; the intended Supabase project `xarbzazjzcaezcpstiga` still has the recorded 11 applied migrations. The implementation has not been merged, deployed or applied to live financial data.

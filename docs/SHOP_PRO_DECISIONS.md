@@ -21,6 +21,7 @@ Source: owner discussion and explicit approval in this chat. Do not replace thes
 | D15 | Existing stack/design, one shop/location, PKR/Asia-Karachi | No framework rewrite or unnecessary ERP modules. |
 | D16 | Controlled production release | Approval of this implementation plan is not approval of unreviewed production SQL, data reassignment, paid resources or deployment. |
 | D17 | Current recovery custody: internal D: plus Google Drive sync, with an encrypted key copy and an independently recorded recovery phrase | Owner clarified that D: is inside the computer and is synced to Google Drive, and explicitly wants this destination. This supersedes the earlier USB/offline-copy assumption and “both copies saved” answer. Version 2 is prepared outside sync. On 6 December the owner deferred the manual phrase/setup task and requested completion of all independent work; do not restart that task without a new request. Never call the connected internal disk an offline backup. |
+| D18 | Separate Inventory, Customers and Suppliers navigation; consistent professional UI throughout | On 6 December the owner requested separate sidebar access and an overall premium, attractive, professional UI/UX and reliable logic. Use the existing design system, mobile/keyboard support and clear financial feedback. The isolated sample supports owner review; design acceptance and live release remain separate. |
 
 ## Audit evidence to preserve
 
