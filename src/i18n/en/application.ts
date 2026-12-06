@@ -58,7 +58,7 @@ export const english = {
   "auth.backToSignIn": "Back to Sign In",
   "auth.chooseStrongPassword": "Choose a strong password to secure your shop account.",
   "auth.newPassword": "New password",
-  "auth.passwordMinimum": "At least 8 characters",
+  "auth.passwordMinimum": "At least 12 characters",
   "auth.confirmNewPassword": "Confirm new password",
   "auth.reenterPassword": "Re-enter new password",
   "auth.cancelBack": "Cancel and back to sign in",

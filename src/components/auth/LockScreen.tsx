@@ -16,6 +16,7 @@ import { UserAvatar } from "../common/UserAvatar";
 import { getProfileDisplayName } from "../../lib/profileDisplay";
 import { useI18n } from "../../i18n";
 import { AuthFrame } from "./AuthFrame";
+import { isValidNewPassword, MIN_NEW_PASSWORD_LENGTH } from "../../lib/authCredentials";
 
 const fieldClass =
   "w-full h-11 rounded-lg border border-border-standard bg-surface-bright px-3.5 text-sm outline-none transition placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/15";
@@ -146,10 +147,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const handlePasswordRecoverySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
-    if (recoveryPassword.length < 8) {
+    if (!isValidNewPassword(recoveryPassword)) {
       setFeedback({
         type: "error",
-        text: "New password must be at least 8 characters long.",
+        text: `New password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters long.`,
       });
       return;
     }
@@ -207,10 +208,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           setIsSubmitting(false);
           return;
         }
-        if (form.password.length < 8) {
+        if (!isValidNewPassword(form.password)) {
           setFeedback({
             type: "error",
-            text: "Password must be at least 8 characters long.",
+            text: `Password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters long.`,
           });
           setIsSubmitting(false);
           return;
@@ -320,7 +321,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <input
                   id="aq-recovery-password"
                   required
-                  minLength={8}
+                  minLength={MIN_NEW_PASSWORD_LENGTH}
                   type={showPassword ? "text" : "password"}
                   placeholder={t("auth.passwordMinimum")}
                   className={`${fieldClass} pr-10`}
@@ -353,7 +354,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <input
                   id="aq-recovery-confirm"
                   required
-                  minLength={8}
+                  minLength={MIN_NEW_PASSWORD_LENGTH}
                   type={showConfirmPassword ? "text" : "password"}
                   placeholder={t("auth.reenterPassword")}
                   className={`${fieldClass} pr-10`}
@@ -546,8 +547,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </div>
                 <div className="aq-auth__input-wrap">
                   <input id="aq-password" type={showPassword ? "text" : "password"}
-                    required minLength={8} autoComplete={mode === "signIn" ? "current-password" : "new-password"}
-                    value={form.password} placeholder={mode === "signUp" ? "8 characters minimum" : "Enter your password"}
+                    required minLength={mode === "signIn" ? 1 : MIN_NEW_PASSWORD_LENGTH} autoComplete={mode === "signIn" ? "current-password" : "new-password"}
+                    value={form.password} placeholder={mode === "signUp" ? `${MIN_NEW_PASSWORD_LENGTH} characters minimum` : "Enter your password"}
                     aria-describedby={mode === "signUp" ? "aq-password-hint" : undefined}
                     onChange={(event) => update("password", event.target.value)} />
                   <button type="button" className="aq-auth__show-password"
@@ -556,7 +557,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                   </button>
                 </div>
-                {mode === "signUp" && <p className="aq-auth__field-note" id="aq-password-hint">Use at least 8 characters.</p>}
+                {mode === "signUp" && <p className="aq-auth__field-note" id="aq-password-hint">Use at least {MIN_NEW_PASSWORD_LENGTH} characters.</p>}
               </div>
             )}
           </div>

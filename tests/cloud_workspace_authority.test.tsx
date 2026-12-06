@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   profile: { id: 'owner-1', organization_id: 'shop-1', full_name: 'Owner', role: 'OWNER', is_active: true },
   member: { user_id: 'owner-1', organization_id: 'shop-1', role: 'OWNER', is_active: true } as any,
   organization: { id: 'shop-1', name: 'Yaqoob Enterprises' } as any,
-  getUser: vi.fn(), signOut: vi.fn(), cache: vi.fn(),
+  getUser: vi.fn(), signOut: vi.fn(), cache: vi.fn(), updateUser: vi.fn(), passwordResult: vi.fn(), updateProfile: vi.fn(),
 }));
 vi.mock('../src/services/syncEngine', () => ({ syncEngine: { syncNow: vi.fn() } }));
 vi.mock('../src/services/sqliteRepository', () => ({ sqliteRepository: {
@@ -18,6 +18,7 @@ vi.mock('../src/services/sqliteRepository', () => ({ sqliteRepository: {
   getLocalAuthAccount: vi.fn().mockResolvedValue(null),
   cacheVerifiedCloudIdentity: mocks.cache,
   upsertLocalAuthAccount: vi.fn().mockResolvedValue(undefined),
+  updateProfile: mocks.updateProfile,
 } }));
 vi.mock('../src/lib/supabase', () => ({
   isSupabaseConfigured: () => true,
@@ -25,7 +26,7 @@ vi.mock('../src/lib/supabase', () => ({
   getSupabaseClient: () => ({
     auth: {
       getSession: vi.fn().mockResolvedValue({ data: { session: { user: mocks.user } } }),
-      getUser: mocks.getUser, signOut: mocks.signOut,
+      getUser: mocks.getUser, signOut: mocks.signOut, updateUser: mocks.updateUser,
       onAuthStateChange: (listener: typeof mocks.listener) => {
         mocks.listener = listener;
         return { data: { subscription: { unsubscribe: vi.fn() } } };
@@ -48,6 +49,9 @@ function Probe() {
     <output aria-label="workspace">{JSON.stringify({ id: auth.user?.id, role: auth.role, shop: auth.organization.id, locked: auth.isLocked })}</output>
     {auth.error && <p role="alert">{auth.error}</p>}
     <button onClick={() => void auth.signOut()}>Sign out</button>
+    <button onClick={() => void auth.updatePassword('  preserve this password  ').then(mocks.passwordResult)}>Update password</button>
+    <button onClick={() => void auth.completePasswordReset('  preserve reset password  ').then(mocks.passwordResult)}>Reset password</button>
+    <button onClick={() => void auth.updatePassword('short').then(mocks.passwordResult)}>Try short password</button>
     <button onClick={() => void auth.signUp('someone@example.invalid', 'password', 'Name', 'Other shop').then(result => {
       if (!result.error) throw new Error('Public registration must be rejected');
     })}>Try signup</button>
@@ -63,10 +67,33 @@ beforeEach(() => {
   mocks.getUser.mockResolvedValue({ data: { user: mocks.user }, error: null });
   mocks.signOut.mockResolvedValue({ error: null });
   mocks.cache.mockResolvedValue(undefined);
+  mocks.updateUser.mockResolvedValue({ error: null });
+  mocks.updateProfile.mockResolvedValue(undefined);
 });
 afterEach(() => { cleanup(); mocks.listener = null; });
 
 describe('actual AuthProvider cloud authority', () => {
+  it('preserves the exact new password, including spaces, when updating a cloud account', async () => {
+    open(); await ready();
+    fireEvent.click(screen.getByRole('button', { name: 'Update password', exact: true }));
+    await waitFor(() => expect(mocks.updateUser).toHaveBeenCalledWith(expect.objectContaining({password:'  preserve this password  '})));
+    await waitFor(() => expect(mocks.passwordResult).toHaveBeenCalledWith({success:true}));
+  });
+  it('preserves the exact password during recovery and rejects weak new credentials before a request', async () => {
+    open(); await ready();
+    fireEvent.click(screen.getByRole('button', { name: 'Try short password' }));
+    await waitFor(() => expect(mocks.passwordResult).toHaveBeenCalledWith(expect.objectContaining({success:false,error:expect.stringContaining('12 characters')})));
+    expect(mocks.updateUser).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset password', exact: true }));
+    await waitFor(() => expect(mocks.updateUser).toHaveBeenCalledWith({password:'  preserve reset password  '}));
+  });
+  it('acknowledges a confirmed cloud password change even when clearing the local verifier fails', async () => {
+    mocks.updateProfile.mockRejectedValue(new Error('Local cache unavailable'));
+    open(); await ready();
+    fireEvent.click(screen.getByRole('button',{name:'Update password',exact:true}));
+    await waitFor(()=>expect(mocks.passwordResult).toHaveBeenCalledWith({success:true}));
+    expect(mocks.updateProfile).toHaveBeenCalledWith({id:'owner-1',password_hash:''});
+  });
   it('restores verified membership under StrictMode without synthesizing a shop', async () => {
     open(); await ready();
     expect(getSecurityPrincipal()).toMatchObject({ id: 'owner-1', organizationId: 'shop-1', role: 'OWNER' });

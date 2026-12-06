@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { Check, KeyRound, QrCode, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getSupabaseClient, isSupabaseConfigured } from "../../lib/supabase";
+import { isValidNewPassword, MIN_NEW_PASSWORD_LENGTH } from "../../lib/authCredentials";
 
 type TotpFactor = { id: string; friendly_name?: string | null; status: string };
 type PendingTotp = { id: string; qrCode: string; secret: string; uri: string };
@@ -46,8 +47,8 @@ export const SecuritySettingsSection: React.FC = () => {
     event.preventDefault();
     setPasswordMessage(null);
     setPasswordError(null);
-    if (newPassword.length < 8) {
-      setPasswordError("Use at least 8 characters for your password.");
+    if (!isValidNewPassword(newPassword)) {
+      setPasswordError(`Use at least ${MIN_NEW_PASSWORD_LENGTH} characters for your password.`);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -169,8 +170,8 @@ export const SecuritySettingsSection: React.FC = () => {
         <form onSubmit={(event) => void handlePasswordChange(event)} className="grid gap-3 sm:max-w-xl sm:grid-cols-2">
           {hasPasswordAccount && <label className="settings-field sm:col-span-2"><span>Current password</span><input required autoComplete="current-password" type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>}
           {isCloudAccount && !hasPasswordAccount && <p className="sm:col-span-2 text-xs text-text-muted">This account uses Google sign-in. Set a password here if you also want email and password sign-in.</p>}
-          <label className="settings-field"><span>{hasPasswordAccount ? "New password" : "Password"}</span><input required minLength={8} autoComplete="new-password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
-          <label className="settings-field"><span>Confirm password</span><input required minLength={8} autoComplete="new-password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
+          <label className="settings-field"><span>{hasPasswordAccount ? "New password" : "Password"}</span><input required minLength={MIN_NEW_PASSWORD_LENGTH} autoComplete="new-password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
+          <label className="settings-field"><span>Confirm password</span><input required minLength={MIN_NEW_PASSWORD_LENGTH} autoComplete="new-password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
           <button type="submit" disabled={isChangingPassword} className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg bg-primary px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-60">{isChangingPassword ? "Updating…" : hasPasswordAccount ? "Change password" : "Set password"}</button>
         </form>
       </div>

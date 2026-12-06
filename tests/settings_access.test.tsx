@@ -20,6 +20,27 @@ beforeEach(() => { vi.clearAllMocks(); auth.isPasswordRecovery = false; });
 afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
 
 describe('account access', () => {
+  it('allows an existing shorter password to reach the sign-in provider', async () => {
+    auth.signIn.mockResolvedValue({error:'Test response'});
+    render(<AuthScreen />);
+    fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'owner@example.com'}});
+    const password=screen.getByLabelText('Password');
+    expect(password).toHaveAttribute('minlength','1');
+    fireEvent.change(password,{target:{value:'legacy'}});
+    fireEvent.submit(password.closest('form')!);
+    await waitFor(()=>expect(auth.signIn).toHaveBeenCalledWith('owner@example.com','legacy'));
+  });
+  it('requires the new-password minimum on recovery fields before requesting a change', async () => {
+    auth.isPasswordRecovery=true;
+    render(<AuthScreen />);
+    const password=screen.getByLabelText('New password');
+    expect(password).toHaveAttribute('minlength','12');
+    fireEvent.change(password,{target:{value:'eight123'}});
+    fireEvent.change(screen.getByLabelText('Confirm new password'),{target:{value:'eight123'}});
+    fireEvent.submit(password.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('12 characters');
+    expect(auth.completePasswordReset).not.toHaveBeenCalled();
+  });
   it('reveals a password without submitting and preserves the email after failure', async () => {
     auth.signIn.mockResolvedValue({ error: 'Unable to sign in. Check your details.' });
     render(<AuthScreen />);

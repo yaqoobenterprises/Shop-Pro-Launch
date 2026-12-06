@@ -1,4 +1,6 @@
 export const MIN_PIN_LENGTH = 4;
+export const MIN_NEW_PASSWORD_LENGTH = 12;
+export const isValidNewPassword = (password: string): boolean => Array.from(password).length >= MIN_NEW_PASSWORD_LENGTH;
 
 export async function derivePin(pin: string, salt: Uint8Array): Promise<string> {
   const key = await crypto.subtle.importKey(

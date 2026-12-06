@@ -58,7 +58,7 @@ export const urdu = {
   "auth.backToSignIn": "سائن اِن پر واپس",
   "auth.chooseStrongPassword": "اپنے دکان اکاؤنٹ کی حفاظت کے لیے مضبوط پاس ورڈ منتخب کریں۔",
   "auth.newPassword": "نیا پاس ورڈ",
-  "auth.passwordMinimum": "کم از کم 8 حروف",
+  "auth.passwordMinimum": "کم از کم 12 حروف",
   "auth.confirmNewPassword": "نئے پاس ورڈ کی تصدیق",
   "auth.reenterPassword": "نیا پاس ورڈ دوبارہ درج کریں",
   "auth.cancelBack": "منسوخ کر کے سائن اِن پر واپس جائیں",
