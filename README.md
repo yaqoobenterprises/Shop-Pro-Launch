@@ -31,7 +31,7 @@ Shop Pro's current operating result is **active income minus active operating ex
 
 ### Requirements
 
-- **Node.js 22+** and npm (use the checked-in `package-lock.json`).
+- **Node.js 24.x** and npm (use the checked-in `package-lock.json`; this matches `package.json` and CI).
 - A Supabase project **only if you need authenticated cloud features**.
 - No paid AI API is needed for the basic cashbook UI. LedgerMate Cloud AI requires separately configured server-side credentials.
 
