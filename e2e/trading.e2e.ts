@@ -41,6 +41,25 @@ test('invited owner uses inventory inside the original desktop and phone workspa
   await page.getByRole('button',{name:'Add item',exact:true}).click();await page.getByLabel('Item name',{exact:true}).fill('Synthetic inventory item');await page.getByLabel('Opening stock',{exact:true}).fill('10');await page.getByLabel('Purchase rate (PKR)',{exact:true}).fill('2');await page.getByLabel('Sale rate (PKR)',{exact:true}).fill('3');
   const response=page.waitForResponse(result=>result.url().endsWith('/rpc/inventory_write')&&result.request().method()==='POST');await page.getByRole('dialog').getByRole('button',{name:'Add item',exact:true}).click();const posted=await response;expect(posted.ok()).toBe(true);const item=await posted.json();expect(item.quantity).toBe('10.000');
   const row=page.getByRole('row',{name:/Synthetic inventory item/});await expect(row).toContainText('10');await row.getByRole('button',{name:'Stock out',exact:true}).click();await page.getByLabel('Quantity (piece)',{exact:true}).fill('3');await page.getByLabel('Reason / reference',{exact:true}).fill('Sold at counter');await page.getByRole('button',{name:'Remove stock',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(row).toContainText('7');
-  await mkdir('backups/browser-evidence',{recursive:true});await page.screenshot({path:'backups/browser-evidence/inventory-desktop.png',fullPage:true});await sidebar.getByRole('button',{name:'New entry',exact:true}).click();await expect(sidebar.getByRole('button',{name:'Cashbook',exact:true})).toHaveAttribute('aria-current','page');
-  await page.setViewportSize({width:375,height:812});await page.getByRole('button',{name:'More navigation options'}).click();await page.getByRole('dialog').getByRole('button',{name:'Inventory',exact:true}).click();await expect(page.getByRole('heading',{name:'Inventory',exact:true,level:1})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'backups/browser-evidence/inventory-mobile.png',fullPage:true});expect(errors).toEqual([]);
+  await mkdir('backups/browser-evidence', { recursive: true });
+  await page.screenshot({ path: 'backups/browser-evidence/inventory-desktop.png', fullPage: true });
+  await sidebar.getByRole('button', { name: 'New entry', exact: true }).click();
+  await expect(sidebar.getByRole('button', { name: 'Cashbook', exact: true })).toHaveAttribute('aria-current', 'page');
+  const postedTotals = page.getByText('Posted totals · Pending entries are included after syncing.', { exact: true });
+  await expect(postedTotals).toBeVisible();
+  await page.screenshot({ path: 'backups/browser-evidence/cashbook-desktop.png', fullPage: true });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(postedTotals).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'backups/browser-evidence/cashbook-mobile.png', fullPage: true });
+  await page.getByRole('button', { name: 'More navigation options' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Inventory', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Inventory', exact: true, level: 1 })).toBeVisible();
+  await expect(row.getByRole('cell').first()).toContainText('7 piece');
+  await expect(page.getByText('Loading inventory…', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add item', exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'backups/browser-evidence/inventory-mobile.png', fullPage: true });
+  expect(errors).toEqual([]);
 });
