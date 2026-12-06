@@ -1,5 +1,9 @@
 # Shop Pro: original app plus Inventory
 
+## Current pre-release follow-up — 6 December 2026
+
+The owner requested completion of all pre-release work and has now resumed private recovery-key/credential setup. This supersedes the earlier instruction to defer those prompts. Keep the original app plus manual Inventory scope. The reviewed migration package contains 11 recorded applied migrations plus four pending files: secure internal workspace, standard Inventory, LedgerMate server access and its server snapshot. Exact package hashes and GitHub checks are required; no unfiltered database push. Private backup, production-derived recovery, hosted Auth policy and final release approval remain gates.
+
 Current owner decision, 6 December 2026: undo the expanded accounting system and extra options. Preserve the original sidebar, colours, animations, theme, Overview, Cashbook, Entries, Accounts, Reports, LedgerMate and Settings. Add only Inventory. This supersedes the earlier full-business scope.
 
 Inventory provides item name/SKU/category/unit, opening stock, purchase/sale rates, low-stock threshold, search, stock in/out, physical counts, history and zero-stock archiving/restoration. Owner/managers edit; cashiers read stock and sale rates without purchase costs. Quantity changes are manual and never generate cashbook income, expenses or automatic per-print toner consumption. Stock value is an estimate at current purchase rates, not accounting inventory valuation.
