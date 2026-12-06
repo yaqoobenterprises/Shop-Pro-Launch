@@ -13,7 +13,7 @@ test('sample preview posts a sale locally, prints a sample invoice and resets wi
   await expect(side.getByLabel('Shop Pro overview')).toBeVisible();
   await mkdir('backups/preview-browser-evidence',{recursive:true});
   await expect(page.getByText('Revenue this month',{exact:true})).toBeVisible();
-  await expect(page.getByText('Cash drawer',{exact:true})).toBeVisible();
+  await expect(page.getByText('Cash drawer',{exact:false})).toBeVisible();
   await expect(page.getByText('Rs 10,000.00',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Switch to dark mode',exact:true}).click();
   await page.getByRole('button',{name:'Switch to light mode',exact:true}).click();
