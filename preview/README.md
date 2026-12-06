@@ -1,0 +1,3 @@
+# Original Shop Pro plus Inventory sample
+
+Same original sidebar, theme, animations and real application screens. Inventory is the only new menu. Original screens use existing local demo records; stock uses the real Inventory SQL in isolated browser-memory PostgreSQL. No live Supabase endpoints, environment values or credentials are included. Reload resets the sample. The SQL fixture in tests/fixtures/inventory_bootstrap.sql contains synthetic identities only. Build with npm run build:preview; test with npm run test:preview. Publish only the guarded static output in the dedicated sample project.

@@ -1,0 +1,14 @@
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+CREATE SCHEMA auth; CREATE SCHEMA private;
+CREATE TABLE auth.users(id UUID PRIMARY KEY,deleted_at TIMESTAMPTZ,banned_until TIMESTAMPTZ);
+CREATE TABLE auth.sessions(id UUID,user_id UUID,not_after TIMESTAMPTZ);
+CREATE FUNCTION auth.jwt() RETURNS JSONB LANGUAGE sql STABLE AS $$ SELECT COALESCE(NULLIF(current_setting('request.jwt.claims',true),''),'{}')::JSONB; $$;
+CREATE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE AS $$ SELECT NULLIF(auth.jwt()->>'sub','')::UUID; $$;
+CREATE FUNCTION private.current_user_meets_mfa_requirement() RETURNS BOOLEAN LANGUAGE sql STABLE AS $$ SELECT auth.jwt()->>'aal'='aal2'; $$;
+CREATE TABLE public.organizations(id UUID PRIMARY KEY);
+CREATE TABLE public.organization_members(organization_id UUID,user_id UUID,role TEXT,is_active BOOLEAN,UNIQUE(organization_id,user_id));
+GRANT USAGE ON SCHEMA auth,private TO authenticated;
+INSERT INTO public.organizations VALUES('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+INSERT INTO auth.users(id) VALUES('11111111-1111-1111-1111-111111111111'),('22222222-2222-2222-2222-222222222222'),('33333333-3333-3333-3333-333333333333');
+INSERT INTO auth.sessions VALUES('44444444-4444-4444-4444-444444444444','11111111-1111-1111-1111-111111111111',NULL),('44444444-4444-4444-4444-444444444444','22222222-2222-2222-2222-222222222222',NULL),('44444444-4444-4444-4444-444444444444','33333333-3333-3333-3333-333333333333',NULL);
+INSERT INTO public.organization_members VALUES('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','11111111-1111-1111-1111-111111111111','OWNER',true),('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','22222222-2222-2222-2222-222222222222','CASHIER',true),('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','33333333-3333-3333-3333-333333333333','OWNER',true);

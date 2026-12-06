@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "reviewed": false,
+  "application": {
+    "productionCommit": "411b89e88fcbb5234376319af81eac1ad907b641",
+    "domains": [],
+    "note": "Replace with the actual deployed head and verified domains at activation."
+  },
+  "database": {
+    "projectRef": "xarbzazjzcaezcpstiga",
+    "serverVersionAtAudit": "17.11.0.003",
+    "extensionsAtAudit": [
+      "plpgsql",
+      "pg_stat_statements",
+      "uuid-ossp",
+      "pgcrypto",
+      "supabase_vault"
+    ],
+    "migrationHistory": "Record the exact live versions and extension versions at activation."
+  },
+  "auth": {
+    "providerNames": [
+      "email"
+    ],
+    "redirectUrls": [
+      "https://shop-pro-launch-only-me-5f44.vercel.app/",
+      "https://shop-pro-launch-only-me-5f44.vercel.app/**",
+      "https://shop-*-pro-launch-only-me-5f44.vercel.app",
+      "https://shop-*-pro-launch-only-me-5f44.vercel.app/**"
+    ],
+    "passwordAndMfaSettings": {
+      "observedOn": "2026-12-05",
+      "publicSignupEnabled": true,
+      "emailConfirmationRequired": true,
+      "minimumPasswordLength": 6,
+      "secureEmailChange": true,
+      "securePasswordChange": false,
+      "requireCurrentPassword": false,
+      "leakedPasswordProtection": false,
+      "magicLinksAndEmailOtp": true,
+      "emailOtpExpirySeconds": 3600,
+      "emailOtpDigits": 8,
+      "totpEnabled": true,
+      "maxFactorsPerUser": 10,
+      "limitAal1Duration": true,
+      "releaseReview": "PENDING approval and verification of final hosted Auth policy; these are observed current values, not approved target settings."
+    },
+    "smtpRecovery": "PENDING reliable delivery and independent credential reference; custom SMTP was disabled at audit.",
+    "siteUrlAtAudit": "https://shop-pro-launch-only-me-5f44.vercel.app/"
+  },
+  "storage": {
+    "bucketsAtAudit": 0,
+    "objectsAtAudit": 0,
+    "recovery": "Recheck bucket configuration and limits; snapshot includes verified metadata and file bytes."
+  },
+  "platform": {
+    "vercelProjectId": "prj_fq84w97pNqaU0ErXTHmYnLcsAdoN",
+    "vercelTeamId": "team_4hXmcf8Pp025mdnXFoF1pwa9",
+    "nodeAtAudit": "24",
+    "functionRegionAtAudit": "iad1",
+    "environmentReferences": "PENDING verified variable names, scopes and independent secret references",
+    "dnsRecovery": "PENDING verified domain/DNS recovery steps"
+  },
+  "secretCustody": {
+    "references": [],
+    "jwtAndMfaRecoveryPlan": "PENDING target-specific verification: managed signing/encryption keys may require new sessions and MFA re-enrollment.",
+    "decryptionKey": "PENDING: owner chose internal D: plus Google Drive, with an encrypted version-2 key copy and an independent recovery phrase. Manual setup deferred by the owner on 2026-12-06. No private key or phrase belongs in this manifest."
+  }
+}

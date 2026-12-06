@@ -257,6 +257,9 @@ export class SQLiteRepository {
     });
   }
 
+  cacheVerifiedCloudIdentity = (organization: Organization, profile: UserProfile): Promise<void> => this.transaction(async (db) => {
+    await this.insert(db, 'organizations', { ...organization, updated_at: organization.updated_at || now() }); await this.insert(db, 'profiles', { ...profile, updated_at: now(), is_active: 1 });
+  });
   async updateOrganization(organization: Partial<Organization> & { id: string }): Promise<void> {
     requirePermission(organization.id, 'MANAGE_BUSINESS_CONFIG');
     const fields = Object.entries(organization).filter(([key]) => key !== 'id' && key !== 'created_at');

@@ -50,7 +50,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   } = useAuth();
   const { t } = useI18n();
 
-  const [mode, setMode] = useState<"signIn" | "signUp" | "forgotPassword">(initialMode);
+  const [mode, setMode] = useState<"signIn" | "signUp" | "forgotPassword">(initialMode === "signUp" ? "signIn" : initialMode);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -504,8 +504,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <nav className="aq-auth__switch" aria-label="Account access">
             <button type="button" aria-current={mode === "signIn" ? "page" : undefined} disabled={isSubmitting || isGoogleLoading}
               onClick={() => { setMode("signIn"); setFeedback(null); }}>Sign in</button>
-            <button type="button" aria-current={mode === "signUp" ? "page" : undefined} disabled={isSubmitting || isGoogleLoading}
-              onClick={() => { setMode("signUp"); setFeedback(null); }}>Create account</button>
+
           </nav>
         )}
 
@@ -620,8 +619,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <ArrowLeft size={14} aria-hidden="true" /> Back to sign in
             </button>
           ) : mode === "signIn" ? (
-            <span>New here? <button type="button" className="aq-auth__inline"
-              onClick={() => { setMode("signUp"); setFeedback(null); }}>Create an account</button></span>
+            <span>Ask the Yaqoob Enterprises owner for an invitation.</span>
           ) : (
             <span>Already registered? <button type="button" className="aq-auth__inline"
               onClick={() => { setMode("signIn"); setFeedback(null); }}>Sign in</button></span>

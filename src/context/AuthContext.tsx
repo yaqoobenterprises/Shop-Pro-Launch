@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Organization, UserProfile } from "../types";
 import { getSupabaseClient, hasActiveSupabaseSession, isSupabaseConfigured } from "../lib/supabase";
 import { activateProfileAfterPinUnlock } from "../lib/authSession";
@@ -6,11 +6,11 @@ import { sqliteRepository } from "../services/sqliteRepository";
 import { syncEngine } from "../services/syncEngine";
 import { setSecurityPrincipal } from "../lib/security";
 import { setupDemoWorkspace, cleanupDemoWorkspace } from "../services/demoModeService";
-import { isPlaceholderProfileName } from "../lib/profileDisplay";
 import { hashPassword, hashPin, MIN_PIN_LENGTH, verifyPassword, verifyPin } from "../lib/authCredentials";
 import { getErrorMessage } from "../lib/authErrors";
 import { saveProfileUpdates } from "../services/profileService";
 
+import { loadVerifiedCloudWorkspace } from "../services/cloudWorkspaceService";
 import { isExpectedOAuthMessage } from "../lib/oauthMessages";
 const ACTIVE_PROFILE_KEY = "yaqoob_active_profile";
 const EMPTY_ORGANIZATION: Organization = {
@@ -127,12 +127,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   });
   const isSupabaseReady = isSupabaseConfigured();
   const oauthPopupRef = useRef<Window | null>(null);
+  const activationEpoch = useRef(0);
+  const pendingActivation = useRef<{ id: string; promise: Promise<"ready" | "mfa_required" | "failed"> } | null>(null);
+  const clearLocalSession = useCallback(() => {
+    ++activationEpoch.current;
+    pendingActivation.current = null;
+    setSecurityPrincipal(null);
+    setUser(null); setRole(null); setOrganization(EMPTY_ORGANIZATION);
+    setIsCloudAccount(false); setIsLocked(true); setIsLoading(false);
+    setLocalAccount(null); setHasLocalAccount(false); setHasPasswordAccount(false); setHasPinSetup(false);
+    setMfaChallengeRequired(false); setPendingMfaProfileId(null);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("yaqoob_signed_out", "true");
+      localStorage.removeItem(ACTIVE_PROFILE_KEY);
+    }
+  }, []);
+
   const activateSupabaseSessionRef = useRef<
     ((profileId: string) => Promise<"ready" | "mfa_required" | "failed">) | null
   >(null);
 
   useEffect(() => {
     let cancelled = false;
+    const epochCounter = activationEpoch;
     const activateSession = (profileId: string) =>
       activateSupabaseSessionRef.current?.(profileId) ?? Promise.resolve("failed" as const);
 
@@ -149,6 +166,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     async function initialize() {
+      const initializationEpoch = activationEpoch.current;
       setIsLoading(true);
       setSecurityPrincipal(null);
       try {
@@ -183,12 +201,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             null
           : await sqliteRepository.getLocalAuthAccount(activeProfileId);
 
-        if (cancelled) return;
+        if (cancelled || initializationEpoch !== activationEpoch.current) return;
         setLocalAccount(account);
         setHasLocalAccount(Boolean(account));
         setHasPinSetup(Boolean(account?.pin_hash));
 
-        if (account) {
+        if (account && !isSupabaseConfigured()) {
           const [localOrg, profile] = await Promise.all([
             sqliteRepository.getOrganization(account.organization_id),
             sqliteRepository.getSessionProfile(account.profile_id),
@@ -206,12 +224,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           }
         }
 
-        if (account && (typeof navigator === "undefined" || navigator.onLine))
+        if (account && !isSupabaseConfigured() && (typeof navigator === "undefined" || navigator.onLine))
           syncEngine.syncNow().catch(() => {});
 
         if (isSupabaseConfigured()) {
           const sessionResult = await getSupabaseClient().auth.getSession();
-          if (!cancelled && sessionResult.data.session?.user.id) {
+          if (!cancelled && initializationEpoch === activationEpoch.current && sessionResult.data.session?.user.id) {
             if (typeof window !== "undefined") {
               localStorage.removeItem("yaqoob_signed_out");
             }
@@ -229,20 +247,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     let authSubscription: { unsubscribe: () => void } | null = null;
     if (isSupabaseConfigured()) {
       const { data } = getSupabaseClient().auth.onAuthStateChange(
-        async (event, session) => {
-          if (event === "PASSWORD_RECOVERY") {
-            setIsPasswordRecovery(true);
-            return;
-          }
-          if (
-            !cancelled &&
-            session?.user?.id &&
-            (event === "SIGNED_IN" || event === "USER_UPDATED")
-          ) {
-            if (typeof window !== "undefined") {
-              localStorage.removeItem("yaqoob_signed_out");
-            }
-            await activateSession(session.user.id);
+        (event, session) => {
+          if (cancelled) return;
+          if (event === "SIGNED_OUT") { clearLocalSession(); return; }
+          if (event === "PASSWORD_RECOVERY") { setIsPasswordRecovery(true); return; }
+          if (session?.user?.id && ["SIGNED_IN", "USER_UPDATED", "TOKEN_REFRESHED", "INITIAL_SESSION"].includes(event)) {
+            // Auth callbacks must finish before calling auth/database methods again.
+            const scheduledEpoch = activationEpoch.current;
+            setTimeout(() => {
+              if (!cancelled && scheduledEpoch === activationEpoch.current) void activateSession(session.user.id);
+            }, 0);
           }
         },
       );
@@ -309,12 +323,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     return () => {
       cancelled = true;
+      ++epochCounter.current;
+      pendingActivation.current = null;
       authSubscription?.unsubscribe();
       if (typeof window !== "undefined") {
         window.removeEventListener("message", handleAuthMessage);
       }
     };
-  }, [isSupabaseReady]);
+  }, [isSupabaseReady, clearLocalSession]);
 
   const activate = (profile: UserProfile, org: Organization, cloudAccount = false) => {
     setOrganization(org);
@@ -329,230 +345,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const activateSupabaseSession = async (
-    profileId: string,
-  ): Promise<"ready" | "mfa_required" | "failed"> => {
-    setIsCloudAccount(false);
-    const client = getSupabaseClient();
-
-    // 1. Verify user exists in Supabase auth.users (critical if user accounts were deleted in Supabase)
-    let authUser: any = null;
-    try {
-      const { data: authUserData, error: userError } = await client.auth.getUser();
-      if (userError || !authUserData?.user) {
-        console.warn(
-          "Supabase auth user does not exist or was deleted:",
-          userError?.message,
-        );
-        try {
-          await client.auth.signOut({ scope: "local" });
-        } catch {
-          console.warn("Could not clear the stale Supabase session before reset.");
+  const activateSupabaseSession = (profileId: string): Promise<"ready" | "mfa_required" | "failed"> => {
+    if (pendingActivation.current?.id === profileId) return pendingActivation.current.promise;
+    const epoch = ++activationEpoch.current;
+    const current = () => activationEpoch.current === epoch;
+    setSecurityPrincipal(null);
+    setUser(null); setRole(null); setIsLocked(true); setIsCloudAccount(false);
+    const promise = (async (): Promise<"ready" | "mfa_required" | "failed"> => {
+      try {
+        const client = getSupabaseClient();
+        const { data, error: userError } = await client.auth.getUser();
+        if (!current()) return "failed";
+        if (userError || !data.user || data.user.id !== profileId) {
+          throw new Error("Your cloud identity could not be verified. Sign in again.");
         }
-        if (typeof window !== "undefined") {
-          localStorage.removeItem(ACTIVE_PROFILE_KEY);
-          localStorage.removeItem("yaqoob_signed_out");
+        const { data: assurance, error: assuranceError } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (!current()) return "failed";
+        if (assuranceError) throw assuranceError;
+        if (assurance.currentLevel === "aal1" && assurance.nextLevel === "aal2") {
+          setPendingMfaProfileId(profileId); setMfaChallengeRequired(true);
+          return "mfa_required";
         }
-        setUser(null);
-        setRole(null);
-        setIsCloudAccount(false);
-        setIsLocked(true);
-        setError(
-          "Your previous cloud session expired or user accounts were reset in Supabase. Please sign in or create a new account.",
-        );
+        const { profile, organization: verifiedOrganization } = await loadVerifiedCloudWorkspace(client, data.user);
+        if (!current()) return "failed";
+        const previousAccount = await sqliteRepository.getLocalAuthAccount(profile.id);
+        if (!current()) return "failed";
+        // Cache verified display data only. Never provision membership from this cache.
+        await sqliteRepository.cacheVerifiedCloudIdentity(verifiedOrganization, profile);
+        if (!current()) return "failed";
+        await sqliteRepository.upsertLocalAuthAccount(verifiedOrganization.id, profile.id,
+          previousAccount?.pin_hash || "", previousAccount?.pin_salt || "");
+        if (!current()) return "failed";
+        const account = await sqliteRepository.getLocalAuthAccount(profile.id);
+        if (!current()) return "failed";
+        setLocalAccount(account); setHasLocalAccount(Boolean(account)); setHasPinSetup(Boolean(account?.pin_hash));
+        setMfaChallengeRequired(false); setPendingMfaProfileId(null); setError(null);
+        activate(profile, verifiedOrganization, true);
+        setHasPasswordAccount(data.user.identities?.some(identity => identity.provider === "email") === true);
+        return "ready";
+      } catch (activationError) {
+        if (current()) {
+          setSecurityPrincipal(null); setUser(null); setRole(null); setOrganization(EMPTY_ORGANIZATION);
+          setIsCloudAccount(false); setIsLocked(true);
+          setError(getErrorMessage(activationError, "Your shop access could not be verified. Reconnect and sign in again."));
+        }
         return "failed";
       }
-      authUser = authUserData.user;
-    } catch (e) {
-      console.warn("Could not verify auth user in Supabase:", e);
-      return "failed";
-    }
-
-    try {
-      const { data: assurance, error: assuranceError } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (assuranceError) throw assuranceError;
-      if (assurance.currentLevel === "aal1" && assurance.nextLevel === "aal2") {
-        setPendingMfaProfileId(profileId);
-        setMfaChallengeRequired(true);
-        setUser(null);
-        setRole(null);
-        setIsLocked(true);
-        setSecurityPrincipal(null);
-        return "mfa_required";
-      }
-      setMfaChallengeRequired(false);
-      setPendingMfaProfileId(null);
-    } catch (assuranceErr) {
-      console.warn("Could not check authenticator assurance level:", assuranceErr);
-      setError("Could not verify account security. Check your connection and sign in again.");
-      setUser(null);
-      setRole(null);
-      setIsCloudAccount(false);
-      setIsLocked(true);
-      setSecurityPrincipal(null);
-      return "failed";
-    }
-
-    let profileData: any = null;
-    try {
-      const response = await client
-        .from("profiles")
-        .select("*")
-        .eq("id", profileId)
-        .maybeSingle();
-      profileData = response.data;
-    } catch (err) {
-      console.warn("Could not query profiles table:", err);
-    }
-
-    if (!profileData?.organization_id) {
-      try {
-        await client.rpc("ensure_my_profile");
-        const refreshed = await client
-          .from("profiles")
-          .select("*")
-          .eq("id", profileId)
-          .maybeSingle();
-        profileData = refreshed.data;
-      } catch (e) {
-        console.warn("Auto-provision Supabase profile RPC note:", e);
-      }
-    }
-
-    try {
-      const meta = authUser?.user_metadata || {};
-      const googleAvatar = meta.avatar_url || meta.picture;
-      const metadataName = meta.full_name || meta.name;
-      const googleName =
-        typeof metadataName === "string" &&
-        !isPlaceholderProfileName(metadataName, authUser?.email)
-          ? metadataName.trim()
-          : "";
-      let needUpdate = false;
-      const updates: any = {};
-      if (profileData) {
-        if (googleAvatar && !profileData.avatar_url) {
-          updates.avatar_url = googleAvatar;
-          profileData.avatar_url = googleAvatar;
-          needUpdate = true;
-        }
-        if (googleName && isPlaceholderProfileName(profileData.full_name, profileData.email)) {
-          updates.full_name = googleName;
-          profileData.full_name = googleName;
-          needUpdate = true;
-        }
-        if (needUpdate) {
-          try {
-            const { error: updateError } = await client
-              .from("profiles")
-              .update(updates)
-              .eq("id", profileId);
-            if (updateError) {
-              console.warn("Could not sync profile metadata to Supabase:", updateError.message);
-            }
-          } catch {
-            console.warn("Could not sync profile metadata to Supabase.");
-          }
-          try {
-            await sqliteRepository.updateProfile({ id: profileId, ...updates });
-          } catch {
-            console.warn("Could not sync profile metadata to local storage.");
-          }
-        }
-      }
-    } catch (metaErr) {
-      console.warn("Could not sync user metadata:", metaErr);
-    }
-
-    let organizationData: Organization | null = null;
-    if (profileData?.organization_id) {
-      try {
-        const { data: orgData } = await client
-          .from("organizations")
-          .select("*")
-          .eq("id", profileData.organization_id)
-          .maybeSingle();
-        organizationData = orgData as Organization;
-      } catch (orgErr) {
-        console.warn("Could not query organization:", orgErr);
-      }
-    }
-
-    // Fallback: If organization was not fetched directly via Supabase query, construct safe defaults
-    if (!organizationData) {
-      const meta = authUser?.user_metadata || {};
-      const shopName =
-        meta.shop_name ||
-        meta.organization_name ||
-        "Shop Pro";
-      const profileName = isPlaceholderProfileName(profileData?.full_name, profileData?.email)
-        ? ""
-        : profileData?.full_name;
-      const metadataName = [meta.full_name, meta.name].find(
-        (name: unknown) => typeof name === "string" && !isPlaceholderProfileName(name, authUser?.email),
-      );
-      const ownerName = profileName || metadataName || "Shop Owner";
-
-      organizationData = {
-        ...EMPTY_ORGANIZATION,
-        id: profileData?.organization_id || crypto.randomUUID(),
-        name: shopName,
-        owner_name: ownerName,
-        email: profileData?.email || authUser?.email,
-        created_at: new Date().toISOString(),
-      };
-    }
-
-    if (!profileData) {
-      profileData = {
-        id: profileId,
-        email: authUser?.email || "",
-        full_name: organizationData.owner_name,
-        avatar_url: authUser?.user_metadata?.avatar_url || authUser?.user_metadata?.picture,
-        role: "OWNER",
-        organization_id: organizationData.id,
-        is_active: true,
-        created_at: new Date().toISOString(),
-      };
-    }
-
-    // Cache to local SQLite so offline queries, transactions, and POS checkout always work
-    let hasCachedPassword = false;
-    try {
-      const existingOrg = await sqliteRepository.getOrganization(organizationData.id);
-      if (!existingOrg) {
-        await sqliteRepository.createLocalOwnerAccount(
-          organizationData,
-          profileData as UserProfile,
-        );
-      }
-      (await import("../services/storageEngine")).StorageEngine.ensureOrganizationDefaults(organizationData.id);
-
-      const localAcc = await sqliteRepository.getLocalAuthAccount(profileData.id);
-      await sqliteRepository.upsertLocalAuthAccount(
-        organizationData.id,
-        profileData.id,
-        localAcc?.pin_hash || "",
-        localAcc?.pin_salt || "",
-      );
-
-      const refreshedAcc = await sqliteRepository.getLocalAuthAccount(profileData.id);
-      setLocalAccount(refreshedAcc);
-      setHasLocalAccount(Boolean(refreshedAcc));
-      setHasPinSetup(Boolean(refreshedAcc?.pin_hash));
-      const cachedProfile = await sqliteRepository.getSessionProfile(profileData.id);
-      hasCachedPassword = Boolean(cachedProfile?.password_hash);
-    } catch (e) {
-      console.warn("Could not sync local organization cache:", e);
-    }
-
-    activate(profileData as UserProfile, organizationData, true);
-    setHasPasswordAccount(
-      (Array.isArray(authUser?.identities) && authUser.identities.some((identity: { provider?: string }) => identity.provider === "email")) ||
-        authUser?.user_metadata?.password_login_enabled === true ||
-        hasCachedPassword,
-    );
-    return "ready";
+    })().finally(() => {
+      if (current()) pendingActivation.current = null;
+    });
+    pendingActivation.current = { id: profileId, promise };
+    return promise;
   };
   activateSupabaseSessionRef.current = activateSupabaseSession;
 
@@ -564,6 +407,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       sqliteRepository.getSessionProfile(localAccount.profile_id),
     ]);
     if (!org || !profile || !profile.is_active) return false;
+    if (isSupabaseReady) return (await activateSupabaseSession(profile.id)) === "ready";
     return activateProfileAfterPinUnlock(profile, org, hasActiveSupabaseSession, activateSupabaseSession, activate);
   };
 
@@ -573,76 +417,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setSecurityPrincipal(null);
   };
 
-  const createAccount = async (details: {
-    shopName: string;
-    ownerName: string;
-    email: string;
-    pin: string;
-    confirmPin: string;
-    password?: string;
-  }) => {
-    const shopName = details.shopName.trim();
-    const ownerName = details.ownerName.trim();
-    const email = details.email.trim();
-    if (!shopName || !ownerName || !details.pin)
-      return {
-        success: false,
-        error: "Shop name, owner name, and PIN are required.",
-      };
-    if (details.pin.length < MIN_PIN_LENGTH)
-      return { success: false, error: "PIN must be at least 4 characters." };
-    if (details.pin !== details.confirmPin)
-      return { success: false, error: "PIN confirmation does not match." };
-    const now = new Date().toISOString();
-    const org: Organization = {
-      ...EMPTY_ORGANIZATION,
-      id: crypto.randomUUID(),
-      name: shopName,
-      owner_name: ownerName,
-      email: email || undefined,
-      created_at: now,
-      updated_at: now,
-    };
-    const profile: UserProfile = {
-      id: crypto.randomUUID(),
-      email,
-      full_name: ownerName,
-      role: "OWNER",
-      organization_id: org.id,
-      is_active: true,
-      created_at: now,
-      ...(details.password ?
-        { password_hash: await hashPassword(details.password) }
-      : {}),
-    };
-    const credential = await hashPin(details.pin);
-    try {
-      await sqliteRepository.createLocalAuthAccount(
-        org,
-        profile,
-        credential.hash,
-        credential.salt,
-        true,
-      );
-      (await import("../services/storageEngine")).StorageEngine.createLocalOwnerAccount(org, profile);
-      const account = await sqliteRepository.getLocalAuthAccount();
-      setLocalAccount(account);
-      setHasLocalAccount(true);
-      setHasPasswordAccount(Boolean(details.password));
-      setOnboardingCompleted(true);
-      activate(profile, org);
-      return { success: true };
-    } catch (creationError) {
-      console.error("Local account creation failed:", creationError);
-      return {
-        success: false,
-        error: getErrorMessage(
-          creationError,
-          "Could not create the local account.",
-        ),
-      };
-    }
-  };
+  const createAccount = async (_details: { shopName: string; ownerName: string; email: string; pin: string; confirmPin: string; password?: string }) => ({
+    success: false,
+    error: "Shop Pro is invitation-only. Ask the Yaqoob Enterprises owner for access.",
+  });
 
   const setupPin = async (
     newPin: string,
@@ -880,40 +658,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
               error: "Invalid email or password. Please verify your credentials.",
             };
           } else if (msg.includes("email not confirmed")) {
-            let localProf =
-              await sqliteRepository.findLocalProfileByEmail(normalizedEmail);
-            if (!localProf) {
-              const storageProf =
-                (await import("../services/storageEngine")).StorageEngine.findLocalProfileByEmail(normalizedEmail);
-              if (storageProf && storageProf.password_hash) {
-                localProf = storageProf;
-              }
-            }
-            if (
-              localProf &&
-              localProf.password_hash &&
-              (await verifyPassword(pass, localProf.password_hash))
-            ) {
-              const localOrg =
-                (await sqliteRepository.getOrganization(localProf.organization_id)) ||
-                (await import("../services/storageEngine")).StorageEngine.getOrganization(localProf.organization_id);
-              if (localOrg) {
-                if (typeof window !== "undefined") {
-                  localStorage.removeItem("yaqoob_signed_out");
-                }
-                const account = await sqliteRepository.getLocalAuthAccount(localProf.id);
-                setLocalAccount(account);
-                setHasLocalAccount(true);
-                setHasPasswordAccount(true);
-                setHasPinSetup(Boolean(account?.pin_hash));
-                activate(localProf, localOrg);
-                return {};
-              }
-            }
-            return {
-              error:
-                "Your email has not been confirmed yet in Supabase. Please check your inbox for the confirmation email, or ask the admin to turn off 'Confirm email' in Supabase Dashboard (Authentication -> Providers -> Email).",
-            };
+            return { error: "Confirm your email before signing in. Ask the owner to check your invitation if needed." };
           } else if (
             msg.includes("too many requests") ||
             msg.includes("rate limit")
@@ -942,6 +687,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         console.warn("Supabase network error during signIn:", networkErr);
       }
     }
+
+    if (isSupabaseReady) return { error: "Cloud sign-in could not be completed. Reconnect and try again; your saved drafts are preserved." };
 
     // Offline / Local SQLite account fallback
     let profile =
@@ -994,178 +741,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     return {};
   };
 
-  const signUp = async (
-    email: string,
-    pass: string,
-    fullName: string,
-    orgName: string,
-  ): Promise<{ error?: string; emailConfirmationRequired?: boolean; rateLimitExceeded?: boolean }> => {
-    const normalizedEmail = email.trim().toLowerCase();
-    const cleanName = fullName.trim();
-    const cleanOrg = orgName.trim();
-
-    if (!normalizedEmail || !pass || !cleanName || !cleanOrg)
-      return { error: "Please complete all required fields." };
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      return { error: "Please enter a valid email address." };
-    }
-    if (pass.length < 8)
-      return { error: "Password must be at least 8 characters long." };
-
-    if (isSupabaseReady) {
-      try {
-        const response = await getSupabaseClient().auth.signUp({
-          email: normalizedEmail,
-          password: pass,
-          options: {
-            data: {
-              full_name: cleanName,
-              shop_name: cleanOrg,
-              organization_name: cleanOrg,
-            },
-          },
-        });
-
-        if (response.error) {
-          const msg = response.error.message.toLowerCase();
-          if (msg.includes("already") || msg.includes("exists")) {
-            return {
-              error: "An account with this email already exists. Please sign in instead.",
-            };
-          }
-          if (
-            msg.includes("rate limit") ||
-            response.error.status === 429 ||
-            (response.error as any).code === "over_email_send_rate_limit"
-          ) {
-            console.warn(
-              "Supabase email confirmation rate limit reached during signUp. Continuing with local account creation...",
-            );
-            // Fall through to local account creation so the user is never blocked!
-          } else {
-            return {
-              error: response.error.message || "Could not create your account.",
-            };
-          }
-        } else {
-          // Supabase returns an empty identities list when email already exists to prevent enumeration
-          if (
-            response.data.user?.identities &&
-            response.data.user.identities.length === 0
-          ) {
-            return {
-              error: "An account with this email already exists. Please sign in instead.",
-            };
-          }
-
-          if (typeof window !== "undefined") {
-            localStorage.removeItem("yaqoob_signed_out");
-          }
-
-          // If email confirmation is enabled on the Supabase project
-          if (response.data.user && !response.data.session) {
-            try {
-              const now = new Date().toISOString();
-              const org: Organization = {
-                ...EMPTY_ORGANIZATION,
-                id: crypto.randomUUID(),
-                name: cleanOrg,
-                owner_name: cleanName,
-                email: normalizedEmail,
-                created_at: now,
-                updated_at: now,
-              };
-              const profile: UserProfile = {
-                id: response.data.user.id || crypto.randomUUID(),
-                email: normalizedEmail,
-                full_name: cleanName,
-                role: "OWNER",
-                organization_id: org.id,
-                is_active: true,
-                password_hash: await hashPassword(pass),
-                created_at: now,
-              };
-              await sqliteRepository.createLocalAuthAccount(org, profile, "", "", true);
-              (await import("../services/storageEngine")).StorageEngine.createLocalOwnerAccount(org, profile);
-            } catch (cacheErr) {
-              console.warn("Could not pre-cache local profile during signUp:", cacheErr);
-            }
-
-            return {
-              emailConfirmationRequired: true,
-            };
-          }
-
-          // If user is auto-confirmed or session is immediately available
-          if (response.data.session && response.data.user) {
-            await activateSupabaseSession(response.data.user.id);
-            setHasPinSetup(false);
-            return {};
-          }
-        }
-      } catch (networkErr: any) {
-        console.warn("Supabase network error during signUp:", networkErr);
-      }
-    }
-
-    // Offline / Local SQLite account fallback
-    const existingSqliteProfile =
-      await sqliteRepository.findLocalProfileByEmail(normalizedEmail);
-    const existingStorageProfile =
-      (await import("../services/storageEngine")).StorageEngine.findLocalProfileByEmail(normalizedEmail);
-    if (
-      existingSqliteProfile ||
-      (existingStorageProfile && existingStorageProfile.id !== "usr-owner-1")
-    ) {
-      return {
-        error: "An account with this email already exists. Please sign in instead.",
-      };
-    }
-
-    const now = new Date().toISOString();
-    const org: Organization = {
-      ...EMPTY_ORGANIZATION,
-      id: crypto.randomUUID(),
-      name: cleanOrg,
-      owner_name: cleanName,
-      email: normalizedEmail,
-      created_at: now,
-      updated_at: now,
-    };
-    const profile: UserProfile = {
-      id: crypto.randomUUID(),
-      email: normalizedEmail,
-      full_name: cleanName,
-      role: "OWNER",
-      organization_id: org.id,
-      is_active: true,
-      password_hash: await hashPassword(pass),
-      created_at: now,
-    };
-
-    try {
-      await sqliteRepository.createLocalAuthAccount(org, profile, "", "", true);
-      (await import("../services/storageEngine")).StorageEngine.createLocalOwnerAccount(org, profile);
-      const account = await sqliteRepository.getLocalAuthAccount(profile.id);
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("yaqoob_signed_out");
-      }
-      setLocalAccount(account);
-      setHasLocalAccount(true);
-      setHasPasswordAccount(true);
-      setHasPinSetup(false);
-      setOnboardingCompleted(true);
-      activate(profile, org);
-      return {};
-    } catch (creationError: any) {
-      console.error("Local account creation error:", creationError);
-      return {
-        error:
-          creationError?.message ||
-          "Could not create the local account. Please try again.",
-      };
-    }
-  };
+  const signUp = async (_email: string, _pass: string, _fullName: string, _orgName: string) => ({
+    error: "Shop Pro is invitation-only. Ask the Yaqoob Enterprises owner for access.",
+  });
 
   const signInWithGoogle = async (): Promise<{
     error?: string;
@@ -1262,8 +840,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     if (typeof window !== "undefined") {
       try {
-        localStorage.clear();
-        sessionStorage.clear();
+        clearLocalSession();
+        localStorage.removeItem("yaqoob_demo_mode");
       } catch {
         console.warn("Could not clear browser storage before reloading.");
       }
@@ -1334,26 +912,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const signOut = async () => {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("yaqoob_signed_out", "true");
-      localStorage.removeItem(ACTIVE_PROFILE_KEY);
-    }
-    if (isSupabaseReady)
-      await getSupabaseClient()
-        .auth.signOut()
-        .catch(() => {});
-    setUser(null);
-    setRole(null);
-    setLocalAccount(null);
-    setHasLocalAccount(false);
-    setHasPasswordAccount(false);
-    setIsCloudAccount(false);
-    setHasPinSetup(false);
-    setMfaChallengeRequired(false);
-    setPendingMfaProfileId(null);
-    setOrganization(EMPTY_ORGANIZATION);
-    setSecurityPrincipal(null);
-    setIsLocked(true);
+    clearLocalSession();
+    if (isSupabaseReady) await getSupabaseClient().auth.signOut().catch(() => {});
   };
 
   const verifyMfaChallenge = async (code: string): Promise<{ success: boolean; error?: string }> => {

@@ -1,7 +1,7 @@
 {
   "short_name": "Shop Pro",
   "name": "Shop Pro",
-  "description": "Record shop income and expenses, manage accounts, and review business reports.",
+  "description": "Yaqoob Enterprises sales, stock, customer and supplier balances, and business accounts.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",

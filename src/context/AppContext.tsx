@@ -17,7 +17,8 @@ export type AppView =
   | "sales"
   | "accounts"
   | "reports"
-  | "settings";
+  | "settings"
+  | "inventory";
 
 export interface ToastMessage {
   id: string;

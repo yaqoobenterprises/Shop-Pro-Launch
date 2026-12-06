@@ -1,0 +1,18 @@
+@import "../src/index.css";
+@import "../src/design-system/tokens.css";
+@import "../src/design-system/foundation.css";
+@import "../src/design-system/app.css";
+@import "../src/design-system/public.css";
+@import "../src/design-system/assistant.css";
+@import "../src/design-system/charts.css";
+@import "../src/design-system/cashbook.css";
+@import "../src/design-system/workflows.css";
+@import "../src/design-system/accounts-assistant.css";
+@import "../src/design-system/settings-access.css";
+@import "../src/design-system/workspace-feedback.css";
+@source "../src";
+.preview-banner { display:flex;align-items:center;flex:none;flex-wrap:wrap;gap:8px 16px;padding:7px 20px;background:var(--sp-surface-selected);color:var(--sp-primary);font-size:12px; }
+.preview-banner span { flex:1;min-width:160px; }
+.preview-banner button { min-height:28px;padding:2px 6px;text-decoration:underline; }
+@media(max-width:639px) { .preview-banner { gap:3px 12px;padding:6px 16px; }.preview-banner span { order:3;flex-basis:100%;font-size:11px; }.preview-banner button { margin-left:auto; } }
+@media print { .preview-banner { display:none!important; } [data-finance-print-root] footer { display:none!important; } [data-finance-print-root]::before { content:'SAMPLE PREVIEW — NOT A REAL BUSINESS DOCUMENT';display:block;font-weight:bold;color:#9b1c1c;margin-bottom:8mm; } [data-finance-print-root]::after { content:'Fictional records from the local sample shop.';display:block;margin-top:8mm;font-size:9pt; } }

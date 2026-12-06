@@ -1,0 +1,24 @@
+import {test,expect} from '@playwright/test';
+import {mkdir} from 'node:fs/promises';
+test('original Shop Pro keeps only one new Inventory option with safe stock controls',async({page,baseURL})=>{
+  const errors:string[]=[],external:string[]=[];const origin=new URL(baseURL!).origin;
+  page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{const url=new URL(request.url());if(url.protocol.startsWith('http')&&url.origin!==origin)external.push(url.origin);});
+  await page.goto('/');await expect(page.getByRole('heading',{name:'Inventory',level:1,exact:true})).toBeVisible();
+  const sidebar=page.getByRole('complementary',{name:'Workspace sidebar'});
+  expect(await sidebar.getByRole('navigation',{name:'Main navigation'}).getByRole('button').allTextContents()).toEqual(['Overview','Cashbook','Entries','Accounts','Inventory','Reports','LedgerMate','Settings']);
+  await expect(sidebar.getByRole('button',{name:'New entry',exact:true})).toBeVisible();
+  await expect(page.getByRole('row',{name:/A4 paper/})).toContainText('1000');
+  await page.getByRole('row',{name:/A4 paper/}).getByRole('button',{name:'Stock in',exact:true}).click();
+  await page.getByLabel('Quantity (sheet)',{exact:true}).fill('50');await page.getByLabel('Reason / reference',{exact:true}).fill('Sample delivery');await page.getByRole('button',{name:'Add stock',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByRole('row',{name:/A4 paper/})).toContainText('1050');
+  await page.getByRole('row',{name:/A4 paper/}).getByRole('button',{name:'Stock out',exact:true}).click();await page.getByLabel('Quantity (sheet)',{exact:true}).fill('5000');await page.getByLabel('Reason / reference',{exact:true}).fill('Too much');await page.getByRole('button',{name:'Remove stock',exact:true}).click();await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Not enough stock');
+  await page.getByLabel('Quantity (sheet)',{exact:true}).fill('25');await page.getByLabel('Reason / reference',{exact:true}).fill('Printing paper used');await page.getByRole('button',{name:'Remove stock',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByRole('row',{name:/A4 paper/})).toContainText('1025');
+  await page.getByRole('button',{name:'Actions for A4 paper',exact:true}).click();await page.getByRole('menuitem',{name:'Stock history',exact:true}).click();await expect(page.getByRole('dialog')).toContainText('Printing paper used');await expect(page.getByRole('dialog')).toContainText('Sample delivery');await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Add item',exact:true}).click();await page.getByLabel('Item name',{exact:true}).fill('Sample notebook');await page.getByLabel('Opening stock',{exact:true}).fill('12');await page.getByLabel('Purchase rate (PKR)',{exact:true}).fill('50');await page.getByLabel('Sale rate (PKR)',{exact:true}).fill('70');await page.getByRole('dialog').getByRole('button',{name:'Add item',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByRole('row',{name:/Sample notebook/})).toContainText('12');
+  await mkdir('backups/preview-browser-evidence',{recursive:true});await page.screenshot({path:'backups/preview-browser-evidence/desktop-inventory.png',fullPage:true});
+  await sidebar.getByRole('button',{name:'Overview',exact:true}).click();await expect(page.getByRole('heading',{name:'Overview',exact:true,level:1})).toBeVisible();await page.screenshot({path:'backups/preview-browser-evidence/original-overview.png',fullPage:true});
+  await sidebar.getByRole('button',{name:'Accounts',exact:true}).click();await expect(page.getByRole('heading',{name:'Accounts',exact:true,level:1})).toBeVisible();
+  await page.setViewportSize({width:375,height:812});await page.getByRole('button',{name:'More navigation options'}).click();await page.getByRole('dialog').getByRole('button',{name:'Inventory',exact:true}).click();await expect(page.getByRole('heading',{name:'Inventory',exact:true,level:1})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'backups/preview-browser-evidence/mobile-inventory.png',fullPage:true});
+  await page.getByRole('button',{name:'Restart sample'}).click();await expect(page.getByRole('row',{name:/A4 paper/})).toContainText('1000');
+  expect(errors).toEqual([]);expect(external).toEqual([]);
+});

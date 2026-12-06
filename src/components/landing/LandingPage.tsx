@@ -30,8 +30,8 @@ const CAPABILITIES = [
   },
   {
     icon: LayoutDashboard,
-    title: "Balances",
-    description: "See cash, bank and wallet balances together.",
+    title: "Inventory",
+    description: "Track paper, stationery and shop supplies.",
   },
   {
     icon: BarChart3,
@@ -99,8 +99,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
             <button type="button" className="aq-landing__signin" onClick={() => onOpenAuth("signIn")}>
               {t("landing.signIn")}
             </button>
-            <button type="button" className="aq-landing__button aq-landing__button--primary aq-landing__nav-cta" onClick={() => onOpenAuth("signUp")}>
-              Create account
+            <button type="button" className="aq-landing__button aq-landing__button--primary aq-landing__nav-cta" onClick={() => onOpenAuth("signIn")}>
+              Open Yaqoob Enterprises
             </button>
           </div>
         </div>
@@ -110,13 +110,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
         <section className="aq-landing__hero" aria-labelledby="landing-title">
           <div className="aq-landing__container aq-landing__hero-grid">
             <div className="aq-landing__hero-content">
-              <h1 id="landing-title" ref={headingRef} tabIndex={-1}>Your shop.<span>In clear view.</span></h1>
+              <h1 id="landing-title" ref={headingRef} tabIndex={-1}>Yaqoob Enterprises.<span>In clear view.</span></h1>
               <p className="aq-landing__intro">
-                Income, expenses and balances, together.
+                Income, expenses, balances and inventory, together.
               </p>
               <div className="aq-landing__hero-actions">
-                <button type="button" className="aq-landing__button aq-landing__button--primary" onClick={() => onOpenAuth("signUp")}>
-                  Create account <ArrowRight size={17} aria-hidden="true" />
+                <button type="button" className="aq-landing__button aq-landing__button--primary" onClick={() => onOpenAuth("signIn")}>
+                  Open Yaqoob Enterprises <ArrowRight size={17} aria-hidden="true" />
                 </button>
                 <button type="button" className="aq-landing__button aq-landing__button--secondary" onClick={() => void openDemo()} disabled={isDemoLoading} aria-busy={isDemoLoading} aria-describedby="landing-demo-note">
                   {isDemoLoading ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
@@ -124,7 +124,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
                 </button>
               </div>
               {demoError && <p role="alert" className="aq-landing__error">{demoError}</p>}
-              <p className="aq-landing__reassurance" id="landing-demo-note">Sample shop. No account needed.</p>
+              <p className="aq-landing__reassurance" id="landing-demo-note">Owner and invited staff sign in. Demo uses sample cashbook data.</p>
             </div>
             <div className="aq-landing__preview-wrap">
               <LandingPreview />

@@ -1,8 +1,10 @@
 # Shop Pro overhaul worklist
 
-Updated 3 December 2026 (Asia/Karachi). This is a continuation index, not a new audit. The [2 December audit](../audit/2026-12-02.md) retains the original findings and release gates. Production `main` was verified at `1911ae0`; no overhaul PR has been merged or released.
+Updated 3 December 2026 (Asia/Karachi). This is a continuation index, not a new audit. The [2 December audit](../audit/2026-12-02.md) retains the original findings. Completed application work from #113–#129 was released through PR #129 at production `main` **`411b89e`** after the owner's explicit go-live request and copy cleanup. See [release evidence](../RELEASED_2026-12-03.md). This deployment does not close the pending financial/auth/recovery/visual gates below.
 
 ## Completed draft batches
+
+These are the historical batch review/evidence links. Their application code is incorporated in the #129 production release; the rows do not mean those changes still await deployment. The exact released head passed 622 tests / 94 files in CI. New rendering/focus and authenticated integration limitations remain open.
 
 | Batch | Review/evidence |
 | --- | --- |
@@ -71,7 +73,7 @@ Implemented, automated-tested and visually verified are different claims. Each b
 
 ## 7. Concrete release review — pending
 
-- The [3 December candidate review](../RELEASE_REVIEW_2026-12-03.md) records the current stack, verified baseline, automated evidence, missing gates, database-history constraints and rollback proposal. It is preview-ready review material, not production approval; hosted/restore evidence is still absent.
+- The [3 December candidate review](../RELEASE_REVIEW_2026-12-03.md) records the original stack, baseline and missing evidence. The owner subsequently requested deployment of completed application work, which is now [released](../RELEASED_2026-12-03.md). Hosted/restore evidence remains absent; future migrations and consequential production changes still require their own concrete review and approval.
 
 - Resolve CI/runtime alignment and R10's merge-gate weaknesses. Verify the final preview and authenticated isolated-shop outcomes, exact reviewed SQL, backup/restore evidence and before/after financial invariants.
 - Present application/database sequencing, migration-history differences, rollback steps and remaining risks. Obtain the owner's explicit approval before any production merge, migration or release. Never blindly push archived migrations or merge the competing redesign.

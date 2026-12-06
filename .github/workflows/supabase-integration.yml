@@ -1,0 +1,77 @@
+name: Supabase integration
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: supabase-integration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated:
+    # Keep the required protected-branch check identity while verifying the reduced inventory scope.
+    name: Verify isolated Auth and accounting
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start isolated Supabase
+        run: ./node_modules/.bin/supabase start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,imgproxy,realtime,mailpit
+      - name: Capture isolated configuration without logging credentials
+        run: ./node_modules/.bin/supabase status --output json > "$RUNNER_TEMP/supabase-status.json"
+      - name: Verify inventory, Auth, roles and unchanged cashbook
+        env:
+          SHOP_PRO_ISOLATED_TESTS: '1'
+          SHOP_PRO_RESTORE_FIXTURE_FILE: ${{ runner.temp }}/inventory-fixture.json
+        run: node scripts/test_inventory_stack.mjs "$RUNNER_TEMP/supabase-status.json"
+      - name: Install isolated browser
+        run: npx playwright install --with-deps chromium
+      - name: Verify original app and Inventory on desktop and phone
+        env:
+          SHOP_PRO_ISOLATED_TESTS: '1'
+          SHOP_PRO_RESTORE_FIXTURE_FILE: ${{ runner.temp }}/inventory-fixture.json
+          SHOP_PRO_BROWSER_STATUS_FILE: ${{ runner.temp }}/supabase-status.json
+        run: |
+          node scripts/build_isolated_ui.mjs
+          npx playwright test
+      - name: Keep synthetic UI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-ui-evidence
+          path: backups/browser-evidence/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Build and verify isolated inventory preview
+        run: |
+          npm run build:preview
+          npm run test:preview
+      - name: Keep synthetic preview evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interactive-preview-evidence
+          path: backups/preview-browser-evidence/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Verify recorded live-shaped history
+        env:
+          SHOP_PRO_ISOLATED_TESTS: '1'
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/supabase stop --no-backup
+          mkdir -p "$RUNNER_TEMP/unapplied-history"
+          mv supabase/migrations/20261017062800_launch_authorization_hardening.sql supabase/migrations/20261117054753_ledgermate_multi_conversation_history.sql "$RUNNER_TEMP/unapplied-history/"
+          ./node_modules/.bin/supabase start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,imgproxy,realtime,mailpit
+          ./node_modules/.bin/supabase status --output json > "$RUNNER_TEMP/live-shaped-status.json"
+          node scripts/test_inventory_stack.mjs "$RUNNER_TEMP/live-shaped-status.json"
+      - name: Stop isolated containers
+        if: always()
+        run: ./node_modules/.bin/supabase stop --no-backup

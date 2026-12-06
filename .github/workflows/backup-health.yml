@@ -1,0 +1,25 @@
+name: Backup age monitor
+on:
+  schedule:
+    - cron: '45 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  age:
+    if: github.ref == 'refs/heads/main' && vars.SHOP_PRO_BACKUPS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail visibly if no recent encrypted backup exists
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          BACKUP_REPO_NAME: ${{ secrets.BACKUP_REPO_NAME }}
+        run: |
+          set -euo pipefail
+          [[ "$BACKUP_REPO_NAME" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          test "$(gh api "repos/$BACKUP_REPO_NAME" --jq '.private')" = true
+          newest="$(gh api --paginate "repos/$BACKUP_REPO_NAME/releases" --jq '.[] | select(.tag_name | startswith("shop-pro-snapshot-")) | select((any(.assets[]; (.name | endswith(".tar.age")) and .size > 0)) and (any(.assets[]; (.name | endswith(".tar.age.sha256")) and .size > 0)) and (any(.assets[]; (.name | endswith(".tar.age.provenance.jsonl")) and .size > 0))) | .created_at' | sort -r | head -n 1)"
+          test -n "$newest" || { echo '::error::No encrypted production snapshot is available.'; exit 1; }
+          age="$(( $(date -u +%s) - $(date -u -d "$newest" +%s) ))"
+          test "$age" -ge 0 && test "$age" -lt 86400 || { echo '::error::Encrypted backup age exceeds the 24-hour recovery target or its timestamp is invalid.'; exit 1; }
