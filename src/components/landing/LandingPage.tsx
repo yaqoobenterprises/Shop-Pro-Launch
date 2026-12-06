@@ -25,18 +25,18 @@ export interface LandingPageProps {
 const CAPABILITIES = [
   {
     icon: BookOpenText,
-    title: "Daily trading",
-    description: "Record mixed sales, purchases, jobs and customer payments.",
+    title: "Entries",
+    description: "Record income and expenses. Find any entry.",
   },
   {
     icon: LayoutDashboard,
-    title: "Stock & credit",
-    description: "Track paper and stationery, customer credit and supplier balances.",
+    title: "Inventory",
+    description: "Track paper, stationery and shop supplies.",
   },
   {
     icon: BarChart3,
     title: "Reports",
-    description: "Review profit, cash, stock value and outstanding balances.",
+    description: "Choose a period. See what came in and went out.",
   },
 ] as const;
 
@@ -112,7 +112,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
             <div className="aq-landing__hero-content">
               <h1 id="landing-title" ref={headingRef} tabIndex={-1}>Yaqoob Enterprises.<span>In clear view.</span></h1>
               <p className="aq-landing__intro">
-                Sales, stock, customer credit and business accounts, together.
+                Income, expenses, balances and inventory, together.
               </p>
               <div className="aq-landing__hero-actions">
                 <button type="button" className="aq-landing__button aq-landing__button--primary" onClick={() => onOpenAuth("signIn")}>
