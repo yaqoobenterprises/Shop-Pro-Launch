@@ -16,8 +16,9 @@ const config = databaseConfig(status.DB_URL, true), container = 'supabase_db_sho
 const key = status.SERVICE_ROLE_KEY, startedAt = Date.now();
 const sourceAdmin = createClient(status.API_URL, key, { auth: { persistSession: false, autoRefreshToken: false } });
 const checked = async result => { const { data, error } = await result; if (error) throw new Error(error.message); return data; };
-await checked(sourceAdmin.storage.createBucket('recovery-proof', { public: false }));
-await checked(sourceAdmin.storage.from('recovery-proof').upload('synthetic/sample.txt', Buffer.from('Yaqoob Enterprises isolated recovery proof'), { contentType: 'text/plain' }));
+const bucket = `recovery-proof-${nonce}`;
+await checked(sourceAdmin.storage.createBucket(bucket, { public: false }));
+await checked(sourceAdmin.storage.from(bucket).upload('synthetic/sample.txt', Buffer.from('Shop Pro isolated recovery proof'), { contentType: 'text/plain' }));
 const source = await snapshotDatabase({ databaseUrl: status.DB_URL, apiUrl: status.API_URL, serviceKey: key, directory, isolated: true, container,
   recoveryConfig: { environment: 'ISOLATED_SYNTHETIC', source: 'Same-version Auth/PostgREST/Storage configuration cloned without source volumes' } });
 // Prove encryption/decryption, not just ZIP or JSON validation.
@@ -66,10 +67,22 @@ try {
   const code = ((hash.readUInt32BE(offset) & 0x7fffffff) % 1000000).toString().padStart(6, '0');
   const challenge = await checked(user.auth.mfa.challenge({ factorId: fixture.factorId }));
   await checked(user.auth.mfa.verify({ factorId: fixture.factorId, challengeId: challenge.id, code }));
-  const report = await checked(user.rpc('finance_report', { p_org: fixture.shop, p_from: fixture.today, p_to: fixture.today }));
-  assert.equal(report.profitMinor, fixture.expectedProfitMinor); assert.deepEqual(report.reconciliation, { inventoryDifferenceMinor: '0', receivablesDifferenceMinor: '0', payablesDifferenceMinor: '0' });
-  const denied = await user.from('finance_journal_lines').select('*'); assert(denied.error, 'Restored base-table ACL must still deny application users.');
+  const accounts = await checked(user.from('payment_accounts').select('id,balance_paisa').eq('organization_id', fixture.shop));
+  const expectedAccounts = source.manifest.checks.legacy.balances.filter(account => account.organization_id === fixture.shop);
+  assert.deepEqual(accounts.map(account => ({ id: account.id, balance: String(account.balance_paisa) })).sort((a,b)=>a.id.localeCompare(b.id)),
+    expectedAccounts.map(account => ({ id: account.id, balance: account.balance })).sort((a,b)=>a.id.localeCompare(b.id)));
+  const inventoryPage = await checked(user.rpc('inventory_read', { p_org: fixture.shop, p_query: {} }));
+  assert.equal(inventoryPage.hasMore, false);
+  const expectedStock = source.manifest.checks.standardInventory.items.filter(item => item.organization_id === fixture.shop && item.active);
+  assert.deepEqual(inventoryPage.rows.map(item => ({ id:item.id, quantity:item.quantity })).sort((a,b)=>a.id.localeCompare(b.id)),
+    expectedStock.map(item => ({ id:item.id, quantity:item.quantity })).sort((a,b)=>a.id.localeCompare(b.id)));
+  const requestId = randomUUID(), lease = await checked(user.rpc('ledger_mate_begin', { p_request:requestId,p_kind:'chat' }));
+  assert.equal(lease.allowed,true);
+  const snapshot = await checked(user.rpc('ledger_mate_snapshot', { p_request:requestId,p_periods:[{startDate:'2020-11-19',endDate:'2020-11-19'}] }));
+  assert.equal(snapshot.periods[0].income_paisa,'10050');
+  await checked(user.rpc('ledger_mate_finish',{p_request:requestId}));
+  const denied = await user.from('inventory_items').select('*'); assert(denied.error, 'Restored inventory table ACL must still deny direct application reads.');
   await mkdir('backups', { recursive: true });
-  await writeFile('backups/recovery-result.json', JSON.stringify({ result: 'PASSED_SYNTHETIC_REHEARSAL', elapsedSeconds: Math.ceil((Date.now() - startedAt) / 1000), sourceSnapshot: source.manifest.createdAt, checks: ['age encryption/decryption', 'all table counts', 'journal/stock/balance reconciliation', 'separate restored database', 'separate Auth/PostgREST/Storage services', 'Storage file hashes', 'restored password and MFA sign-in', 'authorized accounting RPC', 'restored table ACL'] }, null, 2));
+  await writeFile('backups/recovery-result.json', JSON.stringify({ result: 'PASSED_SYNTHETIC_REHEARSAL', elapsedSeconds: Math.ceil((Date.now() - startedAt) / 1000), sourceSnapshot: source.manifest.createdAt, checks: ['age encryption/decryption', 'all table counts', 'cashbook balances and stock history', 'separate restored database', 'separate Auth/PostgREST/Storage services', 'Storage file hashes', 'restored password and MFA sign-in', 'authorized cashbook AI snapshot', 'restored table ACL'] }, null, 2));
   console.log('Encrypted isolated recovery verified: counts, balances, files, Auth/MFA, API authorization and ACLs. Production RPO/RTO still require a production-derived isolated rehearsal.');
 } finally { if (gateway) await gateway.close(); await stopClones(created); await admin.end(); }

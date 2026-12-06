@@ -54,6 +54,22 @@ jobs:
           path: backups/browser-evidence/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Rehearse encrypted cashbook and inventory recovery
+        env:
+          SHOP_PRO_ISOLATED_TESTS: '1'
+          SHOP_PRO_RESTORE_FIXTURE_FILE: ${{ runner.temp }}/inventory-fixture.json
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          node scripts/test_recovery.mjs "$RUNNER_TEMP/supabase-status.json"
+      - name: Keep synthetic recovery summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-recovery-summary
+          path: backups/recovery-result.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Build and verify isolated inventory preview
         run: |
           npm run build:preview
