@@ -1,7 +1,7 @@
 {
   "framework": "vite",
   "git": {
-    "deploymentEnabled": { "codex/yaqoob-enterprises-foundation": false }
+    "deploymentEnabled": { "main": true, "**": false, "codex/yaqoob-enterprises-foundation": false }
   },
   "functions": {
     "api/ai-chat.js": {

@@ -9,6 +9,14 @@ vi.mock("../src/lib/supabase", () => ({
 import { sendLedgerMateMessage } from "../src/services/ledgerMateAiService";
 
 describe("LedgerMate streaming client", () => {
+  it('sends conversation messages without uploading browser-generated financial context', async () => {
+    getSession.mockResolvedValue({ data: { session: { access_token: 'session-token' } }, error: null });
+    const fetch = vi.fn(async () => Response.json({ reply: 'Server-derived answer', model: 'test' }));
+    vi.stubGlobal('fetch', fetch);
+    await sendLedgerMateMessage([{role:'user',content:'Income today?'}], 'Private browser balance 999999', vi.fn());
+    const request = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(request[1].body))).toEqual({messages:[{role:'user',content:'Income today?'}]});
+  });
   it("handles CRLF event separators split across byte chunks", async () => {
     getSession.mockResolvedValue({ data: { session: { access_token: "session-token" } }, error: null });
     const encoder = new TextEncoder();

@@ -2,6 +2,27 @@
 
 # Yaqoob Enterprises release gates
 
+## Current pre-release security work — 6 December 2026
+
+The owner requested completion of pre-release verification before going live. Current scope remains the original cashbook plus manual Inventory. Historical new-books, opening/cutover and customer/supplier release steps below are superseded by that reduced scope.
+
+Read-only verification of `xarbzazjzcaezcpstiga` on 6 December found zero account/movement, transaction/movement, transfer-net, cross-shop-account and role-mirror mismatches; zero unsafe stored amounts or daily totals; and RLS on every public table. Inventory is absent live, and the legacy one-conversation constraint is still present. The live migration ledger remains the 11 versions recorded below. No production rows or settings were changed by these checks.
+
+The pending package now contains these four exact migrations, following those 11 applied versions:
+
+1. `20261205073523_secure_internal_workspace.sql`
+2. `20261206092159_standard_inventory.sql`
+3. `20261206155015_ledger_mate_server_access.sql`
+4. `20261206155111_ledger_mate_server_snapshot.sql`
+
+The last two add caller-scoped AI requests and read-only cashbook snapshots, and preserve chat history while removing the obsolete one-chat limit. Chat limits are 8 requests/minute, 120 over a rolling 24 hours and two active requests per user; health checks have separate 20/minute and 1,000/24-hour limits. Leases expire after 90 seconds. Counts survive function restarts and are not refunded when inference fails. Owner access requires AAL2; canonical membership, current Auth session and enrolled-user MFA are checked again before reading data. Money is returned as exact minor-unit strings, with complete totals and explicit detail/category caps.
+
+The inference endpoint resolves dates on the server and ignores legacy browser financial context. The client uploads conversation messages only. The same date resolver is shared between browser and server. Isolated verification exercises the actual Auth/RPC/HTTP-handler flow with a stubbed inference provider, including quota concurrency, redaction, session revocation and multiple conversations; it makes no external inference call.
+
+Automatic Git deployments are limited to `main` using the documented [branch glob configuration](https://vercel.com/docs/project-configuration/git-configuration). Other branches need an explicitly isolated deployment environment; existing default Preview Supabase settings point at production. Synthetic CI previews remain isolated.
+
+Production-derived encrypted backup/recovery, independent custody, hosted Auth/email/redirect review, the wrong-project integration safeguard recheck and final owner release acceptance remain open. Leaked-password protection is a Pro-plan feature; no paid upgrade is authorized. These items cannot be replaced with synthetic test results. Generate the exact-commit package only after both required GitHub checks pass, then review its hashes and the current live history before any production migration.
+
 The implementation remains a draft in [PR 131](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/131). No production SQL, opening activation, merge or deployment is authorized by this document. Read the [plan](SHOP_PRO_PLAN.md), [decisions](SHOP_PRO_DECISIONS.md), [progress](SHOP_PRO_PROGRESS.md) and [recovery procedure](SHOP_PRO_RECOVERY.md).
 
 The [final implementation review](SHOP_PRO_FINAL_REVIEW.md) records the 6 December scope and the owner's instruction to defer the complicated manual recovery-key setup while completing independent work. That instruction does not establish a verified live backup or actual opening balances. The release gates below remain explicit.
