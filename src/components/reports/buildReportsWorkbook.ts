@@ -13,7 +13,6 @@ export interface ReportsWorkbookInput {
   categoryId: string;
   trend: ReportTrendBucket[];
   grouping: TrendGrouping;
-  snapshot?: { source: string; asOf: string; complete: boolean };
 }
 
 const rupees = (paisa: number) => paisa / 100;
@@ -29,7 +28,6 @@ const typeLabel = (type: string): string => ({
 
 export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: WorkbookSheet[]; fileName: string } => {
   const { transactions, categories, fromDate, toDate, type, categoryId, trend, grouping } = input;
-  if (transactions.reduce((sum, row) => sum + BigInt(row.amount_paisa), 0n) > 999999999999999n) throw new Error('This legacy workbook exceeds exact spreadsheet precision. Export a shorter date range or use the exact paisa CSV.');
   const totals = calculateReportTotals(transactions);
   const categoryBreakdown = buildReportCategoryBreakdown(transactions);
   const rangeLabel = `${fromDate} – ${toDate}`;
@@ -40,7 +38,6 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
     `Type: ${typeLabel(type)}`,
     `Category: ${categoryLabel}`,
     "Active transactions only",
-    ...(input.snapshot ? [`${input.snapshot.source} snapshot ${input.snapshot.asOf} · Pending work excluded`] : []),
   ].join(" · ");
   const transactionRows = [...transactions]
     .sort((left, right) => right.business_date.localeCompare(left.business_date) || right.device_entry_time.localeCompare(left.device_entry_time))

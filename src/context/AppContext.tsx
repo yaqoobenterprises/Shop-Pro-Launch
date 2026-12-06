@@ -9,8 +9,6 @@ import { useAuth } from "./AuthContext";
 import { EntryMode, getUserPreferences } from "../services/userPreferencesService";
 import { isFeatureEnabled } from "../config/features";
 import { LOCAL_LEDGER_CHANGE_EVENT } from "../lib/ledgerRefresh";
-import { viewFromUrl, writeViewUrl } from '../lib/workspaceRouting';
-import { useFinanceBookState } from '../hooks/useFinanceBookState';
 
 export type AppView =
   | "chat"
@@ -20,7 +18,7 @@ export type AppView =
   | "accounts"
   | "reports"
   | "settings"
-  | "books";
+  | "inventory";
 
 export interface ToastMessage {
   id: string;
@@ -31,8 +29,7 @@ export interface ToastMessage {
 
 interface AppContextType {
   currentView: AppView;
-  booksActive: boolean;
-  setCurrentView: (view: AppView, tab?: string) => void;
+  setCurrentView: (view: AppView) => void;
   entryMode: EntryMode;
   setEntryMode: (mode: EntryMode) => void;
   dataVersion: number;
@@ -59,26 +56,18 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { user, isCloudAccount } = useAuth();
+  const { user } = useAuth();
   const entryModesEnabled = isFeatureEnabled("entryModes");
-  const [currentView, updateCurrentView] = useState<AppView>(viewFromUrl);
-  const setCurrentView = useCallback((view: AppView, tab?: string) => { writeViewUrl(view, tab); updateCurrentView(view); }, []);
+  const [currentView, setCurrentView] = useState<AppView>("dashboard"); // Default to Modern Shop Ledger Chat
   const [entryMode, setEntryMode] = useState<EntryMode>("chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [isQuickExpenseOpen, updateQuickExpenseOpen] = useState<boolean>(false);
+  const [isQuickExpenseOpen, setIsQuickExpenseOpen] = useState<boolean>(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] =
     useState<boolean>(false);
   const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] =
     useState<boolean>(false);
   const [newEntryRequestId, setNewEntryRequestId] = useState(0);
-  const booksActive = useFinanceBookState(user?.organization_id, user?.id, Boolean(isCloudAccount), dataVersion) === 'ACTIVE';
-  const setIsQuickExpenseOpen = useCallback((open: boolean) => {
-    if (open && booksActive) { writeViewUrl('books', 'money'); updateCurrentView('books'); }
-    else updateQuickExpenseOpen(open);
-  }, [booksActive]);
-  useEffect(() => { const restore = () => updateCurrentView(viewFromUrl()); window.addEventListener('popstate', restore); return () => window.removeEventListener('popstate', restore); }, []);
-  useEffect(() => { if (booksActive && !new URLSearchParams(window.location.search).has('view')) setCurrentView('books',user?.role==='CASHIER'?'sale':'overview'); }, [booksActive, setCurrentView, user?.role]);
 
   useEffect(() => {
     let active = true;
@@ -119,13 +108,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const startNewEntry = useCallback(() => {
-    if (booksActive) writeViewUrl('books', 'sale');
-    setCurrentView(booksActive ? "books" : "chat");
+    setCurrentView("chat");
     setNewEntryRequestId((requestId) => requestId + 1);
-  }, [booksActive, setCurrentView]);
+  }, []);
 
   useEffect(() => {
-    if (currentView !== "chat" && currentView !== 'books') setNewEntryRequestId(0);
+    if (currentView !== "chat") setNewEntryRequestId(0);
   }, [currentView]);
 
   // Global Keyboard Shortcuts (Ctrl+K, Ctrl+N, Ctrl+Shift+E, Escape)
@@ -176,14 +164,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     isQuickExpenseOpen,
     isShortcutsHelpOpen,
     startNewEntry,
-    setIsQuickExpenseOpen,
   ]);
 
   return (
     <AppContext.Provider
       value={{
         currentView,
-        booksActive,
         setCurrentView,
         entryMode,
         setEntryMode,

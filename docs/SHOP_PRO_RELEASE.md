@@ -1,3 +1,5 @@
+> Superseded scope: the owner requested original Shop Pro plus Inventory only, including the original colours, animations and theme. See [current specification](SHOP_PRO_INVENTORY.md). Earlier full-accounting decisions below are historical.
+
 # Yaqoob Enterprises release gates
 
 The implementation remains a draft in [PR 131](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/131). No production SQL, opening activation, merge or deployment is authorized by this document. Read the [plan](SHOP_PRO_PLAN.md), [decisions](SHOP_PRO_DECISIONS.md), [progress](SHOP_PRO_PROGRESS.md) and [recovery procedure](SHOP_PRO_RECOVERY.md).

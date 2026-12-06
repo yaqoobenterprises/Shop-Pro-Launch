@@ -1,3 +1,5 @@
+> Superseded scope: the owner requested original Shop Pro plus Inventory only, including the original colours, animations and theme. See [current specification](SHOP_PRO_INVENTORY.md). Earlier full-accounting decisions below are historical.
+
 # Yaqoob Enterprises owner acceptance
 
 Use an **isolated test shop/database**, never the live books or the unrelated existing project. This is a proposed owner walkthrough, not a record that the owner has accepted it. All amounts below are PKR; tax is disabled. Keep receipts, report exports and a result for each step. See [release gates](SHOP_PRO_RELEASE.md).

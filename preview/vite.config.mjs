@@ -11,11 +11,8 @@ const output=resolve(root,'backups/interactive-preview/static');
 for(const part of ['backups','backups/interactive-preview','backups/interactive-preview/static']) if(existsSync(resolve(root,part))&&lstatSync(resolve(root,part)).isSymbolicLink())throw new Error('Preview output must not use a linked directory.');
 const replacements = new Map([
   ['src/context/AuthContext', 'preview/context.jsx'],
-  ['src/context/AppContext', 'preview/context.jsx'],
   ['src/lib/supabase', 'preview/client.mjs'],
   ['src/services/ledgerReadPolicy', 'preview/read-policy.mjs'],
-  ['src/services/financeStaffService', 'preview/staff.mjs'],
-  ['src/components/layout/WorkspaceSearch', 'preview/search.jsx'],
 ].map(([from,to]) => [normalizePath(resolve(root,from)), resolve(root,to)]));
 export default defineConfig({
   root: resolve(root,'preview'), envDir: false, envPrefix: 'NO_PREVIEW_ENV_', publicDir: false,
@@ -28,12 +25,9 @@ export default defineConfig({
     },
     load(id) {
       if (id !== '\0preview-bootstrap') return;
-      const fixture = readFileSync(resolve(root,'tests/fixtures/financeDatabase.ts'),'utf8');
-      const ids = Object.fromEntries([...fixture.matchAll(/(?:export )?const ([A-Z_]+) = '([^']+)';/g)].map(match => [match[1],match[2]]));
-      let schema = fixture.match(/await db\.exec\(`([\s\S]*?)`\);/)[1];
-      schema = schema.replace(/\$\{([A-Z_]+)\}/g, (_,name) => { if (!ids[name]) throw new Error('Unknown synthetic fixture identifier.'); return ids[name]; });
-      if (schema.includes('${')) throw new Error('Unresolved synthetic fixture expression.');
-      return `export const ids=${JSON.stringify(ids)};export const schema=${JSON.stringify(schema)};export const databaseVersion=${JSON.stringify(databaseVersion)};`;
+      const schema=readFileSync(resolve(root,'tests/fixtures/inventory_bootstrap.sql'),'utf8');
+      const ids={SHOP:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',OWNER:'11111111-1111-1111-1111-111111111111',SESSION:'44444444-4444-4444-4444-444444444444'};
+      return 'export const ids='+JSON.stringify(ids)+';export const schema='+JSON.stringify(schema)+';export const databaseVersion='+JSON.stringify(databaseVersion)+';';
     },
     generateBundle(_, bundle) {
       for (const chunk of Object.values(bundle)) if (chunk.type === 'chunk' && /xarbzazjzcaezcpstiga|ienwbrrzsutbispaiymi|sb_secret_/.test(chunk.code)) throw new Error('A live-project reference entered the isolated preview.');
@@ -42,6 +36,7 @@ export default defineConfig({
       const destination = resolve(root,'backups/interactive-preview/static/db',databaseVersion); mkdirSync(destination,{recursive:true});
       for (const file of ['pglite.wasm','initdb.wasm','pglite.data']) copyFileSync(resolve(root,'node_modules/@electric-sql/pglite/dist',file),resolve(destination,file));
       cpSync(resolve(root,'public/fonts'),resolve(root,'backups/interactive-preview/static/fonts'),{recursive:true});
+      cpSync(resolve(root,'public/assets'),resolve(root,'backups/interactive-preview/static/assets'),{recursive:true});
     },
   }],
   optimizeDeps: { exclude: ['@electric-sql/pglite'] },

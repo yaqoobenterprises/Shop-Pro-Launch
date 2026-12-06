@@ -1,3 +1,5 @@
+> Superseded scope: the owner requested original Shop Pro plus Inventory only, including the original colours, animations and theme. See [current specification](SHOP_PRO_INVENTORY.md). Earlier full-accounting decisions below are historical.
+
 # Approved business decisions — 5 December 2026
 
 Source: owner discussion and explicit approval in this chat. Do not replace these with older cashbook/AQVORA assumptions.

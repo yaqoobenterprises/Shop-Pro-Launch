@@ -180,13 +180,10 @@ export const TransactionsExplorerView: React.FC = () => {
         tx.account_id || "",
         tx.account_name || "",
         tx.adjustment_dir || "",
-        exportedTransactions.snapshot?.source || "",
-        exportedTransactions.snapshot?.asOf || "",
-        "Excluded",
       ]);
       downloadCSV(
         "shop_pro_ledger_export",
-        [...headers, "Source", "Snapshot as of", "Pending work"],
+        headers,
         rows,
         getKarachiBusinessDate(),
       );

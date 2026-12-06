@@ -1,11 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ledgerService } from "../src/services/ledgerService";
 import type { Transaction } from "../src/types/ledger";
-import { setSecurityPrincipal } from '../src/lib/security';
-import { DEMO_ORGANIZATION_ID } from '../src/services/demoModeService';
-beforeEach(() => setSecurityPrincipal({ id: 'demo-owner', organizationId: DEMO_ORGANIZATION_ID, role: 'OWNER', fullName: 'Demo' }));
-afterEach(() => { vi.restoreAllMocks(); setSecurityPrincipal(null); });
-describe("explicit demo-only paged exports", () => {
+afterEach(() => vi.restoreAllMocks());
+describe("complete filtered exports", () => {
   it('loads all filtered transaction pages for export', async () => {
     const accounts = vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([]);
     const firstPage = Array.from({ length: 1000 }, (_, index) => ({ id: `tx-${index}` }) as Transaction);

@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { resolve, relative, isAbsolute } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
+// Owner requested the original Motion animations; budget includes that original dependency.
 // Measure the public bootstrap, entry and all JavaScript module preloads in Vite's entry HTML.
 // Lazy routes/charts do not count toward the initial document's download budget.
-const root = resolve('dist'), maximum = 300000;
+const root = resolve('dist'), maximum = 350000;
 try {
   const html = await readFile(resolve(root, 'index.html'), 'utf8');
   const assets = [...new Set([...html.matchAll(/(?:src|href)=["']([^"']+\.js)["']/g)].map(match => match[1]))];

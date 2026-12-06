@@ -2,10 +2,13 @@ import React, { Suspense, lazy, useEffect } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { AppProvider, useApp } from "./context/AppContext";
 import { I18nProvider, useI18n } from "./i18n";
-import { WorkspaceFrame } from "./components/layout/WorkspaceFrame";
+import { AppSidebar } from "./components/layout/AppSidebar";
+import { TooltipProvider } from "./components/ui/tooltip";
 import { WorkspaceErrorBoundary } from "./components/common/WorkspaceErrorBoundary";
 import { WorkspaceOpening } from "./components/common/WorkspaceOpening";
 import { WorkspaceSkeleton } from "./components/common/WorkspaceSkeleton";
+import { MobileNav } from "./components/layout/MobileNav";
+import { Header } from "./components/layout/Header";
 import { ToastContainer } from "./components/common/ToastContainer";
 const ShortcutsHelpModal = lazy(() => import("./components/layout/ShortcutsHelpModal").then(module => ({ default: module.ShortcutsHelpModal })));
 const QuickExpenseModal = lazy(() => import("./components/expenses/QuickExpenseModal").then(module => ({ default: module.QuickExpenseModal })));
@@ -45,7 +48,7 @@ const LedgerSettingsView = lazy(() =>
 const AccountsView = lazy(() =>
   import("./components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
-const FinanceWorkspace = lazy(() => import('./components/finance/FinanceWorkspace').then(module => ({ default: module.FinanceWorkspace })));
+const InventoryView = lazy(() => import('./components/inventory/InventoryView').then(module=>({default:module.InventoryView})));
 
 const I18nPreferenceSync: React.FC = () => {
   const { user, isCloudAccount } = useAuth();
@@ -67,7 +70,7 @@ const I18nPreferenceSync: React.FC = () => {
 };
 
 const MainShell: React.FC = () => {
-  const { currentView, booksActive, isQuickExpenseOpen, isShortcutsHelpOpen } = useApp();
+  const { currentView, isQuickExpenseOpen, isShortcutsHelpOpen } = useApp();
   const { organization, user } = useAuth();
   const regionSettingsEnabled = isFeatureEnabled("regionSettings");
   const [showRegionalSetup, setShowRegionalSetup] = React.useState(false);
@@ -111,8 +114,7 @@ const MainShell: React.FC = () => {
 
   const renderActiveView = () => {
     switch (currentView) {
-      case 'books':
-        return <FinanceWorkspace />;
+      case 'inventory': return <InventoryView />;
       case "chat":
         return <ChatView />;
       case "ai":
@@ -133,16 +135,47 @@ const MainShell: React.FC = () => {
   };
 
   return (
-    <WorkspaceFrame overlays={<><Suspense fallback={null}>{isQuickExpenseOpen && <QuickExpenseModal />}{isShortcutsHelpOpen && <ShortcutsHelpModal />}</Suspense><ToastContainer />{showRegionalSetup && <Suspense fallback={null}><FirstRunRegionalModal isOpen={showRegionalSetup} onClose={() => setShowRegionalSetup(false)} /></Suspense>}</>}>
+    <TooltipProvider delayDuration={350}><div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface">
+      <div className="flex flex-1 min-h-0 w-full overflow-hidden">
+        <a
+          href="#main-content"
+          className="sr-only z-50 rounded-md bg-white px-4 py-2 text-sm font-semibold text-primary shadow-level-2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        >
+          Skip to main content
+        </a>
+        <AppSidebar />
+
+
+        {/* Main Content Area */}
+        <div className="workspace flex flex-1 flex-col overflow-hidden min-w-0">
+          <Header />
+
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"
+          >
             <WorkspaceErrorBoundary key={currentView}><Suspense
               fallback={
                 <WorkspaceSkeleton />
               }
             >
-              {booksActive && currentView !== 'books' && currentView !== 'settings' && currentView !== 'ai' && <p className="mx-4 mt-4 rounded-lg border border-input bg-muted p-3 text-sm" role="status">Historical cashbook · These earlier records are read-only. Use New sale, Payments or Purchases in the sidebar for current work.</p>}
               {renderActiveView()}
             </Suspense></WorkspaceErrorBoundary>
-    </WorkspaceFrame>
+          </main>
+        </div>
+
+        <MobileNav />
+      </div>
+
+      {/* Global Modals & Overlays */}
+      <Suspense fallback={null}>{isQuickExpenseOpen && <QuickExpenseModal />}{isShortcutsHelpOpen && <ShortcutsHelpModal />}</Suspense>
+      <ToastContainer />
+      {showRegionalSetup && <Suspense fallback={null}><FirstRunRegionalModal
+        isOpen={showRegionalSetup}
+        onClose={() => setShowRegionalSetup(false)}
+      /></Suspense>}
+    </div></TooltipProvider>
   );
 };
 

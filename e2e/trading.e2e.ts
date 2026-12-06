@@ -10,7 +10,7 @@ test.afterEach(async ({ page }, info) => {
   }
 });
 
-test('invited owner signs in with MFA, posts one sale, prints a receipt and edits a mobile draft', async ({ page }) => {
+test('invited owner uses inventory inside the original desktop and phone workspace', async ({ page }) => {
   assert.equal(process.env.SHOP_PRO_ISOLATED_TESTS, '1');
   const fixture = JSON.parse(await readFile(process.env.SHOP_PRO_RESTORE_FIXTURE_FILE!, 'utf8'));
   const status = JSON.parse(await readFile(process.env.SHOP_PRO_BROWSER_STATUS_FILE!, 'utf8'));
@@ -22,7 +22,7 @@ test('invited owner signs in with MFA, posts one sale, prints a receipt and edit
   });
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/?view=books&tab=sale');
+  await page.goto('/');
   await page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByLabel('Email address', { exact: true }).fill(fixture.email);
   await page.getByLabel('Password', { exact: true }).fill(fixture.password);
@@ -35,47 +35,12 @@ test('invited owner signs in with MFA, posts one sale, prints a receipt and edit
   const code = ((hash.readUInt32BE(offset) & 0x7fffffff) % 1000000).toString().padStart(6, '0');
   await page.getByLabel('6-digit authenticator code').fill(code);
   await page.getByRole('button', { name: 'Verify and continue' }).click();
-  await expect(page.getByRole('heading', { name: 'New sale', level: 1, exact: true })).toBeVisible();
-  const sidebar = page.getByRole('complementary', { name: 'Workspace sidebar' });
-  await sidebar.getByRole('button', { name: 'Minimize navigation' }).click();
-  await expect.poll(() => sidebar.evaluate(element => Math.round(element.getBoundingClientRect().width))).toBe(80);
-  await sidebar.getByRole('button', { name: 'Expand navigation' }).click();
-  await expect.poll(() => sidebar.evaluate(element => Math.round(element.getBoundingClientRect().width))).toBe(216);
-  await page.getByRole('button', { name: 'Synthetic copy service', exact: true }).click();
-  const response = page.waitForResponse(result => result.url().endsWith('/rpc/finance_post_trade') && result.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Post sale', exact: true }).click();
-  const postedResponse = await response; expect(postedResponse.ok()).toBe(true);
-  const receipt = await postedResponse.json();
-  expect(receipt.organizationId).toBe(fixture.shop); expect(receipt.totalMinor).toBe('1000');
-  await expect(page.getByRole('heading', { name: `${receipt.number} posted`, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Post sale', exact: true })).toHaveCount(0);
-  const authorization = await postedResponse.request().headerValue('authorization'); assert(authorization);
-  const stored = await page.request.post(`${api.origin}/rest/v1/rpc/finance_workspace`, { headers: { apikey: status.ANON_KEY || status.anon_key, authorization }, data: { p_org: fixture.shop, p_section: 'DOCUMENT', p_query: { id: receipt.id } } });
-  expect(stored.ok()).toBe(true); const document = await stored.json();
-  expect(document.document.totalMinor).toBe('1000'); expect(document.outstandingMinor).toBe('0'); expect(document.payments[0].amountMinor).toBe('1000');
-  await sidebar.getByRole('button', { name: 'Entries', exact: true }).click();
-  await page.getByRole('button', { name: new RegExp(receipt.number) }).click();
-  await expect(page.getByRole('button', { name: 'Print / save PDF', exact: true })).toBeEnabled();
-  await page.emulateMedia({ media: 'print' });
-  await expect(page.locator('[data-finance-print-root]')).toBeVisible();
-  await mkdir('backups/browser-evidence', { recursive: true });
-  await page.screenshot({ path: 'backups/browser-evidence/receipt.png', fullPage: true });
-  await page.pdf({ path: 'backups/browser-evidence/receipt.pdf', format: 'A4', printBackground: true });
-  await page.emulateMedia({ media: 'screen' });
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Sale', exact: true }).click();
-  const item = page.getByRole('button', { name: 'Synthetic copy service', exact: true });
-  await item.focus(); await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Save draft on this device', exact: true }).click();
-  await expect(page.getByText('Saved on this device. Review and post when ready.', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'More navigation options' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Device drafts', exact: true }).click();
-  await page.getByRole('button', { name: 'Edit saved entry', exact: true }).click();
-  await page.getByLabel('Quantity', { exact: true }).fill('2');
-  await page.getByRole('button', { name: 'Save changes to draft', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Edit saved entry', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('heading', { name: 'Drafts on this device', exact: true }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: 'backups/browser-evidence/mobile-drafts.png', fullPage: true });
-  expect(errors).toEqual([]);
+  await expect(page.getByRole('heading',{name:'Overview',exact:true,level:1})).toBeVisible();
+  const sidebar=page.getByRole('complementary',{name:'Workspace sidebar'});await sidebar.getByRole('button',{name:'Inventory',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Inventory',exact:true,level:1})).toBeVisible();
+  await page.getByRole('button',{name:'Add item',exact:true}).click();await page.getByLabel('Item name',{exact:true}).fill('Synthetic inventory item');await page.getByLabel('Opening stock',{exact:true}).fill('10');await page.getByLabel('Purchase rate (PKR)',{exact:true}).fill('2');await page.getByLabel('Sale rate (PKR)',{exact:true}).fill('3');
+  const response=page.waitForResponse(result=>result.url().endsWith('/rpc/inventory_write')&&result.request().method()==='POST');await page.getByRole('dialog').getByRole('button',{name:'Add item',exact:true}).click();const posted=await response;expect(posted.ok()).toBe(true);const item=await posted.json();expect(item.quantity).toBe('10.000');
+  const row=page.getByRole('row',{name:/Synthetic inventory item/});await expect(row).toContainText('10');await row.getByRole('button',{name:'Stock out',exact:true}).click();await page.getByLabel('Quantity (piece)',{exact:true}).fill('3');await page.getByLabel('Reason / reference',{exact:true}).fill('Sold at counter');await page.getByRole('button',{name:'Remove stock',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(row).toContainText('7');
+  await mkdir('backups/browser-evidence',{recursive:true});await page.screenshot({path:'backups/browser-evidence/inventory-desktop.png',fullPage:true});await sidebar.getByRole('button',{name:'New entry',exact:true}).click();await expect(sidebar.getByRole('button',{name:'Cashbook',exact:true})).toHaveAttribute('aria-current','page');
+  await page.setViewportSize({width:375,height:812});await page.getByRole('button',{name:'More navigation options'}).click();await page.getByRole('dialog').getByRole('button',{name:'Inventory',exact:true}).click();await expect(page.getByRole('heading',{name:'Inventory',exact:true,level:1})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'backups/browser-evidence/inventory-mobile.png',fullPage:true});expect(errors).toEqual([]);
 });

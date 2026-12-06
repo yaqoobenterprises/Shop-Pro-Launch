@@ -6,14 +6,9 @@ import { navigation } from "./navigation";
 import { formatPaisa } from "../../lib/money";
 import { TransactionDetailModal } from "../common/TransactionDetailModal";
 import type { Transaction } from "../../types/ledger";
-import { FinancePageSearch } from './FinancePageSearch';
 
 /** Results occupy header space; no modal, popover or body portal. */
 export function WorkspaceSearch() {
-  const { booksActive } = useApp();
-  return booksActive ? <FinancePageSearch/> : <LegacyWorkspaceSearch/>;
-}
-function LegacyWorkspaceSearch() {
   const { isCommandPaletteOpen, setIsCommandPaletteOpen, setCurrentView, startNewEntry } = useApp();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Transaction | null>(null);

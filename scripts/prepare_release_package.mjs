@@ -19,7 +19,7 @@ try {
   for (const name of ['Verify application','Verify isolated Auth and accounting']) {
     if (!checks.some(check => check.name === name && check.app?.id === 15368 && check.head_sha === commit && check.conclusion === 'success')) throw new Error(`The exact commit has not passed ${name}.`);
   }
-  const files = (await readdir('supabase/migrations')).filter(name => name.endsWith('.sql') && (applied.includes(name.slice(0,14)) || name.startsWith('20261205'))).sort();
+  const files = (await readdir('supabase/migrations')).filter(name => name.endsWith('.sql') && (applied.includes(name.slice(0,14)) || name === '20261205073523_secure_internal_workspace.sql' || name.endsWith('_standard_inventory.sql'))).sort();
   if (files.filter(name => applied.includes(name.slice(0,14))).length !== applied.length || files.some(name => excluded.includes(name.slice(0,14)))) throw new Error('The staged migration history does not match the reviewed boundary.');
   const directory = join('backups', `release-${commit.slice(0,12)}`), migrations = join(directory,'supabase','migrations');
   await mkdir('backups', { recursive: true }); await mkdir(directory); await mkdir(migrations, { recursive: true });
