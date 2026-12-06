@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { createHmac, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { verifyTradingDay } from './verify_trading_day.mjs';
 
 // Never read .env files or fall back to the linked/hosted project.
 assert.equal(process.env.SHOP_PRO_ISOLATED_TESTS, '1', 'This test only runs on an explicitly isolated stack.');
@@ -13,7 +12,6 @@ assert(['localhost', '127.0.0.1'].includes(new URL(apiUrl).hostname), 'Refusing 
 const key = status.ANON_KEY || status.anon_key;
 const admin = createClient(apiUrl, status.SERVICE_ROLE_KEY || status.service_role_key, { auth: { persistSession: false, autoRefreshToken: false } });
 const client = () => createClient(apiUrl, key, { auth: { persistSession: false, autoRefreshToken: false } });
-const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const shop = randomUUID(), otherShop = randomUUID();
 const password = `Synthetic-${randomUUID()}!`;
 async function ok(response) { const { data, error } = await response; if (error) throw new Error(error.message); return data; }
