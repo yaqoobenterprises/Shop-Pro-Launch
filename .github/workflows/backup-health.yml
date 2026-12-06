@@ -8,6 +8,7 @@ permissions:
 jobs:
   age:
     if: github.ref == 'refs/heads/main' && vars.SHOP_PRO_BACKUPS_ENABLED == 'true'
+    environment: production-backups
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

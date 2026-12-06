@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   snapshot:
-    if: (github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.SHOP_PRO_BACKUPS_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.confirm_live_backup == true && inputs.approved_commit == github.sha && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/yaqoob-enterprises-foundation'))
+    if: (github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.SHOP_PRO_BACKUPS_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.confirm_live_backup == true && inputs.approved_commit == github.sha && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/cashbook-backup-activation'))
     environment: production-backups
     runs-on: ubuntu-latest
     timeout-minutes: 30
