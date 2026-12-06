@@ -36,6 +36,11 @@ test('invited owner signs in with MFA, posts one sale, prints a receipt and edit
   await page.getByLabel('6-digit authenticator code').fill(code);
   await page.getByRole('button', { name: 'Verify and continue' }).click();
   await expect(page.getByRole('heading', { name: 'Business books', exact: true })).toBeVisible();
+  const sidebar = page.getByRole('complementary', { name: 'Workspace sidebar' });
+  await sidebar.getByRole('button', { name: 'Minimize navigation' }).click();
+  await expect.poll(() => sidebar.evaluate(element => Math.round(element.getBoundingClientRect().width))).toBe(80);
+  await sidebar.getByRole('button', { name: 'Expand navigation' }).click();
+  await expect.poll(() => sidebar.evaluate(element => Math.round(element.getBoundingClientRect().width))).toBe(216);
   await page.getByRole('button', { name: 'Synthetic copy service', exact: true }).click();
   const response = page.waitForResponse(result => result.url().endsWith('/rpc/finance_post_trade') && result.request().method() === 'POST');
   await page.getByRole('button', { name: 'Post sale', exact: true }).click();

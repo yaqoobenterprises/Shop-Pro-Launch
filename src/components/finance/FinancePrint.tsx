@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../ui/button';
-import { formatPKR } from '../../lib/financeMoney';
+import { formatPKR, formatQuantity } from '../../lib/financeMoney';
 import type { FinanceDocumentDetail, FinanceStatement } from '../../types/finance';
 
 function PrintPage({ children, asOf }: { children: ReactNode; asOf: string }) {
@@ -12,7 +12,7 @@ export function FinanceDocumentPrint({ detail }: { detail: FinanceDocumentDetail
   const title = ({ SALE: 'Sales invoice', PURCHASE: 'Purchase record', RECEIPT: 'Customer receipt', PAYMENT: 'Supplier payment', AGENCY: 'Ticket booking receipt', SALE_RETURN: 'Sales credit note', PURCHASE_RETURN: 'Supplier return record', AGENCY_REFUND: 'Booking refund', CUSTOMER_REFUND: 'Customer advance refund', SUPPLIER_REFUND: 'Supplier refund received' } as Record<string, string>)[doc.kind] || doc.kind.replaceAll('_', ' ');
   const ready = detail.source === 'CLOUD' && detail.complete === true;
   return <><Button variant="outline" disabled={!ready} onClick={() => window.print()}>Print / save PDF</Button>{ready && <PrintPage asOf={detail.asOf}><h2>{title} · {doc.number}</h2>{detail.reversed && <p><strong>REVERSED — retained for history</strong></p>}<p>Date: {doc.businessDate}{doc.dueDate && ` · Agreed due date: ${doc.dueDate}`}</p><p>{detail.partyName || 'Walk-in customer'}</p>{detail.referenceNumber && <p>Source: {detail.referenceNumber}</p>}
-    {!!detail.lines.length && <table><thead><tr><th>Description</th><th>Quantity / unit</th><th>Amount</th></tr></thead><tbody>{detail.lines.map(line => <tr key={line.id}><td>{line.description}{line.discountMinor !== '0' && <small>Discount: {formatPKR(line.discountMinor)}</small>}</td><td>{line.enteredQuantity || line.quantity} {line.enteredUnit || ''}{line.rateMinor !== '0' && <small>@ {formatPKR(line.rateMinor)}</small>}</td><td>{formatPKR(line.totalMinor)}</td></tr>)}</tbody></table>}
+    {!!detail.lines.length && <table><thead><tr><th>Description</th><th>Quantity / unit</th><th>Amount</th></tr></thead><tbody>{detail.lines.map(line => <tr key={line.id}><td>{line.description}{line.discountMinor !== '0' && <small>Discount: {formatPKR(line.discountMinor)}</small>}</td><td>{formatQuantity(line.enteredQuantity || line.quantity)} {line.enteredUnit || ''}{line.rateMinor !== '0' && <small>@ {formatPKR(line.rateMinor)}</small>}</td><td>{formatPKR(line.totalMinor)}</td></tr>)}</tbody></table>}
     <p className="finance-print-total">Document total: {formatPKR(doc.totalMinor)}</p>{invoice && <p>Balance due now: {formatPKR(detail.outstandingMinor || '0')}</p>}{!!detail.payments?.length && <section><h3>Cash / bank / wallet movements</h3>{detail.payments.map(payment => <p key={payment.accountId}>{payment.name}: {BigInt(payment.amountMinor) < 0n ? 'Paid out' : 'Received'} {formatPKR((BigInt(payment.amountMinor) < 0n ? -BigInt(payment.amountMinor) : BigInt(payment.amountMinor)).toString())}</p>)}</section>}{!!detail.allocations?.length && <section><h3>Bills settled / credited</h3>{detail.allocations.map((allocation, index) => <p key={index}>{allocation.number}: {formatPKR(allocation.amountMinor)}</p>)}</section>}
   </PrintPage>}</>;
 }

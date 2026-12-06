@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --port 3000",
     "build": "npm run typecheck && vite build",
+    "postbuild": "node scripts/check_bundle_budget.mjs",
     "preview": "vite preview",
     "clean": "node -e \"require('node:fs').rmSync('dist', {recursive:true, force:true})\"",
     "icons:generate": "node scripts/generate-pwa-icons.mjs",

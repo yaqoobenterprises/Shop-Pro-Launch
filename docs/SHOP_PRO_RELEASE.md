@@ -2,6 +2,8 @@
 
 The implementation remains a draft in [PR 131](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/131). No production SQL, opening activation, merge or deployment is authorized by this document. Read the [plan](SHOP_PRO_PLAN.md), [decisions](SHOP_PRO_DECISIONS.md), [progress](SHOP_PRO_PROGRESS.md) and [recovery procedure](SHOP_PRO_RECOVERY.md).
 
+The [final implementation review](SHOP_PRO_FINAL_REVIEW.md) records the 6 December scope and the owner's instruction to defer the complicated manual recovery-key setup while completing independent work. That instruction does not establish a verified live backup or actual opening balances. The release gates below remain explicit.
+
 ## Current deployment boundary
 
 - Production application head remains `411b89e88fcbb5234376319af81eac1ad907b641` at the last verified read. The intended Supabase project is **Shop-Pro-Launch**, `xarbzazjzcaezcpstiga`.

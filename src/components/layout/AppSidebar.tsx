@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { PanelLeftClose, PanelLeftOpen, Plus, Store } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import { navigation } from "./navigation";
@@ -11,8 +10,7 @@ export function AppSidebar() {
   const { currentView, setCurrentView, startNewEntry } = useApp();
   const { organization } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
-  const reduced = useReducedMotion();
-  return <motion.aside initial={false} className="sp-sidebar" data-collapsed={collapsed} animate={{ width: collapsed ? 80 : 216 }} transition={{ duration: reduced ? 0 : .24 }} aria-label="Workspace sidebar">
+  return <aside className="sp-sidebar" data-collapsed={collapsed} aria-label="Workspace sidebar">
     <div className="sp-sidebar-identity">
       {!collapsed && <button type="button" className="sp-sidebar-wordmark" onClick={() => setCurrentView("dashboard")} aria-label="Shop Pro overview"><Wordmark /></button>}
       <Store className="sp-sidebar-compact-brand" size={25} aria-hidden="true" />
@@ -22,9 +20,9 @@ export function AppSidebar() {
     <nav className="sp-sidebar-nav" aria-label="Main navigation">
       {["Workspace", "Insights", "Manage"].map(group => <div key={group} className="sp-nav-group">
         {!collapsed && <span className="sp-nav-label">{group}</span>}
-        {navigation.filter(item => item.group === group).map(({ id, label, icon: Icon }) => <Tooltip key={id}><TooltipTrigger asChild><button type="button" title={label} aria-label={label} aria-current={id === currentView ? "page" : undefined} onClick={() => setCurrentView(id)}>{id === currentView && <motion.i className="sp-nav-active" layoutId={reduced ? undefined : "workspace-navigation"} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 400, damping: 32 }} aria-hidden="true" />}<Icon size={20} aria-hidden="true" />{!collapsed && <span>{label}</span>}</button></TooltipTrigger>{collapsed && <TooltipContent side="right">{label}</TooltipContent>}</Tooltip>)}
+        {navigation.filter(item => item.group === group).map(({ id, label, icon: Icon }) => <Tooltip key={id}><TooltipTrigger asChild><button type="button" title={label} aria-label={label} aria-current={id === currentView ? "page" : undefined} onClick={() => setCurrentView(id)}>{id === currentView && <i className="sp-nav-active" aria-hidden="true" />}<Icon size={20} aria-hidden="true" />{!collapsed && <span>{label}</span>}</button></TooltipTrigger>{collapsed && <TooltipContent side="right">{label}</TooltipContent>}</Tooltip>)}
       </div>)}
     </nav>
     <div className="sp-sidebar-shop" title={organization.name}><Store size={19} aria-hidden="true" />{!collapsed && <strong>{organization.name || "Your shop"}</strong>}</div>
-  </motion.aside>;
+  </aside>;
 }

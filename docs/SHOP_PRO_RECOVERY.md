@@ -1,6 +1,6 @@
 # Yaqoob Enterprises recovery runbook
 
-Status: implemented and synthetically rehearsed; production activation remains gated. Read [progress](SHOP_PRO_PROGRESS.md) and the [approved plan](SHOP_PRO_PLAN.md).
+Status: implemented and synthetically rehearsed; production activation remains gated. On 6 December 2026 the owner deferred the complicated manual key-custody setup and requested completion of all other work. Preserve the local identities; do not restart that setup or claim custody/recovery is verified. Read [progress](SHOP_PRO_PROGRESS.md) and the [approved plan](SHOP_PRO_PLAN.md).
 
 ## What has been demonstrated
 

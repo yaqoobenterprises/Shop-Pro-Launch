@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { createHmac, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { verifyTradingDay } from './verify_trading_day.mjs';
 
 // Never read .env files or fall back to the linked/hosted project.
 assert.equal(process.env.SHOP_PRO_ISOLATED_TESTS, '1', 'This test only runs on an explicitly isolated stack.');
@@ -99,6 +100,15 @@ await deny(post(owner.connection, 'finance_post_control', 'CASH_COUNT', { counts
 const assistantContext = await ok(owner.connection.rpc('finance_ai_context', { p_periods: [{ from: today, to: today }] }));
 assert.equal(assistantContext.source, 'SERVER_DATABASE'); assert.equal(assistantContext.periods[0].totals.profitMinor, '3900');
 assert.equal(JSON.stringify(assistantContext).includes('Synthetic customer'), false);
+const tradingShop = randomUUID();
+await ok(admin.from('organizations').insert({ id: tradingShop, name: 'Synthetic acceptance day', owner_name: 'Test owner', region_configured: true }));
+const tradingOwner = await user('OWNER', tradingShop);
+const tradingFactor = await ok(tradingOwner.connection.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Trading-day MFA' }));
+const tradingChallenge = await ok(tradingOwner.connection.auth.mfa.challenge({ factorId: tradingFactor.id }));
+await ok(tradingOwner.connection.auth.mfa.verify({ factorId: tradingFactor.id, challengeId: tradingChallenge.id, code: totp(tradingFactor.totp.secret) }));
+await ok(tradingOwner.connection.rpc('finance_initialize', { p_org: tradingShop, p_cutover: today, p_fiscal_month: 7 }));
+await verifyTradingDay((name, args) => ok(tradingOwner.connection.rpc(name, args)), tradingShop, today);
+console.log('Representative trading day reconciled: cash, inventory, AR/AP, agency liability and profit.');
 await deny(cashier.connection.rpc('finance_ai_context', { p_periods: [] }), /permission/);
 await ok(owner.connection.rpc('finance_ai_reserve', { p_units: 1000 }));
 const chat = () => ok(owner.connection.from('ai_accountant_conversations').insert({ organization_id: shop, user_id: owner.id, title: 'Synthetic private conversation' }).select('id').single());

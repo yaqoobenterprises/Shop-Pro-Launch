@@ -25,18 +25,18 @@ export interface LandingPageProps {
 const CAPABILITIES = [
   {
     icon: BookOpenText,
-    title: "Entries",
-    description: "Record income and expenses. Find any entry.",
+    title: "Daily trading",
+    description: "Record mixed sales, purchases, jobs and customer payments.",
   },
   {
     icon: LayoutDashboard,
-    title: "Balances",
-    description: "See cash, bank and wallet balances together.",
+    title: "Stock & credit",
+    description: "Track paper and stationery, customer credit and supplier balances.",
   },
   {
     icon: BarChart3,
     title: "Reports",
-    description: "Choose a period. See what came in and went out.",
+    description: "Review profit, cash, stock value and outstanding balances.",
   },
 ] as const;
 
@@ -112,7 +112,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
             <div className="aq-landing__hero-content">
               <h1 id="landing-title" ref={headingRef} tabIndex={-1}>Yaqoob Enterprises.<span>In clear view.</span></h1>
               <p className="aq-landing__intro">
-                Income, expenses and balances, together.
+                Sales, stock, customer credit and business accounts, together.
               </p>
               <div className="aq-landing__hero-actions">
                 <button type="button" className="aq-landing__button aq-landing__button--primary" onClick={() => onOpenAuth("signIn")}>
@@ -124,7 +124,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
                 </button>
               </div>
               {demoError && <p role="alert" className="aq-landing__error">{demoError}</p>}
-              <p className="aq-landing__reassurance" id="landing-demo-note">Sample shop. No account needed.</p>
+              <p className="aq-landing__reassurance" id="landing-demo-note">Owner and invited staff sign in. Demo uses sample cashbook data.</p>
             </div>
             <div className="aq-landing__preview-wrap">
               <LandingPreview />

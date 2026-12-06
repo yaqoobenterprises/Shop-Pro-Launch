@@ -64,6 +64,6 @@
   "secretCustody": {
     "references": [],
     "jwtAndMfaRecoveryPlan": "PENDING target-specific verification: managed signing/encryption keys may require new sessions and MFA re-enrollment.",
-    "decryptionKey": "Owner password manager plus a separate offline copy. Never include the key here."
+    "decryptionKey": "PENDING: owner chose internal D: plus Google Drive, with an encrypted version-2 key copy and an independent recovery phrase. Manual setup deferred by the owner on 2026-12-06. No private key or phrase belongs in this manifest."
   }
 }

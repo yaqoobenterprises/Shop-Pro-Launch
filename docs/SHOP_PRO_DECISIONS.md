@@ -20,7 +20,7 @@ Source: owner discussion and explicit approval in this chat. Do not replace thes
 | D14 | No separately added sales tax currently | Tax calculation disabled; legal registration/treatment is not established by this fact. |
 | D15 | Existing stack/design, one shop/location, PKR/Asia-Karachi | No framework rewrite or unnecessary ERP modules. |
 | D16 | Controlled production release | Approval of this implementation plan is not approval of unreviewed production SQL, data reassignment, paid resources or deployment. |
-| D17 | Private backup key: password manager plus a separate offline copy | Explicit owner selection in this chat. Verify both copies and decryption before activation. |
+| D17 | Current recovery custody: internal D: plus Google Drive sync, with an encrypted key copy and an independently recorded recovery phrase | Owner clarified that D: is inside the computer and is synced to Google Drive, and explicitly wants this destination. This supersedes the earlier USB/offline-copy assumption and “both copies saved” answer. Version 2 is prepared outside sync. On 6 December the owner deferred the manual phrase/setup task and requested completion of all independent work; do not restart that task without a new request. Never call the connected internal disk an offline backup. |
 
 ## Audit evidence to preserve
 

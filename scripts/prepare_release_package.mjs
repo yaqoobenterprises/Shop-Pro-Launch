@@ -24,7 +24,7 @@ try {
   const directory = join('backups', `release-${commit.slice(0,12)}`), migrations = join(directory,'supabase','migrations');
   await mkdir('backups', { recursive: true }); await mkdir(directory); await mkdir(migrations, { recursive: true });
   const manifest = { format: 'shop-pro-review-package-v1', createdAt: new Date().toISOString(), commit, approvedProjectRef: projectRef,
-    auditedProductionMain: expectedMain, recordedLiveHistoryAsOf: '2026-12-05', recordedAppliedVersions: applied, excludedHistoricalProposals: excluded,
+    auditedProductionMain: expectedMain, recordedLiveHistoryAsOf: '2026-12-06', recordedAppliedVersions: applied, excludedHistoricalProposals: excluded,
     checks: checks.filter(check => check.app?.id === 15368).map(check => ({ name: check.name, conclusion: check.conclusion, url: check.html_url })), files: [],
     productionApproval: 'PENDING: this package performs no database, Auth, environment, merge or deployment changes.' };
   for (const name of files) {

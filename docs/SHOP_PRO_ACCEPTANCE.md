@@ -2,6 +2,8 @@
 
 Use an **isolated test shop/database**, never the live books or the unrelated existing project. This is a proposed owner walkthrough, not a record that the owner has accepted it. All amounts below are PKR; tax is disabled. Keep receipts, report exports and a result for each step. See [release gates](SHOP_PRO_RELEASE.md).
 
+The shared automated scenario in `scripts/verify_trading_day.mjs` asserts the exact closing figures below. It runs in the PostgreSQL regression suite and real isolated Auth/PostgREST CI, including the live-shaped migration rehearsal. A passing automated scenario supplements the owner's workflow and opening-balance review.
+
 ## Prepare one representative day
 
 Create test paper (sheet), stamp paper (sheet), photocopying and typing services, a customer, a supplier, a ticket provider and a separate job customer. Paper and stamp paper are inventory; photocopying and typing are services. Set cash and bank as separate payment accounts.

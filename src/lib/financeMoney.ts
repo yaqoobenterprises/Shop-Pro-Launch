@@ -20,6 +20,10 @@ export function formatPKR(value: string): string {
   const amount = BigInt(value), [whole, fraction] = rupeesFromMinor((amount < 0n ? -amount : amount).toString()).split('.');
   return `Rs ${amount < 0n ? '-' : ''}${BigInt(whole).toLocaleString('en-PK')}.${fraction}`;
 }
+export function formatQuantity(value: string): string {
+  const text = value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
+  return text === '-0' ? '0' : text;
+}
 export function quantityMicros(value: string): bigint {
   if (!/^(0|[1-9]\d*)(\.\d{1,6})?$/.test(value)) throw new Error('Quantity needs at most six decimal places.');
   const [whole, fraction = ''] = value.split('.');

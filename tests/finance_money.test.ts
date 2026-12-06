@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatPKR, lineTotalMinor, minorFromRupees, packToBase, rupeesFromMinor } from '../src/lib/financeMoney';
+import { formatPKR, formatQuantity, lineTotalMinor, minorFromRupees, packToBase, rupeesFromMinor } from '../src/lib/financeMoney';
 describe('exact PKR and pack arithmetic', () => {
+  it('prints quantities without padding or losing precision on large values', () => {
+    expect(formatQuantity('1.000000')).toBe('1');
+    expect(formatQuantity('9007199254740993.250000')).toBe('9007199254740993.25');
+    expect(formatQuantity('0.000001')).toBe('0.000001');
+    expect(formatQuantity('-0.000000')).toBe('0');
+    expect(formatQuantity('100')).toBe('100');
+  });
   it('retains paisa beyond the JavaScript safe integer range', () => {
     expect(minorFromRupees('90071992547409.93')).toBe('9007199254740993');
     expect(rupeesFromMinor('9007199254740993')).toBe('90071992547409.93');
