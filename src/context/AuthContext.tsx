@@ -4,9 +4,9 @@ import { getSupabaseClient, hasActiveSupabaseSession, isSupabaseConfigured } fro
 import { activateProfileAfterPinUnlock } from "../lib/authSession";
 import { sqliteRepository } from "../services/sqliteRepository";
 import { syncEngine } from "../services/syncEngine";
-import { setSecurityPrincipal } from "../lib/security";
+import { getSecurityPrincipal, setSecurityPrincipal } from "../lib/security";
 import { setupDemoWorkspace, cleanupDemoWorkspace } from "../services/demoModeService";
-import { hashPassword, hashPin, MIN_PIN_LENGTH, verifyPassword, verifyPin } from "../lib/authCredentials";
+import { hashPassword, hashPin, isValidNewPassword, MIN_NEW_PASSWORD_LENGTH, MIN_PIN_LENGTH, verifyPassword, verifyPin } from "../lib/authCredentials";
 import { getErrorMessage } from "../lib/authErrors";
 import { saveProfileUpdates } from "../services/profileService";
 
@@ -501,11 +501,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     newPassword: string,
     currentPassword?: string,
   ): Promise<{ success: boolean; error?: string }> => {
-    const cleanPass = newPassword.trim();
-    if (cleanPass.length < 8) {
+    const nextPassword = newPassword;
+    if (!isValidNewPassword(nextPassword)) {
       return {
         success: false,
-        error: "Password must be at least 8 characters.",
+        error: `Password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters.`,
       };
     }
 
@@ -516,8 +516,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         if (authUserError || !authUserData.user) {
           return { success: false, error: authUserError?.message || "Sign in again to update your password." };
         }
+        const actorId = authUserData.user.id;
+        if (getSecurityPrincipal()?.id !== actorId) return { success: false, error: 'Account changed. Reopen Security settings before updating your password.' };
         const { error: supaErr } = await client.auth.updateUser({
-          password: cleanPass,
+          password: nextPassword,
           ...(currentPassword ? { current_password: currentPassword } : {}),
           data: {
             ...(authUserData.user.user_metadata || {}),
@@ -527,9 +529,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         if (supaErr) {
           return { success: false, error: supaErr.message };
         }
+        if (getSecurityPrincipal()?.id === actorId) setHasPasswordAccount(true);
+        setUser((previous) => previous?.id === actorId ? { ...previous, password_hash: '' } : previous);
+        try { await sqliteRepository.updateProfile({ id: actorId, password_hash: '' }); }
+        catch { console.warn('Cloud password updated; the stale local password verifier could not be cleared.'); }
+        return { success: true };
       }
       if (user) {
-        const newHash = await hashPassword(cleanPass);
+        const newHash = await hashPassword(nextPassword);
         await sqliteRepository.updateProfile({
           id: user.id,
           password_hash: newHash,
@@ -881,13 +888,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const completePasswordReset = async (
     newPassword: string,
   ): Promise<{ error?: string }> => {
-    const cleanPass = newPassword.trim();
-    if (cleanPass.length < 8) {
-      return { error: "Password must be at least 8 characters long." };
+    const nextPassword = newPassword;
+    if (!isValidNewPassword(nextPassword)) {
+      return { error: `Password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters long.` };
     }
     try {
       const { error: supaErr } = await getSupabaseClient().auth.updateUser({
-        password: cleanPass,
+        password: nextPassword,
       });
       if (supaErr) {
         return { error: supaErr.message };

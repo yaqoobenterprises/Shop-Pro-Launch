@@ -1,5 +1,17 @@
 # Hosted configuration review — 5 December 2026
 
+## 6 December pre-release follow-up
+
+Current read-only Auth settings still report public signup enabled, email login enabled and confirmation required. Existing active owners have verified MFA factors. The owner requested completion of pre-release work before release; this does not make the older hosted observations current or prove recovery delivery.
+
+The application now shares a 12-character minimum for new/reset passwords across Settings, recovery and provider calls, preserves the exact entered password including spaces, and delegates existing-password sign-in to Auth without applying the new-password length rule. A confirmed cloud password change is acknowledged even if clearing a stale local verifier fails. UI labels are aligned in English and Urdu. Stage the server minimum at 12 with this application release; do not reset existing passwords.
+
+The concrete hosted review remains: disable global public signup while retaining email login/confirmation; set the canonical Site URL to `https://shop-pro-launch.vercel.app/`; permit that origin and the existing explicit production alias; verify owner sign-in/MFA and recovery delivery. Current default previews target production, so branch auto-deployment is disabled in the reviewed source. Recheck the unrelated project's saved automatic-production-deploy switch before merge. These hosted changes require recorded UI/provider verification and are not established by code tests.
+
+Separate Chrome dashboard verification on 6 December reconfirmed a hosted minimum of 6, secure email change enabled, secure password change/current-password enforcement disabled, email confirmation enabled and public signup enabled. The Site URL still uses the explicit production alias; its four redirects include two preview hostname wildcards. No Auth setting was changed. The unrelated `ienwbrrzsutbispaiymi` project's **Deploy to production** switch was visibly OFF with no unsaved changes.
+
+Validation of the application policy: 696 tests in 102 files, main/strict TypeScript, lint, design tokens, build and bundle budget passed on Node 24. The initial JavaScript is 312,128 gzip bytes against a 350,000-byte budget.
+
 Evidence: read-only Supabase/Vercel connectors, public production JavaScript/Auth settings and the signed-in **separate Chrome** dashboard. The owner explicitly prefers Chrome outside ChatGPT. Do not open an in-app browser for subsequent work unless requested. No credentials are recorded here.
 
 ## Database and platform identity

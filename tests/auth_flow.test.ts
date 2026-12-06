@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isValidNewPassword } from '../src/lib/authCredentials';
 
 describe("Authentication flow & validation standards", () => {
   it("validates email addresses correctly according to global standards", () => {
@@ -12,10 +13,12 @@ describe("Authentication flow & validation standards", () => {
     expect(isValidEmail("   ")).toBe(false);
   });
 
-  it("enforces strong password length constraints (minimum 8 characters)", () => {
-    const isValidPassword = (password: string) => password.length >= 8;
+  it("enforces the shared new-password policy without changing existing sign-in credentials", () => {
+    const isValidPassword = isValidNewPassword;
 
-    expect(isValidPassword("12345678")).toBe(true);
+    expect(isValidPassword("12345678")).toBe(false);
+    expect(isValidPassword("123456789012")).toBe(true);
+    expect(isValidPassword("🔒".repeat(6))).toBe(false);
     expect(isValidPassword("securePassw0rd!")).toBe(true);
     expect(isValidPassword("short")).toBe(false);
     expect(isValidPassword("1234567")).toBe(false);
