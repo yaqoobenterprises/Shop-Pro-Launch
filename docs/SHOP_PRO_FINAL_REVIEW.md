@@ -44,7 +44,7 @@ The release package contains the 11 recorded applied migrations and 24 reviewed 
 | --- | --- |
 | Recovery custody and live recovery | **Deferred by the owner.** Manual version-2 key protection remains unverified. No production snapshot/schedule is activated. Preserve the existing files; resume only when requested, then prove an isolated production-derived restore and actual recovery timing. |
 | Hosted Auth/email/redirects | Configuration review is prepared: public signup is still enabled, server password minimum is 6, canonical hostname is missing from the redirect list and custom SMTP is disabled. Apply the reviewed production configuration only at its authorized release step and verify sign-in, first-password and recovery flows. |
-| Isolated hosted acceptance | Default previews share live configuration. Establish isolation and owner acceptance before enabling a hosted financial preview. Obtain approval of any actual nonzero resource cost first. |
+| Isolated hosted acceptance | A separate browser-only sample preview is implemented for UI/workflow review, with direct Inventory/Customers/Suppliers navigation. It uses no live backend or credentials. Real hosted Auth/email/recovery acceptance remains a separate gate. See [preview instructions](SHOP_PRO_PREVIEW.md). |
 | Real openings/cutover | Owner must verify real cash/bank/stock, customer/supplier debts, equipment/loans and old pending device work. Synthetic balances are never live openings. |
 | Exact release approval | Review the final manifest, configuration changes and rollback procedure. Keep the PR in draft until the gates and owner acceptance are complete. |
 

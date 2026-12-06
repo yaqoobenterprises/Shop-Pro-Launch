@@ -64,6 +64,18 @@ jobs:
           path: backups/recovery-result.json
           if-no-files-found: ignore
           retention-days: 14
+      - name: Build and verify the isolated interactive sample preview
+        run: |
+          npm run build:preview
+          npm run test:preview
+      - name: Keep synthetic interactive-preview evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interactive-preview-evidence
+          path: backups/preview-browser-evidence/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Verify migration upgrade with the recorded live history
         env:
           SHOP_PRO_ISOLATED_TESTS: '1'

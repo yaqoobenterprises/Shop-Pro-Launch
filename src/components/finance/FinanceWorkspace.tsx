@@ -19,7 +19,7 @@ const Statements = lazy(() => import('./FinanceStatements').then(m => ({ default
 const Accounts = lazy(() => import('./FinanceAccounts').then(m => ({ default: m.FinanceAccounts })));
 const Staff = lazy(() => import('./FinanceStaff').then(m => ({ default: m.FinanceStaff })));
 const Drafts = lazy(() => import('./FinanceDrafts').then(m => ({ default: m.FinanceDrafts })));
-const LABELS = { sale: 'New sale', agency: 'Ticket booking', jobs: 'Jobs', payment: 'Payments', customers: 'Customers', suppliers: 'Suppliers', purchase: 'Purchases', catalog: 'Catalog & stock', money: 'Money & checks', documents: 'Documents', reports: 'Reports', drafts: 'Device drafts', setup: 'Opening balances', staff: 'Team access', accounts: 'Payment accounts', statements: 'Statements' };
+const LABELS = { sale: 'New sale', agency: 'Ticket booking', jobs: 'Jobs', payment: 'Payments', customers: 'Customers', suppliers: 'Suppliers', purchase: 'Purchases', catalog: 'Inventory', money: 'Money & checks', documents: 'Documents', reports: 'Reports', drafts: 'Device drafts', setup: 'Opening balances', staff: 'Team access', accounts: 'Payment accounts', statements: 'Statements' };
 type Tab = keyof typeof LABELS;
 type Collection = 'ITEMS' | 'CUSTOMERS' | 'SUPPLIERS' | 'PROVIDERS' | 'JOBS';
 type Data = { accounts: FinanceAccount[]; items: FinanceItem[]; parties: FinanceParty[]; jobs: FinanceJob[] };
