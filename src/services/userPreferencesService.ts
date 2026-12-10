@@ -9,7 +9,7 @@ export interface UserPreferences {
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
-  entry_mode: 'chat',
+  entry_mode: 'both',
   language: 'en',
 };
 

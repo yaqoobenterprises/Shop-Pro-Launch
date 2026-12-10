@@ -8,6 +8,7 @@ import React, {
 import { useAuth } from "./AuthContext";
 import { EntryMode, getUserPreferences } from "../services/userPreferencesService";
 import { isFeatureEnabled } from "../config/features";
+import type { InventoryKind } from "../services/inventoryService";
 import { LOCAL_LEDGER_CHANGE_EVENT } from "../lib/ledgerRefresh";
 
 export type AppView =
@@ -16,6 +17,7 @@ export type AppView =
   | "dashboard"
   | "sales"
   | "accounts"
+  | "inventory"
   | "reports"
   | "settings";
 
@@ -48,6 +50,8 @@ interface AppContextType {
   setIsShortcutsHelpOpen: (open: boolean) => void;
   newEntryRequestId: number;
   startNewEntry: () => void;
+  inventoryEntryKind: InventoryKind | null;
+  setInventoryEntryKind: (kind: InventoryKind | null) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -58,7 +62,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const { user } = useAuth();
   const entryModesEnabled = isFeatureEnabled("entryModes");
   const [currentView, setCurrentView] = useState<AppView>("dashboard"); // Default to Modern Shop Ledger Chat
-  const [entryMode, setEntryMode] = useState<EntryMode>("chat");
+  const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isQuickExpenseOpen, setIsQuickExpenseOpen] = useState<boolean>(false);
@@ -67,11 +71,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] =
     useState<boolean>(false);
   const [newEntryRequestId, setNewEntryRequestId] = useState(0);
+  const [inventoryEntryKind, setInventoryEntryKind] = useState<InventoryKind | null>(null);
 
   useEffect(() => {
     let active = true;
     if (!entryModesEnabled || !user?.id) {
-      setEntryMode("chat");
+      setEntryMode(entryModesEnabled ? "both" : "chat");
       return () => {
         active = false;
       };
@@ -183,7 +188,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsCommandPaletteOpen,
         isShortcutsHelpOpen,
         setIsShortcutsHelpOpen,
-        newEntryRequestId, startNewEntry,
+        newEntryRequestId, startNewEntry, inventoryEntryKind, setInventoryEntryKind,
       }}
     >
       {children}

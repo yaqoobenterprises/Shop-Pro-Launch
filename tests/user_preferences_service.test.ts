@@ -31,7 +31,7 @@ describe("user preference defaults", () => {
 
   it("uses the first Urdu device language when no preference is saved", async () => {
     await expect(getUserPreferences("user-1")).resolves.toEqual({
-      entry_mode: "chat",
+      entry_mode: "both",
       language: "ur",
     });
   });
@@ -40,7 +40,7 @@ describe("user preference defaults", () => {
     window.localStorage.setItem("shop-pro:ui-lang", "en");
 
     await expect(getUserPreferences("user-1")).resolves.toEqual({
-      entry_mode: "chat",
+      entry_mode: "both",
       language: "en",
     });
   });
@@ -49,7 +49,7 @@ describe("user preference defaults", () => {
     query.hasActiveSupabaseSession.mockResolvedValue(false);
 
     await expect(getUserPreferences("user-1")).resolves.toEqual({
-      entry_mode: "chat",
+      entry_mode: "both",
       language: "ur",
     });
     await saveUserPreferences("user-1", "org-1", { language: "en" });

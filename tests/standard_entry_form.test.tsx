@@ -37,7 +37,7 @@ describe('standard transaction entry', () => {
     expect(onReview.mock.calls[0][0]).toMatchObject({ amountPaisa: Number.MAX_SAFE_INTEGER });
     expect(onReview.mock.calls[0][0].raw).toContain('90071992547409.91');
   });
-  it('routes structured input through the deterministic parser for review', () => {
+  it('uses the selected category and exact amount for review', () => {
     const onReview = vi.fn();
     render(
       <StandardEntryForm categories={categories} onReview={onReview} onAddCategory={vi.fn()} />,
@@ -57,6 +57,20 @@ describe('standard transaction entry', () => {
       note: 'supplier payment',
     });
     expect(onReview.mock.calls[0][0].isUnusualAmount).toBe(true);
+  });
+
+  it('accepts categories containing numbers and parser keywords', () => {
+    const onReview = vi.fn();
+    const catalog = [{ ...categories[0], name: 'A4 Printing Today' }];
+    render(<StandardEntryForm categories={catalog} onReview={onReview} onAddCategory={vi.fn()} />);
+    chooseOption('Category', 'A4 Printing Today');
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '12.50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review entry' }));
+    expect(onReview).toHaveBeenCalledWith(expect.objectContaining({
+      categoryId: 'income-repairs',
+      amountPaisa: 1250,
+      canAutoSave: false,
+    }));
   });
 
   it('rejects invalid amounts without opening the review step', () => {

@@ -14,7 +14,7 @@ export function useEntryInputMode(entryMode: EntryMode, newEntryRequestId: numbe
 
   useEffect(() => {
     if (newEntryRequestId > 0) {
-      setActiveEntryInput(entryMode === "chat" ? "chat" : "standard");
+      setActiveEntryInput(current => entryMode === "both" ? current : entryMode);
     }
   }, [entryMode, newEntryRequestId]);
 

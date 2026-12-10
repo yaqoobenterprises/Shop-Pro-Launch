@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Select } from "../common/Select";
 import { Check } from "lucide-react";
-import { ParseResult, SeedCategory, parseMessage } from "../../parser";
+import type { ParseResult, SeedCategory } from "../../parser";
 import { getKarachiBusinessDate } from "../../lib/dates";
 import { parseLocalizedMoneyInput } from "../../regional/format";
 import { minorUnitsToDecimal } from "../../lib/decimalMoney";
@@ -47,21 +47,18 @@ export const StandardEntryForm: React.FC<StandardEntryFormProps> = ({
     }
 
     setError(null);
-    const parsed = parseMessage(
-      `${type === "expense" ? "-" : ""}${category.name} ${minorUnitsToDecimal(parsedAmount.minor)}`,
-      [],
-      new Date(),
-      categories,
-    ).entries[0];
-    if (!parsed || parsed.type !== type || parsed.categoryId !== category.id) {
-      setError(t("entry.chooseCategory"));
-      return;
-    }
+    const isUnusualAmount = parsedAmount.minor > (category.unusualLimitPaisa || 5_000_000);
     const entry: ParseResult = {
-      ...parsed,
+      raw: `${type === "expense" ? "-" : ""}${category.name} ${minorUnitsToDecimal(parsedAmount.minor)}`,
+      action: "needs_confirmation",
+      type,
+      categoryId: category.id,
+      categoryName: category.name,
       amountPaisa: parsedAmount.minor,
       businessDate: getKarachiBusinessDate(),
-      note: note.trim() || parsed.note,
+      note: note.trim() || null,
+      isUnusualAmount,
+      canAutoSave: false,
     };
     onReview(entry);
   };
