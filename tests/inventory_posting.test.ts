@@ -34,8 +34,8 @@ const document = (id: string, kind: string, lines: unknown[], extra: Record<stri
     shop, id, JSON.stringify({ kind, business_date: day, lines, ...extra }),
   ]);
 const line = (item_id: string, quantity: string, unit_price_paisa: number) => ({ item_id, quantity, unit_price_paisa });
-const pay = (id: string, target: string, amount: number, accountId = account) =>
-  db.query('SELECT public.record_inventory_payment($1, $2, $3, $4, $5, $6)', [shop, id, target, accountId, day, amount]);
+const pay = (id: string, target: string, amount: number, accountId = account, paidOn = day) =>
+  db.query('SELECT public.record_inventory_payment($1, $2, $3, $4, $5, $6)', [shop, id, target, accountId, paidOn, amount]);
 const balance = () => db.query('SELECT balance_paisa FROM public.payment_accounts WHERE id = $1', [account]);
 const stock = () => db.query('SELECT quantity, value_paisa FROM public.inventory_items WHERE id = $1', [paper]);
 const outstanding = (id: string) => db.query('SELECT paid_paisa, due_paisa, cogs_paisa FROM public.inventory_document_balances WHERE id = $1', [id]);
@@ -184,5 +184,127 @@ describe('inventory posting on the launch schema', () => {
     await identity(owner, 'aal2');
     await expect(db.query('UPDATE public.inventory_items SET quantity = 999 WHERE id = $1', [paper])).rejects.toThrow('permission denied');
     expect((await stock()).rows).toHaveLength(1);
+  });
+});
+
+
+const reversePayment = (id: string, payment: string, reason = 'Wrong payment account') =>
+  db.query('SELECT public.reverse_inventory_payment($1,$2,$3,$4)', [shop, id, payment, reason]);
+const reverseDocument = (id: string, target: string, revision: number, reason = 'Duplicate document') =>
+  db.query('SELECT public.reverse_inventory_document($1,$2,$3,$4,$5)', [shop, id, target, reason, revision]);
+async function today() {
+  return (await db.query<{ date: string }>("SELECT (now() AT TIME ZONE 'Asia/Karachi')::date::text AS date")).rows[0].date;
+}
+
+describe('correcting posted inventory records', () => {
+  it('reverses one receipt against its original account and reopens just that amount', async () => {
+    const receipt = (await db.query<{ id: string }>(
+      'SELECT id FROM public.inventory_payments WHERE document_id = $1 AND amount_paisa = 700', [sale],
+    )).rows[0].id;
+    const reversal = randomUUID();
+    await db.exec('RESET ROLE');
+    await db.query('UPDATE public.payment_accounts SET is_active = false WHERE id = $1', [account]);
+    await identity(owner, 'aal2');
+    try {
+      await reversePayment(reversal, receipt);
+      await reversePayment(reversal, receipt);
+      await expect(reversePayment(reversal, receipt, 'Changed reason')).rejects.toThrow('already used');
+      await expect(reversePayment(randomUUID(), receipt)).rejects.toThrow('already been reversed');
+      await expect(reversePayment(randomUUID(), reversal)).rejects.toThrow('original payment');
+      expect((await outstanding(sale)).rows).toEqual([{ paid_paisa: 1500, due_paisa: 700, cogs_paisa: 1200 }]);
+      expect((await balance()).rows).toEqual([{ balance_paisa: -550 }]);
+      const entries = await db.query(
+        'SELECT amount_paisa, entry_type FROM public.account_ledger_entries WHERE inventory_payment_id = $1', [reversal],
+      );
+      expect(entries.rows).toEqual([{ amount_paisa: -700, entry_type: 'REVERSAL' }]);
+      expect((await stock()).rows).toEqual([{ quantity: '12.0000', value_paisa: 1800 }]);
+    } finally {
+      await db.exec('RESET ROLE');
+      await db.query('UPDATE public.payment_accounts SET is_active = true WHERE id = $1', [account]);
+      await identity(owner, 'aal2');
+    }
+    await expect(pay(randomUUID(), sale, 700)).rejects.toThrow('precedes a payment reversal');
+    await pay(randomUUID(), sale, 700, account, await today());
+    expect((await outstanding(sale)).rows).toEqual([{ paid_paisa: 2200, due_paisa: 0, cogs_paisa: 1200 }]);
+  });
+
+  it('rejects stale reviews and dependent stock movements without changing any balances', async () => {
+    await expect(reverseDocument(randomUUID(), sale, 2)).rejects.toThrow('Payments changed');
+    await expect(reverseDocument(randomUUID(), purchase, 2)).rejects.toThrow('Later inventory activity');
+    expect((await stock()).rows).toEqual([{ quantity: '12.0000', value_paisa: 1800 }]);
+    expect((await balance()).rows).toEqual([{ balance_paisa: 150 }]);
+    expect((await db.query('SELECT id FROM public.inventory_document_reversals')).rows).toEqual([]);
+  });
+
+  it('rolls back stock, history, and payments when a reversal cannot finish', async () => {
+    await db.exec('RESET ROLE');
+    await db.exec(`
+      CREATE FUNCTION public.reject_fixture_reversal() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'Fixture account ledger failure'; END $$;
+      CREATE TRIGGER reject_fixture_reversal BEFORE INSERT ON public.account_ledger_entries
+      FOR EACH ROW WHEN (NEW.entry_type = 'REVERSAL') EXECUTE FUNCTION public.reject_fixture_reversal();
+    `);
+    await identity(owner, 'aal2');
+    try {
+      await expect(reverseDocument(randomUUID(), sale, 4)).rejects.toThrow('Fixture account ledger failure');
+      expect((await stock()).rows).toEqual([{ quantity: '12.0000', value_paisa: 1800 }]);
+      expect((await balance()).rows).toEqual([{ balance_paisa: 150 }]);
+      expect((await db.query('SELECT id FROM public.inventory_document_reversals')).rows).toEqual([]);
+      expect((await outstanding(sale)).rows).toEqual([{ paid_paisa: 2200, due_paisa: 0, cogs_paisa: 1200 }]);
+    } finally {
+      await db.exec('RESET ROLE');
+      await db.exec('DROP TRIGGER reject_fixture_reversal ON public.account_ledger_entries; DROP FUNCTION public.reject_fixture_reversal()');
+      await identity(owner, 'aal2');
+    }
+  });
+
+  it('reverses a sale and then its purchase at their exact recorded values', async () => {
+    const saleReversal = randomUUID();
+    await reverseDocument(saleReversal, sale, 4);
+    await reverseDocument(saleReversal, sale, 4);
+    await expect(reverseDocument(saleReversal, sale, 3)).rejects.toThrow('already used');
+    await expect(reverseDocument(randomUUID(), sale, 4)).rejects.toThrow('already been reversed');
+    expect((await stock()).rows).toEqual([{ quantity: '20.0000', value_paisa: 3000 }]);
+    expect((await outstanding(sale)).rows).toEqual([{ paid_paisa: 0, due_paisa: 0, cogs_paisa: 1200 }]);
+    expect((await balance()).rows).toEqual([{ balance_paisa: -2050 }]);
+    await expect(pay(randomUUID(), sale, 1, account, await today())).rejects.toThrow('document has been reversed');
+    const restored = await db.query(
+      'SELECT sum(quantity_change) AS quantity, sum(value_change_paisa)::bigint AS value FROM public.inventory_movements WHERE document_reversal_id = $1', [saleReversal],
+    );
+    expect(restored.rows).toEqual([{ quantity: '8.0000', value: 1200 }]);
+
+    const purchaseReversal = randomUUID();
+    await reverseDocument(purchaseReversal, purchase, 2);
+    expect((await outstanding(purchase)).rows).toEqual([{ paid_paisa: 0, due_paisa: 0, cogs_paisa: 0 }]);
+    expect((await stock()).rows).toEqual([{ quantity: '10.0000', value_paisa: 1000 }]);
+    expect((await balance()).rows).toEqual([{ balance_paisa: -50 }]);
+    const audit = await db.query(`
+      SELECT sum(e.amount_paisa)::bigint AS amount, count(*)::int AS count
+      FROM public.account_ledger_entries e JOIN public.inventory_payments p ON p.id = e.inventory_payment_id
+      WHERE p.document_reversal_id = $1
+    `, [purchaseReversal]);
+    expect(audit.rows).toEqual([{ amount: 2000, count: 2 }]);
+    await expect(document(randomUUID(), 'sale', [line(paper, '1', 100)], { party_id: customer })).rejects.toThrow('precedes posted inventory activity');
+  });
+
+  it('keeps anonymous cash sales attributable by requiring a whole-document reversal', async () => {
+    const anonymousSale = randomUUID();
+    await document(anonymousSale, 'sale', [line(paper, '1', 400)],
+      { business_date: await today(), paid_paisa: 400, account_id: account });
+    await expect(reversePayment(randomUUID(), anonymousSale)).rejects.toThrow('Reverse the whole document');
+    await reverseDocument(randomUUID(), anonymousSale, 1);
+    expect((await stock()).rows).toEqual([{ quantity: '10.0000', value_paisa: 1000 }]);
+    expect((await balance()).rows).toEqual([{ balance_paisa: -50 }]);
+  });
+
+  it('requires the same active roles and MFA for reversals', async () => {
+    await identity(otherOwner);
+    expect((await db.query('SELECT id FROM public.inventory_document_reversals WHERE organization_id = $1', [shop])).rows).toEqual([]);
+    await expect(reverseDocument(randomUUID(), purchase, 2)).rejects.toThrow('owner or manager');
+    await identity(cashier);
+    await expect(reversePayment(randomUUID(), purchase)).rejects.toThrow('owner or manager');
+    await identity(owner);
+    await expect(reversePayment(randomUUID(), purchase)).rejects.toThrow('authenticator verification');
+    await identity(owner, 'aal2');
   });
 });

@@ -140,6 +140,7 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
               {formatDisplayDate(record.business_date)}{contact ? ` · ${contact.name}` : ''}
               {record.reference ? ` · ${record.reference}` : ''}</small></div>
             <div><strong>{record.kind === 'count' ? '' : formatPaisa(section === 'activity' ? record.total_paisa : record.due_paisa)}</strong>
+              {record.reversal_id && <small>Reversed</small>}
               {record.due_paisa > 0 && <small className={overdue ? 'text-danger' : undefined}>
                 {overdue ? 'Overdue' : 'Outstanding'}{section === 'activity' ? ` · ${formatPaisa(record.due_paisa)}` : ''}
               </small>}</div>
@@ -158,6 +159,6 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
     {catalog && dialog?.type === 'document' && <InventoryDocumentForm shop={shop} catalog={catalog} kind={dialog.kind} onClose={() => setDialog(null)}
       onPosted={() => saved('Inventory document posted', 'activity')} onContactSaved={() => setRevision(value => value + 1)} />}
     {catalog && dialog?.type === 'detail' && <InventoryDetail key={dialog.record.id} shop={shop} catalog={catalog} record={dialog.record} canWrite={canWrite}
-      onClose={() => setDialog(null)} onPaid={() => { setRevision(value => value + 1); refreshData(); showToast('success', 'Payment posted'); }} />}
+      onClose={() => setDialog(null)} onChanged={message => { setRevision(value => value + 1); refreshData(); showToast('success', message); }} />}
   </div>;
 }

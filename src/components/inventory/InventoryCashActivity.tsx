@@ -24,10 +24,13 @@ export function InventoryCashActivity({ shop, date, revision, onOpen }: {
     {failed ? <p className="text-sm text-secondary" role="status">Inventory payments are unavailable. Connect to view them.</p>
       : <ul className="grid gap-2">{activity?.slice(0, 5).map(row => {
         const sale = row.inventory_documents.kind === 'sale';
+        const reversed = Boolean(row.reverses_payment_id);
+        const label = reversed ? (sale ? 'Receipt reversed for sale' : 'Payment reversed for bill')
+          : (sale ? 'Receipt for sale' : 'Payment for bill');
         return <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{sale ? 'Receipt for sale' : 'Payment for bill'} #{row.inventory_documents.document_number}
+          <span>{label} #{row.inventory_documents.document_number}
             <small className="ml-2 text-secondary">{row.payment_accounts?.name}</small></span>
-          <strong className="num">{formatPaisa(sale ? row.amount_paisa : -row.amount_paisa)}</strong>
+          <strong className="num">{formatPaisa(sale !== reversed ? row.amount_paisa : -row.amount_paisa)}</strong>
         </li>;
       })}</ul>}
     {Boolean(activity && activity.length > 5) && <p className="mt-2 text-sm text-secondary">More payments are listed in Inventory.</p>}

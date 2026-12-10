@@ -19,10 +19,29 @@ export type InventoryDocument = {
   cogs_paisa: number;
   paid_paisa: number;
   due_paisa: number;
+  payment_revision: number;
+  reversal_id: string | null;
+  reversed_on: string | null;
+  reversal_reason: string | null;
 };
-export type InventoryPayment = { id: string; account_id: string; document_id: string; amount_paisa: number; business_date: string };
+export type InventoryPayment = {
+  id: string;
+  account_id: string;
+  document_id: string;
+  amount_paisa: number;
+  business_date: string;
+  reverses_payment_id: string | null;
+  reversal_reason: string | null;
+};
 export type InventoryLine = { id: string; item_name: string; item_unit: string; quantity: string; unit_price_paisa: number; total_paisa: number };
-export type InventoryMovement = { id: string; item_id: string; line_id: string; quantity_change: string; value_change_paisa: number };
+export type InventoryMovement = {
+  id: string;
+  item_id: string;
+  line_id: string;
+  quantity_change: string;
+  value_change_paisa: number;
+  reverses_movement_id: string | null;
+};
 
 export type InventoryDocumentInput = {
   kind: InventoryKind;
@@ -93,14 +112,14 @@ export async function loadInventoryDetail(shop: string, documentId: string) {
   const [lines, payments] = await Promise.all([
     client.from('inventory_lines').select('id,item_name,item_unit,quantity::text,unit_price_paisa,total_paisa')
       .eq('organization_id', shop).eq('document_id', documentId).order('id'),
-    client.from('inventory_payments').select('id,account_id,document_id,amount_paisa,business_date,payment_accounts(name)')
-      .eq('organization_id', shop).eq('document_id', documentId).order('business_date', { ascending: false }).limit(100),
+    client.from('inventory_payments').select('id,account_id,document_id,amount_paisa,business_date,reverses_payment_id,reversal_reason,payment_accounts(name)')
+      .eq('organization_id', shop).eq('document_id', documentId).order('business_date', { ascending: false }).order('created_at', { ascending: false }).order('id').limit(100),
   ]);
   if (lines.error || payments.error) throw new Error(lines.error?.message || payments.error?.message);
   const rawLines = lines.data as InventoryLine[];
   const { data, error } = await client.from('inventory_movements')
-    .select('id,line_id,item_id,quantity_change::text,value_change_paisa')
-    .eq('organization_id', shop).in('line_id', rawLines.map(line => line.id)).limit(100);
+    .select('id,line_id,item_id,quantity_change::text,value_change_paisa,reverses_movement_id')
+    .eq('organization_id', shop).in('line_id', rawLines.map(line => line.id)).order('reverses_movement_id', { nullsFirst: false }).order('id').limit(100);
   if (error) throw new Error(error.message);
   return {
     lines: rawLines,
@@ -112,11 +131,11 @@ export async function loadInventoryDetail(shop: string, documentId: string) {
 export async function loadInventoryCashActivity(shop: string, date: string) {
   const client = await connectedClient(shop);
   const { data, error } = await client.from('inventory_payments')
-    .select('id,amount_paisa,business_date,inventory_documents(kind,document_number),payment_accounts(name)')
+    .select('id,amount_paisa,business_date,reverses_payment_id,inventory_documents(kind,document_number),payment_accounts(name)')
     .eq('organization_id', shop).eq('business_date', date)
     .order('created_at', { ascending: false }).order('id').limit(6);
   if (error) throw new Error(error.message);
-  return data as unknown as (Pick<InventoryPayment, 'id' | 'amount_paisa'> & {
+  return data as unknown as (Pick<InventoryPayment, 'id' | 'amount_paisa' | 'reverses_payment_id'> & {
     inventory_documents: Pick<InventoryDocument, 'kind' | 'document_number'>;
     payment_accounts: { name: string } | null;
   })[];
@@ -152,5 +171,18 @@ export function recordInventoryDocument(shop: string, key: string, payload: Inve
 export function recordInventoryPayment(shop: string, key: string, document: string, account: string, date: string, amount: number) {
   return writeInventory(shop, 'record_inventory_payment', {
     payment_key: key, target_document: document, target_account: account, paid_on: date, paid_amount: amount,
+  }, key);
+}
+
+
+export function reverseInventoryDocument(shop: string, key: string, document: string, reason: string, paymentRevision: number) {
+  return writeInventory(shop, 'reverse_inventory_document', {
+    reversal_key: key, target_document: document, reason, expected_payment_revision: paymentRevision,
+  }, key);
+}
+
+export function reverseInventoryPayment(shop: string, key: string, payment: string, reason: string) {
+  return writeInventory(shop, 'reverse_inventory_payment', {
+    reversal_key: key, target_payment: payment, reason,
   }, key);
 }
