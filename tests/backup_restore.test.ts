@@ -12,6 +12,7 @@ import { runRestore } from '../scripts/restore_database';
 import {
   BACKUP_TABLES,
   createBackupArchive,
+  hashBackupTables,
   validateBackupArchive,
   type BackupTableName,
   type BackupTables,
@@ -124,6 +125,35 @@ describe('database backup archive integrity', () => {
       .toThrow('invalid legacy row count');
     expect(() => validateBackupArchive({ ...legacy, data: [{ idempotency_key: 'same' }, { idempotency_key: 'same' }], metadata: { ...legacy.metadata, rowCount: 2 } }))
       .toThrow('Duplicate idempotency_key');
+  });
+
+  it('validates older v3 backups with their original table set and checksum', () => {
+    const full = createBackupArchive(emptyTables(), 'https://source.example.supabase.co');
+    const inV3 = (name: string) => !/^(inventory_|ai_accountant_|user_preferences$)/.test(name);
+    const tables = Object.fromEntries(Object.entries(full.tables).filter(([name]) => inV3(name)));
+    const legacy = { ...full, tables, metadata: { ...full.metadata, version: '3.0.0', schemaVersion: '20261004007000',
+      tableCounts: Object.fromEntries(Object.entries(full.metadata.tableCounts).filter(([name]) => inV3(name))),
+      sha256: hashBackupTables(tables) } };
+    expect(validateBackupArchive(legacy)).toEqual(legacy);
+  });
+
+  it('includes paid inventory documents and rejects an incomplete payment or reversal chain', () => {
+    const tables = emptyTables();
+    tables.organizations = [{ id: 'shop-1' }];
+    tables.payment_accounts = [{ id: 'till', organization_id: 'shop-1' }];
+    tables.inventory_documents = [{ id: 'sale', organization_id: 'shop-1' }];
+    tables.inventory_document_reversals = [{ id: 'cancel-sale', document_id: 'sale', organization_id: 'shop-1' }];
+    tables.inventory_payments = [
+      { id: 'paid', document_id: 'sale', account_id: 'till', organization_id: 'shop-1' },
+      { id: 'refund', document_id: 'sale', account_id: 'till', organization_id: 'shop-1',
+        reverses_payment_id: 'paid', document_reversal_id: 'cancel-sale' },
+    ];
+    tables.account_ledger_entries = [{ id: 'account-refund', account_id: 'till', organization_id: 'shop-1', inventory_payment_id: 'refund' }];
+    const archive = createBackupArchive(tables, 'https://source.example.supabase.co');
+    expect(validateBackupArchive(archive)).toEqual(archive);
+    expect(archive.metadata.tableCounts.inventory_payments).toBe(2);
+    tables.inventory_document_reversals = [];
+    expect(() => createBackupArchive(tables, 'https://source.example.supabase.co')).toThrow('missing inventory_document_reversals');
   });
 
   it('validates a full archive in isolation without Supabase credentials', async () => {

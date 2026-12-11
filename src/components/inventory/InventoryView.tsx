@@ -64,11 +64,6 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
     void loadInventoryDocuments(shop, section, page).then(result => {
       if (!active) return;
       setDocs(result);
-      setDialog(current => {
-        if (current?.type !== 'detail') return current;
-        const updated = result.documents.find(record => record.id === current.record.id);
-        return updated ? { type: 'detail', record: updated } : null;
-      });
     }).catch(failure => { if (active) setDocumentError(failure instanceof Error ? failure.message : 'Inventory activity could not be loaded.'); });
     return () => { active = false; };
   }, [shop, section, page, revision]);
@@ -83,6 +78,7 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
   const selectSection = (next: Section) => {
     if (next === section && page === 0) return;
     setDocs(undefined);
+    setDocumentError('');
     setSection(next);
     setPage(0);
   };
@@ -143,12 +139,13 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
               {record.reversal_id && <small>Reversed</small>}
               {record.due_paisa > 0 && <small className={overdue ? 'text-danger' : undefined}>
                 {overdue ? 'Overdue' : 'Outstanding'}{section === 'activity' ? ` · ${formatPaisa(record.due_paisa)}` : ''}
+                {record.due_date ? ` · Due ${formatDisplayDate(record.due_date)}` : ''}
               </small>}</div>
             <Button variant="ghost" disabled={!catalog} onClick={() => setDialog({ type: 'detail', record })}
               aria-label={`View ${documentLabels[record.kind].toLowerCase()} ${record.document_number}`}>View</Button>
           </li>;
         })}
-      </ul> : <div className="inventory-empty">{section === 'activity' ? 'No posted inventory documents yet.' : 'No outstanding documents on this page.'}</div>)}
+      </ul> : <div className="inventory-empty">{section === 'activity' ? 'No posted inventory documents yet.' : 'No outstanding documents.'}</div>)}
       {(page > 0 || docs?.more) && <div className="inventory-toolbar inventory-pages">
         <Button variant="ghost" disabled={page === 0} onClick={() => updatePage(page - 1)}>Previous</Button><span>Page {page + 1}</span>
         <Button variant="ghost" disabled={!docs?.more} onClick={() => updatePage(page + 1)}>Next</Button>
@@ -158,7 +155,7 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
     {catalog && dialog?.type === 'party' && <InventoryPartyForm shop={shop} kind={dialog.kind} onClose={() => setDialog(null)} onSaved={() => saved('Contact saved')} />}
     {catalog && dialog?.type === 'document' && <InventoryDocumentForm shop={shop} catalog={catalog} kind={dialog.kind} onClose={() => setDialog(null)}
       onPosted={() => saved('Inventory document posted', 'activity')} onContactSaved={() => setRevision(value => value + 1)} />}
-    {catalog && dialog?.type === 'detail' && <InventoryDetail key={dialog.record.id} shop={shop} catalog={catalog} record={dialog.record} canWrite={canWrite}
+    {catalog && dialog?.type === 'detail' && <InventoryDetail key={dialog.record.id} shop={shop} catalog={catalog} initialRecord={dialog.record} canWrite={canWrite}
       onClose={() => setDialog(null)} onChanged={message => { setRevision(value => value + 1); refreshData(); showToast('success', message); }} />}
   </div>;
 }

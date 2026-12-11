@@ -37,26 +37,31 @@ export async function runBackup(): Promise<string> {
 
     if (countError) throw new Error(`Failed to count ${tableName}: ${countError.message}`);
 
-    const expectedCount = count ?? 0;
+    if (count === null) throw new Error(`Missing row count for ${tableName}`);
     const rows: BackupRows = [];
-    let offset = 0;
+    let lastKey: string | undefined;
 
-    while (offset < expectedCount) {
-      const { data, error } = await supabase
+    while (rows.length < count) {
+      const query = supabase
         .from(tableName)
         .select('*')
         .order(primaryKey, { ascending: true })
-        .range(offset, offset + PAGE_SIZE - 1);
+        .limit(PAGE_SIZE);
+      const { data, error } = await (lastKey === undefined ? query : query.gt(primaryKey, lastKey));
 
-      if (error) throw new Error(`Failed to fetch ${tableName} at offset ${offset}: ${error.message}`);
+      if (error) throw new Error(`Failed to fetch ${tableName} after ${rows.length} rows: ${error.message}`);
       if (!data?.length) break;
 
+      const nextKey = data.at(-1)?.[primaryKey];
+      if (typeof nextKey !== 'string' || nextKey === lastKey) {
+        throw new Error(`Invalid backup pagination key in ${tableName}`);
+      }
       rows.push(...data);
-      offset += data.length;
+      lastKey = nextKey;
     }
 
-    if (rows.length !== expectedCount) {
-      throw new Error(`Integrity failure for ${tableName}: retrieved ${rows.length}, expected ${expectedCount}`);
+    if (rows.length !== count) {
+      throw new Error(`Integrity failure for ${tableName}: retrieved ${rows.length}, expected ${count}`);
     }
 
     assertUniquePrimaryKeys(tableName, rows);
@@ -70,7 +75,7 @@ export async function runBackup(): Promise<string> {
 
   const timestamp = archive.metadata.exportedAt.replace(/[:.]/g, '-');
   const backupFile = path.join(backupDir, `shop_pro_backup_${timestamp}.json`);
-  fs.writeFileSync(backupFile, JSON.stringify(archive, null, 2), { encoding: 'utf8', flag: 'wx' });
+  fs.writeFileSync(backupFile, JSON.stringify(archive, null, 2), { encoding: 'utf8', flag: 'wx', mode: 0o600 });
   const persistedArchive = JSON.parse(fs.readFileSync(backupFile, 'utf8')) as unknown;
   const validatedArchive = validateBackupArchive(persistedArchive);
   if (!('format' in validatedArchive) || validatedArchive.metadata.sha256 !== archive.metadata.sha256) {

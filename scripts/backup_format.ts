@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 
 export const BACKUP_FORMAT = 'SHOP_PRO_SUPABASE_BACKUP_V1';
-export const BACKUP_VERSION = '3.0.0';
-export const BACKUP_SCHEMA_VERSION = '20261004007000';
+export const BACKUP_VERSION = '4.0.0';
+export const BACKUP_SCHEMA_VERSION = '20261210073959';
 
-export const BACKUP_TABLES = [
+const V3_BACKUP_TABLES = [
   { name: 'organizations', primaryKey: 'id' },
   { name: 'profiles', primaryKey: 'id' },
   { name: 'organization_members', primaryKey: 'id' },
@@ -30,6 +30,21 @@ export const BACKUP_TABLES = [
   { name: 'review_queue', primaryKey: 'id' },
   { name: 'account_ledger_entries', primaryKey: 'id' },
   { name: 'transaction_drafts', primaryKey: 'id' },
+] as const;
+
+export const BACKUP_TABLES = [
+  ...V3_BACKUP_TABLES,
+  { name: 'inventory_items', primaryKey: 'id' },
+  { name: 'inventory_components', primaryKey: 'id' },
+  { name: 'inventory_parties', primaryKey: 'id' },
+  { name: 'inventory_documents', primaryKey: 'id' },
+  { name: 'inventory_lines', primaryKey: 'id' },
+  { name: 'inventory_movements', primaryKey: 'id' },
+  { name: 'inventory_payments', primaryKey: 'id' },
+  { name: 'inventory_document_reversals', primaryKey: 'id' },
+  { name: 'ai_accountant_conversations', primaryKey: 'id' },
+  { name: 'ai_accountant_messages', primaryKey: 'id' },
+  { name: 'user_preferences', primaryKey: 'user_id' },
 ] as const;
 
 const BACKUP_RELATIONSHIPS = [
@@ -77,23 +92,45 @@ const BACKUP_RELATIONSHIPS = [
   ['account_ledger_entries', 'transfer_id', 'account_transfers', true],
   ['transaction_drafts', 'organization_id', 'organizations'],
   ['transaction_drafts', 'category_id', 'categories', true],
+  ['inventory_items', 'organization_id', 'organizations'],
+  ['inventory_parties', 'organization_id', 'organizations'],
+  ['inventory_components', 'service_id', 'inventory_items'],
+  ['inventory_components', 'item_id', 'inventory_items'],
+  ['inventory_documents', 'organization_id', 'organizations'],
+  ['inventory_documents', 'party_id', 'inventory_parties', true],
+  ['inventory_lines', 'document_id', 'inventory_documents'],
+  ['inventory_lines', 'item_id', 'inventory_items'],
+  ['inventory_movements', 'line_id', 'inventory_lines'],
+  ['inventory_movements', 'item_id', 'inventory_items'],
+  ['inventory_movements', 'reverses_movement_id', 'inventory_movements', true],
+  ['inventory_movements', 'document_reversal_id', 'inventory_document_reversals', true],
+  ['inventory_payments', 'document_id', 'inventory_documents'],
+  ['inventory_payments', 'account_id', 'payment_accounts'],
+  ['inventory_payments', 'reverses_payment_id', 'inventory_payments', true],
+  ['inventory_payments', 'document_reversal_id', 'inventory_document_reversals', true],
+  ['inventory_document_reversals', 'document_id', 'inventory_documents'],
+  ['account_ledger_entries', 'inventory_payment_id', 'inventory_payments', true],
+  ['ai_accountant_conversations', 'organization_id', 'organizations'],
+  ['ai_accountant_messages', 'organization_id', 'organizations'],
+  ['ai_accountant_messages', 'conversation_id', 'ai_accountant_conversations'],
 ] as const;
 
 export type BackupTableName = (typeof BACKUP_TABLES)[number]['name'];
 export type BackupRows = Record<string, unknown>[];
 export type BackupTables = Record<BackupTableName, BackupRows>;
+type V3BackupTables = Pick<BackupTables, (typeof V3_BACKUP_TABLES)[number]['name']>;
 
-export interface FullBackupArchive {
+export interface FullBackupArchive<Tables extends Partial<BackupTables> = BackupTables> {
   format: typeof BACKUP_FORMAT;
   metadata: {
     exportedAt: string;
     supabaseUrl: string;
-    version: typeof BACKUP_VERSION;
-    schemaVersion: typeof BACKUP_SCHEMA_VERSION;
-    tableCounts: Record<BackupTableName, number>;
+    version: typeof BACKUP_VERSION | '3.0.0';
+    schemaVersion: typeof BACKUP_SCHEMA_VERSION | '20261004007000';
+    tableCounts: Record<keyof Tables, number>;
     sha256: string;
   };
-  tables: BackupTables;
+  tables: Tables;
 }
 
 export interface LegacyBackupArchive {
@@ -101,9 +138,9 @@ export interface LegacyBackupArchive {
   data: BackupRows;
 }
 
-export type ValidatedBackup = FullBackupArchive | LegacyBackupArchive;
+export type ValidatedBackup = FullBackupArchive | FullBackupArchive<V3BackupTables> | LegacyBackupArchive;
 
-export function hashBackupTables(tables: BackupTables): string {
+export function hashBackupTables(tables: Partial<BackupTables>): string {
   return createHash('sha256').update(JSON.stringify(tables), 'utf8').digest('hex');
 }
 
@@ -124,18 +161,22 @@ export function assertUniquePrimaryKeys(tableName: BackupTableName, rows: Backup
   }
 }
 
-export function assertBackupRelationships(tables: BackupTables): void {
+export function assertBackupRelationships(tables: Partial<BackupTables>): void {
   const indexes = new Map<BackupTableName, Map<unknown, Record<string, unknown>>>();
-  for (const { name } of BACKUP_TABLES) {
-    indexes.set(name, new Map(tables[name].map((row) => [row.id ?? row.user_id, row])));
+  for (const { name, primaryKey } of BACKUP_TABLES) {
+    const rows = tables[name];
+    if (rows) indexes.set(name, new Map(rows.map(row => [row[primaryKey], row])));
   }
 
   for (const [sourceName, foreignKey, targetName, nullable = false] of BACKUP_RELATIONSHIPS) {
-    for (const [index, source] of tables[sourceName].entries()) {
+    const rows = tables[sourceName];
+    const targets = indexes.get(targetName);
+    if (!rows || !targets) continue;
+    for (const [index, source] of rows.entries()) {
       const foreignId = source[foreignKey];
       if (nullable && (foreignId === null || foreignId === undefined)) continue;
 
-      const target = indexes.get(targetName)?.get(foreignId);
+      const target = targets.get(foreignId);
       if (!target) {
         throw new Error(
           `Backup relationship mismatch: ${sourceName}.${foreignKey} at row ${index} references a missing ${targetName} record`,
@@ -193,15 +234,14 @@ export function validateBackupArchive(value: unknown): ValidatedBackup {
 
   if (value.format === BACKUP_FORMAT) {
     const { metadata } = value;
-    if (
-      metadata.version !== BACKUP_VERSION
-      || metadata.schemaVersion !== BACKUP_SCHEMA_VERSION
-      || !isRecord(value.tables)
-    ) {
+    const current = metadata.version === BACKUP_VERSION && metadata.schemaVersion === BACKUP_SCHEMA_VERSION;
+    const previous = metadata.version === '3.0.0' && metadata.schemaVersion === '20261004007000';
+    if ((!current && !previous) || !isRecord(value.tables)) {
       throw new Error('Unsupported or malformed Shop Pro backup');
     }
 
-    const expectedNames = BACKUP_TABLES.map(({ name }) => name).sort();
+    const schemaTables = current ? BACKUP_TABLES : V3_BACKUP_TABLES;
+    const expectedNames = schemaTables.map(({ name }) => name).sort();
     const actualNames = Object.keys(value.tables).sort();
     if (JSON.stringify(actualNames) !== JSON.stringify(expectedNames)) {
       throw new Error('Backup table set is incomplete or contains unsupported tables');
@@ -217,8 +257,8 @@ export function validateBackupArchive(value: unknown): ValidatedBackup {
       throw new Error('Backup table counts are incomplete or contain unsupported tables');
     }
 
-    const tables = value.tables as BackupTables;
-    for (const { name } of BACKUP_TABLES) {
+    const tables = value.tables as Partial<BackupTables>;
+    for (const { name } of schemaTables) {
       const rows = tables[name];
       if (!Array.isArray(rows) || metadata.tableCounts[name] !== rows.length) {
         throw new Error(`Backup row count mismatch for ${name}`);
@@ -234,7 +274,7 @@ export function validateBackupArchive(value: unknown): ValidatedBackup {
       throw new Error('Backup is missing its source URL or export timestamp');
     }
 
-    return value as unknown as FullBackupArchive;
+    return value as unknown as FullBackupArchive | FullBackupArchive<V3BackupTables>;
   }
 
   // Continue to recognize existing v2 transaction-only archives for offline inspection
