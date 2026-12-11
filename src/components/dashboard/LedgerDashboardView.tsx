@@ -1,4 +1,5 @@
 import { useOverviewData } from "./useOverviewData";
+import { inventoryEnabled } from "../../config/inventory";
 import React, { useState, useRef, useMemo } from "react";
 import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
 import { formatPaisa } from "../../lib/money";
@@ -95,6 +96,7 @@ export const LedgerDashboardView: React.FC = () => {
         </div>
       )}
 
+      {inventoryEnabled && <p className="sp-comparison-note">Income and expense figures cover Cash Book entries. Account balances include inventory receipts and payments.</p>}
       <div className="cashbook-overview-summary" aria-label="Business overview">
         <OverviewBalanceCard amountPaisa={totalBalancePaisa} loading={accountsLoading}
           unavailable={Boolean(accountsError) || !activeAccounts.length} accountCount={activeAccounts.length} />

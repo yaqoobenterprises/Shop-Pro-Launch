@@ -21,6 +21,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { hasPermission } from "../../lib/permissions";
 import { useI18n } from "../../i18n";
+import { inventoryEnabled } from "../../config/inventory";
+import { InventoryCashActivity } from "../inventory/InventoryCashActivity";
 import { getProfileDisplayName } from "../../lib/profileDisplay";
 
 interface UndoState {
@@ -31,14 +33,14 @@ interface UndoState {
 }
 
 export const ChatView: React.FC = () => {
-  const { user } = useAuth();
-  const { showToast, setCurrentView, entryMode, newEntryRequestId } = useApp();
+  const { user, organization, isDemoMode } = useAuth();
+  const { showToast, setCurrentView, entryMode, newEntryRequestId, dataVersion, setInventoryEntryKind } = useApp();
   const { t } = useI18n();
   const currentUserId = user?.id || "offline-user";
   const currentUserName = getProfileDisplayName(user, "Shop Brother");
   const canManageTransactions = hasPermission(user?.role, "VOID_EXPENSE");
 
-  const { transactions, drafts, accounts, parserCategories, suggestedCategories, summary,
+  const { date, transactions, drafts, accounts, parserCategories, suggestedCategories, summary,
     loading, dayLoadError, metadataLoading, metadataError, loadDayData, loadEntries, loadMetadata,
     setParserCategories, setSuggestedCategories } = useCashbookDay();
   const reviewReturnFocus = useRef<HTMLElement | null>(null);
@@ -91,25 +93,10 @@ export const ChatView: React.FC = () => {
       }
       if (!targetAccountId) throw new Error("Choose an account before posting.");
 
-      let resolvedCategoryId = entry.categoryId;
-      if (parserCategories.length > 0) {
-        const matchingCat = parserCategories.find(
-          (c) =>
-            c.id === resolvedCategoryId ||
-            (c.kind === entry.type &&
-              (c.name.toLowerCase() === (entry.categoryName || "").toLowerCase() ||
-               c.name.toLowerCase().includes((entry.categoryName || "").toLowerCase()) ||
-               (entry.categoryName || "").toLowerCase().includes(c.name.toLowerCase())))
-        );
-        if (matchingCat) {
-          resolvedCategoryId = matchingCat.id;
-        }
-      }
-
       const draft = await ledgerService.createTransactionDraft(
         {
           type: entry.type,
-          categoryId: resolvedCategoryId,
+          categoryId: entry.categoryId,
           categoryName: entry.categoryName || entry.type,
           amountPaisa: entry.amountPaisa,
           adjustmentDir: entry.adjustmentDir,
@@ -352,8 +339,22 @@ export const ChatView: React.FC = () => {
         />
       )}
 
+      {inventoryEnabled && !isDemoMode && hasPermission(user?.role, "MANAGE_INVENTORY") && (
+        <div className="mx-3 flex flex-wrap items-center gap-1 sm:mx-5" aria-label="Inventory entries">
+          <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" onClick={() => {
+            setInventoryEntryKind("sale");
+            setCurrentView("inventory");
+          }}>Record stock or service sale</button>
+          <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" onClick={() => {
+            setInventoryEntryKind("purchase");
+            setCurrentView("inventory");
+          }}>Record stock purchase</button>
+        </div>
+      )}
         </section>
         <section className="cashbook-activity-panel">
+      {inventoryEnabled && !isDemoMode && <InventoryCashActivity shop={organization.id} date={date} revision={dataVersion}
+        onOpen={() => setCurrentView("inventory")} />}
       {/* 2. Chat Feed (Bubbles) */}
       <ChatFeed
         transactions={transactions}

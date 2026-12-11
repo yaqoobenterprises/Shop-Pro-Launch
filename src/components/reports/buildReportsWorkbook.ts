@@ -57,7 +57,7 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
   const summaryRows = [
     { values: ["Income", rupees(totals.income_paisa), null, "Matched active entries"], kind: "data" as const },
     { values: ["Expenses", rupees(totals.expense_paisa), null, "Matched active entries"], kind: "data" as const },
-    { values: ["Net profit", rupees(totals.net_profit_paisa), null, "Income less operating expenses"], kind: "total" as const },
+    { values: ["Cash Book net result", rupees(totals.net_profit_paisa), null, "Cash Book income less Cash Book expenses"], kind: "total" as const },
     { values: ["Capital introduced", rupees(totals.capital_in_paisa), null, "Non-operating inflow"], kind: "data" as const },
     { values: ["Owner drawings", rupees(totals.withdrawal_paisa), null, "Non-operating outflow"], kind: "data" as const },
     { values: ["Cash adjustments in", rupees(totals.adjustment_in_paisa), null, "Separate from operating profit"], kind: "data" as const },
@@ -115,12 +115,12 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
       name: "Trend",
       title: "CASH FLOW TREND",
       subtitle: `${grouping === "day" ? "Daily" : grouping === "week" ? "Weekly" : "Monthly"} totals · ${rangeLabel}`,
-      metadata: "Net profit is income minus operating expenses; capital and drawings are shown separately.",
+      metadata: "Cash Book net result is Cash Book income less Cash Book expenses. Capital and drawings are listed separately.",
       columns: [
         { header: "Period", width: 22 },
         { header: "Income (Rs)", width: 18, kind: "money" },
         { header: "Expenses (Rs)", width: 18, kind: "money" },
-        { header: "Net profit (Rs)", width: 18, kind: "money" },
+        { header: "Cash Book net result (Rs)", width: 18, kind: "money" },
         { header: "Transactions", width: 16, kind: "number" },
       ],
       rows: trend.map((bucket) => ({

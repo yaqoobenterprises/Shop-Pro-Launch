@@ -25,6 +25,7 @@ import {
 import { LandingPage } from "./components/landing/LandingPage";
 const FirstRunRegionalModal = lazy(() => import("./components/settings/FirstRunRegionalModal").then(module => ({ default: module.FirstRunRegionalModal })));
 import { isFeatureEnabled } from "./config/features";
+import { inventoryEnabled } from "./config/inventory";
 import { getUserPreferences } from "./services/userPreferencesService";
 
 const ChatView = lazy(() =>
@@ -48,6 +49,8 @@ const LedgerSettingsView = lazy(() =>
 const AccountsView = lazy(() =>
   import("./components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
+
+const InventoryView = lazy(() => import("./components/inventory/InventoryView").then(module => ({ default: module.InventoryView })));
 
 const I18nPreferenceSync: React.FC = () => {
   const { user, isCloudAccount } = useAuth();
@@ -125,6 +128,8 @@ const MainShell: React.FC = () => {
         return <LedgerReportsView />;
       case "accounts":
         return <AccountsView />;
+      case "inventory":
+        return inventoryEnabled ? <InventoryView /> : <ChatView />;
       case "settings":
         return <LedgerSettingsView />;
       default:

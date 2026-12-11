@@ -1,4 +1,5 @@
 import { ArrowDownLeft, ArrowUpRight, ReceiptText, TrendingUp } from "lucide-react";
+import { inventoryEnabled } from "../../config/inventory";
 import type { calculateReportTotals } from "../../lib/reportAnalytics";
 import { AnimatedAmount } from "../common/AnimatedAmount";
 import { Skeleton } from "../ui/skeleton";
@@ -10,7 +11,7 @@ export function ReportSummary({ totals, loading, unavailable }: Props) {
     <article className="report-summary__result" data-negative={totals.net_profit_paisa < 0}>
       <span><TrendingUp size={19} aria-hidden="true" />Net result</span>
       <strong className="num"><AnimatedAmount amountPaisa={totals.net_profit_paisa} loading={loading} error={unavailable} /></strong>
-      <small>Income − expenses</small>
+      <small>{inventoryEnabled ? "Cash Book income − Cash Book expenses" : "Income − expenses"}</small>
     </article>
     <div className="report-summary__detail">
       <article><span><ArrowDownLeft size={17} aria-hidden="true" />Income</span><strong className="num positive"><AnimatedAmount amountPaisa={totals.income_paisa} loading={loading} error={unavailable} /></strong></article>

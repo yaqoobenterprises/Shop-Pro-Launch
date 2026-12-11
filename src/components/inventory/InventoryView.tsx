@@ -1,0 +1,164 @@
+import { useEffect, useState } from 'react';
+import { PackagePlus, Plus } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
+import { formatDisplayDate, getKarachiBusinessDate } from '../../lib/dates';
+import { formatPaisa } from '../../lib/money';
+import { displayInventoryQuantity } from '../../lib/inventoryAmounts';
+import { canManageInventory } from '../../lib/permissions';
+import { loadInventory, loadInventoryDocuments, type DocumentFilter, type InventoryCatalog, type InventoryDocument,
+  type InventoryItem, type InventoryKind, type InventoryParty } from '../../services/inventoryService';
+import { Button } from '../common/Button';
+import { InventoryItemForm, InventoryPartyForm } from './InventoryCatalogForms';
+import { documentLabels, InventoryDocumentForm } from './InventoryDocumentForm';
+import { InventoryDetail } from './InventoryDetail';
+import './inventory.css';
+
+type Section = 'stock' | DocumentFilter;
+type Dialog = { type: 'item'; item?: InventoryItem } | { type: 'party'; kind: InventoryParty['kind'] }
+  | { type: 'document'; kind: InventoryKind } | { type: 'detail'; record: InventoryDocument };
+
+const sections: { id: Section; name: string }[] = [
+  { id: 'stock', name: 'Items' }, { id: 'activity', name: 'Activity' },
+  { id: 'receivable', name: 'Receivable' }, { id: 'payable', name: 'Payable' },
+];
+
+export function InventoryView() {
+  const { organization, user, isDemoMode } = useAuth();
+  if (isDemoMode) return <div className="ledger-page"><h1>Inventory</h1>
+    <p className="text-secondary">Connect a shop to record inventory documents and account payments.</p></div>;
+  return <InventoryWorkspace key={organization.id} shop={organization.id} canWrite={canManageInventory(user?.role)} />;
+}
+
+function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolean }) {
+  const { inventoryEntryKind, setInventoryEntryKind, refreshData, showToast } = useApp();
+  const [section, setSection] = useState<Section>('stock');
+  const [catalog, setCatalog] = useState<InventoryCatalog>();
+  const [docs, setDocs] = useState<Awaited<ReturnType<typeof loadInventoryDocuments>>>();
+  const [query, setQuery] = useState('');
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [catalogError, setCatalogError] = useState('');
+  const [documentError, setDocumentError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    if (catalog && canWrite && inventoryEntryKind) {
+      setDialog({ type: 'document', kind: inventoryEntryKind });
+      setInventoryEntryKind(null);
+    }
+  }, [catalog, canWrite, inventoryEntryKind, setInventoryEntryKind]);
+
+  useEffect(() => {
+    let active = true;
+    setCatalogError('');
+    void loadInventory(shop).then(result => { if (active) setCatalog(result); })
+      .catch(failure => { if (active) setCatalogError(failure instanceof Error ? failure.message : 'Inventory could not be loaded.'); });
+    return () => { active = false; };
+  }, [shop, revision]);
+
+  useEffect(() => {
+    if (section === 'stock') return;
+    let active = true;
+    setDocumentError('');
+    void loadInventoryDocuments(shop, section, page).then(result => {
+      if (!active) return;
+      setDocs(result);
+      setDialog(current => {
+        if (current?.type !== 'detail') return current;
+        const updated = result.documents.find(record => record.id === current.record.id);
+        return updated ? { type: 'detail', record: updated } : null;
+      });
+    }).catch(failure => { if (active) setDocumentError(failure instanceof Error ? failure.message : 'Inventory activity could not be loaded.'); });
+    return () => { active = false; };
+  }, [shop, section, page, revision]);
+
+  const saved = (message: string, next?: Section) => {
+    setDialog(null);
+    if (next) selectSection(next);
+    setRevision(value => value + 1);
+    refreshData();
+    showToast('success', message);
+  };
+  const selectSection = (next: Section) => {
+    if (next === section && page === 0) return;
+    setDocs(undefined);
+    setSection(next);
+    setPage(0);
+  };
+  const updatePage = (next: number) => { setDocs(undefined); setPage(next); };
+  const itemRows = catalog?.items.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())) || [];
+  const today = getKarachiBusinessDate();
+
+  return <div className="ledger-page ledger-page--workspace inventory-page">
+    <header className="inventory-heading">
+      <div><h1>Inventory</h1><p>Stock, sales, purchase bills, and their payments.</p></div>
+      {canWrite && <div className="inventory-actions">
+        <Button variant="secondary" disabled={!catalog || Boolean(catalogError)} onClick={() => setDialog({ type: 'document', kind: 'purchase' })}>New purchase</Button>
+        <Button disabled={!catalog || Boolean(catalogError)} onClick={() => setDialog({ type: 'document', kind: 'sale' })}><Plus size={16} />New sale</Button>
+      </div>}
+    </header>
+    {(catalogError || documentError) && <div role="alert" className="inventory-error">
+      {catalogError || documentError} <Button variant="secondary" onClick={() => setRevision(value => value + 1)}>Retry loading</Button>
+    </div>}
+    <nav className="inventory-tabs" aria-label="Inventory sections">{sections.map(({ id, name }) =>
+      <button key={id} type="button" aria-current={id === section ? 'page' : undefined} onClick={() => selectSection(id)}>{name}</button>)}</nav>
+    {section === 'stock' ? <section className="inventory-panel" aria-label="Inventory items">
+      <div className="inventory-toolbar">
+        <input aria-label="Search inventory items" type="search" placeholder="Find an item…" value={query} onChange={event => setQuery(event.target.value)} />
+        {canWrite && catalog && !catalogError && <div className="inventory-actions">
+          <Button variant="ghost" onClick={() => setDialog({ type: 'document', kind: 'opening' })}>Opening stock</Button>
+          <Button variant="ghost" onClick={() => setDialog({ type: 'document', kind: 'count' })}>Stock count</Button>
+          <Button variant="secondary" onClick={() => setDialog({ type: 'item' })}><PackagePlus size={16} />New item</Button>
+        </div>}
+      </div>
+      {!catalog && !catalogError && <p className="inventory-empty" role="status">Loading items…</p>}
+      {catalog && !catalogError && (itemRows.length ? <ul className="inventory-list">
+        {itemRows.map(item => <li key={item.id}>
+          <div><strong>{item.name}</strong><small>{item.kind === 'service' ? 'Service' : 'Stock item'} · {item.unit}</small></div>
+          <div>{item.kind === 'stock' && <><strong>{displayInventoryQuantity(item.quantity)} {item.unit}</strong><small>{formatPaisa(item.value_paisa)} carrying value</small></>}</div>
+          {canWrite && <Button variant="ghost" aria-label={`Edit ${item.name}`} onClick={() => setDialog({ type: 'item', item })}>Edit</Button>}
+        </li>)}
+      </ul> : <div className="inventory-empty"><strong>{query ? 'No matching items' : 'Add your first stock item or service'}</strong>
+        {!query && <p>Then enter the quantity and cost from your physical count.</p>}</div>)}
+    </section> : <section className="inventory-panel" aria-label="Inventory documents">
+      <div className="inventory-toolbar">
+        <p>{section === 'receivable' ? 'Sales with money still due from customers.' : section === 'payable' ?
+          'Purchase bills with money still due to vendors.' : 'Posted inventory documents.'}</p>
+        {canWrite && catalog && !catalogError && <div className="inventory-actions">
+          {section !== 'payable' && <Button variant="secondary" onClick={() => setDialog({ type: 'party', kind: 'customer' })}>Add customer</Button>}
+          {section !== 'receivable' && <Button variant="secondary" onClick={() => setDialog({ type: 'party', kind: 'vendor' })}>Add vendor</Button>}
+        </div>}
+      </div>
+      {!docs && !documentError && <p role="status" className="inventory-empty">Loading documents…</p>}
+      {docs && !documentError && (docs.documents.length ? <ul className="inventory-list">
+        {docs.documents.map(record => {
+          const contact = catalog?.parties.find(party => party.id === record.party_id);
+          const overdue = record.due_paisa > 0 && record.due_date && record.due_date < today;
+          return <li key={record.id}>
+            <div><strong>{documentLabels[record.kind]} #{record.document_number}</strong><small>
+              {formatDisplayDate(record.business_date)}{contact ? ` · ${contact.name}` : ''}
+              {record.reference ? ` · ${record.reference}` : ''}</small></div>
+            <div><strong>{record.kind === 'count' ? '' : formatPaisa(section === 'activity' ? record.total_paisa : record.due_paisa)}</strong>
+              {record.reversal_id && <small>Reversed</small>}
+              {record.due_paisa > 0 && <small className={overdue ? 'text-danger' : undefined}>
+                {overdue ? 'Overdue' : 'Outstanding'}{section === 'activity' ? ` · ${formatPaisa(record.due_paisa)}` : ''}
+              </small>}</div>
+            <Button variant="ghost" disabled={!catalog} onClick={() => setDialog({ type: 'detail', record })}
+              aria-label={`View ${documentLabels[record.kind].toLowerCase()} ${record.document_number}`}>View</Button>
+          </li>;
+        })}
+      </ul> : <div className="inventory-empty">{section === 'activity' ? 'No posted inventory documents yet.' : 'No outstanding documents on this page.'}</div>)}
+      {(page > 0 || docs?.more) && <div className="inventory-toolbar inventory-pages">
+        <Button variant="ghost" disabled={page === 0} onClick={() => updatePage(page - 1)}>Previous</Button><span>Page {page + 1}</span>
+        <Button variant="ghost" disabled={!docs?.more} onClick={() => updatePage(page + 1)}>Next</Button>
+      </div>}
+    </section>}
+    {catalog && dialog?.type === 'item' && <InventoryItemForm shop={shop} catalog={catalog} item={dialog.item} onClose={() => setDialog(null)} onSaved={() => saved('Item saved')} />}
+    {catalog && dialog?.type === 'party' && <InventoryPartyForm shop={shop} kind={dialog.kind} onClose={() => setDialog(null)} onSaved={() => saved('Contact saved')} />}
+    {catalog && dialog?.type === 'document' && <InventoryDocumentForm shop={shop} catalog={catalog} kind={dialog.kind} onClose={() => setDialog(null)}
+      onPosted={() => saved('Inventory document posted', 'activity')} onContactSaved={() => setRevision(value => value + 1)} />}
+    {catalog && dialog?.type === 'detail' && <InventoryDetail key={dialog.record.id} shop={shop} catalog={catalog} record={dialog.record} canWrite={canWrite}
+      onClose={() => setDialog(null)} onChanged={message => { setRevision(value => value + 1); refreshData(); showToast('success', message); }} />}
+  </div>;
+}

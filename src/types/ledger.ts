@@ -48,6 +48,7 @@ export interface AccountLedgerEntry {
   account_id: string;
   transaction_id: string | null;
   transfer_id: string | null;
+  inventory_payment_id?: string | null;
   entry_type: string;
   amount_paisa: number;
   balance_after_paisa: number;
