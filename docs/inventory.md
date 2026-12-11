@@ -48,4 +48,4 @@ The local recovery rehearsal used PostgreSQL 17.12 and PostgREST 14.1. Sample do
 
 Inventory requires an online session. A posting attempt retains its reference in the current browser tab for an explicit retry. The stock calculation rejects dates before later inventory activity, because accepting them requires recalculating intervening costs. After a payment reversal, record replacement payments on or after that reversal date.
 
-The preview uses `VITE_ENABLE_INVENTORY=true`. For a hosted rollout, verify the reviewed inventory migrations on an isolated Supabase database with the target history, including PostgREST relationships, authenticated access, reconciliation, and recovery. The environment flag defaults to false. Use an opening count agreed with the shop owner for the cutover.
+Inventory is enabled by default on Vercel production. Set `VITE_ENABLE_INVENTORY=true` to enable it in a local build or preview and `VITE_ENABLE_INVENTORY=false` to disable it in any environment. Verify that the target Supabase project has the inventory migrations before enabling the feature. Use an opening count agreed with the shop owner for the cutover.

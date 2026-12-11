@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => {
     ([name, value]) => name.startsWith('VITE_') && isServerSupabaseKey(value),
   );
   const supabaseKey = env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY;
+  const inventoryEnabled = env.VITE_ENABLE_INVENTORY ??
+    (env.VERCEL_ENV === 'production' ? 'true' : 'false');
 
   if (unsafeViteKey) {
     throw new Error(
@@ -28,6 +30,9 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    define: {
+      'import.meta.env.VITE_ENABLE_INVENTORY': JSON.stringify(inventoryEnabled),
+    },
     plugins: [
       react(),
       tailwindcss(),
