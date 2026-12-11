@@ -138,7 +138,7 @@ The web app deploys from `main` to Vercel as a **Vite** application (`npm run bu
 
 **Database migrations are not applied by importing the Vercel project.** Check the connected migration ledger, effective permissions, and staging results before any schema rollout; pending authorization and AI-chat migrations require separate review.
 
-The [database backup workflow](.github/workflows/daily-backup.yml) is **manual/on-demand despite its filename**. It requires protected GitHub Actions secrets and a separate private repository. Current restore tooling validates archives but does **not** provide an automatic full production restore. Recovery must be rehearsed on an isolated database.
+The on-demand workflow exports the public application tables, including Inventory documents, payments and reversals. It requires protected GitHub Actions secrets and a separate private repository. Archive validation checks table coverage, counts, checksums and application relationships. The export reads tables separately. Use a PostgreSQL snapshot with Auth coverage for database-level recovery and rehearse the restore in isolation. [Database backup workflow](.github/workflows/daily-backup.yml)
 
 ## Repository layout
 

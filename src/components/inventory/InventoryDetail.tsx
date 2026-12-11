@@ -9,12 +9,13 @@ import { documentLabels, PaymentAccountSelect } from './InventoryDocumentForm';
 import { useInventoryPosting } from './useInventoryPosting';
 import { InventoryReversalDialog, type ReversalTarget } from './InventoryReversalDialog';
 
-export function InventoryDetail({ shop, record, catalog, canWrite, onClose, onChanged }: {
-  shop: string; record: InventoryDocument; catalog: InventoryCatalog; canWrite: boolean;
+export function InventoryDetail({ shop, initialRecord, catalog, canWrite, onClose, onChanged }: {
+  shop: string; initialRecord: InventoryDocument; catalog: InventoryCatalog; canWrite: boolean;
   onClose: () => void; onChanged: (message: string) => void;
 }) {
   const today = getKarachiBusinessDate();
   const [detail, setDetail] = useState<Awaited<ReturnType<typeof loadInventoryDetail>>>();
+  const record = detail?.document ?? initialRecord;
   const [issue, setIssue] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [paying, setPaying] = useState(false);
@@ -23,10 +24,15 @@ export function InventoryDetail({ shop, record, catalog, canWrite, onClose, onCh
   const [date, setDate] = useState(today);
   const [validation, setValidation] = useState('');
   const [reversal, setReversal] = useState<ReversalTarget | null>(null);
+  const reload = () => {
+    setDetail(undefined);
+    setIssue('');
+    setAttempt(value => value + 1);
+  };
   const { pending, busy, error, submit } = useInventoryPosting<{ account: string; date: string; amount: number }>(
     `inventory:${shop}:payment:${record.id}`,
     (key, input) => recordInventoryPayment(shop, key, record.id, input.account, input.date, input.amount),
-    () => { setPaying(false); setAmount(''); setAttempt(value => value + 1); onChanged('Payment posted'); },
+    () => { setPaying(false); setAmount(''); reload(); onChanged('Payment posted'); },
   );
   useEffect(() => {
     let active = true;
@@ -43,7 +49,7 @@ export function InventoryDetail({ shop, record, catalog, canWrite, onClose, onCh
 
   const reversedPayments = new Set(detail?.payments.map(payment => payment.reverses_payment_id));
   const earliestPaymentDate = detail?.payments.find(payment => payment.reverses_payment_id)?.business_date || record.business_date;
-  const canReverse = canWrite && trade && !record.reversal_id && !paying && !pending;
+  const canReverse = detail && canWrite && trade && !record.reversal_id && !paying && !pending;
 
   return <><Modal isOpen isBusy={busy || Boolean(reversal)} onClose={onClose} title={`${documentLabels[record.kind]} #${record.document_number}`} maxWidth="3xl">
     <div className="inventory-form">
@@ -54,7 +60,7 @@ export function InventoryDetail({ shop, record, catalog, canWrite, onClose, onCh
         <span>Reversed{record.reversed_on ? ` on ${formatDisplayDate(record.reversed_on)}` : ''}
           <strong className="whitespace-pre-wrap">{record.reversal_reason}</strong></span>
       </div>}
-      {trade && <div className="inventory-totals">
+      {detail && trade && <div className="inventory-totals">
         <span>{record.reversal_id ? 'Original total' : 'Total'} <strong>{formatPaisa(record.total_paisa)}</strong></span>
         <span>Net paid <strong>{formatPaisa(record.paid_paisa)}</strong></span>
         <span>Outstanding <strong>{formatPaisa(record.due_paisa)}</strong></span>
@@ -64,7 +70,7 @@ export function InventoryDetail({ shop, record, catalog, canWrite, onClose, onCh
         <span>{record.reversal_id ? 'Original stock cost' : 'Stock cost'} <strong>{formatPaisa(record.cogs_paisa)}</strong></span>
         <span>{record.reversal_id ? 'Original sales less stock cost' : 'Sales less stock cost'} <strong>{formatPaisa(record.total_paisa - record.cogs_paisa)}</strong></span>
       </div>}
-      {issue && <div role="alert" className="inventory-error">{issue} <Button type="button" variant="secondary" onClick={() => setAttempt(value => value + 1)}>Retry details</Button></div>}
+      {issue && <div role="alert" className="inventory-error">{issue} <Button type="button" variant="secondary" onClick={reload}>Retry details</Button></div>}
       {!detail && !issue && <p role="status">Loading document details…</p>}
       {detail && <>
         <section aria-label="Document lines" className="inventory-form">
@@ -126,10 +132,10 @@ export function InventoryDetail({ shop, record, catalog, canWrite, onClose, onCh
           <Button type="submit" isLoading={busy}>{pending ? 'Retry payment' : settleLabel}</Button>
         </div>
       </form>}
-      {canReverse && (detail || record.due_paisa > 0) && <div className="inventory-actions">
-        {detail && <Button variant="ghost" onClick={() => setReversal({ kind: 'document', record })}>
+      {canReverse && <div className="inventory-actions">
+        <Button variant="ghost" onClick={() => setReversal({ kind: 'document', record })}>
           {isSale ? 'Reverse sale' : 'Reverse purchase bill'}
-        </Button>}
+        </Button>
         {record.due_paisa > 0 && <Button onClick={() => setPaying(true)}>{settleLabel}</Button>}
       </div>}
     </div>
@@ -137,7 +143,7 @@ export function InventoryDetail({ shop, record, catalog, canWrite, onClose, onCh
   {reversal && <InventoryReversalDialog shop={shop} target={reversal} isSale={isSale}
     onClose={() => setReversal(null)} onReversed={message => {
       setReversal(null);
-      setAttempt(value => value + 1);
+      reload();
       onChanged(message);
     }} />}
   </>;

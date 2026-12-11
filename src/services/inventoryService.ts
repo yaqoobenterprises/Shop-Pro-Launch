@@ -109,19 +109,22 @@ export async function loadInventoryDocuments(shop: string, filter: DocumentFilte
 
 export async function loadInventoryDetail(shop: string, documentId: string) {
   const client = await connectedClient(shop);
-  const [lines, payments] = await Promise.all([
+  const [document, lines, payments] = await Promise.all([
+    client.from('inventory_document_balances').select('*').eq('organization_id', shop).eq('id', documentId).single(),
     client.from('inventory_lines').select('id,item_name,item_unit,quantity::text,unit_price_paisa,total_paisa')
       .eq('organization_id', shop).eq('document_id', documentId).order('id'),
     client.from('inventory_payments').select('id,account_id,document_id,amount_paisa,business_date,reverses_payment_id,reversal_reason,payment_accounts(name)')
       .eq('organization_id', shop).eq('document_id', documentId).order('business_date', { ascending: false }).order('created_at', { ascending: false }).order('id').limit(100),
   ]);
-  if (lines.error || payments.error) throw new Error(lines.error?.message || payments.error?.message);
+  const failure = document.error || lines.error || payments.error;
+  if (failure) throw new Error(failure.message);
   const rawLines = lines.data as InventoryLine[];
   const { data, error } = await client.from('inventory_movements')
     .select('id,line_id,item_id,quantity_change::text,value_change_paisa,reverses_movement_id')
     .eq('organization_id', shop).in('line_id', rawLines.map(line => line.id)).order('reverses_movement_id', { nullsFirst: false }).order('id').limit(100);
   if (error) throw new Error(error.message);
   return {
+    document: document.data as InventoryDocument,
     lines: rawLines,
     payments: payments.data as unknown as (InventoryPayment & { payment_accounts: { name: string } | null })[],
     movements: data as InventoryMovement[],
