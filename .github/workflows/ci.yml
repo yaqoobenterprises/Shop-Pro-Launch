@@ -58,3 +58,24 @@ jobs:
 
       - name: Build production app
         run: npm run build
+
+  verify-isolated-auth-accounting:
+    name: Verify isolated Auth and accounting
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Exercise the local Supabase API
+        run: bash scripts/verify_isolated_inventory.sh

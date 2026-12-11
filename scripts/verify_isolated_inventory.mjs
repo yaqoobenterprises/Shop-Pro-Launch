@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createClient } from '@supabase/supabase-js';
+
+const status = JSON.parse(readFileSync(0, 'utf8'));
+const apiUrl = status.API_URL ?? status.API?.PROJECT_URL;
+const publicKey = status.PUBLISHABLE_KEY ?? status.ANON_KEY;
+assert.equal(new URL(apiUrl).hostname, '127.0.0.1');
+assert.ok(publicKey, 'The isolated Supabase API must provide a public key');
+
+function expectData({ data, error }) {
+  assert.equal(error, null, error?.message);
+  return data;
+}
+
+function createTestClient() {
+  return createClient(apiUrl, publicKey, { auth: { autoRefreshToken: false, persistSession: false } });
+}
+
+async function signInOwner(name) {
+  const client = createTestClient();
+  const credentials = { email: `${name}.${randomUUID()}@example.com`, password: `Aa5!${randomUUID()}` };
+  expectData(await client.auth.signUp({ ...credentials, options: { data: { shop_name: name } } }));
+  expectData(await client.auth.signOut());
+  const { user, session } = expectData(await client.auth.signInWithPassword(credentials));
+  assert.ok(session?.access_token);
+  const profile = expectData(await client.from('profiles').select('organization_id,role').eq('id', user.id).single());
+  assert.equal(profile.role, 'OWNER');
+  assert.ok(profile.organization_id);
+  return { client, userId: user.id, shop: profile.organization_id };
+}
+
+const { client, shop, userId } = await signInOwner('inventory-ci');
+const other = await signInOwner('isolated-shop-ci');
+assert.notEqual(other.shop, shop);
+
+const account = expectData(await client.from('payment_accounts').select('id').eq('organization_id', shop).eq('is_default', true).single()).id;
+const item = randomUUID();
+const service = randomUUID();
+const customer = randomUUID();
+const vendor = randomUUID();
+const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+const rpc = async (name, fields) => expectData(await client.rpc(name, { target_shop: shop, ...fields }));
+
+const draft = expectData(await client.from('transaction_drafts').insert({
+  organization_id: shop, type: 'income', amount_paisa: 1000, business_date: day,
+  raw_text: 'Counter service', note: 'Counter service', created_by: userId,
+  created_by_name: 'Inventory CI', idempotency_key: randomUUID(),
+}).select('id').single());
+expectData(await client.rpc('post_transaction_draft', { draft_id: draft.id, selected_account_id: account }));
+
+function saveItem(id, kind, name, recipe = []) {
+  return rpc('save_inventory_item', { item_key: id, item_kind: kind, item_name: name, item_unit: 'unit', recipe });
+}
+
+function postDocument(kind, lines, fields = {}) {
+  return rpc('record_inventory_document', {
+    document_key: randomUUID(), payload: { kind, business_date: day, lines, ...fields },
+  });
+}
+
+function line(item_id, quantity, unit_price_paisa) {
+  return { item_id, quantity, unit_price_paisa };
+}
+
+async function stock(quantity, value) {
+  const row = expectData(await client.from('inventory_items').select('quantity,value_paisa').eq('id', item).single());
+  assert.equal(Number(row.quantity), quantity);
+  assert.equal(row.value_paisa, value);
+}
+
+async function documentAmounts(id, expected) {
+  const row = expectData(await client.from('inventory_document_balances').select('paid_paisa,due_paisa,cogs_paisa').eq('id', id).single());
+  assert.deepEqual(row, expected);
+}
+
+await saveItem(item, 'stock', 'Paper');
+await saveItem(service, 'service', 'Printing', [{ item_id: item, quantity: '1.5' }]);
+await rpc('save_inventory_party', { party_key: customer, party_kind: 'customer', party_name: 'Sample customer' });
+await rpc('save_inventory_party', { party_key: vendor, party_kind: 'vendor', party_name: 'Sample vendor' });
+await postDocument('opening', [line(item, '10', 100)]);
+const bill = await postDocument('purchase', [line(item, '10', 200)], { party_id: vendor, paid_paisa: 500, account_id: account });
+const sale = await postDocument('sale', [line(item, '2', 300), line(service, '4', 400)], { party_id: customer });
+await stock(12, 1800);
+await documentAmounts(bill, { paid_paisa: 500, due_paisa: 1500, cogs_paisa: 0 });
+await documentAmounts(sale, { paid_paisa: 0, due_paisa: 2200, cogs_paisa: 1200 });
+
+const receipt = {
+  payment_key: randomUUID(), target_document: sale, target_account: account, paid_on: day, paid_amount: 700,
+};
+assert.equal(await rpc('record_inventory_payment', receipt), receipt.payment_key);
+assert.equal(await rpc('record_inventory_payment', receipt), receipt.payment_key);
+await documentAmounts(sale, { paid_paisa: 700, due_paisa: 1500, cogs_paisa: 1200 });
+
+const funds = expectData(await client.from('payment_accounts').select('balance_paisa').eq('id', account).single());
+const movements = expectData(await client.from('account_ledger_entries').select('amount_paisa').eq('account_id', account));
+assert.deepEqual(movements.map(row => row.amount_paisa).sort((a, b) => a - b), [-500, 700, 1000]);
+assert.equal(funds.balance_paisa, 1200);
+assert.equal(funds.balance_paisa, movements.reduce((total, row) => total + row.amount_paisa, 0));
+
+assert.deepEqual(expectData(await other.client.from('inventory_items').select('id').eq('id', item)), []);
+assert.deepEqual(expectData(await other.client.from('inventory_document_balances').select('id').eq('id', sale)), []);
+const denied = await other.client.rpc('record_inventory_payment', { target_shop: shop, ...receipt });
+assert.equal(denied.error?.code, '42501');
+
+console.log('Verified real sign-in, shop isolation, Cash Book posting, stock costing, partial payments and balance reconciliation.');
