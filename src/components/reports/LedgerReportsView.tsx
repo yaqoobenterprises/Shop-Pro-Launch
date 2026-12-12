@@ -158,7 +158,7 @@ export const LedgerReportsView: React.FC = () => {
       <div className="report-visual-grid">
       <section className="reports-modern__chart-panel">
         <div className="reports-modern__section-heading">
-          <div><h2>Cash flow</h2></div>
+          <div><h2>Cash Book income &amp; expenses</h2></div>
           <div className="reports-modern__legend"><span><i className="is-income" />Income</span><span><i className="is-expense" />Expenses</span></div>
         </div>
         {isLoading ? <p role="status">Loading chart…</p> : loadError ? <p>Chart unavailable.</p> : <CashFlowChart rows={trend} range={`${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} />}

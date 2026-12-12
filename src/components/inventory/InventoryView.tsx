@@ -47,7 +47,9 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
 
   useEffect(() => {
     if (catalog && canWrite && inventoryEntryKind) {
-      setDialog({ type: 'document', kind: inventoryEntryKind });
+      if (catalog.items.some(item => inventoryEntryKind !== 'purchase' || item.kind === 'stock')) {
+        setDialog({ type: 'document', kind: inventoryEntryKind });
+      }
       setInventoryEntryKind(null);
     }
   }, [catalog, canWrite, inventoryEntryKind, setInventoryEntryKind]);
@@ -87,12 +89,13 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
   };
   const updatePage = (next: number) => { setDocs(undefined); setPage(next); };
   const itemRows = catalog?.items.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())) || [];
+  const hasStockItems = catalog?.items.some(item => item.kind === 'stock');
   const today = getKarachiBusinessDate();
 
   return <div className="sp-workspace-page inventory-page">
     <WorkspacePageHeader view="inventory" actions={canWrite && <>
-        <Button variant="secondary" disabled={!catalog || Boolean(catalogError)} onClick={() => setDialog({ type: 'document', kind: 'purchase' })}>New purchase</Button>
-        <Button disabled={!catalog || Boolean(catalogError)} onClick={() => setDialog({ type: 'document', kind: 'sale' })}><Plus size={16} />New sale</Button>
+        <Button variant="secondary" disabled={!hasStockItems || Boolean(catalogError)} onClick={() => setDialog({ type: 'document', kind: 'purchase' })}>New purchase</Button>
+        <Button disabled={!catalog?.items.length || Boolean(catalogError)} onClick={() => setDialog({ type: 'document', kind: 'sale' })}><Plus size={16} />New sale</Button>
     </>} />
     {(catalogError || documentError) && <div role="alert" className="inventory-error">
       {catalogError || documentError} <Button variant="secondary" onClick={() => setRevision(value => value + 1)}>Retry loading</Button>
@@ -103,24 +106,23 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
       <div className="inventory-toolbar">
         <input aria-label="Search inventory items" type="search" placeholder="Find an item…" value={query} onChange={event => setQuery(event.target.value)} />
         {canWrite && catalog && !catalogError && <div className="inventory-actions">
-          <Button variant="ghost" onClick={() => setDialog({ type: 'document', kind: 'opening' })}>Opening stock</Button>
-          <Button variant="ghost" onClick={() => setDialog({ type: 'document', kind: 'count' })}>Stock count</Button>
-          <Button variant="secondary" onClick={() => setDialog({ type: 'item' })}><PackagePlus size={16} />New item</Button>
+          <Button variant="ghost" disabled={!hasStockItems} onClick={() => setDialog({ type: 'document', kind: 'opening' })}>Opening stock</Button>
+          <Button variant="ghost" disabled={!hasStockItems} onClick={() => setDialog({ type: 'document', kind: 'count' })}>Stock count</Button>
+          <Button variant="secondary" onClick={() => setDialog({ type: 'item' })}><PackagePlus size={16} />Add item</Button>
         </div>}
       </div>
       {!catalog && !catalogError && <p className="inventory-empty" role="status">Loading items…</p>}
       {catalog && !catalogError && (itemRows.length ? <ul className="inventory-list">
         {itemRows.map(item => <li key={item.id}>
           <div><strong>{item.name}</strong><small>{item.kind === 'service' ? 'Service' : 'Stock item'} · {item.unit}</small></div>
-          <div>{item.kind === 'stock' && <><strong>{displayInventoryQuantity(item.quantity)} {item.unit}</strong><small>{formatPaisa(item.value_paisa)} carrying value</small></>}</div>
+          <div>{item.kind === 'stock' && <><strong>{displayInventoryQuantity(item.quantity)} {item.unit}</strong><small>Stock value · {formatPaisa(item.value_paisa)}</small></>}</div>
           {canWrite && <Button variant="ghost" aria-label={`Edit ${item.name}`} onClick={() => setDialog({ type: 'item', item })}>Edit</Button>}
         </li>)}
-      </ul> : <div className="inventory-empty"><strong>{query ? 'No matching items' : 'Add your first stock item or service'}</strong>
-        {!query && <p>Then enter the quantity and cost from your physical count.</p>}</div>)}
+      </ul> : <div className="inventory-empty"><strong>{query ? 'No matching items' : 'No items yet'}</strong>
+        {!query && canWrite && <p>Add a stock item, then enter its counted quantity and unit cost in Opening stock.</p>}</div>)}
     </section> : <section className="inventory-panel" aria-label="Inventory documents">
       <div className="inventory-toolbar">
-        <p>{section === 'receivable' ? 'Sales with money still due from customers.' : section === 'payable' ?
-          'Purchase bills with money still due to vendors.' : 'Posted inventory documents.'}</p>
+        <h2>{section === 'receivable' ? 'Customer payments due' : section === 'payable' ? 'Vendor payments due' : 'Posted documents'}</h2>
         {canWrite && catalog && !catalogError && <div className="inventory-actions">
           {section !== 'payable' && <Button variant="secondary" onClick={() => setDialog({ type: 'party', kind: 'customer' })}>Add customer</Button>}
           {section !== 'receivable' && <Button variant="secondary" onClick={() => setDialog({ type: 'party', kind: 'vendor' })}>Add vendor</Button>}

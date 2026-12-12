@@ -50,7 +50,7 @@ describe('Overview source recovery', () => {
     const positive = await screen.findByRole('list', { name: 'Current balances by account' });
     expect(positive).toHaveTextContent('Till'); expect(positive).not.toHaveTextContent('Overdrawn bank');
     expect(screen.getByRole('list', { name: 'Zero and negative account balances' })).toHaveTextContent('Overdrawn bank');
-    expect(screen.getByRole('region', { name: 'Total balance' })).toHaveTextContent('Rs 99.99');
+    expect(screen.getByRole('region', { name: 'Current account balance' })).toHaveTextContent('Rs 99.99');
     expect(screen.getByRole('heading', { name: 'Zero & negative balances' })).toBeTruthy();
   });
   it('loads period totals without waiting for accounts and lets the user open Accounts', async () => {

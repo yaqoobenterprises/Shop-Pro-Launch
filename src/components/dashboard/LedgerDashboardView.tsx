@@ -66,6 +66,7 @@ export const LedgerDashboardView: React.FC = () => {
       : period === "month"
         ? new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${currentDate.slice(0, 7)}-01T00:00:00.000Z`))
         : `${formatDisplayDate(rangeStart)} – ${formatDisplayDate(rangeEnd)}`;
+  const periodState = isLoading ? "loading" : !activeSummary || loadError ? "unavailable" : "ready";
   return (
     <div className="sp-workspace-page overview-page aq-overview">
       <WorkspacePageHeader view="dashboard" headingRef={heading} description={selectedRangeLabel} actions={
@@ -93,22 +94,23 @@ export const LedgerDashboardView: React.FC = () => {
         </div>
       )}
 
-      {inventoryEnabled && <p className="sp-comparison-note">Income and expense figures cover Cash Book entries. Account balances include inventory receipts and payments.</p>}
       <div className="cashbook-overview-summary" aria-label="Business overview">
         <OverviewBalanceCard amountPaisa={totalBalancePaisa} loading={accountsLoading}
           unavailable={Boolean(accountsError) || !activeAccounts.length} accountCount={activeAccounts.length} />
-        <div className="cashbook-overview-result">
-        <OverviewMetricCard label="Income" scope="" icon={TrendingUp} tone="positive"
-          previous={comparison.totals?.income_paisa} trend={trendRows.map(r => r.income_paisa)} amountPaisa={activeIncome}
-          state={isLoading ? "loading" : !activeSummary || loadError ? "unavailable" : "ready"} />
-        <OverviewMetricCard label="Expenses" scope="" icon={ArrowDownLeft} tone="negative"
-          previous={comparison.totals?.expense_paisa} trend={trendRows.map(r => r.expense_paisa)} amountPaisa={activeExpense}
-          state={isLoading ? "loading" : !activeSummary || loadError ? "unavailable" : "ready"} />
-        <OverviewMetricCard label="Net result" scope="Income − expenses" icon={ArrowUpRight}
-          previous={comparison.totals?.net_profit_paisa} trend={trendRows.map(r => r.net_profit_paisa)} amountPaisa={activeProfit} tone={activeProfit < 0 ? "negative" : "default"}
-          state={isLoading ? "loading" : !activeSummary || loadError ? "unavailable" : "ready"} />
-        </div>
+        <section className="sp-financial-summary" aria-label="Cash Book totals for the selected period">
+          <h2 className="sp-financial-summary__heading">Cash Book totals</h2>
+          <div className="sp-financial-grid">
+            <OverviewMetricCard label="Income" icon={ArrowDownLeft} tone="positive"
+              previous={comparison.totals?.income_paisa} trend={trendRows.map(r => r.income_paisa)} amountPaisa={activeIncome} state={periodState} />
+            <OverviewMetricCard label="Expenses" icon={ArrowUpRight} tone="negative"
+              previous={comparison.totals?.expense_paisa} trend={trendRows.map(r => r.expense_paisa)} amountPaisa={activeExpense} state={periodState} />
+            <OverviewMetricCard label="Net result" scope="Income minus expenses" icon={TrendingUp}
+              previous={comparison.totals?.net_profit_paisa} trend={trendRows.map(r => r.net_profit_paisa)} amountPaisa={activeProfit}
+              tone={activeProfit < 0 ? "negative" : "default"} state={periodState} />
+          </div>
+        </section>
       </div>
+      {inventoryEnabled && <p className="sp-comparison-note">Account balances include inventory receipts and payments.</p>}
 
       <div className="aq-overview__visuals">
         <section className={`panel cash-panel ${period === "day" ? "cash-panel--day" : ""} ${period === "day" && !isLoading && !loadError && dailyData && !activeIncome && !activeExpense ? "cash-panel--empty" : ""}`}>
@@ -118,7 +120,7 @@ export const LedgerDashboardView: React.FC = () => {
               <p className="overview-chart-range">{selectedRangeLabel}</p>
             </div>
           </div>
-          {isLoading ? <div className="clarity-chart-empty" role="status">Loading cash flow…</div>
+          {isLoading ? <div className="clarity-chart-empty" role="status">Loading income and expenses…</div>
             : loadError ? <div className="clarity-chart-empty">Chart unavailable.</div>
             : <OverviewAreaChart rows={trendRows} range={selectedRangeLabel} />}
           {period === "day" && <button className="sp-chart-link" type="button" onClick={() => setPeriod("week")}>Explore weekly trend</button>}
@@ -128,7 +130,7 @@ export const LedgerDashboardView: React.FC = () => {
         <section className={`panel aq-overview__distribution ${!categoriesLoading && !categoriesError && expenseBreakdowns.length === 0 ? "aq-overview__distribution--empty" : ""}`}>
           <div className="panel-heading">
             <div>
-              <h2>Where money went</h2>
+              <h2>Expenses by category</h2>
               <p className="overview-chart-range">{selectedRangeLabel}</p>
             </div>
           </div>
