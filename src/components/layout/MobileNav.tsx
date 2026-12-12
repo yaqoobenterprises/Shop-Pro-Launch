@@ -3,10 +3,11 @@ import { MoreHorizontal, LockKeyhole } from "lucide-react";
 import { Wordmark } from "../common/Wordmark";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
-import { navigation } from "./navigation";
+import { useWorkspaceNavigation } from "./navigation";
 import { Sheet, SheetContent, SheetTitle, SheetDescription, SheetTrigger } from "../ui/sheet";
 
 export const MobileNav: React.FC = () => {
+  const navigation = useWorkspaceNavigation();
   const { currentView, setCurrentView } = useApp();
   const { lock, hasPinSetup } = useAuth();
   const [open, setOpen] = useState(false);

@@ -52,7 +52,7 @@
 @media(max-width:1100px) { .lm-workspace-status { padding-inline:24px; } }
 @media(max-width:999px) { .accounts-page .aq-accounts-insights { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:767px) {
- .accounts-page .title-actions,.accounts-page .balance-total { width:100%;min-width:0; }.accounts-page .balance-total { padding:22px; }.accounts-page .balance-total strong { font-size:2rem; }
+ .accounts-page .balance-total { width:100%;min-width:0; }.accounts-page .balance-total { padding:22px; }.accounts-page .balance-total strong { font-size:2rem; }
  .accounts-page .account-card { min-height:210px; }.accounts-page .account-grid { gap:14px; }
  .accounts-page .account-card .metric-amount[data-long=true] { font-size:1.125rem; }
  .accounts-page .balance-total strong[data-long=true] { font-size:1.125rem; }

@@ -105,7 +105,7 @@ export const AiAccountantPanel: React.FC<{
       const synced = await chat.syncMessage({ role: "assistant", content: response, createdAt: now() });
       chat.setMessages((current) => [...current, synced]);
       setPendingAction(null);
-      showToast(queued ? "warning" : "success", queued ? "Entry pending" : "Cashbook updated", queued ? "Retained on this device until posting is confirmed." : "The change is recorded.");
+      showToast(queued ? "warning" : "success", queued ? "Entry pending" : "Cash Book updated", queued ? "Retained on this device until posting is confirmed." : "The change is recorded.");
     } catch (actionError) {
       chat.setError(actionError instanceof Error ? `${actionError.message} No success was reported.` : "Ledger action failed. No success was reported.");
     } finally {

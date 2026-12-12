@@ -8,7 +8,7 @@ export class WorkspaceErrorBoundary extends React.Component<React.PropsWithChild
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="page-content">
+      <div className="sp-workspace-page">
         <div className="empty-state workspace-render-error" role="alert">
           <span className="workspace-render-error__icon"><AlertCircle size={24} aria-hidden="true" /></span>
           <h2>This screen could not open</h2>

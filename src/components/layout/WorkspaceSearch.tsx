@@ -2,13 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { Search, X, ReceiptText } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { useWorkspaceSearch } from "./useWorkspaceSearch";
-import { navigation } from "./navigation";
+import { useWorkspaceNavigation } from "./navigation";
 import { formatPaisa } from "../../lib/money";
 import { TransactionDetailModal } from "../common/TransactionDetailModal";
 import type { Transaction } from "../../types/ledger";
 
 /** Results occupy header space; no modal, popover or body portal. */
 export function WorkspaceSearch() {
+  const navigation = useWorkspaceNavigation();
   const { isCommandPaletteOpen, setIsCommandPaletteOpen, setCurrentView, startNewEntry } = useApp();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Transaction | null>(null);
@@ -22,7 +23,7 @@ export function WorkspaceSearch() {
   return <div className="sp-workspace-search">
     <form className="sp-search-field" role="search" onSubmit={event => { event.preventDefault(); results.current?.querySelector<HTMLButtonElement>("button")?.focus(); }}>
       <Search size={18} aria-hidden="true" />
-      <input ref={input} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Find an entry or page" aria-label="Search workspace" aria-controls={expanded ? "workspace-search-results" : undefined} onKeyDown={event => {
+      <input ref={input} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search" aria-label="Search workspace" aria-controls={expanded ? "workspace-search-results" : undefined} onKeyDown={event => {
         if (event.key === "Escape") { event.preventDefault(); clear(); }
         if (event.key === "ArrowDown") { event.preventDefault(); results.current?.querySelector<HTMLButtonElement>("button")?.focus(); }
       }} />

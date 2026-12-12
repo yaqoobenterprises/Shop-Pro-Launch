@@ -23,7 +23,7 @@ describe('account access', () => {
   it('reveals a password without submitting and preserves the email after failure', async () => {
     auth.signIn.mockResolvedValue({ error: 'Unable to sign in. Check your details.' });
     render(<AuthScreen />);
-    expect(screen.getByRole('heading', { name: 'Welcome back' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toHaveFocus();
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'owner@example.com' } });
     screen.getByLabelText('Password').focus();
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'test-only-password' } });

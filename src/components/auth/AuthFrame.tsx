@@ -17,12 +17,10 @@ export const AuthFrame: React.FC<AuthFrameProps> = ({ children, onBack }) => (
           <Wordmark />
         </div>
         <div className="aq-auth__story-copy">
-          <h2>Your shop.<br />In good order.</h2>
-          <p>Cashbook, accounts and reports. Together.</p>
           <div className="auth-cashbook" aria-hidden="true">
             <div className="auth-cashbook__binding" />
             <div className="auth-cashbook__paper">
-              <span className="auth-cashbook__title">Cashbook <Check size={18} /></span>
+              <span className="auth-cashbook__title">Cash Book <Check size={18} /></span>
               <div className="auth-cashbook__row"><ArrowDownLeft size={18} /><i /><b /></div>
               <div className="auth-cashbook__row"><ArrowUpRight size={18} /><i /><b /></div>
               <div className="auth-cashbook__row"><ArrowDownLeft size={18} /><i /><b /></div>
@@ -30,7 +28,6 @@ export const AuthFrame: React.FC<AuthFrameProps> = ({ children, onBack }) => (
             </div>
           </div>
         </div>
-        <span className="aq-auth__preview-note">{APP_NAME}</span>
       </div>
     </aside>
     <div className="aq-auth__main">
@@ -45,7 +42,6 @@ export const AuthFrame: React.FC<AuthFrameProps> = ({ children, onBack }) => (
         )}
         {children}
       </div>
-      <div className="aq-auth__main-footer">{APP_NAME}</div>
     </div>
   </div>
 );

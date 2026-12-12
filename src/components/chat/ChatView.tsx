@@ -270,7 +270,7 @@ export const ChatView: React.FC = () => {
   };
 
   return (
-    <div className="ledger-page ledger-page--workspace">
+    <div className="sp-workspace-page ledger-page--workspace">
       {/* 1. Today Strip with Income, Expense, Net */}
       <TodayStrip
         summary={summary} loading={loading} unavailable={Boolean(dayLoadError)} headingRef={heading}

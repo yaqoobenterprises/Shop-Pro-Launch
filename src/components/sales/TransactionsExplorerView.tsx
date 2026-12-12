@@ -1,3 +1,4 @@
+import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
 import { minorUnitsToDecimal } from "../../lib/decimalMoney";
@@ -199,14 +200,8 @@ export const TransactionsExplorerView: React.FC = () => {
   const columns = useMemo(() => transactionColumns(viewEntry, canManage ? voidEntry : undefined, t("transactions.account")), [t, canManage, viewEntry, voidEntry]);
 
   return (
-    <div className="page-content entries-page">
-      {/* Page Title */}
-      <div className="page-title">
-        <div className="entries-page-heading">
-          <h1 ref={entriesHeading} tabIndex={-1}>Entries</h1>
-        </div>
-
-        <div className="title-actions">
+    <div className="sp-workspace-page entries-page">
+      <WorkspacePageHeader view="sales" headingRef={entriesHeading} actions={
           <button
             type="button"
             className="button button-secondary"
@@ -216,8 +211,7 @@ export const TransactionsExplorerView: React.FC = () => {
             <Download className="h-4 w-4" aria-hidden="true" />
             {isExporting ? "Preparing CSV…" : "Export CSV"}
           </button>
-        </div>
-      </div>
+      } />
 
       {exportError && (
         <div role="alert" className="toast-note" style={{ background: "var(--danger-bg)", borderColor: "var(--danger)", color: "var(--danger)" }}>

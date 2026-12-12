@@ -1,3 +1,4 @@
+import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import React, { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { ArrowUp, ArrowUpRight, BookOpenText, ChartNoAxesCombined, PieChart, ReceiptText, Wallet, Check, ChevronDown, Copy, History, LoaderCircle, MessageSquarePlus, RefreshCw, Trash2, X } from "lucide-react";
 import { MarkdownMessage } from "./LedgerMateMarkdown";
@@ -40,10 +41,17 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
   useEffect(() => { const field = textareaRef.current; if (field) { field.style.height = "auto"; field.style.height = `${Math.min(field.scrollHeight, 160)}px`; } }, [input, textareaRef]);
   useEffect(() => { if (historyOpen) closeHistory.current?.focus(); }, [historyOpen]);
   const dismissHistory = () => { setHistoryOpen(false); requestAnimationFrame(() => historyTrigger.current?.focus()); };
-  return <section className="ledgermate" aria-label="LedgerMate AI" data-history-open={historyOpen}>
+  return <section className="sp-workspace-page ledgermate" aria-label="LedgerMate AI">
+    <WorkspacePageHeader view="ai" description={activeThread && <span title={activeThread.title}>{activeThread.title}</span>} actions={
+      <div className="lm-header-actions">
+        <button type="button" className={`lm-action-button ${historyOpen ? "is-selected" : ""}`} ref={historyTrigger} aria-label="Conversation history" aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}><History size={18} /><span>History</span></button>
+        <button type="button" className="lm-action-button" aria-label="New chat" onClick={onCreateThread} disabled={sending || actionBusy}><MessageSquarePlus size={18} /><span>New chat</span></button>
+        {messages.length > 0 && <button type="button" className="icon-button" onClick={onClearHistory} disabled={sending || actionBusy || syncStatus === "loading"} aria-label="Clear current chat" title="Clear conversation"><Trash2 size={17} /></button>}
+      </div>
+    } />
+    <div className="lm-workspace" data-history-open={historyOpen}>
   {historyOpen && <aside className="lm-history-panel" aria-label="Conversation history" onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); dismissHistory(); } }}>
     <div className="lm-history-heading"><h2>Conversations</h2><button className="icon-button" type="button" ref={closeHistory} aria-label="Close history" onClick={dismissHistory}><X size={17} /></button></div>
-    <button className="lm-history-new" type="button" onClick={onCreateThread} disabled={sending || actionBusy}><MessageSquarePlus size={17} />New chat</button>
     <div className="lm-history-list">
       {listLoading && <p role="status" className="lm-history-empty">Loading conversations…</p>}
       {listError && <div className="lm-history-error" role="alert"><p>{listError}</p><button type="button" onClick={onRetryThreads} disabled={listLoading}>Retry history list</button></div>}
@@ -54,20 +62,12 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
     </div>
   </aside>}
   <div className="lm-main">
-    <header className="lm-header">
-      <div className="lm-title-group"><h1>LedgerMate<span>AI</span></h1>{activeThread && <p title={activeThread.title}>{activeThread.title}</p>}</div>
-      <div className="lm-header-actions">
-        <button type="button" className={`lm-action-button ${historyOpen ? "is-selected" : ""}`} ref={historyTrigger} aria-label="Conversation history" aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}><History size={18} /><span>History</span></button>
-        <button type="button" className="lm-action-button" aria-label="New chat" onClick={onCreateThread} disabled={sending || actionBusy}><MessageSquarePlus size={18} /><span>New chat</span></button>
-        {messages.length > 0 && <button type="button" className="icon-button" onClick={onClearHistory} disabled={sending || actionBusy || syncStatus === "loading"} aria-label="Clear current chat" title="Clear conversation"><Trash2 size={17} /></button>}
-      </div>
-    </header>
     <div className="lm-workspace-status" aria-label="Assistant status"><span className="lm-connection" data-ready={online} role="status"><i aria-hidden="true" />{checking ? "Connecting…" : online ? "Ready" : "Unavailable"}</span><span>{syncStatus === "loading" ? "Opening chat…" : syncStatus === "synced" ? "Chat synced" : syncStatus === "error" ? "Chat sync pending" : "Chat on this device"}</span></div>
     <div className="lm-messages" onScroll={onConversationScroll} aria-label="Conversation" aria-busy={syncStatus === "loading"}>
       {syncStatus === "loading" && <div className="lm-history-loading" role="status"><LoaderCircle className="lm-spin" size={18} />Opening conversation…</div>}
       {historyError && <div className="lm-history-error" role="alert"><p>This conversation could not be fully loaded. {historyError}</p><button type="button" onClick={onRetryHistory}>Retry conversation</button><button type="button" onClick={onCreateThread}>Start new chat</button></div>}
       {!messages.length && syncStatus !== "loading" && !historyError && <div className="lm-empty-state">
-        <span className="lm-bookmark" aria-hidden="true"><BookOpenText size={32} /></span><h2>Ask your cashbook.</h2>
+        <span className="lm-bookmark" aria-hidden="true"><BookOpenText size={32} /></span><h2>Ask about your Cash Book</h2>
         <div className="lm-suggestions">{suggestions.map(({ label, icon: Icon, question }) => <button key={label} type="button" onClick={() => { setInput(question); textareaRef.current?.focus(); }} disabled={sending}><Icon className="lm-suggestion-icon" size={19} aria-hidden="true" /><span>{label}</span><ArrowUpRight size={16} aria-hidden="true" /></button>)}</div>
       </div>}
       {messages.map((message, index) => <article key={message.id || `${message.createdAt}-${index}`} className={`lm-message-row ${message.role}`}>
@@ -104,5 +104,6 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
       </form>
     </div>
   </div>
+    </div>
 </section>;
 };

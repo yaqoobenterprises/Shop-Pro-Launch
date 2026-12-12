@@ -1,3 +1,4 @@
+import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { useEffect, useState } from 'react';
 import { PackagePlus, Plus } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -25,8 +26,10 @@ const sections: { id: Section; name: string }[] = [
 
 export function InventoryView() {
   const { organization, user, isDemoMode } = useAuth();
-  if (isDemoMode) return <div className="ledger-page"><h1>Inventory</h1>
-    <p className="text-secondary">Connect a shop to record inventory documents and account payments.</p></div>;
+  if (isDemoMode) return <div className="sp-workspace-page inventory-page">
+    <WorkspacePageHeader view="inventory" />
+    <p className="inventory-panel inventory-empty">Connect a shop to record inventory documents and account payments.</p>
+  </div>;
   return <InventoryWorkspace key={organization.id} shop={organization.id} canWrite={canManageInventory(user?.role)} />;
 }
 
@@ -86,14 +89,11 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
   const itemRows = catalog?.items.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())) || [];
   const today = getKarachiBusinessDate();
 
-  return <div className="ledger-page ledger-page--workspace inventory-page">
-    <header className="inventory-heading">
-      <div><h1>Inventory</h1><p>Stock, sales, purchase bills, and their payments.</p></div>
-      {canWrite && <div className="inventory-actions">
+  return <div className="sp-workspace-page inventory-page">
+    <WorkspacePageHeader view="inventory" actions={canWrite && <>
         <Button variant="secondary" disabled={!catalog || Boolean(catalogError)} onClick={() => setDialog({ type: 'document', kind: 'purchase' })}>New purchase</Button>
         <Button disabled={!catalog || Boolean(catalogError)} onClick={() => setDialog({ type: 'document', kind: 'sale' })}><Plus size={16} />New sale</Button>
-      </div>}
-    </header>
+    </>} />
     {(catalogError || documentError) && <div role="alert" className="inventory-error">
       {catalogError || documentError} <Button variant="secondary" onClick={() => setRevision(value => value + 1)}>Retry loading</Button>
     </div>}

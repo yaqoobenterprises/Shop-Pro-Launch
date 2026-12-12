@@ -60,7 +60,7 @@ export const LandingPreview: React.FC = () => (
         <div className="aq-preview__chart-heading">
           <div>
             <h3>Income & expenses</h3>
-            <span>Sample monthly cashbook activity</span>
+            <span>Sample monthly Cash Book activity</span>
           </div>
           <span className="aq-preview__chart-icon"><BarChart3 size={17} aria-hidden="true" /></span>
         </div>

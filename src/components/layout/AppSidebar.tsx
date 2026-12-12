@@ -3,11 +3,12 @@ import { PanelLeftClose, PanelLeftOpen, Plus, Store } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
-import { navigation } from "./navigation";
+import { useWorkspaceNavigation } from "./navigation";
 import { Wordmark } from "../common/Wordmark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 export function AppSidebar() {
+  const navigation = useWorkspaceNavigation();
   const { currentView, setCurrentView, startNewEntry } = useApp();
   const { organization } = useAuth();
   const [collapsed, setCollapsed] = useState(false);

@@ -6,10 +6,11 @@ import { useWorkspaceSearch } from "./useWorkspaceSearch";
 import { TransactionDetailModal } from "../common/TransactionDetailModal";
 import type { Transaction } from "../../types/ledger";
 import { formatPaisa } from "../../lib/money";
-import { navigation } from "./navigation";
+import { useWorkspaceNavigation } from "./navigation";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "../ui/command";
 
 export const CommandPalette: React.FC = () => {
+  const navigation = useWorkspaceNavigation();
   const { t } = useI18n();
   const { isCommandPaletteOpen, setIsCommandPaletteOpen, setCurrentView, setIsQuickExpenseOpen, setIsShortcutsHelpOpen, startNewEntry } = useApp();
   const [query, setQuery] = useState("");
