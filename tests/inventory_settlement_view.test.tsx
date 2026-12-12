@@ -11,6 +11,16 @@ vi.mock('../src/services/inventoryService', async importOriginal => ({ ...await 
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ organization: { id: 'test-shop' }, user: { role: 'OWNER' } }) }));
 vi.mock('../src/context/AppContext', () => ({ useApp: () => ({ refreshData: vi.fn(), showToast: vi.fn() }) }));
 
+it('directs an empty inventory to item setup before opening stock or recording a purchase', async () => {
+  service.loadInventory.mockResolvedValue({ items: [], parties: [], components: [], accounts: [] });
+  render(<InventoryView />);
+  expect(await screen.findByText('No items yet')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Add item' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Opening stock' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'New purchase' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'New sale' })).toBeDisabled();
+});
+
 it('keeps the receipt visible after the final payment removes the invoice from Receivable', async () => {
   const invoice: InventoryDocument = { id: 'sale', document_number: 11, kind: 'sale', business_date: '2026-06-01',
     due_date: '2026-06-15', party_id: null, reference: null, note: null, total_paisa: 900, paid_paisa: 0, due_paisa: 900,

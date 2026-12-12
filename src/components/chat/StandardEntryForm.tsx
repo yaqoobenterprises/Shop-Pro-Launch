@@ -66,7 +66,7 @@ export const StandardEntryForm: React.FC<StandardEntryFormProps> = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mx-auto my-4 grid w-full max-w-3xl gap-4 rounded-xl border border-border-standard bg-surface-bright p-4 sm:grid-cols-2 sm:p-5"
+      className="panel grid w-full gap-4 sm:grid-cols-2"
       aria-label={t("entry.standard")}
     >
       <div>

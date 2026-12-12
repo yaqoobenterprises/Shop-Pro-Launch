@@ -10,7 +10,6 @@
 @keyframes cashbook-confirm { 0% { transform:scale(.65) rotate(-15deg); } 65% { transform:scale(1.15) rotate(5deg); } 100% { transform:scale(1) rotate(0); } }
 .cashbook-saved-icon { display:inline-flex;animation:cashbook-confirm 320ms var(--sp-ease); }
 .cashbook-read-state { padding:14px 20px;font-size:.8125rem;color:var(--sp-text-secondary); }
-.ledger-page--workspace .summary-metric__value { min-width:0;white-space:normal;overflow-wrap:anywhere;display:block; }.ledger-page--workspace .summary-metric--result { flex-wrap:wrap; }
 .cashbook-read-error { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 20px;padding:12px 14px;border-radius:var(--sp-radius-control);background:var(--sp-warning-subtle);color:var(--sp-warning);font-size:.8125rem;overflow-wrap:anywhere; }
 .cashbook-read-error--danger { background:var(--sp-expense-subtle);color:var(--sp-expense); }
 .cashbook-read-error button { min-height:44px; }
@@ -33,12 +32,6 @@
 .sp-sidebar-nav button svg { transition:transform var(--sp-motion-normal) var(--sp-ease); }
 .sp-sidebar-nav button:hover svg { transform:translateY(-2px); }
 .cashbook-overview-summary { display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);gap:24px; }
-.cashbook-overview-result { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:var(--sp-surface);border-radius:var(--sp-radius-panel); }
-.cashbook-overview-result .metric { background:transparent;padding:24px 20px; }
-.cashbook-overview-result .metric+.metric { border-inline-start:1px solid var(--sp-border);border-radius:0; }
-.cashbook-overview-result .metric-amount { font-size:clamp(1.25rem,2vw,1.8rem);margin-block:24px 8px; }
-.cashbook-overview-result .aq-metric__scope { display:block;font-size:.75rem; }
-.cashbook-overview-result .metric-top svg { width:28px;height:28px;padding:5px;border-radius:50%;background:var(--sp-surface-subtle); }
 .overview-insight-note { margin-top:14px;color:var(--sp-text-secondary);font-size:.75rem;line-height:1.6;overflow-wrap:anywhere; }
 .overview-compare { display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:var(--sp-radius-control);font-size:.75rem;color:var(--sp-text-secondary); }.overview-compare:hover,.overview-compare[aria-pressed=true] { color:var(--sp-primary);background:var(--sp-surface-selected); }.aq-overview .sp-comparison-note { margin-top:0; }.aq-overview .aq-metric__scope { display:block;overflow-wrap:anywhere; }
 .aq-overview .overview-filter-controls { align-items:flex-end;gap:10px; }.aq-overview .overview-period-picker { max-width:none;min-width:156px; }.aq-overview .overview-range-picker { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:330px; }.aq-overview .overview-range-picker label { display:grid;gap:4px;min-width:0; }.aq-overview .overview-page-heading { flex:1;min-width:120px; }.aq-overview__details { align-items:start;grid-template-columns:repeat(2,minmax(0,1fr)); }.aq-overview__details>.panel,.aq-overview__distribution { container-type:inline-size; }
@@ -97,14 +90,6 @@
  .cashbook-overview-summary { grid-template-columns:1fr;gap:16px; }
  .cashbook-balance { padding:22px;gap:12px; }
  .cashbook-balance__amount { font-size:2.25rem; }
- .cashbook-overview-result { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .cashbook-overview-result .metric { padding:18px; }
- .cashbook-overview-result .metric:last-child { grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:center;border-inline-start:0;border-top:1px solid var(--sp-border);gap:8px; }
- .cashbook-overview-result .metric:last-child .metric-amount { margin:0;grid-column:2;grid-row:1/3; }
- .cashbook-overview-result .metric:last-child .metric-top svg { display:none; }
- .cashbook-overview-result .metric:last-child .sp-metric-trend,.cashbook-overview-result .metric:last-child .sp-sparkline { grid-column:1/-1; }
- .cashbook-overview-result .metric-amount { margin-top:14px;font-size:clamp(1.125rem,4.8vw,1.375rem); }
- .cashbook-overview-result .aq-metric__scope { overflow-wrap:anywhere; }
  .entries-page>.panel:last-of-type { padding:16px; }
  .entries-page .filter-panel { grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px;gap:8px; }
  .entries-page .filter-panel .search-field { grid-column:auto; }

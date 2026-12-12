@@ -14,6 +14,7 @@ import './design-system/accounts-assistant.css';
 import './design-system/settings-access.css';
 import './design-system/workspace-feedback.css';
 import './design-system/workspace-layout.css';
+import './design-system/financial-summary.css';
 import { applyTheme, getSavedTheme } from './lib/theme';
 
 // Handle OAuth popup window callback: notify parent window and auto-close
