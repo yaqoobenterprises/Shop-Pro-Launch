@@ -1,3 +1,4 @@
+import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { AppearancePicker } from "./AppearancePicker";
 import { RecoveryTools } from "./RecoveryTools";
 import { prepareSettingsExport } from "../../services/settingsExportService";
@@ -518,15 +519,9 @@ export const LedgerSettingsView: React.FC = () => {
   };
 
   return (
-    <div className="workspace-page page-content settings-page flex-1 overflow-y-auto space-y-5 max-w-5xl mx-auto w-full">
+    <div className="sp-workspace-page settings-page">
       {confirmationDialog}
-      <div className="workspace-header page-title flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="settings-page-heading">
-          <h1 className="text-xl font-bold tracking-tight text-on-surface">
-            Settings
-          </h1>
-        </div>
-      </div>
+      <WorkspacePageHeader view="settings" />
 
       {showPaperImport && (
         <PaperRegisterImportModal

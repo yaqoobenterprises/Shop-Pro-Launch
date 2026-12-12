@@ -492,12 +492,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     <AuthFrame onBack={onBack}>
       <main className="auth-card aq-auth__card">
         <header className="aq-auth__heading">
-          <h1 ref={headingRef} tabIndex={-1}>{mode === "signIn" ? "Welcome back" : mode === "signUp" ? "Create your account" : "Reset your password"}</h1>
-          <p>
-            {mode === "signIn" ? "Open your shop’s cashbook."
-              : mode === "signUp" ? "A few details to set up your shop."
-                : "We'll email you a link to reset your password."}
-          </p>
+          <h1 ref={headingRef} tabIndex={-1}>{mode === "signIn" ? "Sign in" : mode === "signUp" ? "Create account" : "Reset your password"}</h1>
+          {mode === "forgotPassword" && <p>We'll email you a link to reset your password.</p>}
         </header>
 
         {mode !== "forgotPassword" && (

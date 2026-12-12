@@ -1,3 +1,4 @@
+import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { useOverviewData } from "./useOverviewData";
 import { inventoryEnabled } from "../../config/inventory";
 import React, { useState, useRef, useMemo } from "react";
@@ -66,12 +67,8 @@ export const LedgerDashboardView: React.FC = () => {
         ? new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${currentDate.slice(0, 7)}-01T00:00:00.000Z`))
         : `${formatDisplayDate(rangeStart)} – ${formatDisplayDate(rangeEnd)}`;
   return (
-    <div className="page-content overview-page aq-overview">
-      <div className="page-title">
-        <div className="overview-page-heading">
-          <h1 ref={heading} tabIndex={-1}>Overview</h1>
-          <p className="overview-chart-range">{selectedRangeLabel}</p>
-        </div>
+    <div className="sp-workspace-page overview-page aq-overview">
+      <WorkspacePageHeader view="dashboard" headingRef={heading} description={selectedRangeLabel} actions={
         <OverviewPeriodControls
           period={period}
           setPeriod={setPeriod}
@@ -84,7 +81,7 @@ export const LedgerDashboardView: React.FC = () => {
           comparison={compare} onComparisonChange={setCompare}
           today={getKarachiBusinessDate()}
         />
-      </div>
+      } />
 
       {compare && <p className="sp-comparison-note" role="status">{comparison.error || (comparison.totals ? "Compared with the previous period of the same length" : "Loading comparison…")} {comparison.error && <button className="sp-chart-link" type="button" onClick={() => void retry(comparison.retry)}>Retry comparison</button>}</p>}
       {dailyData && "is_partial" in dailyData && dailyData.is_partial && <p role="status" className="sp-comparison-note">Device totals · Daily figures include pending entries on this device only.</p>}

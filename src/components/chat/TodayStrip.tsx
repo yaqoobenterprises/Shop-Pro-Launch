@@ -1,3 +1,4 @@
+import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import React from "react";
 import { ArrowDownLeft, ArrowUpRight, TrendingUp } from "lucide-react";
 import type { DailySummary } from "../../types/ledger";
@@ -14,7 +15,9 @@ export const TodayStrip: React.FC<Props> = ({ summary, loading = false, unavaila
     { label: t("dashboard.netProfit"), value: summary?.net_profit_paisa ?? 0, Icon: TrendingUp, tone: "result" },
   ];
   return <section className="cashbook-summary">
-    <div className="cashbook-summary__header"><div><h1 ref={headingRef} tabIndex={-1}>{t("nav.ledger")}</h1><p>Today · {formatDisplayDate(getKarachiBusinessDate())}</p></div><span className="cashbook-entry-count">{loading ? "Loading entries…" : unavailable || !summary ? "Count unavailable" : `${summary.transaction_count} ${summary.transaction_count === 1 ? "entry" : "entries"}`}</span></div>
+    <WorkspacePageHeader view="chat" headingRef={headingRef} description={`Today · ${formatDisplayDate(getKarachiBusinessDate())}`} actions={
+      <span className="cashbook-entry-count">{loading ? "Loading entries…" : unavailable || !summary ? "Count unavailable" : `${summary.transaction_count} ${summary.transaction_count === 1 ? "entry" : "entries"}`}</span>
+    } />
     {!loading && !unavailable && summary?.is_partial && <p role="status" className="sp-comparison-note">Device totals · Cloud history is unavailable.</p>}
     {inventoryEnabled && <p className="sp-comparison-note">Figures below cover Cash Book entries. Inventory payments appear in activity.</p>}
     <div className="cashbook-summary__metrics">{metrics.map(({ label, value, Icon, tone }) => <article key={tone} className={`summary-metric summary-metric--${tone}`}><span className="summary-metric__label">{label}<Icon size={18} aria-hidden="true" /></span><strong className="summary-metric__value num"><AnimatedAmount amountPaisa={value} loading={loading} error={Boolean(unavailable) || !summary} /></strong></article>)}</div>

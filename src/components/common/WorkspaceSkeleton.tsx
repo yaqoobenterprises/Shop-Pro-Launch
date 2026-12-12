@@ -2,7 +2,7 @@ import React from "react";
 import { Skeleton } from "../ui/skeleton";
 export function WorkspaceSkeleton() {
   return (
-    <div className="page-content workspace-skeleton" role="status" aria-label="Loading workspace">
+    <div className="sp-workspace-page workspace-skeleton" role="status" aria-label="Loading workspace">
       <div aria-hidden="true">
         <Skeleton className="mb-8 h-8 w-48" />
         <div className="workspace-skeleton__sheet">

@@ -2,13 +2,24 @@ import { BookOpenText, ChartNoAxesCombined, LayoutDashboard, ListFilter, Message
 import type { AppView } from "../../context/AppContext";
 import { isFeatureEnabled } from "../../config/features";
 import { inventoryEnabled } from "../../config/inventory";
-export const navigation: { id: AppView; label: string; icon: typeof LayoutDashboard; group: string }[] = [
-  { id: "dashboard", label: "Overview", icon: LayoutDashboard, group: "Workspace" },
-  { id: "chat", label: "Cashbook", icon: BookOpenText, group: "Workspace" },
-  { id: "sales", label: "Entries", icon: ListFilter, group: "Workspace" },
-  ...(inventoryEnabled ? [{ id: "inventory" as const, label: "Inventory", icon: Package, group: "Workspace" }] : []),
-  { id: "accounts", label: "Accounts", icon: WalletCards, group: "Workspace" },
-  { id: "reports", label: "Reports", icon: ChartNoAxesCombined, group: "Insights" },
-  ...(isFeatureEnabled("chatQueries") ? [{ id: "ai" as AppView, label: "LedgerMate", icon: MessageCircle, group: "Insights" }] : []),
-  { id: "settings", label: "Settings", icon: Settings2, group: "Manage" },
-];
+import { type TranslationKey, useI18n } from "../../i18n";
+
+export const workspaceViews = {
+  dashboard: { label: "nav.overview", icon: LayoutDashboard, group: "Workspace" },
+  chat: { label: "nav.ledger", icon: BookOpenText, group: "Workspace" },
+  sales: { label: "nav.entries", icon: ListFilter, group: "Workspace" },
+  inventory: { label: "nav.inventory", icon: Package, group: "Workspace" },
+  accounts: { label: "nav.accounts", icon: WalletCards, group: "Workspace" },
+  reports: { label: "nav.reports", icon: ChartNoAxesCombined, group: "Insights" },
+  ai: { label: "nav.ledgermate", icon: MessageCircle, group: "Insights" },
+  settings: { label: "nav.settings", icon: Settings2, group: "Manage" },
+} satisfies Record<AppView, { label: TranslationKey; icon: typeof LayoutDashboard; group: string }>;
+
+const visibleViews = (Object.keys(workspaceViews) as AppView[]).filter(view =>
+  (view !== "inventory" || inventoryEnabled) && (view !== "ai" || isFeatureEnabled("chatQueries")),
+);
+
+export function useWorkspaceNavigation() {
+  const { t } = useI18n();
+  return visibleViews.map(id => ({ ...workspaceViews[id], id, label: t(workspaceViews[id].label) }));
+}
