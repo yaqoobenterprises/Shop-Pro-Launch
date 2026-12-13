@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from 'react';
 import { ArrowLeft, Plus, Pencil, ArchiveRestore, Archive } from 'lucide-react';
 import { Button } from '../ui/button';
 import { formatPartyAmount } from '../../lib/partyAmounts';
@@ -22,10 +23,11 @@ export function PartyTotals({ amounts, customer }: {
   </section>;
 }
 
-export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBack, onOpen, onMore, onStockDocument, onAddStock, backLabel }: {
-  statement: PartyStatement; readOnly: boolean; locked: boolean; moreBusy: boolean; onBack: () => void;
+export function PartyStatementView({ statement, readOnly, exporting, onExport, history, locked, moreBusy, onBack, onOpen, onMore, onStockDocument, onAddStock, backLabel }: {
+  statement: PartyStatement; history?: ReactNode; readOnly: boolean; exporting: boolean; onExport: () => void; locked: boolean; moreBusy: boolean; onBack: () => void;
   onOpen: (modal: PartyModal) => void; onStockDocument: (id: string) => void; onAddStock: () => void; backLabel: string; onMore: (section: 'documents' | 'payments') => void;
 }) {
+  const [section, setSection] = useState<'history' | 'documents' | 'payments'>('history');
   const { contact, documents, payments } = statement, customer = contact.kind === 'CUSTOMER';
   const open = (action: PartyAction, document?: PartyDocument, payment?: PartyPayment) => onOpen({ action, contact, document, payment });
   return <>
@@ -33,16 +35,24 @@ export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBa
       <div className="sp-page-heading">
         <button type="button" className="party-back" onClick={onBack}><ArrowLeft size={15} />Back to {backLabel}</button>
         <h1 dir="auto">{contact.name}</h1>
-        <p className="sp-page-context">{[contact.phone, !contact.active && 'Archived'].filter(Boolean).join(' · ') || (customer ? 'Customer statement' : 'Supplier statement')}</p>
+        <p className="sp-page-context">{[contact.accountNumber, contact.phone, !contact.active && 'Archived'].filter(Boolean).join(' · ') || (customer ? 'Customer statement' : 'Supplier statement')}</p>
       </div>
-      {!readOnly && <div className="sp-page-actions"><Button variant="outline" disabled={locked || !contact.active} onClick={() => open('EDIT')}><Pencil size={16} />Edit details</Button>
+      <div className="sp-page-actions"><Button variant="secondary" onClick={onExport} disabled={exporting}>{exporting ? 'Preparing CSV…' : 'Export CSV'}</Button>
+        {!readOnly && <><Button variant="outline" disabled={locked || !contact.active} onClick={() => open('EDIT')}><Pencil size={16} />Edit details</Button>
         <Button variant="ghost" disabled={locked} onClick={() => open(contact.active ? 'ARCHIVE' : 'RESTORE')}>{contact.active ? <Archive size={16} /> : <ArchiveRestore size={16} />}{contact.active ? 'Archive' : 'Restore'}</Button>
-        <Button disabled={locked || !contact.active} onClick={() => open('PAYMENT')}><Plus size={16} />{customer ? 'Record receipt' : 'Record payment'}</Button></div>}
+        <Button disabled={locked || !contact.active} onClick={() => open('PAYMENT')}><Plus size={16} />{customer ? 'Record receipt' : 'Record payment'}</Button></>}
+      </div>
     </header>
     {contact.notes && <p className="party-hint">{contact.notes}</p>}
     <PartyTotals amounts={statement.summary} customer={customer} />
-    <div className="party-statement-registers">
-    <section className="panel party-section" aria-labelledby="party-document-heading">
+    {history && <div className="clarity-segment party-statement-tabs" role="group" aria-label="Statement view">
+      <button type="button" aria-pressed={section === 'history'} onClick={() => setSection('history')}>Activity</button>
+      <button type="button" aria-pressed={section === 'documents'} onClick={() => setSection('documents')}>{customer ? 'Sales' : 'Bills'}</button>
+      <button type="button" aria-pressed={section === 'payments'} onClick={() => setSection('payments')}>Payments &amp; advances</button>
+    </div>}
+    {history && section === 'history' && history}
+    {(!history || section !== 'history') && <div className={history ? 'party-statement-section' : 'party-statement-registers'}>
+    {(!history || section === 'documents') && <section className="panel party-section" aria-labelledby="party-document-heading">
       <div className="party-section-heading"><h2 id="party-document-heading">{customer ? 'Sales' : 'Bills'}</h2>{!readOnly && <div className="party-actions">
         <Button disabled={locked || !contact.active} onClick={() => open('DOCUMENT')}><Plus size={16} />{customer ? 'Add credit sale' : 'Add bill'}</Button>
         <Button variant="ghost" size="sm" disabled={locked || !contact.active} onClick={onAddStock}>{customer ? 'Sale with items' : 'Bill with items'}</Button></div>}</div>
@@ -62,8 +72,8 @@ export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBa
         </div>}
       </li>)}</ul>
       {statement.documentsMore && <Button variant="outline" disabled={moreBusy} onClick={() => onMore('documents')}>Load older documents</Button>}
-    </section>
-    <section className="panel party-section">
+    </section>}
+    {(!history || section === 'payments') && <section className="panel party-section">
       <div className="party-section-heading"><h2>{customer ? 'Receipts & advances' : 'Payments & advances'}</h2>
       </div>
       {!payments.length && <p className="party-empty">{customer ? 'No receipts or advances yet.' : 'No payments or advances yet.'}</p>}
@@ -81,7 +91,7 @@ export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBa
         </div>}
       </li>)}</ul>
       {statement.paymentsMore && <Button variant="outline" disabled={moreBusy} onClick={() => onMore('payments')}>Load older {customer ? 'receipts' : 'payments'}</Button>}
-    </section>
-    </div>
+    </section>}
+    </div>}
   </>;
 }

@@ -1,7 +1,7 @@
 import { requireOrganization } from '../lib/security';
 import { getSupabaseClient, hasActiveSupabaseSession } from '../lib/supabase';
 
-export type InventoryKind = 'opening' | 'count' | 'purchase' | 'sale';
+export type InventoryKind = 'opening' | 'count' | 'purchase' | 'sale' | 'use';
 export type InventoryItem = { id: string; kind: 'stock' | 'service'; name: string; unit: string; quantity: string; value_paisa: number };
 export type InventoryComponent = { service_id: string; item_id: string; quantity: string };
 export type InventoryParty = { id: string; kind: 'customer' | 'vendor'; name: string; active?: boolean };
@@ -25,6 +25,10 @@ export type InventoryDocument = {
   reversed_on: string | null;
   reversal_reason: string | null;
 };
+function readInventoryDocument(record: InventoryDocument & { stock_use?: boolean }): InventoryDocument {
+  return record.stock_use ? { ...record, kind: 'use' } : record;
+}
+
 export type InventoryPayment = {
   id: string;
   account_id: string;
@@ -106,7 +110,7 @@ export async function loadInventoryDocuments(shop: string, filter: DocumentFilte
   const { data, error } = await query.order('business_date', { ascending: false })
     .order('document_number', { ascending: false }).range(page * pageSize, (page + 1) * pageSize);
   if (error) throw new Error(error.message);
-  return { documents: data.slice(0, pageSize) as InventoryDocument[], more: data.length > pageSize };
+  return { documents: (data.slice(0, pageSize) as InventoryDocument[]).map(readInventoryDocument), more: data.length > pageSize };
 }
 
 export interface OutstandingInventory {
@@ -158,7 +162,7 @@ export async function loadInventoryDetail(shop: string, documentId: string) {
     .eq('organization_id', shop).in('line_id', rawLines.map(line => line.id)).order('reverses_movement_id', { nullsFirst: false }).order('id').limit(100);
   if (error) throw new Error(error.message);
   return {
-    document: document.data as InventoryDocument,
+    document: readInventoryDocument(document.data as InventoryDocument),
     lines: rawLines,
     payments: payments.data as unknown as (InventoryPayment & { payment_accounts: { name: string } | null })[],
     movements: data as InventoryMovement[],

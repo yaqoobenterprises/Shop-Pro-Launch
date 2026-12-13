@@ -1,4 +1,3 @@
-import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { loadPeriodAnalytics, type PeriodAnalytics } from "../../services/periodAnalyticsService";
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
@@ -131,12 +130,12 @@ export const LedgerReportsView: React.FC = () => {
 
   return (
     <div className="sp-workspace-page reports-page reports-modern">
-      <WorkspacePageHeader view="reports" actions={
+      <header className="sp-page-header"><h1>Reports</h1>
         <button type="button" className="button button-secondary" onClick={handleExport} disabled={isExporting || isLoading || Boolean(loadError)}>
           <FileSpreadsheet size={17} aria-hidden="true" />
           {isExporting ? "Preparing Excel…" : "Export Excel"}
         </button>
-      } />
+      </header>
 
       {exportError && <p role="alert" className="reports-modern__error">{exportError}</p>}
       <ReportFiltersPanel

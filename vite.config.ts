@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
   const supabaseKey = env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY;
   const inventoryEnabled = env.VITE_ENABLE_INVENTORY ??
     (env.VERCEL_ENV === 'production' ? 'true' : 'false');
+    const accountingEnabled = env.VITE_ENABLE_GENERAL_LEDGER ??
+      (env.VERCEL_ENV === 'production' && inventoryEnabled === 'true' ? 'true' : 'false');
 
   if (unsafeViteKey) {
     throw new Error(
@@ -32,6 +34,7 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       'import.meta.env.VITE_ENABLE_INVENTORY': JSON.stringify(inventoryEnabled),
+        'import.meta.env.VITE_ENABLE_GENERAL_LEDGER': JSON.stringify(accountingEnabled),
     },
     plugins: [
       react(),

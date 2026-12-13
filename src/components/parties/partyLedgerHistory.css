@@ -1,0 +1,70 @@
+.party-ledger-history { overflow-wrap: anywhere; }
+.party-ledger-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: .875rem;
+}
+.party-ledger-table :is(th, td) {
+  padding-block: 9px;
+  padding-inline: 9px;
+  text-align: start;
+  vertical-align: top;
+}
+.party-ledger-table thead th {
+  border-block-end: 1px solid var(--sp-border);
+  color: var(--sp-text-secondary);
+  font-weight: 600;
+  font-size: .75rem;
+}
+.party-ledger-table tbody tr + tr > * { border-block-start: 1px solid var(--sp-border); }
+.party-ledger-table tbody tr > :first-child, .party-ledger-table thead tr > :first-child { padding-inline-start: 0; }
+.party-ledger-table tr > :last-child { padding-inline-end: 0; }
+.party-ledger-table__date { white-space: nowrap; }
+.party-ledger-table__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  margin-top: -7px;
+}
+.party-ledger-table__link svg { flex: none; }
+.party-ledger-table__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  color: var(--sp-text-secondary);
+  font-weight: 400;
+  font-size: .75rem;
+}
+.party-ledger-table__status[data-status="Overdue"] { color: var(--sp-warning); font-weight: 600; }
+.party-ledger-table__status[data-status="Advance available"] { color: var(--sp-primary); }
+.party-ledger-table__status[data-status="Settled"] { color: var(--sp-income); }
+.party-ledger-table td.party-ledger-table__amount, .party-ledger-table thead th:nth-child(n+3) { text-align: end; }
+.party-ledger-table__amount[data-balance] { font-weight: 650; }
+.party-ledger-table__mobile-label { display: none; }
+.party-ledger-history__footer { display: flex; justify-content: flex-start; }
+.party-ledger-details { display: grid; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+.party-ledger-details h3 { font-weight: 650; }
+.party-ledger-details dl { display: grid; gap: 8px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: .875rem; }
+.party-ledger-details dt { color: var(--sp-text-secondary); font-size: .75rem; margin-bottom: 2px; }
+.party-ledger-details dd { font-variant-numeric: tabular-nums; margin: 0; }
+.party-ledger-details__note p { color: var(--sp-text-secondary); white-space: pre-wrap; font-size: .875rem; }
+@media (max-width: 900px) {
+  .party-ledger-table, .party-ledger-table tbody { display: block; }
+  .party-ledger-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .party-ledger-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding-block: 12px;
+  }
+  .party-ledger-table tbody tr + tr { border-block-start: 1px solid var(--sp-border); }
+  .party-ledger-table tbody tr > *, .party-ledger-table tbody tr + tr > * { padding: 0; border: 0; }
+  .party-ledger-table tbody th, .party-ledger-table .party-ledger-table__date { grid-column: 1 / -1; }
+  .party-ledger-table .party-ledger-table__date { color: var(--sp-text-secondary); font-size: .75rem; }
+  .party-ledger-table__link { min-height: 44px; margin-top: -8px; }
+  .party-ledger-table td.party-ledger-table__amount { text-align: start; }
+  .party-ledger-table__mobile-label { display: block; color: var(--sp-text-secondary); font-size: .75rem; font-weight: 400; }
+}
+

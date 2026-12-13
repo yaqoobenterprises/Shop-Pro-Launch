@@ -109,6 +109,11 @@ test("360px phone keeps the dock reachable through Cashbook review and the read-
   await page.keyboard.press("Control+Shift+e");
   await expect(form.getByRole("combobox", { name: "Transaction type" })).toHaveText("Expense");
   await expect(form.getByRole("textbox", { name: "Amount", exact: true })).toBeFocused();
+  await page.keyboard.press("Control+n");
+  const entryType = page.getByRole("dialog", { name: "New entry" });
+  await entryType.getByRole("button", { name: "Other income" }).click();
+  await expect(form.getByRole("combobox", { name: "Transaction type" })).toHaveText("Income");
+
   await expectWorkspaceFit(page);
 });
 
@@ -123,10 +128,9 @@ test("768px tablet navigation and workspace actions preserve exact values and co
   await transfer.getByRole("textbox", { name: "Amount", exact: true }).fill("20.01");
   await expect(transfer).toContainText(/20\.01/);
   await page.keyboard.press("Escape");
-  await openView(page, "Reports");
-  await expect(page.getByRole("button", { name: "Export Excel" })).toBeEnabled();
-  await page.getByRole("button", { name: "View entries", exact: true }).click();
-  await expect(page.getByRole("table", { name: "Report entries" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Reports", exact: true })).toHaveCount(0);
+  await openView(page, "Entries");
+  await expect(page.getByRole("button", { name: "Export CSV" })).toBeEnabled();
   await openView(page, "LedgerMate");
   await expect(page.getByRole("button", { name: "Retry connection" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
@@ -161,6 +165,13 @@ test("inventory, party statements and due books use their own routes and show ex
   const balances = page.getByRole("region", { name: "Outstanding balances" });
   await expect(balances).toContainText("Rs 7,480");
   await expect(balances).toContainText("Rs 2,200");
+  const statementExport = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const statementCSV = await readFile((await (await statementExport).path())!, "utf8");
+  expect(statementCSV).toContain("Ali Traders");
+  expect(statementCSV).toContain("Opening advance");
+  expect(statementCSV).toContain("2200.00");
+
   await expect(page.getByRole("list", { name: "Sales and opening balances" }).getByRole("listitem")).toHaveCount(2);
   await page.getByRole("list", { name: "Sales and opening balances" }).getByRole("button", { name: "INV-042" }).click();
   const receipt = page.getByRole("dialog");

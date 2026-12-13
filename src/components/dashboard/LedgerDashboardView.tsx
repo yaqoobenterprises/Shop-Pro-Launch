@@ -1,3 +1,6 @@
+import { useAuth } from "../../context/AuthContext";
+import { canManageInventory } from "../../lib/permissions";
+import { PostedPerformance } from "./PostedPerformance";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { useOverviewData } from "./useOverviewData";
 import { inventoryEnabled } from "../../config/inventory";
@@ -27,7 +30,15 @@ import {
 import { overviewRange, useOverviewComparison } from "./useOverviewComparison";
 import { CategoryDonut } from "../charts/CategoryDonut";
 
-export const LedgerDashboardView: React.FC = () => {
+export function OverviewWorkspace() {
+  const { user, organization, isDemoMode } = useAuth();
+  const canSeeProfit = import.meta.env.VITE_ENABLE_GENERAL_LEDGER === "true" && !isDemoMode && canManageInventory(user?.role);
+  return <LedgerDashboardView accountingShop={canSeeProfit ? organization.id : undefined} />;
+}
+
+export const LedgerDashboardView: React.FC<{ accountingShop?: string }> = ({ accountingShop }) => {
+  const [cashbookOnly, setCashbookOnly] = useState(false);
+  const showProfit = Boolean(accountingShop) && !cashbookOnly;
   const [compare, setCompare] = useState(false);
   const [period, setPeriod] = useState<OverviewPeriod>("day");
   const [currentDate, setCurrentDate] = useState(getKarachiBusinessDate());
@@ -39,7 +50,7 @@ export const LedgerDashboardView: React.FC = () => {
   const { summary: activeSummary, trend: rangeTrend, categories: breakdowns,
     loading: isLoading, error: loadError, accounts, accountsLoading, accountsError,
     categoriesLoading, categoriesError } = data;
-  const comparison = useOverviewComparison(compare, fromDate, toDate, data.comparisonVersion);
+  const comparison = useOverviewComparison(compare && !showProfit, fromDate, toDate, data.comparisonVersion);
   const retry = async (load: () => Promise<unknown>) => {
     await load();
     if (document.activeElement === document.body) heading.current?.focus();
@@ -82,14 +93,14 @@ export const LedgerDashboardView: React.FC = () => {
           setRangeStart={setRangeStart}
           rangeEnd={rangeEnd}
           setRangeEnd={setRangeEnd}
-          comparison={compare} onComparisonChange={setCompare}
+          comparison={compare} onComparisonChange={showProfit ? undefined : setCompare}
           today={getKarachiBusinessDate()}
         />
       } />
 
-      {compare && <p className="sp-comparison-note" role="status">{comparison.error || (comparison.totals ? "Compared with the previous period of the same length" : "Loading comparison…")} {comparison.error && <button className="sp-chart-link" type="button" onClick={() => void retry(comparison.retry)}>Retry comparison</button>}</p>}
-      {dailyData && "is_partial" in dailyData && dailyData.is_partial && <p role="status" className="sp-comparison-note">Device totals · Daily figures include pending entries on this device only.</p>}
-      {loadError && (
+      {compare && !showProfit && <p className="sp-comparison-note" role="status">{comparison.error || (comparison.totals ? "Compared with the previous period of the same length" : "Loading comparison…")} {comparison.error && <button className="sp-chart-link" type="button" onClick={() => void retry(comparison.retry)}>Retry comparison</button>}</p>}
+      {!showProfit && dailyData && "is_partial" in dailyData && dailyData.is_partial && <p role="status" className="sp-comparison-note">Device totals · Daily figures include pending entries on this device only.</p>}
+      {!showProfit && loadError && (
         <div role="alert" className="aq-overview__error">
           <strong>Period totals unavailable</strong>
           <span>{loadError}</span>
@@ -97,6 +108,18 @@ export const LedgerDashboardView: React.FC = () => {
         </div>
       )}
 
+      <div className="overview-position">
+          <OverviewBalanceCard amountPaisa={totalBalancePaisa} loading={accountsLoading}
+            unavailable={Boolean(accountsError) || !activeAccounts.length} accountCount={activeAccounts.length} />
+          {inventoryEnabled && <OverviewOutstanding />}
+      </div>
+
+      {accountingShop && <div className="clarity-segment overview-ledger-basis" role="group" aria-label="Results basis">
+        <button type="button" aria-pressed={showProfit} onClick={() => setCashbookOnly(false)}>Profit &amp; loss</button>
+        <button type="button" aria-pressed={!showProfit} onClick={() => setCashbookOnly(true)}>Cashbook</button>
+      </div>}
+      {showProfit && accountingShop ? <PostedPerformance shop={accountingShop} from={fromDate} to={toDate}
+        refreshVersion={data.comparisonVersion} range={selectedRangeLabel} /> :
         <section className="sp-financial-summary" aria-label="Cashbook results for the selected period">
           <h2 className="sp-financial-summary__heading">Cashbook results</h2>
           <div className="sp-financial-grid">
@@ -104,21 +127,23 @@ export const LedgerDashboardView: React.FC = () => {
               previous={comparison.totals?.income_paisa} amountPaisa={activeIncome} state={periodState} />
             <OverviewMetricCard label="Expenses" icon={ArrowUpRight} tone="negative"
               previous={comparison.totals?.expense_paisa} amountPaisa={activeExpense} state={periodState} />
-            <OverviewMetricCard label="Net result" scope="Income minus expenses" icon={TrendingUp}
+            <OverviewMetricCard label="Net result" icon={TrendingUp}
               previous={comparison.totals?.net_profit_paisa} amountPaisa={activeProfit}
               tone={activeProfit < 0 ? "negative" : "default"} state={periodState} />
           </div>
-        </section>
+        </section>}
       <div className="overview-workspace">
         <div className="overview-workspace__activity">
-          {period !== "day" && <section className="panel cash-panel">
+          {!showProfit && period !== "day" && <section className="panel cash-panel">
             <div className="panel-heading"><h2>Income &amp; expenses</h2></div>
             {isLoading ? <p role="status" className="overview-inline-state">Loading trend…</p>
               : loadError ? <p className="overview-inline-state">Trend unavailable.</p>
                 : <OverviewAreaChart rows={trendRows} range={selectedRangeLabel} />}
           </section>}
           <OverviewActivity start={fromDate} end={toDate} onExploreTrend={period === "day" ? () => setPeriod("week") : undefined} />
-      <div className="overview-breakdown">
+      {!showProfit && <details className="overview-category-disclosure">
+        <summary>Categories</summary>
+        <div className="overview-breakdown">
         <OverviewIncomeSources breakdowns={breakdowns} loading={categoriesLoading} error={categoriesError}
           incomePaisa={!isLoading && !loadError && activeSummary ? activeIncome : undefined}
           range={selectedRangeLabel} onRetry={() => void retry(data.loadCategories)} />
@@ -142,12 +167,10 @@ export const LedgerDashboardView: React.FC = () => {
                 </>
               )}
         </section>
-      </div>
+        </div>
+      </details>}
         </div>
         <div className="overview-workspace__accounts">
-          <OverviewBalanceCard amountPaisa={totalBalancePaisa} loading={accountsLoading}
-            unavailable={Boolean(accountsError) || !activeAccounts.length} accountCount={activeAccounts.length} />
-          {inventoryEnabled && <OverviewOutstanding />}
         <section className="panel transactions-panel">
           <div className="panel-heading"><h2>Cash & bank accounts</h2><span className="aq-overview__basis">Current balances</span></div>
           {accountsLoading ? <p role="status" className="aq-overview__empty">Loading accounts…</p>
@@ -165,15 +188,15 @@ export const LedgerDashboardView: React.FC = () => {
                     </ul>
                   </>}
                 </>}
-          {inventoryEnabled && <p className="sp-comparison-note">Includes inventory receipts and payments.</p>}
+
         </section>
         </div>
       </div>
-      <details className="overview-movement-disclosure">
+      {!showProfit && <details className="overview-movement-disclosure">
         <summary>Other cash movements</summary>
       <OverviewMovement totals={activeSummary} loading={isLoading} unavailable={Boolean(loadError)} range={selectedRangeLabel} />
 
-      </details>
+      </details>}
     </div>
   );
 };
