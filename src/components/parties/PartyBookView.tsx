@@ -92,7 +92,7 @@ function PartyBook({ org, view, sample }: { org: string; view: BookView; sample:
         <Button disabled={locked || book.loading} onClick={() => open({ action: 'CREATE' })}><Plus size={16} />Add {customer ? 'customer' : 'supplier'}</Button>
       } />
       {sample && <p className="inventory-sample-note">Sample records</p>}
-      <PartyTotals amounts={book.page?.summary || null} customer={customer} scope={`All active ${customer ? 'customers' : 'suppliers'}`} />
+      {book.state === 'active' && <PartyTotals amounts={book.page?.summary || null} customer={customer} />}
       <section className="panel party-section">
         <div className="party-filters">
           <label className="sp-register-search"><Search size={16} aria-hidden="true" /><input type="search" aria-label={customer ? 'Search customers' : 'Search suppliers'} placeholder="Search name or phone" maxLength={100} value={book.search} onChange={event => book.setSearch(event.target.value)} /></label>
@@ -102,7 +102,12 @@ function PartyBook({ org, view, sample }: { org: string; view: BookView; sample:
         {book.loading && <p role="status" className="party-empty">Loading {customer ? 'customers' : 'suppliers'}…</p>}
         {book.error && <div role="alert" className="party-load-error"><p>{book.error}</p><Button variant="outline" onClick={book.reload}>Retry records</Button></div>}
         {book.page && <><ul className="party-contacts">{book.page.rows.map(contact => <li key={contact.id}><button type="button" className="party-contact" onClick={() => setSelected(contact.id)} aria-label={`Open statement for ${contact.name}`}>
-          <span className="party-contact-identity"><strong dir="auto">{contact.name}</strong>{contact.phone && <small dir="ltr">{contact.phone}</small>}</span>
+          <span className="party-contact-identity">
+            <strong dir="auto">{contact.name}</strong>
+            {outstanding && book.scope !== 'overdue' && BigInt(contact.overdueMinor) > 0n
+              ? <small className="party-overdue">{formatPartyAmount(contact.overdueMinor)} overdue</small>
+              : contact.phone && <small dir="ltr">{contact.phone}</small>}
+          </span>
           <span className="party-contact-balance">
             <strong className="num">{formatPartyAmount(book.scope === 'overdue' ? contact.overdueMinor : contact.dueMinor)}</strong>
             {BigInt(contact.advanceMinor) > 0n && <small>{formatPartyAmount(contact.advanceMinor)} advance</small>}

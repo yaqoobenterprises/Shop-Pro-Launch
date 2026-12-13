@@ -30,7 +30,7 @@ export function usePartyBook(org: string, kind: PartyKind, selected: string | nu
     return () => { active = false; detailGeneration.current = generation + 1; };
   }, [org, selected, version, retry, service]);
   // Pagination responses also need the same lifecycle guard as initial reads.
-  useEffect(() => { setMoreBusy(false); setDetailMoreBusy(false); }, [org, kind, search, scope, state, selected, version]);
+  useEffect(() => { setMoreBusy(false); setDetailMoreBusy(false); }, [org, kind, search, scope, state, selected, version, retry]);
   useEffect(() => {
     const reload = () => setRetry(value => value + 1);
     const visible = () => { if (document.visibilityState === 'visible') reload(); };

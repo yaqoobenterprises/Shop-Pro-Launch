@@ -30,7 +30,13 @@
 .party-record { display: grid; gap: 6px; padding-block: 12px; }
 .party-record-body > div { min-width: 0; overflow-wrap: anywhere; }
 .party-record-money { display: grid; gap: 4px; justify-items: end; text-align: end; max-width: 52%; }
-.party-record-money .status-badge { white-space: normal; }
+.party-record-status { font-size: .75rem; color: var(--sp-text-secondary); }
+.party-record-status[data-state="due"], .party-contact small.party-overdue { color: var(--sp-warning); }
+.party-record-status[data-state="advance"] { color: var(--sp-primary); }
+.party-record-status[data-state="cancelled"] { text-decoration: line-through; }
+.party-statement-registers { display: grid; align-items: start; gap: var(--sp-space-6, 24px); }
+@media (min-width: 1120px) { .party-statement-registers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.party-row-actions button { min-height: 40px; }
 .party-load-error, .party-pending { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--sp-text); font-size: .875rem; }
 .party-pending p { overflow-wrap: anywhere; }
 .party-back { display: flex; align-items: center; gap: 5px; min-height: 36px; color: var(--sp-primary); font-size: .8125rem; }

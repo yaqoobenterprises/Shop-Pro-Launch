@@ -134,12 +134,12 @@ BEGIN
   END IF;
   IF coalesce((query->>'obligations')::boolean,false) THEN
     SELECT jsonb_build_object(
-      'receivables',jsonb_build_object('amount',coalesce(sum(remaining_minor) FILTER(WHERE c.kind='customer'),0)::text,
-        'count',count(*) FILTER(WHERE c.kind='customer')),
-      'payables',jsonb_build_object('amount',coalesce(sum(remaining_minor) FILTER(WHERE c.kind='vendor'),0)::text,
-        'count',count(*) FILTER(WHERE c.kind='vendor'))) INTO summary
+      'receivables',jsonb_build_object('amount',coalesce(sum(remaining_minor) FILTER(WHERE contact.kind='customer'),0)::text,
+        'count',count(*) FILTER(WHERE contact.kind='customer')),
+      'payables',jsonb_build_object('amount',coalesce(sum(remaining_minor) FILTER(WHERE contact.kind='vendor'),0)::text,
+        'count',count(*) FILTER(WHERE contact.kind='vendor'))) INTO summary
     FROM private.party_document_balances d
-    JOIN public.inventory_parties c ON c.organization_id=d.organization_id AND c.id=d.party_id
+    JOIN public.inventory_parties contact ON contact.organization_id=d.organization_id AND contact.id=d.party_id
     WHERE d.organization_id=shop AND d.voided_at IS NULL AND d.remaining_minor>0;
     RETURN summary;
   END IF;

@@ -7,11 +7,10 @@ import type { PartyAction, PartyContact, PartyDocument, PartyPayment, PartyState
 export interface PartyModal {
   action: PartyAction; contact?: PartyContact; document?: PartyDocument; payment?: PartyPayment;
 }
-export function PartyTotals({ amounts, customer, scope }: {
-  amounts: { dueMinor: string; advanceMinor: string; overdueMinor: string } | null; customer: boolean; scope?: string;
+export function PartyTotals({ amounts, customer }: {
+  amounts: { dueMinor: string; advanceMinor: string; overdueMinor: string } | null; customer: boolean;
 }) {
   return <section className="sp-financial-summary party-totals" aria-label="Outstanding balances">
-    {scope && <h2 className="sp-financial-summary__heading">{scope}</h2>}
     <div className="sp-financial-grid">
       {[{ label: customer ? 'To collect' : 'To pay', value: amounts?.dueMinor },
         { label: 'Unapplied advances', value: amounts?.advanceMinor },
@@ -41,7 +40,8 @@ export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBa
         <Button disabled={locked || !contact.active} onClick={() => open('PAYMENT')}><Plus size={16} />{customer ? 'Record receipt' : 'Record payment'}</Button></div>}
     </header>
     {contact.notes && <p className="party-hint">{contact.notes}</p>}
-    <PartyTotals amounts={statement.summary} customer={customer}  />
+    <PartyTotals amounts={statement.summary} customer={customer} />
+    <div className="party-statement-registers">
     <section className="panel party-section" aria-labelledby="party-document-heading">
       <div className="party-section-heading"><h2 id="party-document-heading">{customer ? 'Sales' : 'Bills'}</h2>{!readOnly && <div className="party-actions">
         <Button disabled={locked || !contact.active} onClick={() => open('DOCUMENT')}><Plus size={16} />{customer ? 'Add credit sale' : 'Add bill'}</Button>
@@ -53,7 +53,7 @@ export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBa
           <p>{formatDisplayDate(document.date)}{document.dueDate ? ` · Due ${formatDisplayDate(document.dueDate)}` : ''}</p>
           {document.note && <p dir="auto">{document.note}</p>}{document.voidReason && <p>Cancelled: {document.voidReason}</p>}
         </div><div className="party-record-money"><strong className="num">{formatPartyAmount(document.amountMinor)}</strong>
-          <span className={`status-badge ${document.voidedAt ? 'voided' : ''}`}>{document.voidedAt ? 'Cancelled' : BigInt(document.remainingMinor) === 0n ? 'Paid' : `${formatPartyAmount(document.remainingMinor)} unpaid`}</span>
+          <span className="party-record-status" data-state={document.voidedAt ? 'cancelled' : BigInt(document.remainingMinor) === 0n ? 'settled' : 'due'}>{document.voidedAt ? 'Cancelled' : BigInt(document.remainingMinor) === 0n ? 'Paid' : `${formatPartyAmount(document.remainingMinor)} unpaid`}</span>
         </div></div>
         {!readOnly && !document.voidedAt && contact.active && <div className="party-row-actions">
           {BigInt(document.remainingMinor) > 0n && <Button variant="outline" size="sm" disabled={locked} onClick={() => open('PAYMENT', document)}>{customer ? 'Receive payment' : 'Pay bill'}</Button>}
@@ -70,10 +70,10 @@ export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBa
       <ul className="party-records" aria-label={customer ? 'Receipts and advances' : 'Payments and advances'}>{payments.map(payment => <li className="party-record" key={payment.id}>
         <div className="party-record-body"><div>{payment.stockDocumentId ? <button type="button" className="party-record-link" dir="auto" onClick={() => onStockDocument(payment.stockDocumentId!)}>{payment.reference}</button>
           : <strong dir="auto">{payment.reference || (payment.opening ? 'Opening advance' : customer ? 'Customer receipt' : 'Supplier payment')}</strong>}
-          <p>{formatDisplayDate(payment.date)} · {payment.opening ? 'Opening balance · no cash movement' : payment.accountName || 'Payment account unavailable'}</p>
+          <p>{formatDisplayDate(payment.date)} · {payment.opening ? 'Opening balance' : payment.accountName || 'Payment account unavailable'}</p>
           {payment.note && <p dir="auto">{payment.note}</p>}{payment.voidReason && <p>Cancelled: {payment.voidReason}</p>}
         </div><div className="party-record-money"><strong className="num">{formatPartyAmount(payment.amountMinor)}</strong>
-          <span className={`status-badge ${payment.voidedAt ? 'voided' : ''}`}>{payment.voidedAt ? 'Cancelled' : BigInt(payment.remainingMinor) === 0n ? 'Applied' : `${formatPartyAmount(payment.remainingMinor)} advance`}</span>
+          <span className="party-record-status" data-state={payment.voidedAt ? 'cancelled' : BigInt(payment.remainingMinor) === 0n ? 'settled' : 'advance'}>{payment.voidedAt ? 'Cancelled' : BigInt(payment.remainingMinor) === 0n ? 'Applied' : `${formatPartyAmount(payment.remainingMinor)} advance`}</span>
         </div></div>
         {!readOnly && !payment.voidedAt && contact.active && !payment.stockDocumentId && <div className="party-row-actions">
           {BigInt(payment.remainingMinor) > 0n && <Button variant="outline" size="sm" disabled={locked} onClick={() => open('ALLOCATE', undefined, payment)}>Apply advance</Button>}
@@ -82,5 +82,6 @@ export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBa
       </li>)}</ul>
       {statement.paymentsMore && <Button variant="outline" disabled={moreBusy} onClick={() => onMore('payments')}>Load older {customer ? 'receipts' : 'payments'}</Button>}
     </section>
+    </div>
   </>;
 }
