@@ -224,6 +224,6 @@ assert.equal(await currentBalance(), finalAccountRows.reduce((total, row) => tot
 console.log('Verified credit sale, supplier overpayment, opening advance, allocation and unapplication, reversal, idempotency, tenant boundaries and exact cash reconciliation.');
 
 await verifyDoubleEntry({
-  client, outsider: other, shop, userId, account, item, sale, bill, receipt, payment, day,
+  client, outsider: other.client, shop, userId, account, item, sale, bill, receipt, payment, day,
   customer, vendor, newCustomer: newContact.id,
 });
