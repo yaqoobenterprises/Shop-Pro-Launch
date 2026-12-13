@@ -29,7 +29,7 @@ import {
 
 type AccountKind = LedgerAccount["type"];
 
-export const AccountsView: React.FC<{ onLedger?: () => void; onLedgerAccount?: (account: LedgerAccount) => void }> = ({ onLedger, onLedgerAccount }) => {
+export const AccountsView: React.FC = () => {
   const { confirm, confirmationDialog } = useConfirmation();
   const { busy, run } = useSubmissionGuard();
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
@@ -266,16 +266,13 @@ export const AccountsView: React.FC<{ onLedger?: () => void; onLedgerAccount?: (
     });
   };
 
-  const total = activeAccounts.every(account => Number.isSafeInteger(account.balance_paisa))
-    ? activeAccounts.reduce((sum, account) => sum + BigInt(account.balance_paisa), 0n) : null;
-  const totalBalancePaisa = total === null ? NaN : Number(total);
+  const totalBalancePaisa = accounts.reduce((sum, account) => sum + (account.is_active ? Number(account.balance_paisa) || 0 : 0), 0);
 
   return (
     <div className="sp-workspace-page accounts-page">
       {confirmationDialog}
       <WorkspacePageHeader view="accounts" headingRef={pageHeading} actions={
         <div className="accounts-quick-actions" role="group" aria-label="Account management">
-            {onLedger && <Button variant="ghost" onClick={onLedger}>General ledger</Button>}
           <button type="button" aria-expanded={activeTool === "add"} aria-controls={activeTool === "add" ? "aq-account-create" : undefined}
             onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "add" ? null : "add"); }}>
             <Plus className="h-4 w-4" aria-hidden="true"/> New account
@@ -302,20 +299,12 @@ export const AccountsView: React.FC<{ onLedger?: () => void; onLedgerAccount?: (
         </div>
       )}
 
-      <section className="panel accounts-summary" aria-label="Current account balances">
-        <div className="balance-total">
+      <div className="balance-total">
         <small>Active account total</small>
         <strong data-long={Number.isSafeInteger(totalBalancePaisa) && formatPaisa(totalBalancePaisa).length > 18}>
           <AnimatedAmount amountPaisa={totalBalancePaisa} loading={isLoading && accounts.length === 0} error={loadError} />
         </strong>
-        </div>
-        <div className="accounts-summary__status">
-          {!loadError && !isLoading && <span>{activeAccounts.length} active · {accounts.length - activeAccounts.length} inactive</span>}
-          {!loadError && <Button variant="outline" size="sm" disabled={isLoading} aria-label="Refresh payment-account balances" onClick={() => { requestedReadRetry.current = true; void loadAccounts(); }}>
-            <RefreshCw size={15} aria-hidden="true" /> Refresh
-          </Button>}
-        </div>
-      </section>
+      </div>
       {/* Account Grid */}
       {loadError && accounts.length > 0 && <p className="account-refresh-note">Previously loaded accounts may be out of date.</p>}
       {isLoading && accounts.length > 0 && <p className="account-refresh-note" role="status">Refreshing accounts…</p>}
@@ -333,7 +322,6 @@ export const AccountsView: React.FC<{ onLedger?: () => void; onLedgerAccount?: (
           </div>
         )}
         {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy}
-          onLedger={onLedgerAccount ? () => onLedgerAccount(account) : undefined}
           editing={editingAccountId === account.id} name={editingName} error={nameError}
           deactivateReason={!account.is_active ? '' : activeAccounts.length <= 1 ? 'Keep at least one active account.'
             : account.balance_paisa !== 0 ? "Move this account's balance before deactivating it." : ''}
@@ -343,10 +331,7 @@ export const AccountsView: React.FC<{ onLedger?: () => void; onLedgerAccount?: (
       </div>
 
       {!error && !isLoading && accounts.length > 0 &&
-        <details className="account-disclosure">
-          <summary>Balance allocation</summary>
-          <PaymentAccountInsights accounts={accounts} />
-        </details>}
+        <PaymentAccountInsights accounts={accounts} onRefresh={() => { requestedReadRetry.current = true; void loadAccounts(); }} isRefreshing={isLoading} />}
 
       {activeTool && <Modal isOpen isBusy={busy} onClose={() => { if (!busy) setActiveTool(null); }} title={activeTool === "add" ? "Add an account" : "Move money"} maxWidth="lg" returnFocusRef={toolTrigger}>
         {error && <p ref={toolError} tabIndex={-1} role="alert" className="account-form-error">{error}</p>}

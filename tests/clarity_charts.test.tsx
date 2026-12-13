@@ -60,18 +60,15 @@ describe('versioned Shop Pro design tokens and chart interaction', () => {
     const { rerender } = render(<CashFlowChart compactSingle rows={[rows[0]]} range="Monday" />);
     expect(screen.queryByRole('button', { name: 'Lines', exact: true })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Next chart date' })).toBeNull();
-    const single = screen.getByRole('region', { name: 'Single period with activity' });
-    expect(single).toHaveTextContent('Monday');
-    expect(single).toHaveTextContent('IncomeRs 100');
-    expect(single).toHaveTextContent('ExpensesRs 300');
-    fireEvent.click(screen.getByText('View data'));
-    expect(within(screen.getByRole('table')).getByText('Rs -200')).toBeTruthy();
+    expect(screen.getByText('Monday · Income Rs 100 · Expenses Rs 300')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Net result', exact: true }));
+    expect(screen.getByText('Monday · Net result Rs -200')).toBeTruthy();
     rerender(<CashFlowChart compactSingle rows={rows} range="This week" />);
     fireEvent.click(screen.getByRole('button', { name: 'Lines', exact: true }));
     expect(screen.getByRole('button', { name: 'Lines', exact: true })).toHaveAttribute('aria-pressed', 'true');
     rerender(<CashFlowChart compactSingle rows={[rows[0]]} range="Monday" />);
-    expect(screen.queryByRole('button', { name: 'Bars', exact: true })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Single period with activity' })).toHaveTextContent('Monday');
+    expect(screen.getByRole('button', { name: 'Bars', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Monday · Income Rs 100 · Expenses Rs 300')).toBeTruthy();
   });
   it('uses complete donut shares with full amounts and selectable legends', () => {
     render(<CategoryDonut items={[{ key: 'a', label: 'Stock', amountPaisa: 9000 }, { key: 'b', label: 'Utilities', amountPaisa: 1000 }]} />);

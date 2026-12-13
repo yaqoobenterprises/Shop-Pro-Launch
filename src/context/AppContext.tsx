@@ -18,10 +18,7 @@ export type AppView =
   | "sales"
   | "accounts"
   | "inventory"
-  | "customers"
-  | "suppliers"
-  | "receivables"
-  | "payables"
+  | "reports"
   | "settings";
 
 export interface ToastMessage {
@@ -52,10 +49,7 @@ interface AppContextType {
   isShortcutsHelpOpen: boolean;
   setIsShortcutsHelpOpen: (open: boolean) => void;
   newEntryRequestId: number;
-  entryStartType: "income" | "expense";
-  entryChooserOpen: boolean;
-  setEntryChooserOpen: (open: boolean) => void;
-  startNewEntry: (type?: "income" | "expense") => void;
+  startNewEntry: () => void;
   inventoryEntryKind: InventoryKind | null;
   setInventoryEntryKind: (kind: InventoryKind | null) => void;
 }
@@ -68,7 +62,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const { user } = useAuth();
   const entryModesEnabled = isFeatureEnabled("entryModes");
   const [currentView, setCurrentView] = useState<AppView>("dashboard"); // Default to Modern Shop Ledger Chat
-  const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "standard");
+  const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isQuickExpenseOpen, setIsQuickExpenseOpen] = useState<boolean>(false);
@@ -76,15 +70,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     useState<boolean>(false);
   const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] =
     useState<boolean>(false);
-  const [entryChooserOpen, setEntryChooserOpen] = useState(false);
   const [newEntryRequestId, setNewEntryRequestId] = useState(0);
-  const [entryStartType, setEntryStartType] = useState<"income" | "expense">("income");
   const [inventoryEntryKind, setInventoryEntryKind] = useState<InventoryKind | null>(null);
 
   useEffect(() => {
     let active = true;
     if (!entryModesEnabled || !user?.id) {
-      setEntryMode(entryModesEnabled ? "both" : "standard");
+      setEntryMode(entryModesEnabled ? "both" : "chat");
       return () => {
         active = false;
       };
@@ -119,10 +111,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const startNewEntry = useCallback((type?: "income" | "expense") => {
-    if (!type) { setEntryChooserOpen(true); return; }
-    setEntryChooserOpen(false);
-    setEntryStartType(type);
+  const startNewEntry = useCallback(() => {
     setCurrentView("chat");
     setNewEntryRequestId((requestId) => requestId + 1);
   }, []);
@@ -160,8 +149,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         e.key.toLowerCase() === "e"
       ) {
         e.preventDefault();
-        if (entryModesEnabled) setIsQuickExpenseOpen(true);
-        else startNewEntry("expense");
+        setIsQuickExpenseOpen(true);
         return;
       }
 
@@ -180,7 +168,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     isQuickExpenseOpen,
     isShortcutsHelpOpen,
     startNewEntry,
-    entryModesEnabled,
   ]);
 
   return (
@@ -201,8 +188,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsCommandPaletteOpen,
         isShortcutsHelpOpen,
         setIsShortcutsHelpOpen,
-        newEntryRequestId,
-        entryStartType, entryChooserOpen, setEntryChooserOpen, startNewEntry, inventoryEntryKind, setInventoryEntryKind,
+        newEntryRequestId, startNewEntry, inventoryEntryKind, setInventoryEntryKind,
       }}
     >
       {children}

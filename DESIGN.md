@@ -1,15 +1,20 @@
 # Shop Pro design
 
-The workspace uses Inter with tabular numbers, cool surfaces and a restrained indigo focus and action color. Light is the default. Explicit dark preference is stored on the device and applied before the application paints. Mixed-script names and notes keep their original content and direction.
+The current application uses the versioned Shop Pro 2.1 tokens in `src/design-system/tokens.json`, generated `tokens.css`, and `manifest.json`. The locally hosted Manrope weights and token source hashes are pinned. LF attributes keep these hashes reproducible across Windows and Linux.
 
-## Foundation
+## Current implementation
 
-- Edit `src/design-system/tokens.json`. Run `npm run tokens:generate` to update semantic CSS, prepaint CSS and the asset hash manifest. Inter is self-hosted under its SIL Open Font License.
-- Skin shared controls with semantic foreground, surface, border and state tokens. Use the compact size for desktop register tools and full-sized targets for primary phone actions.
-- Use `WorkspaceFrame`, `WorkspacePageHeader` and the shared stylesheet entry. The workspace has one main scroll region, with bounded scrolling for conversations, tables and dialogs. Public pages use document scrolling.
-- Use the shared financial summary, register and receipt components. Keep copy direct and put current balances, scoped operating results and inventory obligations in separately labeled regions.
-- Show exact amounts and honest states from the service. Keep loading, unavailable, empty, queued and posted states distinct.
-- Use short purposeful transitions from the motion tokens. Honor reduced motion and retain keyboard access and focus return in overlays.
-- Compare sparse and dense data before choosing a chart. One active bucket uses a compact comparison with exact values. Larger trends support keyboard exploration and an exact-value table.
+- Desktop/tablet sidebar and shared search/utility header; phone dock with a More sheet.
+- Cobalt actions, neutral light surfaces and a dark theme; separate financial income/expense/warning semantics.
+- Manrope 400/600/700, tabular amounts, Lucide icons, 44px standard controls, 36px compact controls and 48px large controls.
+- Radix-backed dialogs/popovers; shared date, select, table and confirmation components.
+- ECharts-backed financial charts with keyboard/exact-value alternatives and reduced-motion handling. Financial figures appear immediately at their actual value.
+- Existing component and global CSS still contain historical layout names and overrides. Consolidation is part of the next implementation, not a reason to add another finishing stylesheet.
 
-The [screen matrix](docs/WORKSPACE_MATRIX.md) describes live and staged screens. [Design history](docs/design/README.md) records earlier iterations.
+The December foundation batch corrects input ARIA semantics and sidebar-label contrast. It does not replace the approved production palette or redesign the layouts.
+
+## Next design direction
+
+Read [Cashbook experience](docs/design/CASHBOOK_EXPERIENCE.md) for the proposed visual character, screen contracts, interaction rules and acceptance criteria. Read the [audit](docs/audit/2026-12-02.md) for observed issues and verification limits.
+
+The priority is an enjoyable, reliable cashbook for its current owner. Use realistic workflows and clear financial scope, concise copy, a distinctive visual hierarchy, purposeful motion and responsive composition on every screen. The next design must preserve posting, authorization and recovery contracts; visual polish alone is not a release criterion.

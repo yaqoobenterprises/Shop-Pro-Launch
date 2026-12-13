@@ -72,18 +72,17 @@ export function InventoryItemForm({ shop, catalog, item, onClose, onSaved }: For
 
 export function InventoryPartyForm({ shop, kind, onClose, onSaved }: FormActions & { kind: InventoryParty['kind'] }) {
   const [name, setName] = useState('');
-  const partyLabel = kind === 'vendor' ? 'supplier' : 'customer';
   const { pending, busy, error, submit } = useInventoryPosting<string>(
     `inventory:${shop}:party:${kind}`, (key, input) => saveInventoryParty(shop, key, kind, input), onSaved,
   );
-  return <Modal isOpen isBusy={busy} onClose={onClose} title={`Add ${partyLabel}`}>
+  return <Modal isOpen isBusy={busy} onClose={onClose} title={`Add ${kind}`}>
     <form className="inventory-form" onSubmit={event => { event.preventDefault(); if (pending || name.trim()) void submit(name.trim()); }}>
       {pending ? <p>Retry saving {pending.input} using the original reference.</p>
         : <label className="settings-field">Name<input value={name} onChange={e => setName(e.target.value)} maxLength={150} required /></label>}
       {error && <p role="alert" className="inventory-error">{error}</p>}
       <div className="inventory-actions">
         <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>Close</Button>
-        <Button type="submit" isLoading={busy}>{pending ? 'Retry save' : `Save ${partyLabel}`}</Button>
+        <Button type="submit" isLoading={busy}>{pending ? 'Retry save' : `Save ${kind}`}</Button>
       </div>
     </form>
   </Modal>;

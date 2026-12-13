@@ -7,7 +7,6 @@
     "noEmit": true
   },
   "include": [
-    "src/accounting/**/*",
     "src/config/**/*",
     "src/regional/**/*",
     "src/i18n/**/*",
