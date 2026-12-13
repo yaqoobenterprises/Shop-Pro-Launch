@@ -12,4 +12,4 @@ createServer(async(req,res)=>{
     if(child.startsWith('..')||isAbsolute(child)){res.writeHead(404);return res.end();}
     const data=await readFile(file);if(pathname.startsWith('/db/'))res.setHeader('Cache-Control','public,max-age=31536000,immutable');res.setHeader('Content-Type',types[extname(file)]||'application/octet-stream');res.writeHead(200);res.end(req.method==='HEAD'?undefined:data);
   }catch{res.writeHead(404);res.end('Not found');}
-}).listen(3102,'127.0.0.1',()=>console.log('Isolated sample preview: http://127.0.0.1:3102'));
+}).listen(Number(process.env.SHOP_PRO_STAGED_PORT || 3102),'127.0.0.1',()=>console.log('Isolated sample preview: http://127.0.0.1:3102'));

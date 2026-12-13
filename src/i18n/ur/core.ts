@@ -1,4 +1,8 @@
 export const urdu = {
+  "nav.inventory": "Inventory",
+  "nav.customers": "Customers",
+  "nav.suppliers": "Suppliers",
+  "nav.ledgermate": "LedgerMate",
   "nav.ledger": "روزنامچہ",
   "nav.overview": "خلاصہ",
   "nav.entries": "اندراجات",

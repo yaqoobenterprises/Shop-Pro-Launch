@@ -1,11 +1,13 @@
 {
   "system": "Shop Pro",
-  "version": "2.2.0",
+  "version": "3.0.0",
+  "fontSource": "@fontsource-variable/inter@5.3.0",
   "sourceHashes": {
-    "src/design-system/tokens.json": "9d71ac507645618f3522347480b74eee93a260b9bc0e2b7237b3af363e2f27a5",
-    "src/design-system/tokens.css": "d280ee1e9a4d507eb5c563c7ae2476a9449e00187f8e62488f8aefa30c819700",
-    "public/fonts/manrope-400.woff": "456a1d0ff17f0a3e2a95dffecf48ef362fe2bb963bd8be0ee3141d06748dbcb9",
-    "public/fonts/manrope-600.woff": "fc5929d9f1397f580ff1d4aa8510a7d844c4d244f564a60ed14017a18daee3dd",
-    "public/fonts/manrope-700.woff": "813884bfbee644daf8e2f4f1a54506edbd48c3e32a6c2d2f7dc86445d0f1f0e6"
+    "src/design-system/tokens.json": "08e14414f0bc580aa8ae4a7d2223a3a369427a34cffd0f750db8012e27de6b08",
+    "src/design-system/tokens.css": "63bb50cbf97991e3beed4daba9e7d2f1357863c73eb7e877dd6554a158f0889c",
+    "public/theme.css": "d930f8378e52e0bb7d8af5d3892d9f7bb0db1fec2bed6f7c1068adede1e201d6",
+    "licenses/Inter-OFL.txt": "05f6002bf3f86f0040a2b0cec4d103346ba12f6659817838196f76a218d55724",
+    "public/fonts/inter-latin-ext-wght-normal.woff2": "34b9c504cab7a73e37b746343a449132e56cf7b5481af2cb81dc74dcff25c956",
+    "public/fonts/inter-latin-wght-normal.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62"
   }
 }

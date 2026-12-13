@@ -42,6 +42,7 @@ export default defineConfig({
     writeBundle() {
       const destination = resolve(root,'backups/interactive-preview/static/db',databaseVersion); mkdirSync(destination,{recursive:true});
       for (const file of ['pglite.wasm','initdb.wasm','pglite.data']) copyFileSync(resolve(root,'node_modules/@electric-sql/pglite/dist',file),resolve(destination,file));
+      copyFileSync(resolve(root,'public/theme.css'),resolve(root,'backups/interactive-preview/static/theme.css'));
       cpSync(resolve(root,'public/fonts'),resolve(root,'backups/interactive-preview/static/fonts'),{recursive:true});
       cpSync(resolve(root,'public/assets'),resolve(root,'backups/interactive-preview/static/assets'),{recursive:true});
     },

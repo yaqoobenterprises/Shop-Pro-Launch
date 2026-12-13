@@ -11,13 +11,14 @@ import { PartyContactForm } from './PartyContactForm';
 import { PartyMoneyForm, PartyAllocationForm } from './PartyMoneyForms';
 import { PartyStatementView, PartyTotals, type PartyModal } from './PartyStatementView';
 import { usePartyBook } from './usePartyBook';
+import { WorkspacePageHeader } from '../layout/WorkspacePageHeader';
 import { PartySelect } from './PartySelect';
 import type { PartyKind } from '../../types/parties';
 import './parties.css';
 
 export function PartyBookView({ kind }: { kind: PartyKind }) {
   const { organization, user } = useAuth();
-  if (!user || !['OWNER', 'MANAGER'].includes(user.role)) return <section className="page-content"><h1>{kind === 'CUSTOMER' ? 'Customers' : 'Suppliers'}</h1><p role="alert">Owner or manager access is required to view these financial records.</p></section>;
+  if (!user || !['OWNER', 'MANAGER'].includes(user.role)) return <section className="sp-workspace-page"><WorkspacePageHeader view={kind === "CUSTOMER" ? "customers" : "suppliers"} /><p role="alert">Owner or manager access is required to view these financial records.</p></section>;
   return <PartyBook key={`${organization.id}:${user.id}:${user.role}:${kind}`} org={organization.id} kind={kind} />;
 }
 function PartyBook({ org, kind }: { org: string; kind: PartyKind }) {
@@ -47,15 +48,17 @@ function PartyBook({ org, kind }: { org: string; kind: PartyKind }) {
         : modal?.action === 'RESTORE' ? 'Restore contact' : modal?.action === 'VOID_DOCUMENT' ? 'Cancel document' : 'Cancel payment';
   const more = { moreDocuments: statement?.documentsMore || false, moreBusy: book.detailMoreBusy,
     onMore: () => void book.loadStatementMore('documents') };
-  return <section className="page-content party-book">
+  return <section className="sp-workspace-page party-book">
     {notice && <p role="status" className="party-hint">{notice}</p>}{!modal && feedback}
     {selected ? <>
-      {book.detailLoading && <p role="status">Loading statement…</p>}
+      {book.detailLoading && <header className="sp-page-header"><div className="sp-page-heading"><h1>Statement</h1><p className="sp-page-context" role="status">Loading statement…</p></div>
+        <Button variant="outline" onClick={() => setSelected(null)}>Back to {customer ? 'customers' : 'suppliers'}</Button></header>}
       {book.detailError && <div role="alert" className="party-load-error"><p>{book.detailError}</p><Button variant="outline" onClick={book.reload}>Retry statement</Button><Button variant="ghost" onClick={() => setSelected(null)}>Back to {customer ? 'customers' : 'suppliers'}</Button></div>}
       {statement && <PartyStatementView statement={statement} locked={locked} moreBusy={book.detailMoreBusy} onBack={() => setSelected(null)} onOpen={open} onMore={section => void book.loadStatementMore(section)} />}
     </> : <>
-      <header className="page-title"><div><h1>{customer ? 'Customers' : 'Suppliers'}</h1><p className="sp-page-subtitle">{customer ? 'Customer balances, credit sales and receipts.' : 'Supplier balances, bills and payments.'}</p></div>
-        <Button disabled={locked || book.loading} onClick={() => open({ action: 'CREATE' })}><Plus size={18} />Add {customer ? 'customer' : 'supplier'}</Button></header>
+      <WorkspacePageHeader view={customer ? "customers" : "suppliers"} actions={
+        <Button disabled={locked || book.loading} onClick={() => open({ action: 'CREATE' })}><Plus size={16} />Add {customer ? 'customer' : 'supplier'}</Button>
+      } />
       <PartyTotals amounts={book.page?.summary || null} customer={customer} scope={`All active ${customer ? 'customers' : 'suppliers'}`} />
       <section className="panel party-section">
         <div className="party-filters"><div className="party-search"><Search size={17} aria-hidden="true" /><Input aria-label={customer ? 'Search customers' : 'Search suppliers'} placeholder="Search name or phone" maxLength={100} value={book.search} onChange={event => book.setSearch(event.target.value)} /></div>
@@ -65,7 +68,7 @@ function PartyBook({ org, kind }: { org: string; kind: PartyKind }) {
         {book.loading && <p role="status" className="party-empty">Loading {customer ? 'customers' : 'suppliers'}…</p>}
         {book.error && <div role="alert" className="party-load-error"><p>{book.error}</p><Button variant="outline" onClick={book.reload}>Retry records</Button></div>}
         {book.page && <><ul className="party-contacts">{book.page.rows.map(contact => <li key={contact.id}><button type="button" className="party-contact" onClick={() => setSelected(contact.id)} aria-label={`Open statement for ${contact.name}`}>
-          <span className="party-contact-identity"><span className="party-avatar" aria-hidden="true">{customer ? <UsersRound size={20} /> : <Truck size={20} />}</span><span><strong>{contact.name}</strong><small>{contact.phone || (customer ? 'Customer' : 'Supplier')}</small></span></span>
+          <span className="party-contact-identity"><span className="party-avatar" aria-hidden="true">{customer ? <UsersRound size={20} /> : <Truck size={20} />}</span><span><strong dir="auto">{contact.name}</strong><small>{contact.phone || (customer ? 'Customer' : 'Supplier')}</small></span></span>
           <span className="party-contact-balance"><strong className="num">{inventoryMoney(contact.dueMinor)}</strong><small>{customer ? 'To collect' : 'To pay'}{BigInt(contact.advanceMinor) > 0n ? ` · ${inventoryMoney(contact.advanceMinor)} advance` : ''}</small></span>
         </button></li>)}</ul>
           {!book.page.rows.length && <div className="empty-state"><UsersRound size={28} /><strong>No {customer ? 'customers' : 'suppliers'} found</strong><p>{book.search || book.scope !== 'all' || book.state === 'archived' ? 'Try another search or change the filters.' : `Add a ${customer ? 'customer' : 'supplier'} and record a verified opening balance if needed.`}</p></div>}

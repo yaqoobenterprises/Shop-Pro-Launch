@@ -157,9 +157,6 @@
  --color-danger:var(--danger);
  --color-danger-bg:var(--danger-bg);
  --color-danger-border:var(--danger-border);
- --font-sans:var(--sp-font);--font-display:var(--sp-font);--type-body:1rem;--type-label:.875rem;--type-caption:.8125rem;--type-micro:.75rem;--type-section:1.125rem;--weight-medium:600;--radius-control:6px;--radius-card:10px;--radius-panel:10px;--radius-dialog:12px;--card-radius:10px;--shadow:none;--shadow-sm:none;--shadow-1:none;--shadow-2:0 8px 28px #00000014;--shadow-3:0 16px 48px #00000022;--aq-shadow:none;--icon-stroke:1.8;
+ --font-sans:var(--sp-font);--font-display:var(--sp-font);--type-body:var(--sp-type-body);--type-label:.875rem;--type-caption:.8125rem;--type-micro:.75rem;--type-section:1.125rem;--weight-medium:600;--radius-control:var(--sp-radius-control);--radius-card:var(--sp-radius-panel);--radius-panel:var(--sp-radius-panel);--radius-dialog:var(--sp-radius-dialog);--card-radius:var(--sp-radius-panel);--shadow:none;--shadow-sm:none;--shadow-1:none;--shadow-2:0 8px 28px #00000014;--shadow-3:0 16px 48px #00000022;--aq-shadow:none;--icon-stroke:1.8;
 }
 /* Clarity 1.0: approved typography and component foundation. */
-@font-face{font-family:"SP Manrope";font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/manrope-400.woff') format('woff')}
-@font-face{font-family:"SP Manrope";font-style:normal;font-weight:600;font-display:swap;src:url('/fonts/manrope-600.woff') format('woff')}
-@font-face{font-family:"SP Manrope";font-style:normal;font-weight:700;font-display:swap;src:url('/fonts/manrope-700.woff') format('woff')}
