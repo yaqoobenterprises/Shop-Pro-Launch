@@ -8,6 +8,7 @@ import { Alert, Badge } from './common';
 
 import { money } from './format';
 import { ImportRecordsTable } from './ImportRecordsTable';
+import { readUtf8Source } from './sourceFile';
 
 type Props = Pick<AccountingWorkspaceProps, 'book' | 'onPreviewImport' | 'onResolveImport' | 'onImport' | 'onResumeImport'>;
 
@@ -55,7 +56,7 @@ export function MigrationView({ book, onPreviewImport, onResolveImport, onImport
     try {
       if (file.size > 10_000_000 || (supplement?.size || 0) > 20_000_000)
         throw new Error('The selected file is too large. Split exports into smaller batches.');
-      const result = await onPreviewImport(await file.text(), file.name, supplement ? await supplement.text() : undefined);
+      const result = await onPreviewImport(await readUtf8Source(file), file.name, supplement ? await supplement.text() : undefined);
       setPreview(result);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The file could not be validated.');
