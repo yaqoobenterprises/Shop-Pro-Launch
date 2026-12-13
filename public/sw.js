@@ -1,6 +1,6 @@
 // Shop Pro public app shell ONLY. Never persist customer data or API responses.
 // Keep workers waiting until existing tabs close to avoid interrupting offline work.
-const CACHE_NAME = 'shop-pro-shell-v5';
+const CACHE_NAME = 'shop-pro-shell-v6';
 const OLD_AQVORA_PREFIXES = ['shop-pro-', 'aqvora-pwa-', 'aqvora-shell-'];
 const SHELL_ASSETS = [
   '/index.html',
@@ -8,8 +8,9 @@ const SHELL_ASSETS = [
   '/assets/shop-pro-mark-v2.svg',
   '/bootstrap.js',
   '/theme.css',
-  '/fonts/inter-latin-wght-normal.woff2',
-  '/fonts/inter-latin-ext-wght-normal.woff2',
+  '/fonts/ibm-plex-sans-400.woff2',
+  '/fonts/ibm-plex-sans-500.woff2',
+  '/fonts/ibm-plex-sans-600.woff2',
   '/assets/shop-pro-v2-192.png',
   '/assets/shop-pro-v2-512.png',
   '/assets/shop-pro-v2-180.png',
