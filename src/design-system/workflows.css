@@ -88,9 +88,9 @@
 .sp-entry-register .sp-table { padding: 0; }
 .sp-entry-register .sp-table-toolbar { padding: 12px 14px; margin: 0; gap: 8px; }
 .sp-entry-toolbar { display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.sp-entry-toolbar .sp-register-search { position: relative; flex: 1; min-width: 150px; max-width: 420px; }
+.sp-entry-toolbar .sp-register-search { --sp-field-start-padding:34px; position: relative; flex: 1; min-width: 150px; max-width: 420px; }
 .sp-entry-toolbar .sp-register-search svg { position: absolute; inset-inline-start: 10px; pointer-events: none; }
-.app-shell .sp-entry-toolbar .sp-register-search input:not([type=search]) { min-height: 38px; padding-inline-start: 34px; }
+.app-shell .sp-entry-toolbar .sp-register-search input:not([type=search]) { min-height: 38px; }
 .sp-entry-toolbar .entries-filter-toggle { display: inline-flex; min-height: 38px; border: 1px solid var(--sp-border); }
 .sp-entry-filters:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 8px; padding: 0 14px 12px; }
 .sp-active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 14px 10px; }

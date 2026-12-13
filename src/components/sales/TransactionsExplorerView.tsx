@@ -254,7 +254,7 @@ export const TransactionsExplorerView: React.FC = () => {
             ref={searchInput}
             value={searchQuery}
             onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
-            placeholder="Search description or note…"
+            placeholder="Search entries"
             aria-label="Search entries"
           />
         </form>

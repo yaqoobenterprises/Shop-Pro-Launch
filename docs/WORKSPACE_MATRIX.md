@@ -20,3 +20,5 @@ The rebuild starts at production main `ed952bc`. The staged credit books and sto
 | PWA | Reopen a cached workspace and receive updated assets. | Network-first navigation and versioned shell assets. | Offline reopen, waiting worker, update, older tab and storage continuity |
 
 Verification is recorded against the revision tested. Local samples use disposable browser data. Hosted auth, financial writes, and staged book read paths require separate evidence.
+
+[Verification results and screenshots](evidence/WORKSPACE_REBUILD.md).

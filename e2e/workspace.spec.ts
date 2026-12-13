@@ -42,6 +42,8 @@ test("desktop register maps visible values, filters the same records it exports,
 
   const row = page.getByRole("row", { name: /sale 18500 led monitor cash/ });
   await expect(row.locator("[data-column=raw_text]")).toBeVisible();
+  const inputPadding = await page.getByRole("textbox", { name: "Search entries" }).evaluate(element => parseInt(getComputedStyle(element).paddingInlineStart, 10));
+  expect(inputPadding).toBeGreaterThanOrEqual(30);
   await expect(row.locator("[data-column=business_date] time")).toHaveText(/\d{2} [A-Za-z]{3} \d{4}/);
   await expect(row.locator("[data-column=account_name]")).toHaveText("Cash Drawer");
   await expect(row.locator("[data-column=amount_paisa]")).toHaveText("+Rs 18,500");
