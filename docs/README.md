@@ -12,3 +12,5 @@ Security, migration, and release records retain their original paths so links in
 [Credit books verification and screenshots](evidence/CREDIT_BOOKS.md).
 
 [General ledger and accounting workflows](accounting.md).
+
+[Accounting verification and screenshots](evidence/ACCOUNTING.md).

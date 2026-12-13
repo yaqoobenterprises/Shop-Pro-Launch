@@ -177,11 +177,23 @@ export function isThisYear(dateStr: string): boolean {
   return date.getFullYear() === now.getFullYear();
 }
 
+type CsvCell = string | number | { decimal: string };
+const csvDecimalPattern = /^-?\d+(?:\.\d+)?$/;
+
+export function csvDecimal(decimal: string): CsvCell {
+  if (!csvDecimalPattern.test(decimal)) throw new Error('CSV amount must be a decimal.');
+  return { decimal };
+}
+
 /**
  * Export tabular data directly to CSV download
  */
-export function serializeCSV(headers: string[], rows: (string | number)[][]): string {
-  const encodeCell = (value: string | number) => {
+export function serializeCSV(headers: string[], rows: CsvCell[][]): string {
+  const encodeCell = (value: CsvCell) => {
+    if (value && typeof value === 'object') {
+      if (!csvDecimalPattern.test(value.decimal)) throw new Error('CSV amount must be a decimal.');
+      return '"' + value.decimal + '"';
+    }
     let text = String(value ?? '');
     if (typeof value === 'string' && /^[\t\r\n ]*[=+\-@]/.test(text)) {
       text = `'${text}`;
@@ -198,7 +210,7 @@ export function serializeCSV(headers: string[], rows: (string | number)[][]): st
 export function exportToCSV(
   filename: string,
   headers: string[],
-  rows: (string | number)[][],
+  rows: CsvCell[][],
   dateSuffix = new Date().toISOString().slice(0, 10)
 ) {
   const csvContent = `\uFEFF${serializeCSV(headers, rows)}`;

@@ -2,7 +2,7 @@ import { getKarachiBusinessDate } from '../../lib/dates';
 import { minorUnitsToDecimal } from '../../lib/decimalMoney';
 import { getSecurityPrincipal, requireOrganization } from '../../lib/security';
 import { getSupabaseClient } from '../../lib/supabase';
-import { exportToCSV } from '../../lib/utils';
+import { csvDecimal, exportToCSV } from '../../lib/utils';
 import { requireAuthoritativeCloudRead } from '../../services/ledgerReadPolicy';
 
 export interface PartyLedgerCursor {
@@ -102,7 +102,7 @@ export async function exportPartyLedgerHistory(shop: string, partyId: string, cu
     }
   }
 
-  const decimal = (minor: string) => minorUnitsToDecimal(BigInt(minor));
+  const decimal = (minor: string) => csvDecimal(minorUnitsToDecimal(BigInt(minor)));
   exportToCSV(
     customer ? 'shop_pro_customer_ledger' : 'shop_pro_supplier_ledger',
     ['Account code', 'Control account', 'Date', 'Transaction', 'Reference', 'Source', 'Status',
