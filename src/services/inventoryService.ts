@@ -4,7 +4,7 @@ import { getSupabaseClient, hasActiveSupabaseSession } from '../lib/supabase';
 export type InventoryKind = 'opening' | 'count' | 'purchase' | 'sale';
 export type InventoryItem = { id: string; kind: 'stock' | 'service'; name: string; unit: string; quantity: string; value_paisa: number };
 export type InventoryComponent = { service_id: string; item_id: string; quantity: string };
-export type InventoryParty = { id: string; kind: 'customer' | 'vendor'; name: string };
+export type InventoryParty = { id: string; kind: 'customer' | 'vendor'; name: string; active?: boolean };
 export type InventoryAccount = { id: string; name: string };
 export type InventoryDocument = {
   id: string;
@@ -18,6 +18,7 @@ export type InventoryDocument = {
   total_paisa: number;
   cogs_paisa: number;
   paid_paisa: number;
+  advance_applied_paisa?: number;
   due_paisa: number;
   payment_revision: number;
   reversal_id: string | null;
@@ -86,7 +87,7 @@ export async function loadInventory(shop: string) {
   const [items, components, parties, accounts] = await Promise.all([
     all<InventoryItem>('inventory_items', 'id,kind,name,unit,quantity::text,value_paisa'),
     all<InventoryComponent>('inventory_components', 'service_id,item_id,quantity::text'),
-    all<InventoryParty>('inventory_parties', 'id,kind,name'),
+    all<InventoryParty>('inventory_parties', 'id,kind,name,active'),
     all<InventoryAccount>('payment_accounts', 'id,name', true),
   ]);
   for (const records of [items, parties, accounts]) records.sort((a, b) => a.name.localeCompare(b.name));

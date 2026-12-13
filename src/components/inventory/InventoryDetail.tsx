@@ -64,6 +64,7 @@ export function InventoryDetail({ shop, initialRecord, catalog, canWrite, readDe
       {detail && trade && <div className="inventory-totals">
         <span>{record.reversal_id ? 'Original total' : 'Total'} <strong>{formatPaisa(record.total_paisa)}</strong></span>
         <span>Net paid <strong>{formatPaisa(record.paid_paisa)}</strong></span>
+        {Boolean(record.advance_applied_paisa) && <span>Ledger payments applied <strong>{formatPaisa(record.advance_applied_paisa!)}</strong></span>}
         <span>Outstanding <strong>{formatPaisa(record.due_paisa)}</strong></span>
         {record.due_date && !record.reversal_id && <span>Due date <strong>{formatDisplayDate(record.due_date)}</strong></span>}
       </div>}

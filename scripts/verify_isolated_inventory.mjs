@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
 const status = JSON.parse(readFileSync(0, 'utf8'));
@@ -111,3 +113,109 @@ const denied = await other.client.rpc('record_inventory_payment', { target_shop:
 assert.equal(denied.error?.code, '42501');
 
 console.log('Verified real sign-in, shop isolation, Cash Book posting, stock costing, partial payments and balance reconciliation.');
+
+const isolatedDir = process.env.SHOP_PRO_ISOLATED_DB_DIR;
+assert.ok(isolatedDir && existsSync(join(isolatedDir, 'supabase', 'config.toml')));
+const migrations = readdirSync('supabase/migrations').filter(name => /_party_credit_(books|workflows)\.sql$/.test(name));
+assert.equal(migrations.length, 2);
+const snapshotTables = [
+  'account_ledger_entries', 'payment_accounts', 'inventory_documents', 'inventory_lines',
+  'inventory_movements', 'inventory_payments', 'inventory_document_balances',
+  'inventory_document_reversals', 'transactions',
+];
+async function snapshot() {
+  const result = {};
+  for (const table of snapshotTables) {
+    const fields = {
+      inventory_document_balances: 'id,document_number,kind,paid_paisa,due_paisa,cogs_paisa,payment_revision,reversal_id',
+      account_ledger_entries: 'id,organization_id,account_id,transaction_id,transfer_id,inventory_payment_id,entry_type,amount_paisa,balance_after_paisa,business_date,created_by,created_at',
+    };
+    const columns = fields[table] ?? '*';
+    result[table] = expectData(await client.from(table).select(columns).eq('organization_id', shop).order('id'));
+  }
+  result.contacts = expectData(await client.from('inventory_parties')
+    .select('id,kind,name').eq('organization_id', shop).order('id'));
+  return result;
+}
+
+const before = await snapshot();
+for (const name of migrations) {
+  copyFileSync(join('supabase/migrations', name), join(isolatedDir, 'supabase/migrations', name));
+}
+execFileSync(realpathSync('node_modules/.bin/supabase'), ['--workdir', isolatedDir, 'migration', 'up', '--local'], { stdio: 'inherit' });
+const read = async fields => expectData(await client.rpc('party_read', { p_org: shop, p_query: fields }));
+for (let retry = 0; retry < 15; retry++) {
+  const result = await client.rpc('party_read', { p_org: shop, p_query: {} });
+  if (result.error?.code !== 'PGRST202') { expectData(result); break; }
+  await new Promise(resolve => setTimeout(resolve, 1000));
+}
+assert.deepEqual(await snapshot(), before);
+console.log('Verified unchanged legacy contact IDs, documents, stock movements, payments, Cash Book and account ledger after the migration.');
+
+const send = (action, fields, operation = randomUUID(), actor = client) => actor.rpc('party_write', {
+  p_org: shop, p_operation: operation, p_action: action, p_data: fields,
+});
+const write = async (...args) => expectData(await send(...args));
+const currentBalance = async () => expectData(await client.from('payment_accounts')
+  .select('balance_paisa').eq('id', account).single()).balance_paisa;
+const statement = partyId => read({ partyId });
+
+assert.equal((await statement(customer)).summary.dueMinor, '1500');
+assert.equal((await statement(vendor)).summary.dueMinor, '1500');
+assert.equal((await statement(customer)).payments[0].id, receipt.payment_key);
+assert.equal((await statement(customer)).documents[0].id, sale);
+const initialOutstanding = await read({ obligations: true });
+assert.deepEqual(initialOutstanding, { receivables: { amount: '1500', count: 1 }, payables: { amount: '1500', count: 1 } });
+assert.equal((await other.client.rpc('party_read', { p_org: shop, p_query: {} })).error?.message, 'Active owner or manager access required');
+assert.equal((await send('PAYMENT', { partyId: customer }, randomUUID(), other.client)).error?.code, '42501');
+assert.equal((await client.from('party_payments').select('id')).error?.code, '42501');
+
+const customerFunds = await currentBalance();
+const advanceInput = { partyId: customer, amountMinor: '1200', date: day, accountId: account, reference: 'Advance receipt' };
+const advanceRequest = randomUUID();
+const advance = await write('PAYMENT', advanceInput, advanceRequest);
+assert.deepEqual(await write('PAYMENT', advanceInput, advanceRequest), advance);
+assert.ok((await send('PAYMENT', { ...advanceInput, amountMinor: '1201' }, advanceRequest)).error);
+assert.equal(advance.advanceMinor, '1200');
+assert.equal(await currentBalance(), customerFunds + 1200);
+const payment = (await statement(customer)).payments.find(row => row.reference === 'Advance receipt').id;
+
+await write('ALLOCATE', { partyId: customer, paymentId: payment, documentId: sale, amountMinor: '900' });
+assert.equal((await statement(customer)).summary.advanceMinor, '300');
+assert.equal(await currentBalance(), customerFunds + 1200);
+await documentAmounts(sale, { paid_paisa: 700, due_paisa: 600, cogs_paisa: 1200 });
+const excess = await client.rpc('record_inventory_payment', { target_shop: shop, ...receipt, payment_key: randomUUID(), paid_amount: 601 });
+assert.match(excess.error?.message, /outstanding balance/);
+const reverse = await client.rpc('reverse_inventory_document', {
+  target_shop: shop, reversal_key: randomUUID(), target_document: sale, reason: 'Fixture', expected_payment_revision: 1,
+});
+assert.match(reverse.error?.message, /Unapply/);
+
+await write('UNALLOCATE', { partyId: customer, id: sale, reason: 'Wrong document' });
+assert.equal((await statement(customer)).summary.advanceMinor, '1200');
+await documentAmounts(sale, { paid_paisa: 700, due_paisa: 1500, cogs_paisa: 1200 });
+await write('VOID_PAYMENT', { partyId: customer, id: payment, reason: 'Wrong receipt' });
+assert.equal(await currentBalance(), customerFunds);
+
+const billFunds = await currentBalance();
+await write('PAYMENT', { partyId: vendor, amountMinor: '1600', date: day, accountId: account, documentId: bill, reference: 'Settlement' });
+assert.equal(await currentBalance(), billFunds - 1600);
+assert.equal((await statement(vendor)).summary.advanceMinor, '100');
+await documentAmounts(bill, { paid_paisa: 500, due_paisa: 0, cogs_paisa: 0 });
+await stock(12, 1800);
+
+const newContact = await write('CREATE', {
+  kind: 'CUSTOMER', name: 'Fixture credit customer', phone: '0300 1234567', date: day,
+  openingMinor: '700', openingDirection: 'ADVANCE',
+});
+assert.equal((await statement(newContact.id)).summary.advanceMinor, '700');
+const saleCredit = await write('DOCUMENT', { partyId: newContact.id, amountMinor: '500', date: day, dueDate: day, reference: 'Credit sale' });
+assert.equal(saleCredit.dueMinor, '500');
+assert.equal(await currentBalance(), billFunds - 1600);
+const creditState = await statement(newContact.id);
+await write('ALLOCATE', { partyId: newContact.id, paymentId: creditState.payments[0].id, documentId: creditState.documents[0].id, amountMinor: '500' });
+assert.equal((await statement(newContact.id)).summary.advanceMinor, '200');
+assert.equal((await statement(newContact.id)).summary.dueMinor, '0');
+const finalAccountRows = expectData(await client.from('account_ledger_entries').select('amount_paisa').eq('account_id', account));
+assert.equal(await currentBalance(), finalAccountRows.reduce((total, row) => total + row.amount_paisa, 0));
+console.log('Verified credit sale, supplier overpayment, opening advance, allocation and unapplication, reversal, idempotency, tenant boundaries and exact cash reconciliation.');
