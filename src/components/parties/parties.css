@@ -46,3 +46,6 @@
   .party-filters .sp-register-search { grid-column: 1 / -1; max-width: none; }
   .party-record-link, .party-back { min-height: 42px; }
 }
+
+.party-statement-tabs { width:max-content; max-width:100%; flex-wrap:wrap; }
+.party-statement-tabs > button { min-height:38px; }

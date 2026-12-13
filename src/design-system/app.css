@@ -218,7 +218,7 @@ button:not(:disabled):active { transform:translateY(1px); }
 .app-shell .settings-field input { background:var(--sp-surface-subtle);width:100%; }
 .sp-profile-photo button { white-space:nowrap; }.sp-profile-photo>div { justify-content:center; }
 
-.overview-position { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:var(--sp-space-4,16px); }
+.overview-position { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:16px; }
 .overview-category-disclosure > summary { cursor:pointer; width:max-content; color:var(--sp-primary); padding:8px 0; font-size:.875rem; font-weight:600; }
 .overview-category-disclosure[open] > summary { margin-block-end:8px; }
 @media(max-width:767px) { .overview-position { grid-template-columns:1fr; } }

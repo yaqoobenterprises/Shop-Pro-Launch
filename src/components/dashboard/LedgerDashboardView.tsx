@@ -30,11 +30,15 @@ import {
 import { overviewRange, useOverviewComparison } from "./useOverviewComparison";
 import { CategoryDonut } from "../charts/CategoryDonut";
 
-export const LedgerDashboardView: React.FC = () => {
+export function OverviewWorkspace() {
   const { user, organization, isDemoMode } = useAuth();
   const canSeeProfit = import.meta.env.VITE_ENABLE_GENERAL_LEDGER === "true" && !isDemoMode && canManageInventory(user?.role);
+  return <LedgerDashboardView accountingShop={canSeeProfit ? organization.id : undefined} />;
+}
+
+export const LedgerDashboardView: React.FC<{ accountingShop?: string }> = ({ accountingShop }) => {
   const [cashbookOnly, setCashbookOnly] = useState(false);
-  const showProfit = canSeeProfit && !cashbookOnly;
+  const showProfit = Boolean(accountingShop) && !cashbookOnly;
   const [compare, setCompare] = useState(false);
   const [period, setPeriod] = useState<OverviewPeriod>("day");
   const [currentDate, setCurrentDate] = useState(getKarachiBusinessDate());
@@ -110,11 +114,11 @@ export const LedgerDashboardView: React.FC = () => {
           {inventoryEnabled && <OverviewOutstanding />}
       </div>
 
-      {canSeeProfit && <div className="clarity-segment overview-ledger-basis" role="group" aria-label="Results basis">
+      {accountingShop && <div className="clarity-segment overview-ledger-basis" role="group" aria-label="Results basis">
         <button type="button" aria-pressed={showProfit} onClick={() => setCashbookOnly(false)}>Profit &amp; loss</button>
         <button type="button" aria-pressed={!showProfit} onClick={() => setCashbookOnly(true)}>Cashbook</button>
       </div>}
-      {showProfit ? <PostedPerformance shop={organization.id} from={fromDate} to={toDate}
+      {showProfit && accountingShop ? <PostedPerformance shop={accountingShop} from={fromDate} to={toDate}
         refreshVersion={data.comparisonVersion} range={selectedRangeLabel} /> :
         <section className="sp-financial-summary" aria-label="Cashbook results for the selected period">
           <h2 className="sp-financial-summary__heading">Cashbook results</h2>
@@ -123,7 +127,7 @@ export const LedgerDashboardView: React.FC = () => {
               previous={comparison.totals?.income_paisa} amountPaisa={activeIncome} state={periodState} />
             <OverviewMetricCard label="Expenses" icon={ArrowUpRight} tone="negative"
               previous={comparison.totals?.expense_paisa} amountPaisa={activeExpense} state={periodState} />
-            <OverviewMetricCard label="Net cashbook result" icon={TrendingUp}
+            <OverviewMetricCard label="Net result" icon={TrendingUp}
               previous={comparison.totals?.net_profit_paisa} amountPaisa={activeProfit}
               tone={activeProfit < 0 ? "negative" : "default"} state={periodState} />
           </div>

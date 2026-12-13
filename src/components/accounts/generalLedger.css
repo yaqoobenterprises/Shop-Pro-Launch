@@ -4,10 +4,10 @@
 .accounting-back { color:var(--sp-primary); display:flex; align-items:center; gap:5px; min-height:35px; font-size:.8125rem; }
 .accounting-register { overflow-wrap:anywhere; }
 .accounting-register table { border-collapse:collapse; width:100%; text-align:start; font-size:.875rem; font-variant-numeric:tabular-nums; }
-.accounting-register th, .accounting-register td { padding:11px 10px; font-weight:500; text-align:start; border-block-end:1px solid var(--sp-border); }
+.accounting-register th, .accounting-register td { padding:8px 10px; font-weight:500; text-align:start; border-block-end:1px solid var(--sp-border); }
 .accounting-register thead th { color:var(--sp-text-secondary); font-size:.75rem; }
 .accounting-register tbody th { min-width:12ch; }
-.accounting-register th button { display:flex; align-items:center; gap:6px; color:var(--sp-primary); text-align:start; min-height:32px; }
+.accounting-register th button { display:flex; align-items:center; gap:6px; color:var(--sp-primary); text-align:start; min-height:28px; }
 .accounting-register th small { display:block; color:var(--sp-text-secondary); font-size:.75rem; margin-top:3px; }
 .accounting-register td:last-child { text-align:end; font-weight:650; }
 .accounting-register thead th:last-child { text-align:end; }
@@ -15,8 +15,8 @@
 .accounting-register > button { margin-top:8px; }
 @media (max-width:767px) {
   .accounting-period { display:grid; grid-template-columns:1fr 1fr auto; width:100%; }
-  .accounting-period label { min-width:0; }
-  .accounting-period input { width:100%; padding-inline:6px!important; }
+  .accounting-period .settings-field { min-width:0; }
+  .accounting-period :is(button,input) { max-width:100%; }
   .accounting-register thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
   .accounting-register :is(table,tbody,tfoot) { display:block; }
   .accounting-register tr { display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; padding-block:10px; border-block-end:1px solid var(--sp-border); }
@@ -26,3 +26,6 @@
   .accounting-register td::before { content:attr(aria-label); display:block; color:var(--sp-text-secondary); font-size:.7rem; }
 }
 
+
+.accounting-code { display:inline-flex; font-size:.75rem; color:var(--sp-text-secondary); margin-inline-end:6px; }
+.accounting-subsidiary { display:flex; justify-content:flex-start; }

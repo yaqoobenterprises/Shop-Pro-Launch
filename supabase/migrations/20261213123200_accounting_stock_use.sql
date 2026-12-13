@@ -2,10 +2,7 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 
-ALTER TABLE public.inventory_documents
-  DROP CONSTRAINT inventory_documents_kind_check,
-  ADD CONSTRAINT inventory_documents_kind_check CHECK (kind IN ('opening','count','purchase','sale','use'));
-
+-- Keep the stored count kind readable by existing clients during a frontend rollback.
 -- Stock use issues goods at the existing weighted average cost without creating a payment.
 CREATE OR REPLACE FUNCTION private.record_inventory_document(target_shop uuid, document_key uuid, payload jsonb)
 RETURNS uuid
@@ -53,7 +50,8 @@ BEGIN
 
   INSERT INTO public.inventory_documents(id, organization_id, kind, business_date, due_date, party_id, reference,
                                          note, total_paisa, created_by, request_data)
-  VALUES (document_key, target_shop, document_kind, document_date, target_due_date, target_party,
+  VALUES (document_key, target_shop, CASE WHEN document_kind='use' THEN 'count' ELSE document_kind END,
+          document_date, target_due_date, target_party,
           nullif(btrim(payload->>'reference'), ''), nullif(btrim(payload->>'note'), ''), 0, actor, payload);
   FOR line IN SELECT * FROM jsonb_to_recordset(payload->'lines')
     AS r(item_id uuid, quantity numeric, unit_price_paisa numeric)
@@ -145,7 +143,10 @@ BEGIN
     RETURN reversal_key;
   END IF;
   SELECT * INTO document FROM public.inventory_documents WHERE organization_id = target_shop AND id = target_document;
-  IF NOT FOUND OR document.kind NOT IN ('sale', 'purchase', 'use') THEN RAISE EXCEPTION 'Choose a reversible stock document from this shop'; END IF;
+  IF NOT FOUND OR (
+    document.kind NOT IN ('sale','purchase')
+    AND (document.kind <> 'count' OR document.request_data->>'kind' IS DISTINCT FROM 'use')
+  ) THEN RAISE EXCEPTION 'Choose a reversible stock document from this shop'; END IF;
   IF EXISTS (SELECT 1 FROM public.inventory_document_reversals WHERE organization_id = target_shop AND document_id = target_document) THEN
     RAISE EXCEPTION 'This document has already been reversed';
   END IF;
@@ -220,6 +221,26 @@ BEGIN
   RETURN reversal_key;
 END;
 $$;
+
+CREATE OR REPLACE VIEW public.inventory_document_balances WITH (security_invoker = true) AS
+SELECT d.organization_id, d.id, d.document_number, d.kind, d.business_date, d.due_date,
+       d.party_id, d.reference, d.note, d.total_paisa, d.cogs_paisa,
+       coalesce(p.paid_paisa, 0)::bigint AS paid_paisa,
+       CASE WHEN d.kind IN ('sale', 'purchase') AND r.id IS NULL
+            THEN d.total_paisa - coalesce(p.paid_paisa, 0)::bigint - credit.applied
+            ELSE 0 END AS due_paisa,
+       r.id AS reversal_id, r.business_date AS reversed_on, r.reason AS reversal_reason, p.payment_revision,
+       credit.applied AS advance_applied_paisa,
+       d.kind='count' AND d.request_data->>'kind'='use' AS stock_use
+FROM public.inventory_documents d
+LEFT JOIN public.inventory_document_reversals r ON r.organization_id = d.organization_id AND r.document_id = d.id
+LEFT JOIN LATERAL (
+  SELECT sum(CASE WHEN reverses_payment_id IS NULL THEN amount_paisa ELSE -amount_paisa END) AS paid_paisa,
+         count(*) AS payment_revision
+  FROM public.inventory_payments
+  WHERE organization_id = d.organization_id AND document_id = d.id
+) p ON true
+CROSS JOIN LATERAL (SELECT private.inventory_credit_applied(d.organization_id,d.id) AS applied) credit;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

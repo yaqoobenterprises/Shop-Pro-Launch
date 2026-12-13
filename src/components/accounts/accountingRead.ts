@@ -4,12 +4,12 @@ import { requireAuthoritativeCloudRead } from '../../services/ledgerReadPolicy';
 
 export interface LedgerPeriod { from: string; to: string }
 export interface AccountingAccount {
-  code: string; name: string; kind: string; openingMinor: string;
+  code: string; accountNumber: string; name: string; kind: string; openingMinor: string;
   debitMinor: string; creditMinor: string; closingMinor: string;
 }
 export interface JournalRow {
   id: string; date: string; source: string; sourceId: string; description: string;
-  party: string | null; debit: string; credit: string; debitCode: string; creditCode: string; amountMinor: string;
+  party: string | null; debit: string; credit: string; debitCode: string; creditCode: string; debitNumber: string; creditNumber: string; amountMinor: string;
 }
 interface JournalPage { rows: JournalRow[]; hasMore: boolean }
 type Cursor = Pick<JournalRow, 'date' | 'id'>;

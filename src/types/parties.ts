@@ -2,7 +2,7 @@ export type PartyKind = 'CUSTOMER' | 'SUPPLIER';
 export type PartyAction = 'CREATE' | 'EDIT' | 'ARCHIVE' | 'RESTORE' | 'DOCUMENT' | 'PAYMENT' | 'ALLOCATE' | 'UNALLOCATE' | 'VOID_DOCUMENT' | 'VOID_PAYMENT';
 export interface PartyAmounts { dueMinor: string; advanceMinor: string; overdueMinor: string }
 export interface PartyContact extends PartyAmounts {
-  id: string; kind: PartyKind; name: string; phone: string; notes: string; active: boolean; version: number;
+  id: string; kind: PartyKind; name: string; phone: string; notes: string; active: boolean; version: number; accountNumber?: string | null;
 }
 export interface PartyCursor { at: string; id: string }
 export interface PartyPage {

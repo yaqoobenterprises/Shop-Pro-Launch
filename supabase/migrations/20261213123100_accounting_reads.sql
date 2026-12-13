@@ -3,28 +3,29 @@ SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 
 CREATE VIEW private.shop_chart_of_accounts AS
-SELECT organization_id,'money:'||id::text AS code,name,'Asset'::text AS kind FROM public.payment_accounts
+SELECT a.organization_id,'money:'||a.id::text AS code,a.name,'Asset'::text AS kind,ids.account_number
+FROM public.payment_accounts a
+JOIN private.shop_subaccount_codes ids ON ids.organization_id=a.organization_id AND ids.family='1010' AND ids.source_id=a.id
 UNION ALL
-SELECT o.id,c.code,c.name,c.kind FROM public.organizations o CROSS JOIN (VALUES
-  ('RECEIVABLES','Trade receivables','Asset'),
-  ('SUPPLIER_ADVANCES','Supplier advances','Asset'),
-  ('INVENTORY','Inventory','Asset'),
-  ('INVESTMENTS','Investments','Asset'),
-  ('TRANSFER_CLEARING','Transfers in transit','Asset'),
-  ('PAYABLES','Trade payables','Liability'),
-  ('CUSTOMER_ADVANCES','Customer advances','Liability'),
-  ('CAPITAL','Owner capital','Equity'),
-  ('DRAWINGS','Owner drawings','Equity'),
-  ('OPENING_EQUITY','Opening balances','Equity'),
-  ('REVIEW','Unclassified adjustments','Review'),
-  ('SALES','Sales','Income'),
-  ('CASHBOOK_INCOME','Other cash income','Income'),
-  ('CASHBOOK_EXPENSE','Operating expenses','Expense'),
-  ('COST_OF_SALES','Cost of sales','Expense'),
-  ('SUPPLIER_COSTS','Supplier bills without stock','Expense'),
-  ('STOCK_USED','Stock used by the shop','Expense'),
-  ('INVENTORY_ADJUSTMENTS','Stock count gains and losses','Expense')
-) c(code,name,kind);
+SELECT o.id,c.code,c.name,c.kind,c.account_number FROM public.organizations o CROSS JOIN (VALUES
+  ('RECEIVABLES','Trade receivables','Asset','1100'),
+  ('SUPPLIER_ADVANCES','Supplier advances','Asset','1150'),
+  ('INVENTORY','Inventory','Asset','1200'),
+  ('TRANSFER_CLEARING','Transfers in transit','Asset','1090'),
+  ('PAYABLES','Trade payables','Liability','2100'),
+  ('CUSTOMER_ADVANCES','Customer advances','Liability','2150'),
+  ('CAPITAL','Owner capital','Equity','3000'),
+  ('DRAWINGS','Owner drawings','Equity','3100'),
+  ('OPENING_EQUITY','Opening balances','Equity','3900'),
+  ('REVIEW','Unclassified adjustments','Review','3950'),
+  ('SALES','Sales','Income','4000'),
+  ('CASHBOOK_INCOME','Other cash income','Income','4100'),
+  ('CASHBOOK_EXPENSE','Operating expenses','Expense','6000'),
+  ('COST_OF_SALES','Cost of sales','Expense','5000'),
+  ('SUPPLIER_COSTS','Supplier bills without stock','Expense','6100'),
+  ('STOCK_USED','Stock used by the shop','Expense','6200'),
+  ('INVENTORY_ADJUSTMENTS','Stock count gains and losses','Expense','6250')
+) c(code,name,kind,account_number);
 REVOKE ALL ON private.shop_chart_of_accounts FROM PUBLIC,anon,authenticated;
 
 CREATE FUNCTION private.shop_accounting_read(shop uuid, args jsonb) RETURNS jsonb
@@ -78,16 +79,17 @@ BEGIN
       FROM private.shop_accounting_lines l WHERE l.organization_id=shop AND l.business_date<=end_day
       GROUP BY l.account_code
     )
-    SELECT coalesce(jsonb_agg(jsonb_build_object('code',a.code,'name',a.name,'kind',a.kind,'openingMinor',b.opening::text,
-      'debitMinor',b.debits::text,'creditMinor',b.credits::text,'closingMinor',(b.opening+b.debits-b.credits)::text)
-      ORDER BY a.kind,a.name,a.code),'[]') INTO result
-    FROM balances b JOIN private.shop_chart_of_accounts a ON a.organization_id=shop AND a.code=b.account_code
-    WHERE b.opening<>0 OR b.debits<>0 OR b.credits<>0;
+    SELECT coalesce(jsonb_agg(jsonb_build_object('code',a.code,'accountNumber',a.account_number,'name',a.name,'kind',a.kind,'openingMinor',coalesce(b.opening,0)::text,
+      'debitMinor',coalesce(b.debits,0)::text,'creditMinor',coalesce(b.credits,0)::text,
+      'closingMinor',coalesce(b.opening+b.debits-b.credits,0)::text)
+      ORDER BY a.account_number),'[]') INTO result
+    FROM private.shop_chart_of_accounts a LEFT JOIN balances b ON b.account_code=a.code
+    WHERE a.organization_id=shop;
     RETURN jsonb_build_object('accounts',result);
   END IF;
 
   WITH page AS (
-    SELECT j.*,debit.name AS debit_name,credit.name AS credit_name,party.name AS party_name,
+    SELECT j.*,debit.name AS debit_name,credit.name AS credit_name,party.name AS party_name,debit.account_number AS debit_number,credit.account_number AS credit_number,
       row_number() OVER (ORDER BY j.business_date DESC,j.id DESC) AS position
     FROM private.shop_accounting_journal j
     JOIN private.shop_chart_of_accounts debit ON debit.organization_id=shop AND debit.code=j.debit_code
@@ -100,7 +102,7 @@ BEGIN
   )
   SELECT jsonb_build_object('rows',coalesce(jsonb_agg(jsonb_build_object(
     'id',p.id,'date',p.business_date,'sourceId',p.source_id,'source',p.source,'description',p.description,'party',p.party_name,
-    'debitCode',p.debit_code,'creditCode',p.credit_code,'debit',p.debit_name,'credit',p.credit_name,'amountMinor',p.amount_minor::text)
+    'debitCode',p.debit_code,'creditCode',p.credit_code,'debitNumber',p.debit_number,'creditNumber',p.credit_number,'debit',p.debit_name,'credit',p.credit_name,'amountMinor',p.amount_minor::text)
     ORDER BY p.business_date DESC,p.id DESC) FILTER (WHERE position<=100),'[]'),'hasMore',count(*)>100) INTO result
   FROM page p;
   RETURN result;

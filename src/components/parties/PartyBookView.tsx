@@ -15,6 +15,8 @@ import { InventoryDetail } from '../inventory/InventoryDetail';
 import { InventoryDocumentForm } from '../inventory/InventoryDocumentForm';
 import { Button } from '../ui/button';
 import { Modal } from '../common/Modal';
+import { PartyLedgerHistory } from './PartyLedgerHistory';
+import { exportPartyLedgerHistory } from './partyLedgerHistoryService';
 import { PartyContactForm } from './PartyContactForm';
 import { PartyMoneyForm, PartyAllocationForm } from './PartyMoneyForms';
 import { PartyStatementView, PartyTotals, type PartyModal } from './PartyStatementView';
@@ -66,10 +68,14 @@ function PartyBook({ org, view, sample }: { org: string; view: BookView; sample:
   });
   const book = usePartyBook(org, kind, selected, version, outstanding, sample), locked = command.busy || Boolean(command.pending);
   const statement = book.statement?.contact.id === selected ? book.statement : null;
+  const hasHistory = !sample && import.meta.env.VITE_ENABLE_GENERAL_LEDGER === 'true';
   async function exportStatement() {
     if (!statement || exporting) return;
     setExporting(true);
-    try { await exportPartyLedger(org, statement, sample); }
+    try {
+      if (hasHistory) await exportPartyLedgerHistory(org, statement.contact.id, customer);
+      else await exportPartyLedger(org, statement, sample);
+    }
     catch { showToast('error', 'The statement could not be exported. Try again.'); }
     finally { setExporting(false); }
   }
@@ -95,7 +101,9 @@ function PartyBook({ org, view, sample }: { org: string; view: BookView; sample:
       {(!statement && !book.detailError) && <header className="sp-page-header"><div className="sp-page-heading"><h1>Statement</h1><p className="sp-page-context" role="status">Loading statement…</p></div>
         <Button variant="outline" onClick={() => setSelected(null)}>Back to {view}</Button></header>}
       {book.detailError && <div role="alert" className="party-load-error"><p>{book.detailError}</p><Button variant="outline" onClick={book.reload}>Retry statement</Button><Button variant="ghost" onClick={() => setSelected(null)}>Back to {view}</Button></div>}
-      {statement && <PartyStatementView statement={statement} readOnly={sample} exporting={exporting} onExport={() => void exportStatement()} locked={locked || stockLoading} backLabel={view} onStockDocument={id => void openStock(id)} onAddStock={() => void openStock()} moreBusy={book.detailMoreBusy} onBack={() => setSelected(null)} onOpen={open} onMore={section => void book.loadStatementMore(section)} />}
+      {statement && <PartyStatementView key={statement.contact.id} statement={statement} readOnly={sample}
+        history={hasHistory ? <PartyLedgerHistory shop={org} partyId={statement.contact.id} customer={customer}
+          refreshVersion={version} showExport={false} onStockDocument={id => void openStock(id)} /> : undefined} exporting={exporting} onExport={() => void exportStatement()} locked={locked || stockLoading} backLabel={view} onStockDocument={id => void openStock(id)} onAddStock={() => void openStock()} moreBusy={book.detailMoreBusy} onBack={() => setSelected(null)} onOpen={open} onMore={section => void book.loadStatementMore(section)} />}
     </> : <>
       <WorkspacePageHeader view={view} actions={!outstanding && !sample &&
         <Button disabled={locked || book.loading} onClick={() => open({ action: 'CREATE' })}><Plus size={16} />Add {customer ? 'customer' : 'supplier'}</Button>
@@ -115,7 +123,7 @@ function PartyBook({ org, view, sample }: { org: string; view: BookView; sample:
             <strong dir="auto">{contact.name}</strong>
             {outstanding && book.scope !== 'overdue' && BigInt(contact.overdueMinor) > 0n
               ? <small className="party-overdue">{formatPartyAmount(contact.overdueMinor)} overdue</small>
-              : contact.phone && <small dir="ltr">{contact.phone}</small>}
+              : (contact.accountNumber || contact.phone) && <small dir="ltr">{[contact.accountNumber, contact.phone].filter(Boolean).join(' · ')}</small>}
           </span>
           <span className="party-contact-balance">
             <strong className="num">{formatPartyAmount(book.scope === 'overdue' ? contact.overdueMinor : contact.dueMinor)}</strong>
@@ -129,10 +137,10 @@ function PartyBook({ org, view, sample }: { org: string; view: BookView; sample:
       </section>
     </>}
     {stock && selected && (stock.document ? <InventoryDetail shop={org} initialRecord={stock.document} catalog={stock.catalog} canWrite={!sample} readDetail={sample ? partySample.detail : undefined}
-      onClose={() => setStock(undefined)} onChanged={message => { book.reload(); refreshData(); showToast('success', message); }} />
+      onClose={() => setStock(undefined)} onChanged={message => { setVersion(value => value + 1); book.reload(); refreshData(); showToast('success', message); }} />
       : <InventoryDocumentForm shop={org} kind={customer ? 'sale' : 'purchase'} fixedPartyId={selected}
           catalog={stock.catalog} onClose={() => setStock(undefined)} onContactSaved={book.reload}
-          onPosted={() => { setStock(undefined); book.reload(); refreshData(); showToast('success', 'Document posted'); }} />)}
+          onPosted={() => { setStock(undefined); setVersion(value => value + 1); book.reload(); refreshData(); showToast('success', 'Document posted'); }} />)}
     <Modal isOpen={Boolean(modal)} isBusy={command.busy} onClose={() => setModal(null)} title={title} maxWidth="xl" returnFocusRef={trigger}>
       {modal && <div className="party-form">
         {modal.action === 'CREATE' || modal.action === 'EDIT' ? <PartyContactForm key={modal.contact?.id || 'new'} kind={kind} contact={modal.contact} locked={locked} onSubmit={(action, data) => void command.run(action, data)} />

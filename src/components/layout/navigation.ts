@@ -7,7 +7,7 @@ import { type TranslationKey, useI18n } from "../../i18n";
 
 export const workspaceViews = {
   dashboard: { label: "nav.overview", icon: LayoutDashboard, group: "Workspace",
-    component: lazy(() => import("../dashboard/LedgerDashboardView").then(module => ({ default: module.LedgerDashboardView }))) },
+    component: lazy(() => import("../dashboard/LedgerDashboardView").then(module => ({ default: module.OverviewWorkspace }))) },
   chat: { label: "nav.ledger", icon: BookOpenText, group: "Workspace",
     component: lazy(() => import("../chat/ChatView").then(module => ({ default: module.ChatView }))) },
   sales: { label: "nav.entries", icon: ListFilter, group: "Workspace",

@@ -13,7 +13,7 @@ for migration in supabase/migrations/*.sql; do
     # These migrations are absent from the Shop Pro Launch database history.
     20261017062800_*|20261117054753_*) continue ;;
     # Apply after the verification creates and snapshots pre-existing shop records.
-    *_party_credit_books.sql|*_party_credit_workflows.sql|*_accounting_*.sql) continue ;;
+    *_party_credit_books.sql|*_party_credit_workflows.sql|*_account_codes.sql|*_accounting_*.sql) continue ;;
   esac
   cp "$migration" "$stack_dir/supabase/migrations/"
 done

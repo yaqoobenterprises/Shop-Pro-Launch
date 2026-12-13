@@ -5,6 +5,7 @@ import { minorUnitsToDecimal } from '../../lib/decimalMoney';
 import { exportToCSV } from '../../lib/utils';
 import { formatMoney } from '../../regional/format';
 import { Button } from '../common/Button';
+import { DatePicker } from '../common/DatePicker';
 import { loadJournal, loadTrialBalance, readFullJournal, type AccountingAccount, type JournalRow, type LedgerPeriod } from './accountingRead';
 import './generalLedger.css';
 
@@ -12,9 +13,16 @@ const decimal = (value: string) => minorUnitsToDecimal(BigInt(value));
 const money = (value: string) => formatMoney(BigInt(value));
 const cell = (value: string) => value === '0' ? '—' : money(value);
 
+const closingSide = (value: string) => {
+  const amount = BigInt(value);
+  return amount === 0n ? '—' : formatMoney(amount < 0n ? -amount : amount) + (amount < 0n ? ' Cr' : ' Dr');
+};
+
 type LedgerIdentity = Pick<AccountingAccount, 'code' | 'name'>;
 
-export function GeneralLedger({ shop, initialAccount, onBack }: { shop: string; initialAccount?: LedgerIdentity; onBack: () => void }) {
+export function GeneralLedger({ shop, initialAccount, onBack, onSubsidiaries }: {
+  shop: string; initialAccount?: LedgerIdentity; onBack: () => void; onSubsidiaries?: (customer: boolean) => void;
+}) {
   const today = getKarachiBusinessDate();
   const [period, setPeriod] = useState<LedgerPeriod>({ from: today.slice(0, 8) + '01', to: today });
   const [draft, setDraft] = useState(period);
@@ -62,13 +70,13 @@ export function GeneralLedger({ shop, initialAccount, onBack }: { shop: string; 
           return minorUnitsToDecimal(value > 0n ? value : 0n);
         };
         exportToCSV('shop_pro_trial_balance',
-          ['From', 'To', 'Account', 'Class', 'Opening debit', 'Opening credit', 'Period debits', 'Period credits', 'Closing debit', 'Closing credit'],
-          accounts.map(item => [period.from, period.to, item.name, item.kind, balanceSide(item.openingMinor, 1n), balanceSide(item.openingMinor, -1n),
+          ['From', 'To', 'Account code', 'Account', 'Class', 'Opening debit', 'Opening credit', 'Period debits', 'Period credits', 'Closing debit', 'Closing credit'],
+          accounts.map(item => [period.from, period.to, item.accountNumber, item.name, item.kind, balanceSide(item.openingMinor, 1n), balanceSide(item.openingMinor, -1n),
             decimal(item.debitMinor), decimal(item.creditMinor), balanceSide(item.closingMinor, 1n), balanceSide(item.closingMinor, -1n)]), period.to);
       } else {
         const rows = await readFullJournal(shop, period, account?.code);
-        exportToCSV('shop_pro_journal', ['Date', 'Description', 'Party', 'Debit account', 'Credit account', 'Amount', 'Source', 'Reference'],
-          rows.map(row => [row.date, row.description, row.party || '', row.debit, row.credit, decimal(row.amountMinor), row.source, row.sourceId]), period.to);
+        exportToCSV('shop_pro_journal', ['Date', 'Description', 'Party', 'Debit code', 'Debit account', 'Credit code', 'Credit account', 'Amount', 'Source', 'Reference'],
+          rows.map(row => [row.date, row.description, row.party || '', row.debitNumber, row.debit, row.creditNumber, row.credit, decimal(row.amountMinor), row.source, row.sourceId]), period.to);
       }
     } catch {
       setActionError('The CSV could not be prepared. Try again.');
@@ -94,12 +102,16 @@ export function GeneralLedger({ shop, initialAccount, onBack }: { shop: string; 
         <button type="button" aria-pressed={tab === 'accounts'} onClick={() => { setTab('accounts'); setAccount(undefined); }}>Trial balance</button>
         <button type="button" aria-pressed={tab === 'journal'} onClick={() => { setTab('journal'); setAccount(undefined); }}>Journal</button>
       </div>
-      <form className="accounting-period" onSubmit={event => { event.preventDefault(); setPeriod(draft); }}>
-        <label className="settings-field">From<input type="date" required value={draft.from} max={draft.to} onChange={event => setDraft({ ...draft, from: event.target.value })} /></label>
-        <label className="settings-field">To<input type="date" required value={draft.to} min={draft.from} max={today} onChange={event => setDraft({ ...draft, to: event.target.value })} /></label>
+      <form className="accounting-period" onSubmit={event => { event.preventDefault(); if (draft.from && draft.to && draft.from <= draft.to) setPeriod(draft); }}>
+        <div className="settings-field"><label htmlFor="ledger-from">From</label><DatePicker id="ledger-from" ariaLabel="From date" value={draft.from} max={draft.to} onChange={from => setDraft({ ...draft, from })} /></div>
+        <div className="settings-field"><label htmlFor="ledger-to">To</label><DatePicker id="ledger-to" ariaLabel="To date" value={draft.to} min={draft.from} max={today} onChange={to => setDraft({ ...draft, to })} /></div>
         <Button type="submit" variant="secondary">Apply</Button>
       </form>
     </div>
+    {onSubsidiaries && (account?.code === 'RECEIVABLES' || account?.code === 'PAYABLES') &&
+      <div className="accounting-subsidiary"><Button variant="secondary" onClick={() => onSubsidiaries(account.code === 'RECEIVABLES')}>
+        {account.code === 'RECEIVABLES' ? 'Customer accounts' : 'Supplier accounts'}<ChevronRight size={16} aria-hidden="true" />
+      </Button></div>}
     {error && <div className="panel" role="alert">{error} <Button variant="ghost" onClick={() => setAttempt(value => value + 1)}>Retry</Button></div>}
     {actionError && <p role="alert">{actionError}</p>}
     {busy && <p className="panel" role="status">Loading ledger…</p>}
@@ -107,9 +119,10 @@ export function GeneralLedger({ shop, initialAccount, onBack }: { shop: string; 
       {accounts.length ? <table><thead><tr><th>Account</th><th>Opening</th><th>Debits</th><th>Credits</th><th>Closing</th></tr></thead>
         <tbody>{accounts.map(item => <tr key={item.code}>
           <th scope="row"><button type="button" onClick={() => { setAccount(item); setTab('journal'); }}>
+            <span className="accounting-code num">{item.accountNumber}</span>
             {item.name}<ChevronRight size={14} aria-hidden="true" /></button><small>{item.kind}</small></th>
-          <td aria-label="Opening">{cell(item.openingMinor)}</td><td aria-label="Debits">{cell(item.debitMinor)}</td>
-          <td aria-label="Credits">{cell(item.creditMinor)}</td><td aria-label="Closing">{cell(item.closingMinor)}</td>
+          <td aria-label="Opening">{closingSide(item.openingMinor)}</td><td aria-label="Debits">{cell(item.debitMinor)}</td>
+          <td aria-label="Credits">{cell(item.creditMinor)}</td><td aria-label="Closing">{closingSide(item.closingMinor)}</td>
         </tr>)}</tbody>
         {totals && <tfoot><tr><th scope="row" colSpan={2}>Period totals</th><td aria-label="Debits">{formatMoney(totals.debits)}</td>
           <td aria-label="Credits">{formatMoney(totals.credits)}</td><td aria-label="Difference">{formatMoney(totals.debits - totals.credits)}</td></tr></tfoot>}
@@ -127,7 +140,7 @@ export function GeneralLedger({ shop, initialAccount, onBack }: { shop: string; 
 function JournalEntry({ row }: { row: JournalRow }) {
   return <tr>
     <th scope="row"><span dir="auto">{row.description}</span><small>{[formatDisplayDate(row.date), row.party, row.source].filter(Boolean).join(' · ')}</small></th>
-    <td aria-label="Debit">{row.debit}</td><td aria-label="Credit">{row.credit}</td><td aria-label="Amount">{money(row.amountMinor)}</td>
+    <td aria-label="Debit"><small className="accounting-code num">{row.debitNumber}</small>{row.debit}</td><td aria-label="Credit"><small className="accounting-code num">{row.creditNumber}</small>{row.credit}</td><td aria-label="Amount">{money(row.amountMinor)}</td>
   </tr>;
 }
 

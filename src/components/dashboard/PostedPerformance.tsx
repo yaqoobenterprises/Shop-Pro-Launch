@@ -39,6 +39,9 @@ export function PostedPerformance({ shop, from, to, refreshVersion, range }: {
       net_profit_paisa: Number(row.incomeMinor) - Number(row.expenseMinor), transaction_count: row.count };
   }) : [];
 
+  const populated = chart.filter(row => row.transaction_count > 0);
+  const trend = populated.length === 1 ? populated : chart;
+
   return <>
     <section className="sp-financial-summary" aria-label="Profit and loss for the selected period">
       <h2 className="sp-financial-summary__heading">Profit &amp; loss</h2>
@@ -51,9 +54,9 @@ export function PostedPerformance({ shop, from, to, refreshVersion, range }: {
       {!loaded && <span className="sr-only" role="status">Loading profit and loss</span>}
       {loaded?.error && <p role="alert">Profit and loss unavailable. <button type="button" className="sp-chart-link" onClick={() => setAttempt(value => value + 1)}>Retry</button></p>}
     </section>
-    {chart.length > 1 && chart.some(row => row.transaction_count > 0) && <section className="panel cash-panel" aria-label="Income and expense trend">
+    {populated.length > 0 && <section className="panel cash-panel" aria-label="Income and expense trend">
       <h2>Income &amp; expenses</h2>
-      <OverviewAreaChart rows={chart} range={range} />
+      <OverviewAreaChart rows={trend} range={range} />
     </section>}
   </>;
 }
