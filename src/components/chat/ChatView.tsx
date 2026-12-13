@@ -275,7 +275,7 @@ export const ChatView: React.FC = () => {
     <div className="sp-workspace-page ledger-page--workspace">
       {/* 1. Today Strip with Income, Expense, Net */}
       <TodayStrip
-        summary={summary} loading={loading} unavailable={Boolean(dayLoadError)} headingRef={heading}
+        summary={summary} loading={loading} unavailable={Boolean(dayLoadError)} showInventoryScope={inventoryEnabled && !isDemoMode} headingRef={heading}
       />
 
       <>

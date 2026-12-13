@@ -121,7 +121,7 @@ function BookDocuments({ shop, catalog, sample, canWrite, customer, filter, part
   </section>
   <section className="inventory-panel" aria-label={partyId ? "Statement documents" : "Open documents"}>
     {partyId && <div className="inventory-toolbar"><h2>Posted documents</h2></div>}
-    <InventoryDocumentRegister documents={result?.documents} parties={catalog.parties} filter={filter}
+    <InventoryDocumentRegister documents={result?.documents} parties={partyId ? [] : catalog.parties} filter={filter}
       loading={!result && !error} error={error} retry={refresh} page={page} more={Boolean(result?.more)} onOpen={setDocument}
       onPage={next => { setResult(undefined); setError(""); setPage(next); }} />
     {document && <InventoryDetail shop={shop} initialRecord={document} catalog={catalog} canWrite={canWrite}

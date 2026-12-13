@@ -154,8 +154,8 @@ export const StandardEntryForm: React.FC<StandardEntryFormProps> = ({
         />
       </div>
 
-      <div className="settings-field">
-        <span>Business date</span>
+      <div>
+        <span className="mb-1 block text-xs font-semibold text-secondary">Business date</span>
         <DatePicker value={date} onChange={setDate} ariaLabel="Entry business date" max={getKarachiBusinessDate()} />
       </div>
 
