@@ -155,6 +155,24 @@ END;
 $$;
 CREATE TRIGGER party_guard_archived_stock_contact BEFORE INSERT ON public.inventory_documents
 FOR EACH ROW EXECUTE FUNCTION private.party_guard_archived_stock_contact();
+-- A payment reversal can reopen a settled document. Keep archived books settled.
+CREATE FUNCTION private.party_guard_archived_payment_reversal() RETURNS trigger
+LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF NEW.reverses_payment_id IS NOT NULL AND NEW.document_reversal_id IS NULL
+    AND EXISTS (
+      SELECT 1 FROM public.inventory_documents d
+      JOIN public.inventory_parties c ON c.organization_id=d.organization_id AND c.id=d.party_id
+      WHERE d.organization_id=NEW.organization_id AND d.id=NEW.document_id AND NOT c.active
+    ) THEN
+    RAISE EXCEPTION 'Restore this contact before reversing its payment';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER party_guard_archived_payment_reversal BEFORE INSERT ON public.inventory_payments
+FOR EACH ROW EXECUTE FUNCTION private.party_guard_archived_payment_reversal();
+REVOKE ALL ON FUNCTION private.party_guard_archived_payment_reversal() FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION private.party_guard_stock_reversal(),private.party_guard_archived_stock_contact()
   FROM PUBLIC,anon,authenticated;
 

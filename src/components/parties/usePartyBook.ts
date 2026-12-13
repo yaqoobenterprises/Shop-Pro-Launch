@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { partySample } from './partySample';
 import { partyService } from '../../services/partyService';
 import type { PartyKind, PartyPage, PartyStatement } from '../../types/parties';
 const message = (failure: unknown) => failure instanceof Error ? failure.message : 'Records could not load. Please retry.';
-export function usePartyBook(org: string, kind: PartyKind, selected: string | null, version: number, outstanding: boolean) {
+export function usePartyBook(org: string, kind: PartyKind, selected: string | null, version: number, outstanding: boolean, sample: boolean) {
+  const service: Pick<typeof partyService, 'list' | 'statement'> = sample ? partySample : partyService;
   const [search, setSearch] = useState(''), [scope, setScope] = useState(outstanding ? 'unpaid' : 'all'), [state, setState] = useState('active');
   const [page, setPage] = useState<PartyPage | null>(null), [statement, setStatement] = useState<PartyStatement | null>(null);
   const [loading, setLoading] = useState(true), [detailLoading, setDetailLoading] = useState(false);
@@ -15,18 +17,18 @@ export function usePartyBook(org: string, kind: PartyKind, selected: string | nu
     let active = true; const generation = ++listGeneration.current;
     setLoading(true); setError(''); setPage(null);
     const timer = setTimeout(() => {
-      partyService.list(org, { kind, search, scope, state }).then(result => { if (active) setPage(result); })
+      service.list(org, { kind, search, scope, state }).then(result => { if (active) setPage(result); })
         .catch(failure => { if (active) setError(message(failure)); }).finally(() => { if (active) setLoading(false); });
     }, 200);
     return () => { active = false; listGeneration.current = generation + 1; clearTimeout(timer); };
-  }, [org, kind, search, scope, state, version, retry]);
+  }, [org, kind, search, scope, state, version, retry, service]);
   useEffect(() => {
     let active = true; const generation = ++detailGeneration.current;
     setStatement(null); setDetailError(''); setDetailLoading(Boolean(selected));
-    if (selected) partyService.statement(org, selected).then(result => { if (active) setStatement(result); })
+    if (selected) service.statement(org, selected).then(result => { if (active) setStatement(result); })
       .catch(failure => { if (active) setDetailError(message(failure)); }).finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; detailGeneration.current = generation + 1; };
-  }, [org, selected, version, retry]);
+  }, [org, selected, version, retry, service]);
   // Pagination responses also need the same lifecycle guard as initial reads.
   useEffect(() => { setMoreBusy(false); setDetailMoreBusy(false); }, [org, kind, search, scope, state, selected, version]);
   useEffect(() => {
@@ -41,7 +43,7 @@ export function usePartyBook(org: string, kind: PartyKind, selected: string | nu
       if (!page?.cursor || moreBusy) return;
       const source = page, generation = listGeneration.current; setMoreBusy(true); setError('');
       try {
-        const next = await partyService.list(org, { kind, search, scope, state, after: source.cursor });
+        const next = await service.list(org, { kind, search, scope, state, after: source.cursor });
         setPage(current => current === source ? { ...next, rows: [...source.rows, ...next.rows] } : current);
       } catch (failure) { if (generation === listGeneration.current) setError(message(failure)); }
       finally { if (generation === listGeneration.current) setMoreBusy(false); }
@@ -52,7 +54,7 @@ export function usePartyBook(org: string, kind: PartyKind, selected: string | nu
       if (!cursor) return;
       setDetailMoreBusy(true); setDetailError('');
       try {
-        const next = await partyService.statement(org, selected, { [`${section}After`]: cursor });
+        const next = await service.statement(org, selected, { [`${section}After`]: cursor });
         setStatement(current => current === source ? { ...source, contact: next.contact, summary: next.summary,
           [section]: [...source[section], ...next[section]], [`${section}More`]: next[`${section}More`],
           [`${section}Cursor`]: next[`${section}Cursor`], asOf: next.asOf } : current);

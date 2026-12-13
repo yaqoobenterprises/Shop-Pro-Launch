@@ -50,13 +50,13 @@ BEGIN
       RAISE EXCEPTION 'This contact changed. Refresh before saving';
     END IF;
     IF action='EDIT' THEN
-      IF data ? 'kind' AND data->>'kind' IS DISTINCT FROM CASE c.kind WHEN 'customer' THEN 'CUSTOMER' ELSE 'SUPPLIER' END THEN RAISE EXCEPTION 'Customer or supplier type cannot change'; END IF;
+      IF data ? 'kind' AND data->>'kind' IS DISTINCT FROM (CASE c.kind WHEN 'customer' THEN 'CUSTOMER' ELSE 'SUPPLIER' END) THEN RAISE EXCEPTION 'Customer or supplier type cannot change'; END IF;
       UPDATE public.inventory_parties SET name=btrim(data->>'name'),phone=btrim(COALESCE(data->>'phone','')),notes=COALESCE(data->>'notes',''),
-        version=version+1,updated_at=now() WHERE organization_id=shop AND id=c.id RETURNING * INTO c;
+        version=version+1 WHERE organization_id=shop AND id=c.id RETURNING * INTO c;
     ELSIF action IN ('ARCHIVE','RESTORE') THEN
       result:=private.party_contact_json(c);
       IF action='ARCHIVE' AND (result->>'dueMinor'<>'0' OR result->>'advanceMinor'<>'0') THEN RAISE EXCEPTION 'Clear unpaid documents and advances before archiving'; END IF;
-      UPDATE public.inventory_parties SET active=(action='RESTORE'),version=version+1,updated_at=now() WHERE organization_id=shop AND id=c.id RETURNING * INTO c;
+      UPDATE public.inventory_parties SET active=(action='RESTORE'),version=version+1 WHERE organization_id=shop AND id=c.id RETURNING * INTO c;
     ELSIF action='DOCUMENT' THEN
       amount:=private.party_amount(data->>'amountMinor'); day:=private.party_date(shop,data->>'date');
       due:=NULLIF(data->>'dueDate','')::DATE;
@@ -90,7 +90,7 @@ BEGIN
       IF action='UNALLOCATE' THEN
         UPDATE public.party_allocations SET voided_at=now(),void_reason=reason,voided_by=auth.uid()
           WHERE organization_id=shop AND party_id=c.id AND (document_id=(data->>'id')::UUID OR inventory_document_id=(data->>'id')::UUID) AND voided_at IS NULL
-            AND EXISTS (SELECT 1 FROM public.party_payments p WHERE p.organization_id=shop AND p.id=party_allocations.payment_id AND p.voided_at IS NULL);
+            AND EXISTS (SELECT 1 FROM public.party_payments receipt WHERE receipt.organization_id=shop AND receipt.id=party_allocations.payment_id AND receipt.voided_at IS NULL);
         IF NOT FOUND THEN RAISE EXCEPTION 'No applied payments found for this document'; END IF;
       ELSIF action='VOID_DOCUMENT' THEN
         SELECT * INTO d FROM public.party_documents WHERE organization_id=shop AND party_id=c.id AND id=(data->>'id')::UUID AND voided_at IS NULL;

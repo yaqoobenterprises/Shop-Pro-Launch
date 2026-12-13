@@ -5,6 +5,8 @@ import { useApp } from '../../context/AppContext';
 import { usePartyCommand } from '../../hooks/usePartyCommand';
 import { formatPartyAmount } from '../../lib/partyAmounts';
 import { Input } from '../common/Input';
+import { partySample } from './partySample';
+import { loadSampleCatalog } from '../inventory/inventorySample';
 import { canManageInventory } from '../../lib/permissions';
 import { loadInventory, loadInventoryDetail, type InventoryCatalog, type InventoryDocument } from '../../services/inventoryService';
 import { InventoryBooksView } from '../inventory/InventoryBooksView';
@@ -30,24 +32,25 @@ export const PayablesView = () => <PartyBookView view="payables" />;
 
 function PartyBookView({ view }: { view: BookView }) {
   const { organization, user, isDemoMode } = useAuth();
-  if (isDemoMode || !canManageInventory(user?.role)) return <InventoryBooksView view={view} />;
-  return <PartyBook key={organization.id + ':' + user?.id + ':' + view} org={organization.id} view={view} />;
+  if (!isDemoMode && !canManageInventory(user?.role)) return <InventoryBooksView view={view} />;
+  return <PartyBook key={organization.id + ':' + user?.id + ':' + view} org={organization.id} view={view} sample={isDemoMode} />;
 }
 
-function PartyBook({ org, view }: { org: string; view: BookView }) {
+function PartyBook({ org, view, sample }: { org: string; view: BookView; sample: boolean }) {
   const customer = view === 'customers' || view === 'receivables';
   const kind: PartyKind = customer ? 'CUSTOMER' : 'SUPPLIER';
   const outstanding = view === 'receivables' || view === 'payables';
   const { refreshData, showToast } = useApp();
   const [selected, setSelected] = useState<string | null>(null), [version, setVersion] = useState(0);
-  const [modal, setModal] = useState<PartyModal | null>(null), [notice, setNotice] = useState('');
+  const [modal, setModal] = useState<PartyModal | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
   const [stock, setStock] = useState<{ catalog: InventoryCatalog; document?: InventoryDocument }>();
   const [stockLoading, setStockLoading] = useState(false);
   const openStock = async (id?: string) => {
     setStockLoading(true);
     try {
-      const [catalog, detail] = await Promise.all([loadInventory(org), id ? loadInventoryDetail(org, id) : undefined]);
+      const [catalog, detail] = await Promise.all([sample ? loadSampleCatalog() : loadInventory(org),
+        id ? (sample ? partySample.detail : loadInventoryDetail)(org, id) : undefined]);
       setStock({ catalog, document: detail?.document });
     } catch {
       showToast('error', 'Inventory could not load. Reconnect and try again.');
@@ -56,10 +59,10 @@ function PartyBook({ org, view }: { org: string; view: BookView }) {
     }
   };
   const command = usePartyCommand(org, contact => {
-    setModal(null); setNotice(`${contact.name} saved.`); setVersion(value => value + 1); refreshData();
+    setModal(null); showToast('success', 'Changes saved'); setVersion(value => value + 1); refreshData();
     if (contact.kind === kind) setSelected(contact.id);
   });
-  const book = usePartyBook(org, kind, selected, version, outstanding), locked = command.busy || Boolean(command.pending);
+  const book = usePartyBook(org, kind, selected, version, outstanding, sample), locked = command.busy || Boolean(command.pending);
   const statement = book.statement?.contact.id === selected ? book.statement : null;
   function open(value: PartyModal) {
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -67,8 +70,8 @@ function PartyBook({ org, view }: { org: string; view: BookView }) {
   }
   const feedback = <>
     {command.error && <p role="alert" className="text-sm text-destructive">{command.error}</p>}
-    {command.pending && !command.busy && <div className="party-pending" role="status"><p>A previous save needs confirmation. Retry it before recording another change.</p>
-      <Button variant="outline" onClick={() => void command.retry()}>Confirm saved operation</Button></div>}
+    {command.pending && !command.busy && <div className="party-pending" role="status"><p>A previous save needs confirmation.</p>
+      <Button variant="outline" onClick={() => void command.retry()}>Retry confirmation</Button></div>}
     {command.busy && <p role="status">Saving…</p>}
   </>;
   const title = modal?.action === 'CREATE' ? `Add ${customer ? 'customer' : 'supplier'}` : modal?.action === 'EDIT' ? 'Edit details'
@@ -78,16 +81,17 @@ function PartyBook({ org, view }: { org: string; view: BookView }) {
   const more = { moreDocuments: statement?.documentsMore || false, moreBusy: book.detailMoreBusy,
     onMore: () => void book.loadStatementMore('documents') };
   return <section className="sp-workspace-page party-book">
-    {notice && <p role="status" className="party-hint">{notice}</p>}{!modal && feedback}
+    {!sample && !modal && feedback}
     {selected ? <>
-      {book.detailLoading && <header className="sp-page-header"><div className="sp-page-heading"><h1>Statement</h1><p className="sp-page-context" role="status">Loading statement…</p></div>
+      {(!statement && !book.detailError) && <header className="sp-page-header"><div className="sp-page-heading"><h1>Statement</h1><p className="sp-page-context" role="status">Loading statement…</p></div>
         <Button variant="outline" onClick={() => setSelected(null)}>Back to {view}</Button></header>}
       {book.detailError && <div role="alert" className="party-load-error"><p>{book.detailError}</p><Button variant="outline" onClick={book.reload}>Retry statement</Button><Button variant="ghost" onClick={() => setSelected(null)}>Back to {view}</Button></div>}
-      {statement && <PartyStatementView statement={statement} locked={locked || stockLoading} backLabel={view} onStockDocument={id => void openStock(id)} onAddStock={() => void openStock()} moreBusy={book.detailMoreBusy} onBack={() => setSelected(null)} onOpen={open} onMore={section => void book.loadStatementMore(section)} />}
+      {statement && <PartyStatementView statement={statement} readOnly={sample} locked={locked || stockLoading} backLabel={view} onStockDocument={id => void openStock(id)} onAddStock={() => void openStock()} moreBusy={book.detailMoreBusy} onBack={() => setSelected(null)} onOpen={open} onMore={section => void book.loadStatementMore(section)} />}
     </> : <>
-      <WorkspacePageHeader view={view} actions={!outstanding &&
+      <WorkspacePageHeader view={view} actions={!outstanding && !sample &&
         <Button disabled={locked || book.loading} onClick={() => open({ action: 'CREATE' })}><Plus size={16} />Add {customer ? 'customer' : 'supplier'}</Button>
       } />
+      {sample && <p className="inventory-sample-note">Sample records</p>}
       <PartyTotals amounts={book.page?.summary || null} customer={customer} scope={`All active ${customer ? 'customers' : 'suppliers'}`} />
       <section className="panel party-section">
         <div className="party-filters">
@@ -110,7 +114,7 @@ function PartyBook({ org, view }: { org: string; view: BookView }) {
         </>}
       </section>
     </>}
-    {stock && selected && (stock.document ? <InventoryDetail shop={org} initialRecord={stock.document} catalog={stock.catalog} canWrite
+    {stock && selected && (stock.document ? <InventoryDetail shop={org} initialRecord={stock.document} catalog={stock.catalog} canWrite={!sample} readDetail={sample ? partySample.detail : undefined}
       onClose={() => setStock(undefined)} onChanged={message => { book.reload(); refreshData(); showToast('success', message); }} />
       : <InventoryDocumentForm shop={org} kind={customer ? 'sale' : 'purchase'} fixedPartyId={selected}
           catalog={stock.catalog} onClose={() => setStock(undefined)} onContactSaved={book.reload}
@@ -131,9 +135,9 @@ function PartyConfirmation({ modal, locked, onSubmit }: { modal: PartyModal; loc
   const cancellation = ['VOID_DOCUMENT', 'VOID_PAYMENT', 'UNALLOCATE'].includes(modal.action);
   return <form className="party-form" onSubmit={event => {
     event.preventDefault(); onSubmit({ partyId: modal.contact?.id, id: modal.document?.id || modal.payment?.id || modal.contact?.id, version: modal.contact?.version, reason });
-  }}><p className="party-hint">{modal.action === 'ARCHIVE' ? 'All unpaid documents and advances must be cleared. History is kept.' : modal.action === 'RESTORE' ? 'Make this contact active again.'
-    : modal.action === 'UNALLOCATE' ? 'Applied payments become available advances. Cash and bank balances stay the same.'
-      : modal.action === 'VOID_PAYMENT' && !modal.payment?.opening ? 'The cash or bank movement will be reversed today, and affected unpaid balances will reopen. The original payment stays in history.'
+  }}><p className="party-hint">{modal.action === 'ARCHIVE' ? 'Clear all outstanding balances and advances before archiving.' : modal.action === 'RESTORE' ? 'Restore this contact to the active directory.'
+    : modal.action === 'UNALLOCATE' ? 'Applied payments will return to available advances.'
+      : modal.action === 'VOID_PAYMENT' && !modal.payment?.opening ? 'The account movement will reverse today and affected balances will reopen.'
         : 'This record will be cancelled and kept in history.'}</p>
     {cancellation && <Input label="Reason" required minLength={3} maxLength={500} disabled={locked} value={reason} onChange={event => setReason(event.target.value)} />}
     <Button type="submit" disabled={locked}>{cancellation ? modal.action === 'UNALLOCATE' ? 'Unapply payments' : 'Confirm cancellation' : 'Confirm'}</Button>

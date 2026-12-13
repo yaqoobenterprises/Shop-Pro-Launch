@@ -23,8 +23,8 @@ export function PartyTotals({ amounts, customer, scope }: {
   </section>;
 }
 
-export function PartyStatementView({ statement, locked, moreBusy, onBack, onOpen, onMore, onStockDocument, onAddStock, backLabel }: {
-  statement: PartyStatement; locked: boolean; moreBusy: boolean; onBack: () => void;
+export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBack, onOpen, onMore, onStockDocument, onAddStock, backLabel }: {
+  statement: PartyStatement; readOnly: boolean; locked: boolean; moreBusy: boolean; onBack: () => void;
   onOpen: (modal: PartyModal) => void; onStockDocument: (id: string) => void; onAddStock: () => void; backLabel: string; onMore: (section: 'documents' | 'payments') => void;
 }) {
   const { contact, documents, payments } = statement, customer = contact.kind === 'CUSTOMER';
@@ -36,26 +36,26 @@ export function PartyStatementView({ statement, locked, moreBusy, onBack, onOpen
         <h1 dir="auto">{contact.name}</h1>
         <p className="sp-page-context">{[contact.phone, !contact.active && 'Archived'].filter(Boolean).join(' · ') || (customer ? 'Customer statement' : 'Supplier statement')}</p>
       </div>
-      <div className="sp-page-actions"><Button variant="outline" disabled={locked || !contact.active} onClick={() => open('EDIT')}><Pencil size={16} />Edit details</Button>
+      {!readOnly && <div className="sp-page-actions"><Button variant="outline" disabled={locked || !contact.active} onClick={() => open('EDIT')}><Pencil size={16} />Edit details</Button>
         <Button variant="ghost" disabled={locked} onClick={() => open(contact.active ? 'ARCHIVE' : 'RESTORE')}>{contact.active ? <Archive size={16} /> : <ArchiveRestore size={16} />}{contact.active ? 'Archive' : 'Restore'}</Button>
-        <Button disabled={locked || !contact.active} onClick={() => open('PAYMENT')}><Plus size={16} />{customer ? 'Record receipt' : 'Record payment'}</Button></div>
+        <Button disabled={locked || !contact.active} onClick={() => open('PAYMENT')}><Plus size={16} />{customer ? 'Record receipt' : 'Record payment'}</Button></div>}
     </header>
     {contact.notes && <p className="party-hint">{contact.notes}</p>}
-    <PartyTotals amounts={statement.summary} customer={customer} scope="Current outstanding balance" />
-    <section className="panel party-section">
-      <div className="party-section-heading"><h2>{customer ? 'Sales' : 'Bills'}</h2><div className="party-actions">
+    <PartyTotals amounts={statement.summary} customer={customer}  />
+    <section className="panel party-section" aria-labelledby="party-document-heading">
+      <div className="party-section-heading"><h2 id="party-document-heading">{customer ? 'Sales' : 'Bills'}</h2>{!readOnly && <div className="party-actions">
         <Button disabled={locked || !contact.active} onClick={() => open('DOCUMENT')}><Plus size={16} />{customer ? 'Add credit sale' : 'Add bill'}</Button>
-        <Button variant="ghost" size="sm" disabled={locked || !contact.active} onClick={onAddStock}>{customer ? 'Sale with items' : 'Bill with items'}</Button></div></div>
+        <Button variant="ghost" size="sm" disabled={locked || !contact.active} onClick={onAddStock}>{customer ? 'Sale with items' : 'Bill with items'}</Button></div>}</div>
       {!documents.length && <p className="party-empty">{customer ? 'No credit sales or opening balance yet.' : 'No supplier bills or opening balance yet.'}</p>}
-      <ul className="party-records">{documents.map(document => <li className="party-record" key={document.id}>
-        <div className="party-record-body"><div>{document.stockLinked ? <button type="button" className="party-record-link" onClick={() => onStockDocument(document.id)}>{documentLabel(document)}</button>
+      <ul className="party-records" aria-label={customer ? 'Sales and opening balances' : 'Bills and opening balances'}>{documents.map(document => <li className="party-record" key={document.id}>
+        <div className="party-record-body"><div>{document.stockLinked ? <button type="button" className="party-record-link" dir="auto" onClick={() => onStockDocument(document.id)}>{documentLabel(document)}</button>
           : <strong dir="auto">{documentLabel(document)}</strong>}
           <p>{formatDisplayDate(document.date)}{document.dueDate ? ` · Due ${formatDisplayDate(document.dueDate)}` : ''}</p>
           {document.note && <p dir="auto">{document.note}</p>}{document.voidReason && <p>Cancelled: {document.voidReason}</p>}
         </div><div className="party-record-money"><strong className="num">{formatPartyAmount(document.amountMinor)}</strong>
           <span className={`status-badge ${document.voidedAt ? 'voided' : ''}`}>{document.voidedAt ? 'Cancelled' : BigInt(document.remainingMinor) === 0n ? 'Paid' : `${formatPartyAmount(document.remainingMinor)} unpaid`}</span>
         </div></div>
-        {!document.voidedAt && contact.active && <div className="party-row-actions">
+        {!readOnly && !document.voidedAt && contact.active && <div className="party-row-actions">
           {BigInt(document.remainingMinor) > 0n && <Button variant="outline" size="sm" disabled={locked} onClick={() => open('PAYMENT', document)}>{customer ? 'Receive payment' : 'Pay bill'}</Button>}
           {(document.stockLinked ? BigInt(document.stockAppliedMinor) > 0n : BigInt(document.remainingMinor) < BigInt(document.amountMinor)) && <Button variant="ghost" size="sm" disabled={locked} onClick={() => open('UNALLOCATE', document)}>Unapply payments</Button>}
           {!document.stockLinked && <Button variant="ghost" size="sm" disabled={locked} onClick={() => open('VOID_DOCUMENT', document)}>Cancel document</Button>}
@@ -67,15 +67,15 @@ export function PartyStatementView({ statement, locked, moreBusy, onBack, onOpen
       <div className="party-section-heading"><h2>{customer ? 'Receipts & advances' : 'Payments & advances'}</h2>
       </div>
       {!payments.length && <p className="party-empty">{customer ? 'No receipts or advances yet.' : 'No payments or advances yet.'}</p>}
-      <ul className="party-records">{payments.map(payment => <li className="party-record" key={payment.id}>
-        <div className="party-record-body"><div>{payment.stockDocumentId ? <button type="button" className="party-record-link" onClick={() => onStockDocument(payment.stockDocumentId!)}>{payment.reference}</button>
+      <ul className="party-records" aria-label={customer ? 'Receipts and advances' : 'Payments and advances'}>{payments.map(payment => <li className="party-record" key={payment.id}>
+        <div className="party-record-body"><div>{payment.stockDocumentId ? <button type="button" className="party-record-link" dir="auto" onClick={() => onStockDocument(payment.stockDocumentId!)}>{payment.reference}</button>
           : <strong dir="auto">{payment.reference || (payment.opening ? 'Opening advance' : customer ? 'Customer receipt' : 'Supplier payment')}</strong>}
           <p>{formatDisplayDate(payment.date)} · {payment.opening ? 'Opening balance · no cash movement' : payment.accountName || 'Payment account unavailable'}</p>
           {payment.note && <p dir="auto">{payment.note}</p>}{payment.voidReason && <p>Cancelled: {payment.voidReason}</p>}
         </div><div className="party-record-money"><strong className="num">{formatPartyAmount(payment.amountMinor)}</strong>
           <span className={`status-badge ${payment.voidedAt ? 'voided' : ''}`}>{payment.voidedAt ? 'Cancelled' : BigInt(payment.remainingMinor) === 0n ? 'Applied' : `${formatPartyAmount(payment.remainingMinor)} advance`}</span>
         </div></div>
-        {!payment.voidedAt && contact.active && !payment.stockDocumentId && <div className="party-row-actions">
+        {!readOnly && !payment.voidedAt && contact.active && !payment.stockDocumentId && <div className="party-row-actions">
           {BigInt(payment.remainingMinor) > 0n && <Button variant="outline" size="sm" disabled={locked} onClick={() => open('ALLOCATE', undefined, payment)}>Apply advance</Button>}
           <Button variant="ghost" size="sm" disabled={locked} onClick={() => open('VOID_PAYMENT', undefined, payment)}>Cancel {payment.opening ? 'opening advance' : customer ? 'receipt' : 'payment'}</Button>
         </div>}
