@@ -70,6 +70,7 @@ export interface Transaction {
   note?: string | null;
   raw_text: string;
   status: TransactionStatus;
+  local_posting?: "queued" | "sending" | "failed";
   void_reason?: string | null;
   voided_by?: string | null;
   voided_at?: string | null;

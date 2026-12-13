@@ -99,13 +99,13 @@ export const LedgerSettingsView: React.FC = () => {
       label: "Preferences",
       items: [
         ...(preferencesEnabled
-          ? [{ id: "user-preferences", label: t("settings.language"), Icon: Languages }]
+          ? [{ id: "user-preferences", label: isFeatureEnabled("languageUr") ? t("settings.language") : "Entry method", Icon: Languages }]
           : []),
         { id: "appearance", label: t("settings.appearance"), Icon: Sun },
       ],
     },
     {
-      label: "Shop setup",
+      label: "Shop",
       items: [
         { id: "region", label: "Currency", Icon: Globe },
         { id: "categories", label: t("settings.categories"), Icon: Layers },

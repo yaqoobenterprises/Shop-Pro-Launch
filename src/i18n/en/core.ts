@@ -1,6 +1,10 @@
 export const english = {
-  "nav.ledger": "Cash Book",
+  "nav.ledger": "Cashbook",
   "nav.inventory": "Inventory",
+  "nav.customers": "Customers",
+  "nav.suppliers": "Suppliers",
+  "nav.receivables": "Receivables",
+  "nav.payables": "Payables",
   "nav.ledgermate": "LedgerMate",
   "nav.overview": "Overview",
   "nav.entries": "Entries",

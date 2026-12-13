@@ -1,7 +1,7 @@
 import React from "react";
 import { Modal } from "./Modal";
 import type { Transaction } from "../../types/ledger";
-import { receiptAmount, receiptRecordedAt, receiptTypeLabel } from "../../lib/receiptPresentation";
+import { receiptAmount, receiptRecordedAt, receiptTypeLabel, entryStatusLabel } from "../../lib/receiptPresentation";
 import { getCurrencyConfig } from "../../regional/currencies";
 import { useRegion } from "../../regional/region";
 import { useI18n } from "../../i18n";
@@ -14,6 +14,7 @@ export interface TransactionDetailModalProps {
   transaction: Transaction | null;
   isOpen: boolean;
   onClose: () => void;
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
   canManage?: boolean;
   onEdit?: (tx: Transaction) => void;
   onVoid?: (tx: Transaction) => void;
@@ -21,7 +22,7 @@ export interface TransactionDetailModalProps {
 }
 
 export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
-  transaction, isOpen, onClose, canManage = false, onEdit, onVoid, onRestore,
+  transaction, isOpen, onClose, returnFocusRef, canManage = false, onEdit, onVoid, onRestore,
 }) => {
   const { region } = useRegion();
   const { t } = useI18n();
@@ -34,8 +35,8 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
     : transaction.type === "withdrawal" ? Wallet : Scale;
   const tone = isVoided ? "voided" : transaction.type === "income" ? "income"
     : transaction.type === "expense" ? "expense" : "other";
-  return <Modal isOpen={isOpen} onClose={onClose} title="Entry receipt"
-    description={`ID: ${transaction.id.slice(0, 8)}…`} maxWidth="lg">
+  return <Modal isOpen={isOpen} onClose={onClose} title={transaction.local_posting ? "Pending entry" : "Entry receipt"}
+    description={`ID: ${transaction.id.slice(0, 8)}…`} maxWidth="lg" returnFocusRef={returnFocusRef}>
     <div className="sp-receipt">
       <TransactionPrintReceipt transaction={transaction} typeLabel={typeLabel} isVoided={isVoided}
         receiptDescription={transaction.raw_text || transaction.category_name || typeLabel} />
@@ -47,7 +48,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
         <div className="sp-receipt-identity">
           <span className="sp-receipt-icon"><Icon size={20} aria-hidden="true" /></span>
           <div><strong>{transaction.category_name || typeLabel}</strong><p>{typeLabel}</p></div>
-          <span className="sp-receipt-status">{isVoided ? "Voided" : "Active"}</span>
+          <span className="sp-receipt-status">{entryStatusLabel(transaction)}</span>
         </div>
       </div>
       {isVoided && <div className="sp-receipt-void" role="note">
@@ -58,12 +59,14 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
         </div>
       </div>}
       <TransactionReceiptDetails transaction={transaction} />
-      <TransactionReceiptAudit key={transaction.id} transaction={transaction} />
+      {transaction.local_posting
+        ? <p className="sp-status-pending" role="status">This entry has no confirmed posting.</p>
+        : <TransactionReceiptAudit key={transaction.id} transaction={transaction} />}
       <div className="sp-receipt-actions">
         <button type="button" onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Print</button>
-        {canManage && !isVoided && onEdit && <button type="button" onClick={() => { onClose(); onEdit(transaction); }}>
+        {canManage && !isVoided && !transaction.local_posting && onEdit && <button type="button" onClick={() => { onClose(); onEdit(transaction); }}>
           <Edit2 size={16} aria-hidden="true" />Edit</button>}
-        {canManage && !isVoided && onVoid && <button type="button" className="sp-receipt-actions__void"
+        {canManage && !isVoided && !transaction.local_posting && onVoid && <button type="button" className="sp-receipt-actions__void"
           title="Remove this entry from active cashbook (audit history is retained)"
           onClick={() => { onClose(); onVoid(transaction); }}><Ban size={16} aria-hidden="true" />Void entry</button>}
         {canManage && isVoided && onRestore && <button type="button" onClick={() => { onClose(); onRestore(transaction); }}>

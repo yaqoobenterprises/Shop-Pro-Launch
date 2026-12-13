@@ -21,3 +21,9 @@ export function receiptRecordedAt(timestamp: string): string {
   return timestamp && Number.isFinite(new Date(timestamp).getTime())
     ? formatBusinessDateTime(timestamp) : 'Not recorded';
 }
+
+export function entryStatusLabel(transaction: Transaction): string {
+  if (transaction.status === 'voided') return 'Voided';
+  if (transaction.local_posting === 'failed') return 'Posting failed';
+  return transaction.local_posting ? 'Pending posting' : 'Active';
+}

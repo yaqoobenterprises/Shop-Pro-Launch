@@ -266,7 +266,9 @@ export const AccountsView: React.FC = () => {
     });
   };
 
-  const totalBalancePaisa = accounts.reduce((sum, account) => sum + (account.is_active ? Number(account.balance_paisa) || 0 : 0), 0);
+  const total = activeAccounts.every(account => Number.isSafeInteger(account.balance_paisa))
+    ? activeAccounts.reduce((sum, account) => sum + BigInt(account.balance_paisa), 0n) : null;
+  const totalBalancePaisa = total === null ? NaN : Number(total);
 
   return (
     <div className="sp-workspace-page accounts-page">
@@ -299,12 +301,20 @@ export const AccountsView: React.FC = () => {
         </div>
       )}
 
-      <div className="balance-total">
+      <section className="panel accounts-summary" aria-label="Current account balances">
+        <div className="balance-total">
         <small>Active account total</small>
         <strong data-long={Number.isSafeInteger(totalBalancePaisa) && formatPaisa(totalBalancePaisa).length > 18}>
           <AnimatedAmount amountPaisa={totalBalancePaisa} loading={isLoading && accounts.length === 0} error={loadError} />
         </strong>
-      </div>
+        </div>
+        <div className="accounts-summary__status">
+          {!loadError && !isLoading && <span>{activeAccounts.length} active · {accounts.length - activeAccounts.length} inactive</span>}
+          {!loadError && <Button variant="outline" size="sm" disabled={isLoading} aria-label="Refresh payment-account balances" onClick={() => { requestedReadRetry.current = true; void loadAccounts(); }}>
+            <RefreshCw size={15} aria-hidden="true" /> Refresh
+          </Button>}
+        </div>
+      </section>
       {/* Account Grid */}
       {loadError && accounts.length > 0 && <p className="account-refresh-note">Previously loaded accounts may be out of date.</p>}
       {isLoading && accounts.length > 0 && <p className="account-refresh-note" role="status">Refreshing accounts…</p>}
@@ -331,7 +341,10 @@ export const AccountsView: React.FC = () => {
       </div>
 
       {!error && !isLoading && accounts.length > 0 &&
-        <PaymentAccountInsights accounts={accounts} onRefresh={() => { requestedReadRetry.current = true; void loadAccounts(); }} isRefreshing={isLoading} />}
+        <details className="account-disclosure">
+          <summary>Balance allocation</summary>
+          <PaymentAccountInsights accounts={accounts} />
+        </details>}
 
       {activeTool && <Modal isOpen isBusy={busy} onClose={() => { if (!busy) setActiveTool(null); }} title={activeTool === "add" ? "Add an account" : "Move money"} maxWidth="lg" returnFocusRef={toolTrigger}>
         {error && <p ref={toolError} tabIndex={-1} role="alert" className="account-form-error">{error}</p>}

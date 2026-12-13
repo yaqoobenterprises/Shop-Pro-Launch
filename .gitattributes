@@ -4,3 +4,5 @@
 src/design-system/tokens.json text eol=lf
 src/design-system/tokens.css text eol=lf
 src/design-system/manifest.json text eol=lf
+public/theme.css text eol=lf
+licenses/Inter-OFL.txt text eol=lf

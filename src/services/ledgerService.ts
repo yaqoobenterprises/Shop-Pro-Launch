@@ -116,6 +116,7 @@ function queuedTransactionToLedgerTransaction(item: QueuedTransaction): Transact
     created_by: item.createdBy || '',
     created_by_name: item.createdByName,
     device: 'offline',
+    local_posting: isDemoOrganization(item.organizationId) ? undefined : item.status,
     created_at: '',
     updated_at: '',
   };

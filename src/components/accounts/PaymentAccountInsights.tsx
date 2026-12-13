@@ -5,7 +5,7 @@ import { formatPaisa } from "../../lib/money";
 
 interface Props {
   accounts: readonly LedgerAccount[];
-  onRefresh: () => void;
+  onRefresh?: () => void;
   isRefreshing?: boolean;
 }
 
@@ -28,10 +28,10 @@ export const PaymentAccountInsights: React.FC<Props> = ({ accounts, onRefresh, i
         <div>
           <h2>Positive balances</h2>
         </div>
-        <button type="button" onClick={onRefresh} disabled={isRefreshing}
+        {onRefresh && <button type="button" onClick={onRefresh} disabled={isRefreshing}
           aria-label="Refresh payment-account balances" title="Refresh balances">
           <RefreshCw size={16} aria-hidden="true"/>
-        </button>
+        </button>}
       </div>
       {sorted.length ? <ul className="aq-accounts-insights__bars" aria-label="Positive balance allocation">
         {sorted.map((account) => <li key={account.id}>

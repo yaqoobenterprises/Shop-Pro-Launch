@@ -3,11 +3,12 @@ import { Search, X, ReceiptText } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { useWorkspaceSearch } from "./useWorkspaceSearch";
 import { useWorkspaceNavigation } from "./navigation";
+import { entryStatusLabel } from "../../lib/receiptPresentation";
 import { formatPaisa } from "../../lib/money";
 import { TransactionDetailModal } from "../common/TransactionDetailModal";
 import type { Transaction } from "../../types/ledger";
 
-/** Results occupy header space; no modal, popover or body portal. */
+/** Search keeps navigation and scoped entry results in the shared header. */
 export function WorkspaceSearch() {
   const navigation = useWorkspaceNavigation();
   const { isCommandPaletteOpen, setIsCommandPaletteOpen, setCurrentView, startNewEntry } = useApp();
@@ -20,13 +21,16 @@ export function WorkspaceSearch() {
   const routes = navigation.filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase()));
   const clear = () => { setQuery(""); setIsCommandPaletteOpen(false); };
   useEffect(() => { if (isCommandPaletteOpen) { input.current?.focus(); setIsCommandPaletteOpen(false); } }, [isCommandPaletteOpen, setIsCommandPaletteOpen]);
-  return <div className="sp-workspace-search">
+  return <div className="sp-workspace-search" onBlur={event => {
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) clear();
+  }}>
     <form className="sp-search-field" role="search" onSubmit={event => { event.preventDefault(); results.current?.querySelector<HTMLButtonElement>("button")?.focus(); }}>
       <Search size={18} aria-hidden="true" />
       <input ref={input} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search" aria-label="Search workspace" aria-controls={expanded ? "workspace-search-results" : undefined} onKeyDown={event => {
         if (event.key === "Escape") { event.preventDefault(); clear(); }
         if (event.key === "ArrowDown") { event.preventDefault(); results.current?.querySelector<HTMLButtonElement>("button")?.focus(); }
       }} />
+      {!expanded && <kbd className="sp-search-shortcut" aria-hidden="true">Ctrl K</kbd>}
       {expanded && <button type="button" className="icon-button" aria-label="Clear search" onClick={() => { clear(); input.current?.focus(); }}><X size={16} /></button>}
     </form>
     {expanded && <div ref={results} id="workspace-search-results" className="sp-search-results" role="region" aria-label="Search results" onKeyDown={event => {
@@ -39,9 +43,9 @@ export function WorkspaceSearch() {
       {/new|add|entry/i.test(query) && <button type="button" onClick={() => { clear(); startNewEntry(); }}>New entry</button>}
       {search.loading && <p role="status">Finding entries…</p>}
       {search.error && <p role="status">{search.error}</p>}
-      {search.rows.map(tx => <button type="button" key={tx.id} className="sp-search-entry" onClick={() => { clear(); setSelected(tx); }}><ReceiptText size={18} /><span><strong>{tx.note || tx.raw_text}</strong><small>{tx.business_date} · {tx.account_name || tx.category_name}</small></span><b className="num">{formatPaisa(tx.amount_paisa, { showPaisaIfFraction: true })}</b></button>)}
+      {search.rows.map(tx => <button type="button" key={tx.id} className="sp-search-entry" onClick={() => { clear(); setSelected(tx); }}><ReceiptText size={18} /><span><strong>{tx.note || tx.raw_text}</strong><small>{tx.business_date} · {tx.account_name || tx.category_name}{tx.local_posting && ` · ${entryStatusLabel(tx)}`}</small></span><b className="num">{formatPaisa(tx.amount_paisa, { showPaisaIfFraction: true })}</b></button>)}
       {!routes.length && !search.loading && !search.error && !search.rows.length && <p role="status">No matches. Try a description or note.</p>}
     </div>}
-    <TransactionDetailModal isOpen={Boolean(selected)} transaction={selected} onClose={() => setSelected(null)} />
+    <TransactionDetailModal isOpen={Boolean(selected)} transaction={selected} returnFocusRef={input} onClose={() => setSelected(null)} />
   </div>;
 }

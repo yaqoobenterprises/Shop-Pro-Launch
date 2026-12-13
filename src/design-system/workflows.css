@@ -83,3 +83,29 @@
 @keyframes expense-loading { to { transform:rotate(360deg); } }
 @media(max-width:479px) { .expense-entry__amount { gap:12px;padding-top:4px; }.expense-entry__mark { width:46px;height:58px; }.expense-entry__actions button[type=submit] { flex:1; } }
 @media(prefers-reduced-motion:reduce) { .sp-dialog:has(.expense-entry),.expense-entry__preview,.expense-entry__status svg { animation:none; }.expense-entry__mark>svg,.expense-entry__extras summary>svg,.expense-entry__actions button[type=submit]>svg { transition:none; }.expense-entry__amount:focus-within .expense-entry__mark>svg:first-child,.expense-entry__actions button[type=submit]:hover:not(:disabled)>svg { transform:none; } }
+
+.sp-entry-register.panel { padding: 0; }
+.sp-entry-register .sp-table { padding: 0; }
+.sp-entry-register .sp-table-toolbar { padding: 12px 14px; margin: 0; gap: 8px; }
+.sp-entry-toolbar { display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.sp-entry-toolbar .sp-register-search { --sp-field-start-padding:34px; position: relative; flex: 1; min-width: 150px; max-width: 420px; }
+.sp-entry-toolbar .sp-register-search svg { position: absolute; inset-inline-start: 10px; pointer-events: none; }
+.app-shell .sp-entry-toolbar .sp-register-search input:not([type=search]) { min-height: 38px; }
+.sp-entry-toolbar .entries-filter-toggle { display: inline-flex; min-height: 38px; border: 1px solid var(--sp-border); }
+.sp-entry-filters:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 8px; padding: 0 14px 12px; }
+.sp-active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 14px 10px; }
+.sp-active-filters span { padding: 3px 7px; border-radius: var(--sp-radius-small); background: var(--sp-surface-selected); color: var(--sp-primary); font-size: .75rem; }
+.sp-active-filters button { margin: 0 0 0 5px; }
+.sp-entry-register .sp-data-table :is(th, td)[data-column=amount_paisa] { text-align: end; }
+.sp-entry-register .sp-data-table td[data-column=account_name] { overflow-wrap: anywhere; }
+.sp-entry-register .table-footer { padding: 10px 14px; }
+.sp-entry-register .cashbook-mobile-rows { padding-inline: 0; }
+@media (max-width: 479px) {
+  .sp-entry-register .sp-table-toolbar { padding-inline: 10px; }
+  .sp-entry-register .table-footer { flex-wrap: wrap; justify-content: center; gap: 8px; }
+}
+
+.sp-status-pending, .cashbook-mobile-entry[data-pending=true] .cashbook-mobile-entry__kind { color: var(--sp-warning); }
+.status-badge.sp-status-pending { background: var(--sp-warning-subtle); white-space: normal; }
+
+.sp-entry-register .sp-table-cell { overflow-wrap: anywhere; }

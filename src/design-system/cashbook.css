@@ -1,10 +1,7 @@
 /* Warm cashbook compositions. Shared colors and timing live in tokens.json. */
 .sp-sidebar-compact-brand { display:none; color:var(--sp-primary); }
 .sp-demo-badge { padding:4px 7px;border-radius:5px;background:var(--sp-surface-selected);color:var(--sp-primary);font-size:.6875rem;font-weight:600; }.overview-account-subheading { margin-top:16px;font-size:.8125rem; }
-.sp-nav-active { position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--sp-surface);box-shadow:0 2px 6px color-mix(in srgb,var(--sp-text) 4%,transparent); }
-.sp-sidebar-shop { flex:none;margin:0;padding:16px 12px;gap:10px; }
-.sp-sidebar-shop strong { overflow:hidden;text-overflow:ellipsis;font-size:.75rem;font-weight:600; }
-.sp-sidebar[data-collapsed=true] .sp-sidebar-shop { justify-content:center; }
+.sp-nav-active { position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--sp-surface-selected); }
 .sp-new-entry svg { transition:transform var(--sp-motion-normal) var(--sp-ease); }
 .sp-new-entry:hover svg { transform:rotate(90deg); }
 @keyframes cashbook-confirm { 0% { transform:scale(.65) rotate(-15deg); } 65% { transform:scale(1.15) rotate(5deg); } 100% { transform:scale(1) rotate(0); } }
@@ -41,18 +38,15 @@
 @media(max-width:999px) { .aq-overview__details { grid-template-columns:1fr; } }
 @media(max-width:767px) { .aq-overview .page-title { align-items:start; }.aq-overview .overview-filter-controls { display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%; }.aq-overview .overview-period-toggle { grid-column:1/-1;width:fit-content;max-width:100%; }.aq-overview .overview-period-picker { min-width:0; }.aq-overview .overview-range-picker { max-width:none;gap:8px; }.aq-overview .overview-compare { align-self:end; }.aq-overview .overview-filter-controls:has(.overview-range-picker) .overview-period-picker { grid-column:1/-1; }.aq-overview .overview-filter-controls:has(.overview-range-picker) .overview-compare { grid-column:1/-1;justify-self:start; } }
 @media(max-width:767px) { .overview-movement__rows { grid-template-columns:1fr;gap:0; }.overview-movement__rows button { flex-direction:row;align-items:baseline;justify-content:space-between;min-height:44px;flex-wrap:wrap; }.overview-movement__rows strong { overflow-wrap:anywhere;min-width:0; } }
-.cashbook-balance { position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;gap:20px;min-width:0;padding:24px;overflow:hidden;border-radius:var(--sp-radius-panel);background:var(--sp-balance-surface);color:var(--sp-balance-text); }
-.cashbook-balance::after { content:"";position:absolute;z-index:-1;width:180px;height:180px;inset-inline-end:-80px;top:-80px;border:28px solid currentColor;opacity:.05;border-radius:50%; }
+.cashbook-balance { position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0;padding:16px;border-radius:var(--sp-radius-panel);background:var(--sp-balance-surface);color:var(--sp-balance-text); }
 .cashbook-balance__label { display:flex;align-items:center;gap:10px;color:var(--sp-balance-muted);font-size:.8125rem; }
-.cashbook-balance__amount { display:block;font-size:clamp(1.75rem,2.7vw,2.5rem);font-weight:600;letter-spacing:-.04em;line-height:1.2;overflow-wrap:anywhere; }
+.cashbook-balance__amount { display:block;font-size:clamp(1.375rem,2.2vw,1.875rem);font-weight:600;letter-spacing:-.04em;line-height:1.2;overflow-wrap:anywhere; }
 .cashbook-balance__footer { display:flex;justify-content:space-between;align-items:center;gap:12px; }
-.cashbook-balance__footer>button { display:flex;align-items:center;gap:8px;min-height:44px;font-size:.75rem;color:var(--sp-balance-muted); }
+.cashbook-balance__footer>button { display:flex;align-items:center;gap:8px;min-height:32px;font-size:.75rem;color:var(--sp-balance-muted); }
 .cashbook-balance__footer .cashbook-balance__add { justify-content:center;width:44px;color:var(--sp-balance-text);border:1px solid color-mix(in srgb,var(--sp-balance-text) 30%,transparent);border-radius:50%;transition:background var(--sp-motion-fast),transform var(--sp-motion-normal) var(--sp-ease); }
 .cashbook-balance__add:hover { background:color-mix(in srgb,var(--sp-balance-text) 12%,transparent);transform:rotate(90deg); }
 .cashbook-mobile-rows { display:none;list-style:none;padding:0;margin:0; }
-.entries-filter-toggle { display:none; }
-.entries-filter-options { display:contents; }
-.cashbook-mobile-entry { width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) auto 16px;align-items:center;gap:12px;padding:18px 0;text-align:start; }
+.cashbook-mobile-entry { width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) auto 16px;align-items:center;gap:12px;padding:11px 14px;text-align:start; }
 .cashbook-mobile-entry:hover { background:var(--sp-surface-subtle); }
 .cashbook-mobile-entry__icon { display:grid;place-items:center;width:36px;height:40px;border-radius:12px;background:var(--sp-expense-subtle); }
 .cashbook-mobile-entry__icon.positive { background:var(--sp-income-subtle); }
@@ -69,18 +63,6 @@
 .cashbook-mobile-entry[data-long-amount=true] .cashbook-mobile-entry__copy { grid-column:2;grid-row:1; }
 .cashbook-mobile-entry[data-long-amount=true] .cashbook-mobile-entry__amount { grid-column:2;grid-row:2;max-width:none;text-align:start;font-size:.875rem; }
 .cashbook-mobile-entry[data-long-amount=true]>svg:last-child { grid-column:3;grid-row:1/3; }
-@media (min-width:768px) and (max-width:1199px) {
- .sp-sidebar { width:80px!important;padding-inline:10px; }
- .sp-sidebar-wordmark,.sp-sidebar-toggle,.sp-sidebar .sp-nav-label,.sp-sidebar-nav button>span,.sp-new-entry>span,.sp-sidebar-shop>strong { display:none; }
- .sp-sidebar-compact-brand { display:block; }
- .sp-sidebar-identity,.sp-sidebar-nav button,.sp-new-entry,.sp-sidebar-shop { justify-content:center; }
- .sp-sidebar-identity { padding-inline:0; }
- .sp-sidebar-nav button,.sp-new-entry { padding-inline:0; }
- .cashbook-overview-summary { grid-template-columns:1fr;gap:16px; }
- .cashbook-balance { display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px 24px; }
- .cashbook-balance__amount { grid-row:2; }
- .cashbook-balance__footer { grid-column:2;grid-row:1/3;gap:24px; }
-}
 @media (max-width:999px) {
  .sp-table[data-mobile-rows=true] .sp-table-scroll,.sp-table[data-mobile-rows=true] .sp-table-toolbar>.sp-table-actions { display:none; }
  .cashbook-mobile-rows { display:block; }
@@ -89,14 +71,7 @@
 @media (max-width:767px) {
  .cashbook-overview-summary { grid-template-columns:1fr;gap:16px; }
  .cashbook-balance { padding:22px;gap:12px; }
- .cashbook-balance__amount { font-size:2.25rem; }
- .entries-page>.panel:last-of-type { padding:16px; }
- .entries-page .filter-panel { grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px;gap:8px; }
- .entries-page .filter-panel .search-field { grid-column:auto; }
- .entries-filter-toggle { display:flex;gap:6px;padding-inline:8px; }
- .entries-filter-toggle span { font-size:.75rem; }
- .entries-filter-options { display:none; }
- .entries-filter-options[data-expanded=true] { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;grid-column:1/-1;padding-top:8px;animation:sp-pop-in var(--sp-motion-normal) var(--sp-ease); }
+ .cashbook-balance__amount { font-size:1.625rem; }
  .entries-page .title-actions { width:auto; }
  .cashbook-mobile-entry { gap:8px;grid-template-columns:32px minmax(0,1fr) auto 16px; }
  .cashbook-mobile-entry[data-long-amount=true] { grid-template-columns:32px minmax(0,1fr) 16px; }
@@ -108,3 +83,10 @@
 @media (prefers-reduced-motion:reduce) {
  .sp-new-entry:hover svg,.sp-sidebar-nav button:hover svg,.cashbook-balance__add:hover,.sp-mobile-nav>button[aria-current=page] svg,.ledger-composer__chip:active:not(:disabled),.ledger-composer__send:hover:not(:disabled) svg { transform:none; }
 }
+
+.cashbook-entry-panel.panel { padding: 14px; }
+.cashbook-entry-panel .cashbook-composer { padding: 12px 0 0; border: 0; }
+.cashbook-mode-switch { width: fit-content; }
+.cashbook-mode-switch button { padding-inline: 12px; }
+.cashbook-feed__surface { border: 1px solid var(--sp-border); border-radius: var(--sp-radius-panel); }
+.cashbook-feed__surface > .ledger-entry-row + .ledger-entry-row { border-block-start: 1px solid var(--sp-border); }

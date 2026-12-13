@@ -2,6 +2,7 @@ import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
 import { minorUnitsToDecimal } from "../../lib/decimalMoney";
+import { entryStatusLabel } from "../../lib/receiptPresentation";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
@@ -16,7 +17,7 @@ import { TransactionMobileRow } from "../tables/TransactionMobileRow";
 import { DatePicker } from "../common/DatePicker";
 import { useRegion } from "../../regional/region";
 import { useI18n } from "../../i18n";
-import { getKarachiBusinessDate } from "../../lib/dates";
+import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
 import { exportToCSV as downloadCSV } from "../../lib/utils";
 import {
   Download,
@@ -175,7 +176,7 @@ export const TransactionsExplorerView: React.FC = () => {
         tx.category_name || "",
         minorUnitsToDecimal(tx.amount_paisa),
         tx.raw_text,
-        tx.status,
+        tx.local_posting ? entryStatusLabel(tx) : tx.status,
         tx.void_reason || "",
         tx.created_by_name || "",
         tx.account_id || "",
@@ -194,6 +195,23 @@ export const TransactionsExplorerView: React.FC = () => {
       setExportError("The CSV export could not be completed. Please retry.");
     }
   });
+
+  const resetFilters = () => {
+    setSearchQuery("");
+    setSelectedType("all");
+    setSelectedCategory("all");
+    setSelectedStatus("all");
+    setStartDate("");
+    setEndDate("");
+    setPage(0);
+  };
+  const filterLabels = [
+    startDate && `From ${formatDisplayDate(startDate)}`,
+    endDate && `Through ${formatDisplayDate(endDate)}`,
+    selectedType !== "all" && ENTRY_TYPE_LABELS[selectedType as keyof typeof ENTRY_TYPE_LABELS],
+    selectedCategory !== "all" && (categories.find(category => category.id === selectedCategory)?.name || "Category unavailable"),
+    selectedStatus !== "all" && (selectedStatus === "active" ? "Active" : "Voided"),
+  ].filter(Boolean);
 
   useLedgerRefresh(loadData);
 
@@ -227,20 +245,27 @@ export const TransactionsExplorerView: React.FC = () => {
         </div>
       )}
 
-      {/* Filter Panel */}
-      <section className="panel filter-panel">
-        <form onSubmit={handleSearchSubmit} className="search-field">
+      <div className="panel sp-entry-register">
+        <DataTable data={transactions} columns={columns} label="Entries" loading={isLoading} error={loadError} onRetry={() => void loadData()} getRowId={tx => tx.id}
+          toolbar={<div className="sp-entry-toolbar">
+        <form onSubmit={handleSearchSubmit} className="sp-register-search">
           <Search className="h-4 w-4" aria-hidden="true" />
           <input
             ref={searchInput}
             value={searchQuery}
             onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
-            placeholder="Search description or note…"
+            placeholder="Search entries"
             aria-label="Search entries"
           />
         </form>
         <button type="button" className="entries-filter-toggle button button-ghost" aria-expanded={filtersExpanded} aria-controls="entries-filter-options" onClick={() => setFiltersExpanded(value => !value)}><SlidersHorizontal size={17} aria-hidden="true" /><span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span></button>
-        <div id="entries-filter-options" className="entries-filter-options" data-expanded={filtersExpanded}>
+          </div>}
+          filterDetails={<>
+            {activeFilterCount > 0 && <div className="sp-active-filters" aria-label="Active filters">
+              {filterLabels.map((label, index) => <span key={index}>{label}</span>)}
+              <button type="button" className="sp-chart-link" onClick={resetFilters}>Reset filters</button>
+            </div>}
+        <div id="entries-filter-options" className="sp-entry-filters" hidden={!filtersExpanded}>
         <DatePicker value={startDate} onChange={v => { setStartDate(v); setPage(0); }} ariaLabel="Entries start date" placeholder="From date" max={endDate || undefined} />
         <DatePicker value={endDate} onChange={v => { setEndDate(v); setPage(0); }} ariaLabel="Entries end date" placeholder="To date" min={startDate || undefined} />
         <Select
@@ -290,28 +315,11 @@ export const TransactionsExplorerView: React.FC = () => {
           <option value="voided">Voided Only</option>
         </Select>
 
-        <button
-          type="button"
-          onClick={() => {
-            setSearchQuery("");
-            setSelectedType("all");
-            setSelectedCategory("all");
-            setSelectedStatus("all");
-            setStartDate("");
-            setEndDate("");
-            setPage(0);
-          }}
-          className="button button-ghost"
-          style={{ minHeight: 38, padding: "0 10px" }}
-        >
-          Reset
-        </button>
         </div>
-      </section>
-
-      <section className="panel"><DataTable data={transactions} columns={columns} label="Entries" loading={isLoading} error={loadError} onRetry={() => void loadData()} getRowId={tx => tx.id}
+        </>}
         renderMobileRow={tx => <TransactionMobileRow transaction={tx} onView={viewEntry} />}
-        server={{ total: totalCount, pagination: { pageIndex: page, pageSize }, onChange: updater => setPage(current => (typeof updater === "function" ? updater({ pageIndex: current, pageSize }) : updater).pageIndex) }} /></section>
+        server={{ total: totalCount, pagination: { pageIndex: page, pageSize }, onChange: updater => setPage(current => (typeof updater === "function" ? updater({ pageIndex: current, pageSize }) : updater).pageIndex) }} />
+      </div>
 
       {/* Real modals preserved */}
       {voidingTx && (

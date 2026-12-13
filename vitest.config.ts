@@ -13,6 +13,7 @@ export default defineConfig({
       VITE_SUPABASE_ANON_KEY: '',
       VITE_PERIOD_ANALYTICS_RPC: 'false',
     },
+    include: ['tests/**/*.test.{ts,tsx,js,mjs}'],
     environment: 'jsdom',
     globals: true,
     // Database regression fixtures run independent Postgres engines; bound peak memory in CI.

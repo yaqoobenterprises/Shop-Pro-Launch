@@ -34,7 +34,7 @@ interface UndoState {
 
 export const ChatView: React.FC = () => {
   const { user, organization, isDemoMode } = useAuth();
-  const { showToast, setCurrentView, entryMode, newEntryRequestId, dataVersion, setInventoryEntryKind } = useApp();
+  const { showToast, setCurrentView, entryMode, entryStartType, newEntryRequestId, dataVersion, setInventoryEntryKind } = useApp();
   const { t } = useI18n();
   const currentUserId = user?.id || "offline-user";
   const currentUserName = getProfileDisplayName(user, "Shop Brother");
@@ -56,6 +56,7 @@ export const ChatView: React.FC = () => {
   const [batchEntries, setBatchEntries] = useState<ParseResult[] | null>(null);
   const [batchError, setBatchError] = useState<string | null>(null);
   const [isSavingBatch, setIsSavingBatch] = useState(false);
+  const [entryCompleted, setEntryCompleted] = useState(0);
   const [undoState, setUndoState] = useState<UndoState | null>(null);
   const [editingTransaction, setEditingTransaction] =
     useState<Transaction | null>(null);
@@ -181,6 +182,7 @@ export const ChatView: React.FC = () => {
     return executeSave(entry, accountId).then((saved) => {
       if (!saved) throw new Error("The transaction was not posted. Review the error and try again.");
       setActiveClarification(null);
+      setEntryCompleted(value => value + 1);
     });
   };
 
@@ -273,7 +275,7 @@ export const ChatView: React.FC = () => {
     <div className="sp-workspace-page ledger-page--workspace">
       {/* 1. Today Strip with Income, Expense, Net */}
       <TodayStrip
-        summary={summary} loading={loading} unavailable={Boolean(dayLoadError)} headingRef={heading}
+        summary={summary} loading={loading} unavailable={Boolean(dayLoadError)} showInventoryScope={inventoryEnabled && !isDemoMode} headingRef={heading}
       />
 
       <>
@@ -299,20 +301,16 @@ export const ChatView: React.FC = () => {
       {metadataLoading && <p role="status" className="cashbook-read-state">Loading entry choices…</p>}
       {metadataError && <div role="alert" className="cashbook-read-error"><span>Entry choices: {metadataError}</span><button type="button" className="button button-secondary" onClick={() => void retryRead(loadMetadata)}>Retry entry choices</button></div>}
       <div className="cashbook-workbench">
-        <section className="cashbook-entry-panel" aria-label="Transaction entry">
+        <section className="panel cashbook-entry-panel" aria-label="Transaction entry">
       {entryMode === "both" && (
-        <div role="group" aria-label={t("entry.switchMode")} className="mx-auto mt-2 flex w-full max-w-4xl gap-2 px-3 sm:px-5">
+        <div role="group" aria-label={t("entry.switchMode")} className="cashbook-mode-switch clarity-segment">
           {(["chat", "standard"] as const).map((method) => (
             <button
               key={method}
               type="button"
               aria-pressed={activeEntryInput === method}
               onClick={() => setActiveEntryInput(method)}
-              className={`min-h-10 rounded-lg border px-4 text-xs font-semibold ${
-                activeEntryInput === method
-                  ? "border-primary/30 bg-primary/[0.07] text-primary"
-                  : "border-border-standard bg-surface-bright text-secondary"
-              }`}
+              className="min-h-10"
             >
               {method === "chat" ? t("entry.chat") : t("entry.standard")}
             </button>
@@ -325,10 +323,13 @@ export const ChatView: React.FC = () => {
           onSend={handleSendMessage}
           categories={suggestedCategories}
           disabled={isSavingBatch}
+          autoFocus={false}
           focusRequestId={newEntryRequestId}
         />
       ) : (
         <StandardEntryForm
+          initialType={entryStartType}
+          resetSignal={entryCompleted}
           categories={parserCategories}
           onReview={entry => {
             reviewReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -367,7 +368,7 @@ export const ChatView: React.FC = () => {
         onVoid={(tx) => setVoidingTransaction(tx)}
         onRestore={handleRestore}
         onAssignDraft={handleAssignDraft}
-        onStartEntry={activeEntryInput === "chat" ? () => document.getElementById("ledger-entry")?.focus() : undefined}
+        onStartEntry={() => document.getElementById(activeEntryInput === "chat" ? "ledger-entry" : "standard-entry-amount")?.focus()}
       />
 
         </section>

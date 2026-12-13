@@ -1,5 +1,5 @@
 import React from "react";
-import { LockKeyhole, Settings2, LogOut, Sun, Moon, ChevronDown } from "lucide-react";
+import { LockKeyhole, Settings2, LogOut, Sun, Moon, ChevronDown, Keyboard } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { useI18n } from "../../i18n";
@@ -12,7 +12,7 @@ import { WorkspaceSearch } from "./WorkspaceSearch";
 
 export const Header: React.FC = () => {
   const { organization, user, lock, signOut, hasPinSetup, isDemoMode, exitDemoMode } = useAuth();
-  const { setCurrentView } = useApp();
+  const { setCurrentView, setIsShortcutsHelpOpen } = useApp();
   const { t, dir } = useI18n();
   const [theme, setTheme] = useTheme();
   const name = getProfileDisplayName(user, organization.owner_name, t("header.owner"));
@@ -27,6 +27,7 @@ export const Header: React.FC = () => {
           <DropdownMenuLabel><strong className="block truncate">{name}</strong><span className="block truncate text-xs font-normal text-muted-foreground">{user?.email || organization.name}</span></DropdownMenuLabel><DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setCurrentView("settings")}><Settings2 />{t("header.profileSettings")}</DropdownMenuItem>
           {hasPinSetup && !isDemoMode && <DropdownMenuItem onSelect={lock}><LockKeyhole />{t("header.lockRegister")}</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => setIsShortcutsHelpOpen(true)}><Keyboard />Keyboard shortcuts</DropdownMenuItem>
           <DropdownMenuSeparator /><DropdownMenuItem onSelect={() => { void (isDemoMode ? exitDemoMode() : signOut()); }}><LogOut />{isDemoMode ? t("header.exitDemoSandbox") : t("header.signOut")}</DropdownMenuItem>
         </DropdownMenuContent></DropdownMenu>
       </div>

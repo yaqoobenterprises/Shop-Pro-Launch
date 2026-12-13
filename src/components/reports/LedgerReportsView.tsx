@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { ledgerService } from "../../services/ledgerService";
+import { minorUnitsToDecimal } from "../../lib/decimalMoney";
 import { formatPaisa } from "../../lib/money";
 import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
 import type { Category, Transaction } from "../../types/ledger";
@@ -17,7 +18,6 @@ import { CashFlowChart } from "../charts/CashFlowChart";
 import { DataTable } from "../tables/DataTable";
 import { transactionColumns } from "../tables/transactionColumns";
 import { exportToCSV } from "../../lib/utils";
-import { ReportExpenseChart } from "./ReportExpenseChart";
 import { ReportSummary } from "./ReportSummary";
 import { AnimatedAmount } from "../common/AnimatedAmount";
 
@@ -94,10 +94,6 @@ export const LedgerReportsView: React.FC = () => {
   );
   const grouping = getTrendGrouping(filters.fromDate, filters.toDate);
 
-  const expenseCategories = useMemo(
-    () => categoryBreakdown.filter((item) => item.type === "expense" && item.total_paisa > 0),
-    [categoryBreakdown],
-  );
   const getRecords = () => ledgerService.getAllFilteredTransactions({ startDate: filters.fromDate, endDate: filters.toDate, type: filters.type, categoryId: filters.categoryId, status: "active" });
   const loadRegisterRecords = async () => {
     if (loadingRecords) return;
@@ -158,17 +154,13 @@ export const LedgerReportsView: React.FC = () => {
       <div className="report-visual-grid">
       <section className="reports-modern__chart-panel">
         <div className="reports-modern__section-heading">
-          <div><h2>Cash Book income &amp; expenses</h2></div>
-          <div className="reports-modern__legend"><span><i className="is-income" />Income</span><span><i className="is-expense" />Expenses</span></div>
-        </div>
-        {isLoading ? <p role="status">Loading chart…</p> : loadError ? <p>Chart unavailable.</p> : <CashFlowChart rows={trend} range={`${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} />}
+          <div><h2>Income &amp; expenses</h2></div>
+          </div>
+        {isLoading ? <p role="status">Loading chart…</p> : loadError ? <p>Chart unavailable.</p> : <CashFlowChart compactSingle rows={trend} range={`${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} />}
 
       </section>
 
-      {!isLoading && !loadError && <ReportExpenseChart categories={expenseCategories} />}
-      </div>
 
-      <div className="reports-modern__analysis-grid">
         <section className="reports-modern__table-panel">
           <div className="reports-modern__section-heading"><div><h2>Categories</h2></div></div>
           {isLoading ? <div role="status" className="reports-modern__empty">Loading categories…</div> : loadError ? <div className="reports-modern__empty">Categories unavailable.</div> : categoryBreakdown.length === 0 ? <div className="reports-modern__empty">No entries in this period.</div> : <div className="reports-modern__table-scroll"><table className="report-category-table"><thead><tr><th>Category</th><th>Type</th><th>Entries</th><th>Total</th></tr></thead><tbody>
@@ -176,22 +168,22 @@ export const LedgerReportsView: React.FC = () => {
           </tbody></table></div>}
         </section>
 
-        <section className="reports-modern__table-panel">
-          <div className="reports-modern__section-heading"><div><h2>Other cash movements</h2></div></div>
+      </div>
+      <details className="reports-modern__table-panel report-movements">
+        <summary>Other cash movements</summary>
           <div className="reports-modern__movement-list">
             <div><span>Capital added</span><strong><AnimatedAmount amountPaisa={totals.capital_in_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
             <div><span>Owner withdrawals</span><strong><AnimatedAmount amountPaisa={totals.withdrawal_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
             <div><span>Balance increases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_in_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
             <div><span>Balance decreases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_out_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
           </div>
-        </section>
-      </div>
+      </details>
 
       <section className="reports-modern__table-panel reports-modern__transactions">
-        <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{totals.transaction_count.toLocaleString()} matching entries</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
+        <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{isLoading ? "Loading count…" : loadError ? "Count unavailable" : `${totals.transaction_count.toLocaleString()} matching entries`}</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
         {showRecords && <>
         <DataTable data={transactions} columns={columns} label="Report entries" loading={isLoading || loadingRecords} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
-          onExportSelected={rows => exportToCSV("shop_pro_selected_entries", ["Date", "Type", "Category", "Description", "Account", "Amount"], rows.map(tx => [tx.business_date, tx.type, tx.category_name || "", tx.raw_text, tx.account_name || "", (tx.amount_paisa / 100).toFixed(2)]), today)} />
+          onExportSelected={rows => exportToCSV("shop_pro_selected_entries", ["Date", "Type", "Category", "Description", "Account", "Amount"], rows.map(tx => [tx.business_date, tx.type, tx.category_name || "", tx.raw_text, tx.account_name || "", minorUnitsToDecimal(tx.amount_paisa)]), today)} />
         </>}
       </section>
     </div>
