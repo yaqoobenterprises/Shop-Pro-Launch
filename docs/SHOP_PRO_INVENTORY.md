@@ -1,6 +1,6 @@
 # Shop Pro: original app plus Inventory
 
-> **Implemented Inventory baseline.** The 13 December owner request expands the scope to customers and amounts to collect/pay for a solo shop. Customer/supplier credit books are now implemented locally; see [current direction](SHOP_PRO_PLAN.md). This page describes manual Inventory. Automatic stock linkage to sales/purchases remains planned; the credit-book changes are not deployed.
+> **Historical manual Inventory baseline.** Stock-linked sales/purchases and customer/supplier books are now implemented locally; see [current direction](SHOP_PRO_PLAN.md). The earlier manual-only description below is historical. The new financial migrations are not deployed.
 
 Current owner decision, 6 December 2026: undo the expanded accounting system and extra options. Preserve the original sidebar, colours, animations, theme, Overview, Cashbook, Entries, Accounts, Reports, LedgerMate and Settings. Add only Inventory. This supersedes the earlier full-business scope.
 

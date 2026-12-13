@@ -19,8 +19,8 @@ Shop Pro is an actively developed **React 19 + TypeScript progressive web app (P
 | **Entries** | Filter, inspect, export, and review recorded cashbook transactions. |
 | **Cashbook / Ledger** | Type a short receipt/payment instruction, review classification and amount, select an account, and submit. |
 | **Cash & bank** | Track cash, bank and digital-wallet balances; support account movements and transfers. |
-| **Inventory — local implementation** | Manual stock in/out, counts, item rates, low-stock alerts and history; requires its reviewed migration. |
-| **Customers / Suppliers — local implementation** | Opening balances, credit documents, partial receipts/payments, advances, allocations, overdue balances and cancellation history; requires the new credit-book migrations. Stock linkage is a separate stage. |
+| **Inventory — local implementation** | Automatic stock movements from itemized sales/purchases, manual adjustments, counts, low-stock alerts and linked history; requires reviewed migrations. |
+| **Customers / Suppliers — local implementation** | Itemized goods/services, opening balances, partial receipts/payments, advances, allocations, overdue balances and cancellation history; requires reviewed credit/stock migrations. |
 | **Reports** | Income/expense analysis, selected period filters, and spreadsheet exports. |
 | **LedgerMate AI** | Authenticated cloud chat using selected ledger context, with separately confirmed transaction-action flows. |
 | **Settings** | Supported account, category, identity, preference, and data-management controls. |
@@ -164,7 +164,7 @@ Feature flags are defined in [`src/config/features.ts`](src/config/features.ts).
 
 ## Product direction
 
-**Current direction:** a simple solo-shop workflow, preserving the existing app. Customer/supplier credit books and manual Inventory are implemented locally with separate release gates. Next are itemized invoicing/purchasing linked to stock and reconciled combined reporting. Broader double-entry tools remain future scope, not a reason to restore the earlier full accounting interface. See [the delivery plan](docs/SHOP_PRO_PLAN.md).
+**Current direction:** a simple solo-shop workflow, preserving the existing app. Customer/supplier books and itemized sales/purchases linked to Inventory are implemented locally with separate release gates. Combined sales/profit reporting remains future work. Broader double-entry tools remain future scope. See [the delivery plan](docs/SHOP_PRO_PLAN.md).
 
 The intended UX supports **both fast natural-language input and standard debit/credit entry**, using one authoritative accounting engine. Any such migration must preserve and reconcile existing cashbook data; avoid parallel books or undocumented historical reclassification. A comprehensive UI redesign is planned after financial-integrity foundations are verified.
 
