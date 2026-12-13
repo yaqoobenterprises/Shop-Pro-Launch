@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  BarChart3,
+  BookOpenText,
   ArrowRight,
   Play,
   Loader2,
+  LayoutDashboard,
   Moon,
   Sun,
 } from "lucide-react";
@@ -18,6 +21,24 @@ export interface LandingPageProps {
   onTryDemo: () => Promise<void> | void;
   focusOnReturn?: boolean;
 }
+
+const CAPABILITIES = [
+  {
+    icon: BookOpenText,
+    title: "Entries",
+    description: "Record income and expenses. Find any entry.",
+  },
+  {
+    icon: LayoutDashboard,
+    title: "Balances",
+    description: "See cash, bank and wallet balances together.",
+  },
+  {
+    icon: BarChart3,
+    title: "Reports",
+    description: "Choose a period. See what came in and went out.",
+  },
+] as const;
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo, focusOnReturn = false }) => {
   const { t } = useI18n();
@@ -61,6 +82,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
             <Wordmark />
           </a>
 
+          <nav className="aq-landing__navlinks" aria-label="Page navigation">
+            <a href="#platform">Inside Shop Pro</a>
+          </nav>
+
           <div className="aq-landing__nav-actions">
             <button
               type="button"
@@ -74,6 +99,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
             <button type="button" className="aq-landing__signin" onClick={() => onOpenAuth("signIn")}>
               {t("landing.signIn")}
             </button>
+            <button type="button" className="aq-landing__button aq-landing__button--primary aq-landing__nav-cta" onClick={() => onOpenAuth("signUp")}>
+              Create account
+            </button>
           </div>
         </div>
       </header>
@@ -82,9 +110,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
         <section className="aq-landing__hero" aria-labelledby="landing-title">
           <div className="aq-landing__container aq-landing__hero-grid">
             <div className="aq-landing__hero-content">
-              <h1 id="landing-title" ref={headingRef} tabIndex={-1}>The cashbook for <span>your shop</span></h1>
+              <h1 id="landing-title" ref={headingRef} tabIndex={-1}>Your shop.<span>In clear view.</span></h1>
               <p className="aq-landing__intro">
-                Record sales and expenses, check account balances, and review your business by period.
+                Income, expenses and balances, together.
               </p>
               <div className="aq-landing__hero-actions">
                 <button type="button" className="aq-landing__button aq-landing__button--primary" onClick={() => onOpenAuth("signUp")}>
@@ -104,11 +132,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
           </div>
         </section>
 
+        <section className="aq-landing__platform" id="platform" aria-labelledby="platform-title">
+          <div className="aq-landing__container">
+            <div className="aq-landing__section-head">
+              <h2 id="platform-title">A place for the day’s numbers.</h2>
+            </div>
+            <div className="aq-landing__features">
+              {CAPABILITIES.map(({ icon: Icon, title, description }) => (
+                <article className="aq-landing__feature" key={title}>
+                  <span className="aq-landing__feature-icon"><Icon size={21} strokeWidth={1.75} aria-hidden="true" /></span>
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer className="aq-landing__footer">
         <div className="aq-landing__container aq-landing__footer-inner">
           <span>© {new Date().getFullYear()} {APP_NAME}</span>
+          <button type="button" onClick={() => onOpenAuth("signIn")}>Sign in</button>
         </div>
       </footer>
     </div>

@@ -14,7 +14,6 @@ interface Props {
   name: string;
   error: string;
   deactivateReason: string;
-  onLedger?: () => void;
   onEdit: (trigger: HTMLButtonElement) => void;
   onNameChange: (name: string) => void;
   onSave: () => void;
@@ -24,7 +23,7 @@ interface Props {
 
 /** Presentation and keyboard editing; account writes remain in AccountsView. */
 export function PaymentAccountCard({ account, busy, editing, name, error, deactivateReason,
-  onEdit, onNameChange, onSave, onCancel, onStatusChange, onLedger }: Props) {
+  onEdit, onNameChange, onSave, onCancel, onStatusChange }: Props) {
   const nameInput = useRef<HTMLInputElement>(null);
   const helpId = useId();
   const [showHelp, setShowHelp] = useState(false);
@@ -65,7 +64,6 @@ export function PaymentAccountCard({ account, busy, editing, name, error, deacti
     <strong className="metric-amount" data-long={Number.isSafeInteger(Number(account.balance_paisa)) && formatPaisa(Number(account.balance_paisa)).length > 18}>
       <AnimatedAmount amountPaisa={Number(account.balance_paisa)} />
     </strong>
-    {onLedger && <Button variant="ghost" size="sm" aria-label={'Open ledger for ' + accountName} onClick={onLedger}>View ledger</Button>}
     {showHelp && deactivateReason && <p className="account-card__help" id={helpId} role="status">{deactivateReason}</p>}
   </article>;
 }

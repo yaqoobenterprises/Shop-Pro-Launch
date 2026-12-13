@@ -9,9 +9,8 @@ import { documentLabels, PaymentAccountSelect } from './InventoryDocumentForm';
 import { useInventoryPosting } from './useInventoryPosting';
 import { InventoryReversalDialog, type ReversalTarget } from './InventoryReversalDialog';
 
-export function InventoryDetail({ shop, initialRecord, catalog, canWrite, readDetail = loadInventoryDetail, onClose, onChanged }: {
+export function InventoryDetail({ shop, initialRecord, catalog, canWrite, onClose, onChanged }: {
   shop: string; initialRecord: InventoryDocument; catalog: InventoryCatalog; canWrite: boolean;
-  readDetail?: typeof loadInventoryDetail;
   onClose: () => void; onChanged: (message: string) => void;
 }) {
   const today = getKarachiBusinessDate();
@@ -38,10 +37,10 @@ export function InventoryDetail({ shop, initialRecord, catalog, canWrite, readDe
   useEffect(() => {
     let active = true;
     setIssue('');
-    void readDetail(shop, record.id).then(result => { if (active) setDetail(result); })
+    void loadInventoryDetail(shop, record.id).then(result => { if (active) setDetail(result); })
       .catch(failure => { if (active) setIssue(failure instanceof Error ? failure.message : 'Could not load document details.'); });
     return () => { active = false; };
-  }, [shop, record.id, attempt, readDetail]);
+  }, [shop, record.id, attempt]);
 
   const trade = record.kind === 'sale' || record.kind === 'purchase';
   const contact = catalog.parties.find(party => party.id === record.party_id);
@@ -50,7 +49,7 @@ export function InventoryDetail({ shop, initialRecord, catalog, canWrite, readDe
 
   const reversedPayments = new Set(detail?.payments.map(payment => payment.reverses_payment_id));
   const earliestPaymentDate = detail?.payments.find(payment => payment.reverses_payment_id)?.business_date || record.business_date;
-  const canReverse = detail && canWrite && (trade || record.kind === 'use') && !record.reversal_id && !paying && !pending;
+  const canReverse = detail && canWrite && trade && !record.reversal_id && !paying && !pending;
 
   return <><Modal isOpen isBusy={busy || Boolean(reversal)} onClose={onClose} title={`${documentLabels[record.kind]} #${record.document_number}`} maxWidth="3xl">
     <div className="inventory-form">
@@ -64,13 +63,12 @@ export function InventoryDetail({ shop, initialRecord, catalog, canWrite, readDe
       {detail && trade && <div className="inventory-totals">
         <span>{record.reversal_id ? 'Original total' : 'Total'} <strong>{formatPaisa(record.total_paisa)}</strong></span>
         <span>Net paid <strong>{formatPaisa(record.paid_paisa)}</strong></span>
-        {Boolean(record.advance_applied_paisa) && <span>Ledger payments applied <strong>{formatPaisa(record.advance_applied_paisa!)}</strong></span>}
         <span>Outstanding <strong>{formatPaisa(record.due_paisa)}</strong></span>
         {record.due_date && !record.reversal_id && <span>Due date <strong>{formatDisplayDate(record.due_date)}</strong></span>}
       </div>}
-      {(record.kind === 'sale' || record.kind === 'use') && <div className="inventory-totals">
+      {record.kind === 'sale' && <div className="inventory-totals">
         <span>{record.reversal_id ? 'Original stock cost' : 'Stock cost'} <strong>{formatPaisa(record.cogs_paisa)}</strong></span>
-        {isSale && <span>{record.reversal_id ? 'Original sales less stock cost' : 'Sales less stock cost'} <strong>{formatPaisa(record.total_paisa - record.cogs_paisa)}</strong></span>}
+        <span>{record.reversal_id ? 'Original sales less stock cost' : 'Sales less stock cost'} <strong>{formatPaisa(record.total_paisa - record.cogs_paisa)}</strong></span>
       </div>}
       {issue && <div role="alert" className="inventory-error">{issue} <Button type="button" variant="secondary" onClick={reload}>Retry details</Button></div>}
       {!detail && !issue && <p role="status">Loading document details…</p>}
@@ -79,7 +77,7 @@ export function InventoryDetail({ shop, initialRecord, catalog, canWrite, readDe
           <h3>Item lines</h3>
           <ul className="inventory-history">{detail.lines.map(line => <li key={line.id}>
             <span>{line.item_name}<small>{displayInventoryQuantity(line.quantity)} {line.item_unit}</small></span>
-            {record.kind !== 'count' && record.kind !== 'use' && <strong>{formatPaisa(line.total_paisa)}</strong>}
+            {record.kind !== 'count' && <strong>{formatPaisa(line.total_paisa)}</strong>}
           </li>)}</ul>
         </section>
         {detail.movements.length > 0 && <section className="inventory-form">
@@ -136,7 +134,7 @@ export function InventoryDetail({ shop, initialRecord, catalog, canWrite, readDe
       </form>}
       {canReverse && <div className="inventory-actions">
         <Button variant="ghost" onClick={() => setReversal({ kind: 'document', record })}>
-          {isSale ? 'Reverse sale' : record.kind === 'use' ? 'Reverse stock use' : 'Reverse purchase bill'}
+          {isSale ? 'Reverse sale' : 'Reverse purchase bill'}
         </Button>
         {record.due_paisa > 0 && <Button onClick={() => setPaying(true)}>{settleLabel}</Button>}
       </div>}

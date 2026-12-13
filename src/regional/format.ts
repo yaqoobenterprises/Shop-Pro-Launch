@@ -34,8 +34,8 @@ export interface FormatMoneyOptions {
  * For other currencies: Intl.NumberFormat style: 'currency' with 2 decimals only when fractional.
  * Strips all invisible Unicode control characters. Latin digits only.
  */
-export function formatMoney(minor: number | bigint, options?: FormatMoneyOptions): string {
-  if (typeof minor === 'number' && !Number.isSafeInteger(minor)) {
+export function formatMoney(minor: number, options?: FormatMoneyOptions): string {
+  if (!Number.isSafeInteger(minor)) {
     throw new Error('Minor amount must be a safe integer');
   }
 
@@ -54,9 +54,9 @@ export function formatMoney(minor: number | bigint, options?: FormatMoneyOptions
   // integer by 100 can lose a cent before Intl ever receives the value.
   const fraction = String(remainder < 0n ? -remainder : remainder).padStart(2, '0');
   const exact = (formatter: Intl.NumberFormat) => formatter
-    .formatToParts(whole === 0n && units < 0n ? -0 : whole)
+    .formatToParts(whole === 0n && minor < 0 ? -0 : whole)
     .map(part => part.type === 'fraction' ? fraction : part.value).join('');
-  const isFractional = remainder !== 0n;
+  const isFractional = minor % 100 !== 0;
 
   if (currencyCode === 'PKR') {
     if (isFractional && showFraction) {
@@ -72,7 +72,7 @@ export function formatMoney(minor: number | bigint, options?: FormatMoneyOptions
     const formatted = new Intl.NumberFormat(locale, {
       maximumFractionDigits: 0,
       numberingSystem: 'latn',
-    }).format(rounded === 0n && units < 0n ? -0 : rounded);
+    }).format(rounded === 0n && minor < 0 ? -0 : rounded);
     return `Rs ${formatted}`;
   }
 

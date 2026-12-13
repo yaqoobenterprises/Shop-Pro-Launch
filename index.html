@@ -2,11 +2,11 @@
 <html lang="en" dir="ltr" data-language-ur="false" class="h-full">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Shop Pro Accounting</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shop Pro</title>
     <meta
       name="description"
-      content="Professional books for your business: chart of accounts, double-entry journals, customer and supplier ledgers, financial statements and reconciliation."
+      content="A ledger workspace for recording shop income and expenses, tracking accounts, and reviewing daily business activity."
     />
     <meta property="og:title" content="Shop Pro" />
     <meta
@@ -16,14 +16,53 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#f8fafc" />
+    <meta name="theme-color" content="#f1f3f6" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Shop Pro" />
     <link rel="icon" type="image/svg+xml" href="/assets/shop-pro-mark-v2.svg" />
     <link rel="apple-touch-icon" href="/assets/shop-pro-v2-180.png" />
-    <link rel="stylesheet" href="/theme.css" />
-    <script src="/bootstrap.js"></script>
+    <style>
+      html {
+        background-color: #f1f3f6;
+      }
+      html.dark, html[data-theme="dark"] {
+        background-color: #10151d;
+      }
+    </style>
+    <script>
+      try {
+        const saved = localStorage.getItem("yaqoob-theme");
+        if (saved === "dark") {
+          document.documentElement.classList.add("dark");
+          document.documentElement.setAttribute("data-theme", "dark");
+        } else {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      } catch {
+        // Default to the light theme when browser storage is unavailable.
+      }
+    </script>
+    <script>
+      try {
+        if (
+          document.documentElement.dataset.languageUr === "true" &&
+          localStorage.getItem("shop-pro:ui-lang") === "ur"
+        ) {
+          document.documentElement.lang = "ur";
+          document.documentElement.dir = "rtl";
+        }
+      } catch {
+        // English remains the default when browser storage is unavailable.
+      }
+    </script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js").catch(console.error);
+        });
+      }
+    </script>
   </head>
   <body
     class="h-full antialiased font-sans"

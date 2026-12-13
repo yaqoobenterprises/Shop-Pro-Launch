@@ -3,8 +3,8 @@ import { ChartPie } from "lucide-react";
 import { useChartTheme } from "./useChartTheme";
 import { EChart } from "./EChart";
 import { categoryColorIndex, categoryOptions, exactMoney, type ChartItem } from "./echartsOptions";
-interface Props { items: ChartItem[]; label?: string; listLabel?: string; itemKind?: "category" | "account"; compact?: boolean; exactList?: boolean }
-export const CategoryDonut: React.FC<Props> = ({ items, label = "Expenses", listLabel = "Expense totals by category", itemKind = "category", compact = false, exactList = false }) => {
+interface Props { items: ChartItem[]; label?: string; listLabel?: string; itemKind?: "category" | "account"; compact?: boolean }
+export const CategoryDonut: React.FC<Props> = ({ items, label = "Expenses", listLabel = "Expense totals by category", itemKind = "category", compact = false }) => {
   const colors = useChartTheme();
   const [selected, setSelected] = useState<string | null>(null);
   const positive = useMemo(() => items.filter(item => Number.isSafeInteger(item.amountPaisa) && item.amountPaisa > 0), [items]);
@@ -12,9 +12,6 @@ export const CategoryDonut: React.FC<Props> = ({ items, label = "Expenses", list
   const totalBig = positive.reduce((n, i) => n + BigInt(i.amountPaisa), 0n);
   if (items.some(i => !Number.isSafeInteger(i.amountPaisa)) || totalBig > BigInt(Number.MAX_SAFE_INTEGER)) return <p role="status">Category total unavailable.</p>;
   if (!positive.length) return <div className="clarity-chart-empty"><ChartPie size={28} aria-hidden="true" /><strong>No expenses for this period.</strong></div>;
-  if (exactList) return <ul className="sp-category-totals" aria-label={listLabel}>
-    {positive.map(item => <li key={item.key}><span dir="auto">{item.label}</span><strong className="num">{exactMoney(item.amountPaisa)}</strong></li>)}
-  </ul>;
   const total = Number(totalBig), active = positive.find(i => i.key === selected), ranked = positive.length > 6;
   const amount = exactMoney(active?.amountPaisa ?? total);
   const wideAmount = amount.length > 18;

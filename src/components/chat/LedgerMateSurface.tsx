@@ -1,6 +1,6 @@
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import React, { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import { ArrowUp, ArrowUpRight, ChartNoAxesCombined, PieChart, ReceiptText, Wallet, Check, ChevronDown, Copy, History, LoaderCircle, MessageSquarePlus, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, BookOpenText, ChartNoAxesCombined, PieChart, ReceiptText, Wallet, Check, ChevronDown, Copy, History, LoaderCircle, MessageSquarePlus, RefreshCw, Trash2, X } from "lucide-react";
 import { MarkdownMessage } from "./LedgerMateMarkdown";
 import type { PendingAction } from "../../services/ledgerMateActionService";
 import { formatTime, type ChatMessage, type LocalThread } from "../../services/ledgerMateChatUtils";
@@ -65,9 +65,9 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
     <div className="lm-workspace-status" aria-label="Assistant status"><span className="lm-connection" data-ready={online} role="status"><i aria-hidden="true" />{checking ? "Connecting…" : online ? "Ready" : "Unavailable"}</span><span>{syncStatus === "loading" ? "Opening chat…" : syncStatus === "synced" ? "Chat synced" : syncStatus === "error" ? "Chat sync pending" : "Chat on this device"}</span></div>
     <div className="lm-messages" onScroll={onConversationScroll} aria-label="Conversation" aria-busy={syncStatus === "loading"}>
       {syncStatus === "loading" && <div className="lm-history-loading" role="status"><LoaderCircle className="lm-spin" size={18} />Opening conversation…</div>}
-      {historyError && <div className="lm-history-error" role="alert"><p>Conversation unavailable. {historyError}</p><button type="button" onClick={onRetryHistory}>Retry conversation</button><button type="button" onClick={onCreateThread}>Start new chat</button></div>}
+      {historyError && <div className="lm-history-error" role="alert"><p>This conversation could not be fully loaded. {historyError}</p><button type="button" onClick={onRetryHistory}>Retry conversation</button><button type="button" onClick={onCreateThread}>Start new chat</button></div>}
       {!messages.length && syncStatus !== "loading" && !historyError && <div className="lm-empty-state">
-        <h2>Ask about your cashbook</h2>
+        <span className="lm-bookmark" aria-hidden="true"><BookOpenText size={32} /></span><h2>Ask about your Cash Book</h2>
         <div className="lm-suggestions">{suggestions.map(({ label, icon: Icon, question }) => <button key={label} type="button" onClick={() => { setInput(question); textareaRef.current?.focus(); }} disabled={sending}><Icon className="lm-suggestion-icon" size={19} aria-hidden="true" /><span>{label}</span><ArrowUpRight size={16} aria-hidden="true" /></button>)}</div>
       </div>}
       {messages.map((message, index) => <article key={message.id || `${message.createdAt}-${index}`} className={`lm-message-row ${message.role}`}>
@@ -81,7 +81,7 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
           </div>
         </div>
       </article>)}
-      {sending && !messages.some(message => message.role === "assistant" && !message.content) && <div className="lm-thinking" role="status"><span /><span /><span /><small>Preparing response…</small></div>}
+      {sending && !messages.some(message => message.role === "assistant" && !message.content) && <div className="lm-thinking" role="status"><span /><span /><span /><small>Looking at your question…</small></div>}
       {pendingAction && <div className="lm-confirm-card">
         <h2>{pendingAction.kind === "create" ? "Review entry" : pendingAction.kind === "edit" ? "Review amount change" : "Review void"}</h2>
         <div className="lm-confirm-details">{pendingAction.preview.split("\n").map(item => { const [label, ...value] = item.split(":"); return <div key={label}><span>{label}</span><strong>{value.join(":").trim()}</strong></div>; })}</div>
@@ -95,7 +95,7 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
       {error && <div ref={errorRef} tabIndex={-1} className="lm-error" role="alert"><span>{error}</span><button type="button" aria-label="Dismiss error" onClick={() => setError(null)}><X size={16} /></button></div>}
       {canRetryResponse && <div className="lm-response-recovery"><span>Your question is retained.</span><button type="button" onClick={onRetryResponse} disabled={sending || !online || checking || Boolean(historyError)}>Retry response</button></div>}
       {sending && canStop && <div className="lm-response-recovery" role="status"><span>Preparing your response…</span><button type="button" onClick={onStop}>Stop response</button></div>}
-      {!online && !checking && <div className="lm-offline-banner"><span>LedgerMate is offline.</span><button type="button" onClick={onRefresh}><RefreshCw size={14} />Retry connection</button></div>}
+      {!online && !checking && <div className="lm-offline-banner"><span>Draft a question while reconnecting.</span><button type="button" onClick={onRefresh}><RefreshCw size={14} />Retry connection</button></div>}
       <form className="lm-composer-wrap" onSubmit={event => onSend(event)}>
         <div className="lm-composer"><textarea ref={textareaRef} value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask LedgerMate…" rows={1} maxLength={12000} disabled={sending || syncStatus === "loading" || Boolean(pendingAction) || Boolean(historyError)} aria-label="Message LedgerMate AI" />
           <button className="lm-send-button" type="submit" aria-label="Send message" disabled={!input.trim() || !online || checking || sending || syncStatus === "loading" || Boolean(pendingAction) || Boolean(historyError)}>{sending ? <LoaderCircle className="lm-spin" size={19} /> : <ArrowUp size={20} />}</button>

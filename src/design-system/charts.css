@@ -14,14 +14,3 @@
 .clarity-donut-legend { list-style:none;padding:0;margin:16px 0 0; }.clarity-donut-legend li+li { border-top:1px solid var(--sp-border); }.clarity-donut-legend button { display:grid;grid-template-columns:8px minmax(0,1fr) minmax(0,auto);align-items:center;gap:10px;width:100%;min-height:54px;padding:10px 4px;text-align:start;border-radius:4px;font-size:0.75rem; }.clarity-donut-legend button:hover,.clarity-donut-legend button[aria-pressed=true] { background:var(--sp-surface-subtle); }.clarity-donut-legend button>i { width:8px;height:8px;border-radius:2px; }.clarity-donut-legend button>span { min-width:0;overflow-wrap:anywhere; }.clarity-donut-legend small { display:block;font-size:0.75rem;color:var(--sp-text-secondary); }.clarity-donut-legend strong { min-width:0;overflow-wrap:anywhere;font-size:0.75rem;font-weight:600;font-variant-numeric:tabular-nums; }
 @media(max-width:767px) { .clarity-segment button { min-height:44px; }.clarity-segment button span { display:none; }.clarity-chart-navigation { flex-wrap:wrap; }.clarity-chart-navigation>span { flex-basis:100%;margin-bottom:4px; } }
 @media(max-width:600px) { .clarity-donut-legend button { grid-template-columns:8px minmax(0,1fr);row-gap:5px; }.clarity-donut-legend strong { grid-column:2; } }
-
-.single-period-activity { display: grid; gap: 10px; padding-block: 6px 12px; }
-.single-period-activity > p { color: var(--sp-text-secondary); font-size: .8125rem; }
-.single-period-activity ul, .sp-category-totals { margin: 0; padding: 0; list-style: none; }
-.single-period-activity li, .sp-category-totals li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; padding-block: 7px; }
-.sp-category-totals li + li { border-top: 1px solid var(--sp-border); }
-.sp-category-totals :is(span,strong) { overflow-wrap: anywhere; }
-.single-period-activity li > div { grid-column: 1 / -1; height: 6px; border-radius: 4px; background: var(--sp-surface-subtle); }
-.single-period-activity li i { display: block; height: 100%; border-radius: inherit; }
-.report-movements > summary { cursor: pointer; font-weight: 600; }
-.report-movements[open] > summary { margin-bottom: 12px; }

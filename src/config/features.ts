@@ -13,7 +13,7 @@ export interface FeatureFlags {
 export const FEATURES: FeatureFlags = {
   regionSettings: false,
   languageUr: false,
-  entryModes: false,
+  entryModes: true,
   chatQueries: true,
 };
 

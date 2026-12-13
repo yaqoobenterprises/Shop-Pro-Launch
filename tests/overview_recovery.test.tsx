@@ -13,7 +13,7 @@ const setCurrentView = vi.fn();
 vi.mock('../src/context/AppContext', () => ({ useApp: () => ({ startNewEntry: vi.fn(), setCurrentView }) }));
 vi.mock('../src/services/ledgerService', () => ({
   OFFLINE_SYNC_COMPLETE_EVENT: 'offline-sync-complete',
-  ledgerService: { getFilteredTransactions: vi.fn(async () => ({ transactions: [], count: 0 })), getPaymentAccounts: vi.fn(), getDailySummary: vi.fn(), getCategoryBreakdown: vi.fn(),
+  ledgerService: { getPaymentAccounts: vi.fn(), getDailySummary: vi.fn(), getCategoryBreakdown: vi.fn(),
     subscribeToLiveTransactions: vi.fn(() => () => {}) },
 }));
 vi.mock('../src/services/periodAnalyticsService', () => ({ loadPeriodAnalytics: vi.fn() }));
@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 describe('Overview source recovery', () => {
-  it('groups negative account balances separately while including them in the combined balance', async () => {
+  it('keeps negative balances out of donut shares while including them in the combined balance', async () => {
     vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([
       { ...account, balance_paisa: 20000 }, { ...account, id: 'bank', name: 'Overdrawn bank', type: 'BANK', balance_paisa: -10001 },
     ]);

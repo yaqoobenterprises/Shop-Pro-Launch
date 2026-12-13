@@ -300,7 +300,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   if (isPasswordRecovery) {
     return (
       <AuthFrame onBack={onBack}>
-        <main className="auth-card aq-auth__card">
+        <main className="auth-card aq-auth__card w-full rounded-xl border border-border-standard bg-surface-bright p-6 shadow-level-2 sm:p-8">
           <div className="mb-6 flex flex-col items-center text-center">
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <KeyRound className="h-6 w-6" />
@@ -428,7 +428,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   if (emailConfirmationSent) {
     return (
       <AuthFrame onBack={onBack}>
-        <main className="auth-card aq-auth__card text-center">
+        <main className="auth-card aq-auth__card w-full rounded-xl border border-border-standard bg-surface-bright p-6 shadow-level-2 sm:p-8 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-bg text-success ring-8 ring-success-bg/50">
             <Mail className="h-6 w-6" />
           </div>
@@ -688,7 +688,7 @@ export const PinSetupScreen: React.FC = () => {
 
   return (
     <AuthFrame>
-      <main className="auth-card aq-auth__card aq-auth__pin-panel">
+      <main className="auth-card aq-auth__card aq-auth__pin-panel w-full rounded-xl border border-border-standard bg-surface-bright p-6 shadow-level-2 sm:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <KeyRound className="h-6 w-6" />
@@ -849,7 +849,7 @@ export const LockScreen: React.FC = () => {
 
   return (
     <AuthFrame>
-      <main className="auth-card aq-auth__card aq-auth__pin-panel">
+      <main className="auth-card aq-auth__card aq-auth__pin-panel w-full rounded-xl border border-border-standard bg-surface-bright p-6 shadow-level-2 sm:p-8">
         {/* User Avatar and Identity */}
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="mb-3 rounded-full ring-4 ring-primary/10">

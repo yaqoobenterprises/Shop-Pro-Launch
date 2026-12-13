@@ -1,10 +1,10 @@
 import { requireOrganization } from '../lib/security';
 import { getSupabaseClient, hasActiveSupabaseSession } from '../lib/supabase';
 
-export type InventoryKind = 'opening' | 'count' | 'purchase' | 'sale' | 'use';
+export type InventoryKind = 'opening' | 'count' | 'purchase' | 'sale';
 export type InventoryItem = { id: string; kind: 'stock' | 'service'; name: string; unit: string; quantity: string; value_paisa: number };
 export type InventoryComponent = { service_id: string; item_id: string; quantity: string };
-export type InventoryParty = { id: string; kind: 'customer' | 'vendor'; name: string; active?: boolean };
+export type InventoryParty = { id: string; kind: 'customer' | 'vendor'; name: string };
 export type InventoryAccount = { id: string; name: string };
 export type InventoryDocument = {
   id: string;
@@ -18,17 +18,12 @@ export type InventoryDocument = {
   total_paisa: number;
   cogs_paisa: number;
   paid_paisa: number;
-  advance_applied_paisa?: number;
   due_paisa: number;
   payment_revision: number;
   reversal_id: string | null;
   reversed_on: string | null;
   reversal_reason: string | null;
 };
-function readInventoryDocument(record: InventoryDocument & { stock_use?: boolean }): InventoryDocument {
-  return record.stock_use ? { ...record, kind: 'use' } : record;
-}
-
 export type InventoryPayment = {
   id: string;
   account_id: string;
@@ -91,7 +86,7 @@ export async function loadInventory(shop: string) {
   const [items, components, parties, accounts] = await Promise.all([
     all<InventoryItem>('inventory_items', 'id,kind,name,unit,quantity::text,value_paisa'),
     all<InventoryComponent>('inventory_components', 'service_id,item_id,quantity::text'),
-    all<InventoryParty>('inventory_parties', 'id,kind,name,active'),
+    all<InventoryParty>('inventory_parties', 'id,kind,name'),
     all<InventoryAccount>('payment_accounts', 'id,name', true),
   ]);
   for (const records of [items, parties, accounts]) records.sort((a, b) => a.name.localeCompare(b.name));
@@ -101,48 +96,15 @@ export async function loadInventory(shop: string) {
 export type InventoryCatalog = Awaited<ReturnType<typeof loadInventory>>;
 export type DocumentFilter = 'activity' | 'receivable' | 'payable';
 
-export async function loadInventoryDocuments(shop: string, filter: DocumentFilter, page: number, partyId?: string) {
+export async function loadInventoryDocuments(shop: string, filter: DocumentFilter, page: number) {
   const client = await connectedClient(shop);
   let query = client.from('inventory_document_balances').select('*').eq('organization_id', shop);
-  if (partyId) query = query.eq('party_id', partyId);
   if (filter !== 'activity') query = query.eq('kind', filter === 'receivable' ? 'sale' : 'purchase').gt('due_paisa', 0);
   const pageSize = 25;
   const { data, error } = await query.order('business_date', { ascending: false })
     .order('document_number', { ascending: false }).range(page * pageSize, (page + 1) * pageSize);
   if (error) throw new Error(error.message);
-  return { documents: (data.slice(0, pageSize) as InventoryDocument[]).map(readInventoryDocument), more: data.length > pageSize };
-}
-
-export interface OutstandingInventory {
-  receivables: { count: number; amount: number };
-  payables: { count: number; amount: number };
-}
-
-export async function loadInventoryOutstanding(shop: string, partyId?: string): Promise<OutstandingInventory> {
-  const client = await connectedClient(shop);
-  const totals = { receivables: { count: 0, amount: 0n }, payables: { count: 0, amount: 0n } };
-  const size = 500;
-  for (let offset = 0; ; offset += size) {
-    const query = client.from('inventory_document_balances').select('kind,due_paisa')
-      .eq('organization_id', shop).in('kind', ['sale', 'purchase']).gt('due_paisa', 0);
-    if (partyId) query.eq('party_id', partyId);
-    const { data, error } = await query.order('id').range(offset, offset + size - 1);
-    if (error) throw new Error(error.message);
-    for (const row of data) {
-      if (!Number.isSafeInteger(row.due_paisa)) throw new Error('An inventory balance could not be verified.');
-      const total = row.kind === 'sale' ? totals.receivables : totals.payables;
-      total.count++;
-      total.amount += BigInt(row.due_paisa);
-    }
-    if (data.length < size) break;
-  }
-  if (Object.values(totals).some(total => total.amount > BigInt(Number.MAX_SAFE_INTEGER))) {
-    throw new Error('Outstanding balances exceed the supported amount range.');
-  }
-  return {
-    receivables: { count: totals.receivables.count, amount: Number(totals.receivables.amount) },
-    payables: { count: totals.payables.count, amount: Number(totals.payables.amount) },
-  };
+  return { documents: data.slice(0, pageSize) as InventoryDocument[], more: data.length > pageSize };
 }
 
 export async function loadInventoryDetail(shop: string, documentId: string) {
@@ -162,34 +124,11 @@ export async function loadInventoryDetail(shop: string, documentId: string) {
     .eq('organization_id', shop).in('line_id', rawLines.map(line => line.id)).order('reverses_movement_id', { nullsFirst: false }).order('id').limit(100);
   if (error) throw new Error(error.message);
   return {
-    document: readInventoryDocument(document.data as InventoryDocument),
+    document: document.data as InventoryDocument,
     lines: rawLines,
     payments: payments.data as unknown as (InventoryPayment & { payment_accounts: { name: string } | null })[],
     movements: data as InventoryMovement[],
   };
-}
-
-type InventoryItemMovement = Pick<InventoryMovement, 'id' | 'quantity_change' | 'value_change_paisa' | 'reverses_movement_id'> & {
-  inventory_lines: { inventory_documents: Pick<InventoryDocument, 'business_date' | 'document_number'> | null } | null;
-  inventory_document_reversals: { business_date: string } | null;
-};
-
-export async function loadInventoryItemHistory(shop: string, itemId: string) {
-  const client = await connectedClient(shop);
-  const history: InventoryItemMovement[] = [];
-  const size = 500;
-  // Movements inherit their business date from the posted document or its reversal.
-  for (let offset = 0; ; offset += size) {
-    const { data, error } = await client.from('inventory_movements')
-      .select('id,quantity_change::text,value_change_paisa,reverses_movement_id,inventory_lines(inventory_documents(business_date,document_number)),inventory_document_reversals(business_date)')
-      .eq('organization_id', shop).eq('item_id', itemId).order('id').range(offset, offset + size - 1);
-    if (error) throw new Error(error.message);
-    history.push(...data as unknown as InventoryItemMovement[]);
-    if (data.length < size) break;
-  }
-  const date = (row: InventoryItemMovement) => row.inventory_document_reversals?.business_date || row.inventory_lines?.inventory_documents?.business_date || '';
-  return history.sort((a, b) => date(b).localeCompare(date(a))
-    || (b.inventory_lines?.inventory_documents?.document_number ?? 0) - (a.inventory_lines?.inventory_documents?.document_number ?? 0));
 }
 
 export async function loadInventoryCashActivity(shop: string, date: string) {

@@ -11,8 +11,8 @@ export function decimalToMinorUnits(value: string): { minor: number; error?: 'fo
 }
 
 /** Machine-readable decimal for exports; never divide minor units through floating point. */
-export function minorUnitsToDecimal(value: number | bigint): string {
-  if (typeof value === 'number' && !Number.isSafeInteger(value)) throw new Error('Amount must be safe integer minor units.');
+export function minorUnitsToDecimal(value: number): string {
+  if (!Number.isSafeInteger(value)) throw new Error('Amount must be safe integer minor units.');
   const minor = BigInt(value);
   const absolute = minor < 0n ? -minor : minor;
   return `${minor < 0n ? '-' : ''}${absolute / 100n}.${String(absolute % 100n).padStart(2, '0')}`;
