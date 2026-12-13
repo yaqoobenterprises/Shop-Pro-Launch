@@ -16,13 +16,13 @@ export const documentLabels: Record<InventoryKind, string> = {
 
 const newLine = () => ({ key: crypto.randomUUID(), item: '', quantity: '', price: '' });
 
-export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, onContactSaved }: {
-  shop: string; kind: InventoryKind; catalog: InventoryCatalog; onClose: () => void; onPosted: () => void; onContactSaved: () => void;
+export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, onContactSaved, fixedPartyId }: {
+  shop: string; kind: InventoryKind; catalog: InventoryCatalog; onClose: () => void; onPosted: () => void; onContactSaved: () => void; fixedPartyId?: string;
 }) {
   const today = getKarachiBusinessDate();
   const [businessDate, setBusinessDate] = useState(today);
   const [dueDate, setDueDate] = useState('');
-  const [partyId, setPartyId] = useState('');
+  const [partyId, setPartyId] = useState(fixedPartyId || '');
   const [accountId, setAccountId] = useState('');
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
@@ -36,7 +36,7 @@ export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, 
   const trade = kind === 'sale' || kind === 'purchase';
   const partyKind = kind === 'sale' ? 'customer' : 'vendor';
   const items = catalog.items.filter(item => item.kind === 'stock' || kind === 'sale');
-  const parties = catalog.parties.filter(party => party.kind === partyKind);
+  const parties = catalog.parties.filter(party => party.kind === partyKind && party.active !== false);
   const priceTitle = kind === 'sale' ? 'Sale price per unit' : 'Cost per unit';
   const parsed = lines.map(line => {
     const quantity = inventoryQuantity(line.quantity);
@@ -85,12 +85,12 @@ export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, 
           <label className="settings-field">Business date<input type="date" value={businessDate} max={today} onChange={e => setBusinessDate(e.target.value)} required /></label>
           {trade && <div>
             <label className="settings-field">{kind === 'sale' ? 'Customer' : 'Supplier'}
-              <Select value={partyId} onChange={e => setPartyId(e.target.value)}>
+              <Select value={partyId} disabled={Boolean(fixedPartyId)} onChange={e => setPartyId(e.target.value)}>
                 <option value="">{parties.length ? 'Choose contact' : 'No contacts yet'}</option>
                 {parties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>
             </label>
-            <button type="button" className="min-h-10 text-sm font-semibold text-primary" onClick={() => setAddingContact(true)}>Add {partyKind}</button>
+            {!fixedPartyId && <button type="button" className="min-h-10 text-sm font-semibold text-primary" onClick={() => setAddingContact(true)}>Add {kind === 'sale' ? 'customer' : 'supplier'}</button>}
           </div>}
         </div>
         {kind === 'opening' && <p className="text-sm text-secondary">Enter the quantity physically on hand and what each unit originally cost.</p>}

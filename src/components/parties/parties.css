@@ -1,0 +1,48 @@
+.party-section, .party-form { display: grid; gap: 14px; min-width: 0; }
+.party-section-heading, .party-record-body { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.party-section-heading { align-items: center; flex-wrap: wrap; }
+.party-section-heading h2 { font-size: .9375rem; font-weight: 650; }
+.party-actions, .party-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.party-form fieldset { min-width: 0; }
+.party-select { display: grid; gap: 6px; min-width: 0; font-size: .8125rem; font-weight: 600; }
+.party-hint, .party-empty { color: var(--sp-text-secondary); font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere; }
+.party-empty { padding-block: 12px; }
+.party-book .inventory-sample-note { margin: 0; }
+.party-filters { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, auto); align-items: end; gap: 8px; }
+.party-filters .sp-register-search { position: relative; min-width: 0; max-width: 360px; }
+.party-filters .sp-register-search svg { position: absolute; inset-inline-start: 10px; pointer-events: none; }
+.party-filters .sp-register-search input { min-width: 0; min-height: 40px; padding-inline-start: 34px; }
+.party-contacts, .party-records { margin: 0; padding: 0; list-style: none; }
+.party-contacts > li + li, .party-records > li + li { border-block-start: 1px solid var(--sp-border); }
+.party-contact {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) 16px;
+  align-items: center; width: 100%; min-height: 54px; gap: 12px; padding: 8px 2px; text-align: start;
+}
+.party-contact:hover .party-contact-identity, .party-record-link:hover { color: var(--sp-primary); }
+.party-contact:focus-visible, .party-record-link:focus-visible, .party-back:focus-visible {
+  outline: 2px solid var(--sp-primary); outline-offset: 2px; border-radius: 4px;
+}
+.party-contact > svg { color: var(--sp-text-secondary); }
+.party-contact strong, .party-record strong, .party-record-link { font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
+.party-record-link { color: var(--sp-primary); text-align: start; min-height: 28px; }
+.party-contact small, .party-record p { display: block; color: var(--sp-text-secondary); font-size: .75rem; margin-top: 3px; }
+.party-contact-balance { text-align: end; overflow-wrap: anywhere; }
+.party-record { display: grid; gap: 6px; padding-block: 12px; }
+.party-record-body > div { min-width: 0; overflow-wrap: anywhere; }
+.party-record-money { display: grid; gap: 4px; justify-items: end; text-align: end; max-width: 52%; }
+.party-record-status { font-size: .75rem; color: var(--sp-text-secondary); }
+.party-record-status[data-state="due"], .party-contact small.party-overdue { color: var(--sp-warning); }
+.party-record-status[data-state="advance"] { color: var(--sp-primary); }
+.party-record-status[data-state="cancelled"] { text-decoration: line-through; }
+.party-statement-registers { display: grid; align-items: start; gap: var(--sp-space-6, 24px); }
+@media (min-width: 1120px) { .party-statement-registers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.party-row-actions button { min-height: 40px; }
+.party-load-error, .party-pending { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--sp-text); font-size: .875rem; }
+.party-pending p { overflow-wrap: anywhere; }
+.party-back { display: flex; align-items: center; gap: 5px; min-height: 36px; color: var(--sp-primary); font-size: .8125rem; }
+.party-totals > .sp-financial-grid { margin-top: 0; }
+@media (max-width: 767px) {
+  .party-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .party-filters .sp-register-search { grid-column: 1 / -1; max-width: none; }
+  .party-record-link, .party-back { min-height: 42px; }
+}

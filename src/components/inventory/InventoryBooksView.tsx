@@ -15,12 +15,7 @@ import "./inventory.css";
 
 type View = "customers" | "suppliers" | "receivables" | "payables";
 
-export const CustomersView = () => <InventoryBooksView view="customers" />;
-export const SuppliersView = () => <InventoryBooksView view="suppliers" />;
-export const ReceivablesView = () => <InventoryBooksView view="receivables" />;
-export const PayablesView = () => <InventoryBooksView view="payables" />;
-
-function InventoryBooksView({ view }: { view: View }) {
+export function InventoryBooksView({ view }: { view: View }) {
   const { user, organization, isDemoMode } = useAuth();
   return <InventoryBooks key={organization.id} shop={organization.id} view={view} sample={isDemoMode}
     canWrite={!isDemoMode && canManageInventory(user?.role)} />;
