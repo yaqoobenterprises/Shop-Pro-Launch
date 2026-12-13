@@ -22,7 +22,6 @@ export type AppView =
   | "suppliers"
   | "receivables"
   | "payables"
-  | "reports"
   | "settings";
 
 export interface ToastMessage {
@@ -54,6 +53,8 @@ interface AppContextType {
   setIsShortcutsHelpOpen: (open: boolean) => void;
   newEntryRequestId: number;
   entryStartType: "income" | "expense";
+  entryChooserOpen: boolean;
+  setEntryChooserOpen: (open: boolean) => void;
   startNewEntry: (type?: "income" | "expense") => void;
   inventoryEntryKind: InventoryKind | null;
   setInventoryEntryKind: (kind: InventoryKind | null) => void;
@@ -75,6 +76,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     useState<boolean>(false);
   const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] =
     useState<boolean>(false);
+  const [entryChooserOpen, setEntryChooserOpen] = useState(false);
   const [newEntryRequestId, setNewEntryRequestId] = useState(0);
   const [entryStartType, setEntryStartType] = useState<"income" | "expense">("income");
   const [inventoryEntryKind, setInventoryEntryKind] = useState<InventoryKind | null>(null);
@@ -117,7 +119,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const startNewEntry = useCallback((type: "income" | "expense" = "income") => {
+  const startNewEntry = useCallback((type?: "income" | "expense") => {
+    if (!type) { setEntryChooserOpen(true); return; }
+    setEntryChooserOpen(false);
     setEntryStartType(type);
     setCurrentView("chat");
     setNewEntryRequestId((requestId) => requestId + 1);
@@ -198,7 +202,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         isShortcutsHelpOpen,
         setIsShortcutsHelpOpen,
         newEntryRequestId,
-        entryStartType, startNewEntry, inventoryEntryKind, setInventoryEntryKind,
+        entryStartType, entryChooserOpen, setEntryChooserOpen, startNewEntry, inventoryEntryKind, setInventoryEntryKind,
       }}
     >
       {children}

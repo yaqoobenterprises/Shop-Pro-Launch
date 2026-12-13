@@ -1,3 +1,4 @@
+import { verifyDoubleEntry } from './verify_double_entry.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -116,8 +117,8 @@ console.log('Verified real sign-in, shop isolation, Cash Book posting, stock cos
 
 const isolatedDir = process.env.SHOP_PRO_ISOLATED_DB_DIR;
 assert.ok(isolatedDir && existsSync(join(isolatedDir, 'supabase', 'config.toml')));
-const migrations = readdirSync('supabase/migrations').filter(name => /_party_credit_(books|workflows)\.sql$/.test(name));
-assert.equal(migrations.length, 2);
+const migrations = readdirSync('supabase/migrations').filter(name => /_(party_credit_(books|workflows)|accounting_(journal|reads|stock_use))\.sql$/.test(name));
+assert.equal(migrations.length, 5);
 const snapshotTables = [
   'account_ledger_entries', 'payment_accounts', 'inventory_documents', 'inventory_lines',
   'inventory_movements', 'inventory_payments', 'inventory_document_balances',
@@ -219,3 +220,5 @@ assert.equal((await statement(newContact.id)).summary.dueMinor, '0');
 const finalAccountRows = expectData(await client.from('account_ledger_entries').select('amount_paisa').eq('account_id', account));
 assert.equal(await currentBalance(), finalAccountRows.reduce((total, row) => total + row.amount_paisa, 0));
 console.log('Verified credit sale, supplier overpayment, opening advance, allocation and unapplication, reversal, idempotency, tenant boundaries and exact cash reconciliation.');
+
+await verifyDoubleEntry({ client, outsider: other.client, shop, account, item, sale, day });

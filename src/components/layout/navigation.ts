@@ -1,5 +1,5 @@
 import { lazy, type ComponentType } from "react";
-import { ArrowDownLeft, ArrowUpRight, BookOpenText, ChartNoAxesCombined, LayoutDashboard, ListFilter, MessageCircle, Package, Settings2, Truck, UsersRound, WalletCards } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, BookOpenText, LayoutDashboard, ListFilter, MessageCircle, Package, Settings2, Truck, UsersRound, WalletCards } from "lucide-react";
 import type { AppView } from "../../context/AppContext";
 import { isFeatureEnabled } from "../../config/features";
 import { inventoryEnabled } from "../../config/inventory";
@@ -23,9 +23,7 @@ export const workspaceViews = {
   payables: { label: "nav.payables", icon: ArrowUpRight, group: "Operations",
     component: lazy(() => import("../parties/PartyBookView").then(module => ({ default: module.PayablesView }))) },
   accounts: { label: "nav.accounts", icon: WalletCards, group: "Workspace",
-    component: lazy(() => import("../accounts/AccountsView").then(module => ({ default: module.AccountsView }))) },
-  reports: { label: "nav.reports", icon: ChartNoAxesCombined, group: "Insights",
-    component: lazy(() => import("../reports/LedgerReportsView").then(module => ({ default: module.LedgerReportsView }))) },
+    component: lazy(() => import("../accounts/AccountsWorkspace").then(module => ({ default: module.AccountsWorkspace }))) },
   ai: { label: "nav.ledgermate", icon: MessageCircle, group: "Insights",
     component: lazy(() => import("../chat/LedgerMateView").then(module => ({ default: module.LedgerMateView }))) },
   settings: { label: "nav.settings", icon: Settings2, group: "Manage",

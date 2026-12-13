@@ -1,7 +1,7 @@
 import { requireOrganization } from '../lib/security';
 import { getSupabaseClient, hasActiveSupabaseSession } from '../lib/supabase';
 
-export type InventoryKind = 'opening' | 'count' | 'purchase' | 'sale';
+export type InventoryKind = 'opening' | 'count' | 'purchase' | 'sale' | 'use';
 export type InventoryItem = { id: string; kind: 'stock' | 'service'; name: string; unit: string; quantity: string; value_paisa: number };
 export type InventoryComponent = { service_id: string; item_id: string; quantity: string };
 export type InventoryParty = { id: string; kind: 'customer' | 'vendor'; name: string; active?: boolean };

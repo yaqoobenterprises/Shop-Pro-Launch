@@ -5,6 +5,7 @@ import {
 } from '../../services/inventoryService';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
+import { documentLabels } from './InventoryDocumentForm';
 import { useInventoryPosting } from './useInventoryPosting';
 
 export type ReversalTarget = { kind: 'document'; record: InventoryDocument }
@@ -15,7 +16,7 @@ export function InventoryReversalDialog({ shop, target, isSale, onClose, onRever
 }) {
   const [reason, setReason] = useState('');
   const isDocument = target.kind === 'document';
-  const label = isDocument ? (isSale ? 'sale' : 'purchase bill') : (isSale ? 'receipt' : 'payment');
+  const label = isDocument ? documentLabels[target.record.kind].toLowerCase() : (isSale ? 'receipt' : 'payment');
   const { busy, pending, error, submit } = useInventoryPosting<{ reason: string; paymentRevision: number }>(
     `inventory:${shop}:reverse:${target.kind}:${target.record.id}`,
     (key, input) => isDocument
@@ -31,7 +32,7 @@ export function InventoryReversalDialog({ shop, target, isSale, onClose, onRever
       if (!reason.trim()) return;
       void submit({ reason: reason.trim(), paymentRevision: isDocument ? target.record.payment_revision : 0 });
     }}>
-      {isDocument
+      {isDocument && target.record.kind === 'use' ? <p>Restore the quantities and carrying cost to stock.</p> : isDocument
         ? <><p>This reverses the original stock entries and clears the outstanding balance. The original document stays in history.</p>
           {target.record.paid_paisa > 0 && <p>It also reverses {formatPaisa(target.record.paid_paisa)} across the original payment accounts.</p>}
           <p className="text-sm text-secondary">Use this to correct a posting. If money moved, the reversal should reflect the money returned.</p></>

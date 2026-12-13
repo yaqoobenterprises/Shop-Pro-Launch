@@ -11,7 +11,7 @@ import { InventoryPartyForm } from './InventoryCatalogForms';
 import { useInventoryPosting } from './useInventoryPosting';
 
 export const documentLabels: Record<InventoryKind, string> = {
-  sale: 'Sale', purchase: 'Purchase bill', opening: 'Opening stock', count: 'Stock count',
+  sale: 'Sale', purchase: 'Purchase bill', opening: 'Opening stock', count: 'Stock count', use: 'Stock use',
 };
 
 const newLine = () => ({ key: crypto.randomUUID(), item: '', quantity: '', price: '' });
@@ -33,6 +33,7 @@ export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, 
   const { pending, busy, error, submit } = useInventoryPosting<InventoryDocumentInput>(
     `inventory:${shop}:document:${kind}`, (key, input) => recordInventoryDocument(shop, key, input), onPosted,
   );
+  const usingStock = kind === 'use';
   const trade = kind === 'sale' || kind === 'purchase';
   const partyKind = kind === 'sale' ? 'customer' : 'vendor';
   const items = catalog.items.filter(item => item.kind === 'stock' || kind === 'sale');
@@ -40,7 +41,7 @@ export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, 
   const priceTitle = kind === 'sale' ? 'Sale price per unit' : 'Cost per unit';
   const parsed = lines.map(line => {
     const quantity = inventoryQuantity(line.quantity);
-    const price = kind === 'count' && !line.price.trim() ? 0 : inventoryMoney(line.price);
+    const price = usingStock || kind === 'count' && !line.price.trim() ? 0 : inventoryMoney(line.price);
     const lineTotal = quantity === null || price === null ? null : inventoryLineAmount(quantity, price);
     return { quantity, price, lineTotal };
   });
@@ -60,8 +61,8 @@ export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, 
       setInvalid('Choose each item once and enter valid quantities and prices.');
       return;
     }
-    if (kind === 'count' && !note.trim()) {
-      setInvalid('Enter the reason for this count correction.');
+    if ((kind === 'count' || usingStock) && !note.trim()) {
+      setInvalid('Enter a reason for the stock movement.');
       return;
     }
     if (trade && (paidAmount === null || total <= 0 || dueAmount < 0 || (paidAmount > 0 && !accountId) || (dueAmount > 0 && !partyId))) {
@@ -107,7 +108,7 @@ export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, 
             <label className="settings-field">{kind === 'count' ? 'Counted quantity' : 'Quantity'}{selected ? ` (${selected.unit})` : ''}
               <input inputMode="decimal" value={row.quantity} onChange={e => updateLine(row.key, { quantity: e.target.value })} required />
             </label>
-            {(kind !== 'count' || selected && Number(selected.quantity) === 0) && <label className="settings-field">{priceTitle}<input inputMode="decimal" value={row.price}
+            {!usingStock && (kind !== 'count' || selected && Number(selected.quantity) === 0) && <label className="settings-field">{priceTitle}<input inputMode="decimal" value={row.price}
               onChange={e => updateLine(row.key, { price: e.target.value })} required /></label>}
             {lines.length > 1 && <Button type="button" variant="ghost" onClick={() => setLines(current => current.filter(line => line.key !== row.key))}>Remove</Button>}
           </div>;
@@ -122,7 +123,7 @@ export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, 
           </div>
           {Boolean(paidAmount) && <label className="settings-field">Payment account<PaymentAccountSelect catalog={catalog} value={accountId} onChange={setAccountId} /></label>}
         </div>}
-        {kind === 'count' ? <label className="settings-field">Reason for adjustment
+        {kind === 'count' || usingStock ? <label className="settings-field">{usingStock ? 'Reason for stock use' : 'Reason for adjustment'}
           <textarea rows={2} value={note} maxLength={500} onChange={e => setNote(e.target.value)} required />
         </label> : <details className="inventory-optional">
           <summary>{trade ? 'Reference, due date & note' : 'Add a note'}</summary>
@@ -133,7 +134,7 @@ export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, 
           </div>
           <label className="settings-field">Note<textarea rows={2} value={note} maxLength={500} onChange={e => setNote(e.target.value)} /></label>
         </details>}
-        {kind !== 'count' && totalKnown && Number.isSafeInteger(total) && <div className="inventory-totals" aria-live="polite">
+        {kind !== 'count' && !usingStock && totalKnown && Number.isSafeInteger(total) && <div className="inventory-totals" aria-live="polite">
           <span>{kind === 'opening' ? 'Opening stock value' : 'Total'} <strong>{formatPaisa(total)}</strong></span>
           {trade && paidAmount !== null && dueAmount >= 0 && <span>Outstanding <strong>{formatPaisa(dueAmount)}</strong></span>}
         </div>}

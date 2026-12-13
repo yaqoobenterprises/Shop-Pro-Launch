@@ -5,6 +5,7 @@ import { useApp } from '../../context/AppContext';
 import { usePartyCommand } from '../../hooks/usePartyCommand';
 import { formatPartyAmount } from '../../lib/partyAmounts';
 import { Input } from '../common/Input';
+import { exportPartyLedger } from './partyLedgerExport';
 import { partySample } from './partySample';
 import { loadSampleCatalog } from '../inventory/inventorySample';
 import { canManageInventory } from '../../lib/permissions';
@@ -44,6 +45,7 @@ function PartyBook({ org, view, sample }: { org: string; view: BookView; sample:
   const [selected, setSelected] = useState<string | null>(null), [version, setVersion] = useState(0);
   const [modal, setModal] = useState<PartyModal | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [stock, setStock] = useState<{ catalog: InventoryCatalog; document?: InventoryDocument }>();
   const [stockLoading, setStockLoading] = useState(false);
   const openStock = async (id?: string) => {
@@ -64,6 +66,13 @@ function PartyBook({ org, view, sample }: { org: string; view: BookView; sample:
   });
   const book = usePartyBook(org, kind, selected, version, outstanding, sample), locked = command.busy || Boolean(command.pending);
   const statement = book.statement?.contact.id === selected ? book.statement : null;
+  async function exportStatement() {
+    if (!statement || exporting) return;
+    setExporting(true);
+    try { await exportPartyLedger(org, statement, sample); }
+    catch { showToast('error', 'The statement could not be exported. Try again.'); }
+    finally { setExporting(false); }
+  }
   function open(value: PartyModal) {
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     command.clearError(); setModal(value);
@@ -86,7 +95,7 @@ function PartyBook({ org, view, sample }: { org: string; view: BookView; sample:
       {(!statement && !book.detailError) && <header className="sp-page-header"><div className="sp-page-heading"><h1>Statement</h1><p className="sp-page-context" role="status">Loading statement…</p></div>
         <Button variant="outline" onClick={() => setSelected(null)}>Back to {view}</Button></header>}
       {book.detailError && <div role="alert" className="party-load-error"><p>{book.detailError}</p><Button variant="outline" onClick={book.reload}>Retry statement</Button><Button variant="ghost" onClick={() => setSelected(null)}>Back to {view}</Button></div>}
-      {statement && <PartyStatementView statement={statement} readOnly={sample} locked={locked || stockLoading} backLabel={view} onStockDocument={id => void openStock(id)} onAddStock={() => void openStock()} moreBusy={book.detailMoreBusy} onBack={() => setSelected(null)} onOpen={open} onMore={section => void book.loadStatementMore(section)} />}
+      {statement && <PartyStatementView statement={statement} readOnly={sample} exporting={exporting} onExport={() => void exportStatement()} locked={locked || stockLoading} backLabel={view} onStockDocument={id => void openStock(id)} onAddStock={() => void openStock()} moreBusy={book.detailMoreBusy} onBack={() => setSelected(null)} onOpen={open} onMore={section => void book.loadStatementMore(section)} />}
     </> : <>
       <WorkspacePageHeader view={view} actions={!outstanding && !sample &&
         <Button disabled={locked || book.loading} onClick={() => open({ action: 'CREATE' })}><Plus size={16} />Add {customer ? 'customer' : 'supplier'}</Button>

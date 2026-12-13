@@ -30,7 +30,7 @@ export function InventoryDocumentRegister({ documents, parties, filter, loading,
           <div><strong dir="auto">{outstanding && party ? party.name : `${documentLabels[record.kind]} #${record.document_number}`}</strong>
             <small>{outstanding && party ? `${documentLabels[record.kind]} #${record.document_number} · ` : ""}{formatDisplayDate(record.business_date)}{!outstanding && party ? ` · ${party.name}` : ""}{record.reference ? ` · ${record.reference}` : ""}</small></div>
           <div className="inventory-document-amount">
-            {record.kind !== "count" && <strong className="num">{formatPaisa(outstanding ? record.due_paisa : record.total_paisa)}</strong>}
+            {record.kind !== "count" && <strong className="num">{formatPaisa(outstanding ? record.due_paisa : record.kind === 'use' ? record.cogs_paisa : record.total_paisa)}</strong>}
             {record.reversal_id ? <small>Reversed</small> : record.due_paisa > 0 ? <small className={overdue ? "text-danger" : undefined}>
               {overdue ? "Overdue" : "Outstanding"}{!outstanding ? ` · ${formatPaisa(record.due_paisa)}` : ""}
               {record.due_date ? ` · Due ${formatDisplayDate(record.due_date)}` : ""}

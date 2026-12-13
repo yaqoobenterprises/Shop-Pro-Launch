@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { AppSidebar } from "./AppSidebar";
 import { Header } from "./Header";
+import { NewEntryMenu } from "./NewEntryMenu";
 import { MobileNav } from "./MobileNav";
 import { TooltipProvider } from "../ui/tooltip";
 import { WorkspaceErrorBoundary } from "../common/WorkspaceErrorBoundary";
@@ -30,6 +31,7 @@ export function WorkspaceFrame({ view, children, notice, overlays }: Props) {
           <MobileNav />
         </div>
       </div>
+      <NewEntryMenu />
       {overlays}
     </div>
   </TooltipProvider>;

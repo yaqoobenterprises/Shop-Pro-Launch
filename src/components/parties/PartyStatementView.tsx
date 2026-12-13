@@ -22,8 +22,8 @@ export function PartyTotals({ amounts, customer }: {
   </section>;
 }
 
-export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBack, onOpen, onMore, onStockDocument, onAddStock, backLabel }: {
-  statement: PartyStatement; readOnly: boolean; locked: boolean; moreBusy: boolean; onBack: () => void;
+export function PartyStatementView({ statement, readOnly, exporting, onExport, locked, moreBusy, onBack, onOpen, onMore, onStockDocument, onAddStock, backLabel }: {
+  statement: PartyStatement; readOnly: boolean; exporting: boolean; onExport: () => void; locked: boolean; moreBusy: boolean; onBack: () => void;
   onOpen: (modal: PartyModal) => void; onStockDocument: (id: string) => void; onAddStock: () => void; backLabel: string; onMore: (section: 'documents' | 'payments') => void;
 }) {
   const { contact, documents, payments } = statement, customer = contact.kind === 'CUSTOMER';
@@ -35,9 +35,11 @@ export function PartyStatementView({ statement, readOnly, locked, moreBusy, onBa
         <h1 dir="auto">{contact.name}</h1>
         <p className="sp-page-context">{[contact.phone, !contact.active && 'Archived'].filter(Boolean).join(' · ') || (customer ? 'Customer statement' : 'Supplier statement')}</p>
       </div>
-      {!readOnly && <div className="sp-page-actions"><Button variant="outline" disabled={locked || !contact.active} onClick={() => open('EDIT')}><Pencil size={16} />Edit details</Button>
+      <div className="sp-page-actions"><Button variant="secondary" onClick={onExport} disabled={exporting}>{exporting ? 'Preparing CSV…' : 'Export CSV'}</Button>
+        {!readOnly && <><Button variant="outline" disabled={locked || !contact.active} onClick={() => open('EDIT')}><Pencil size={16} />Edit details</Button>
         <Button variant="ghost" disabled={locked} onClick={() => open(contact.active ? 'ARCHIVE' : 'RESTORE')}>{contact.active ? <Archive size={16} /> : <ArchiveRestore size={16} />}{contact.active ? 'Archive' : 'Restore'}</Button>
-        <Button disabled={locked || !contact.active} onClick={() => open('PAYMENT')}><Plus size={16} />{customer ? 'Record receipt' : 'Record payment'}</Button></div>}
+        <Button disabled={locked || !contact.active} onClick={() => open('PAYMENT')}><Plus size={16} />{customer ? 'Record receipt' : 'Record payment'}</Button></>}
+      </div>
     </header>
     {contact.notes && <p className="party-hint">{contact.notes}</p>}
     <PartyTotals amounts={statement.summary} customer={customer} />

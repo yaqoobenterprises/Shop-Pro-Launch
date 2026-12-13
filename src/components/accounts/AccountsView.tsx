@@ -29,7 +29,7 @@ import {
 
 type AccountKind = LedgerAccount["type"];
 
-export const AccountsView: React.FC = () => {
+export const AccountsView: React.FC<{ onLedger?: () => void; onLedgerAccount?: (account: LedgerAccount) => void }> = ({ onLedger, onLedgerAccount }) => {
   const { confirm, confirmationDialog } = useConfirmation();
   const { busy, run } = useSubmissionGuard();
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
@@ -275,6 +275,7 @@ export const AccountsView: React.FC = () => {
       {confirmationDialog}
       <WorkspacePageHeader view="accounts" headingRef={pageHeading} actions={
         <div className="accounts-quick-actions" role="group" aria-label="Account management">
+            {onLedger && <Button variant="ghost" onClick={onLedger}>General ledger</Button>}
           <button type="button" aria-expanded={activeTool === "add"} aria-controls={activeTool === "add" ? "aq-account-create" : undefined}
             onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "add" ? null : "add"); }}>
             <Plus className="h-4 w-4" aria-hidden="true"/> New account
@@ -332,6 +333,7 @@ export const AccountsView: React.FC = () => {
           </div>
         )}
         {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy}
+          onLedger={onLedgerAccount ? () => onLedgerAccount(account) : undefined}
           editing={editingAccountId === account.id} name={editingName} error={nameError}
           deactivateReason={!account.is_active ? '' : activeAccounts.length <= 1 ? 'Keep at least one active account.'
             : account.balance_paisa !== 0 ? "Move this account's balance before deactivating it." : ''}

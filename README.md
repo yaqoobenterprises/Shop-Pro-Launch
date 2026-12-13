@@ -9,7 +9,6 @@ Shop Pro is a cashbook and inventory workspace for small shops. Open the [live a
 | Inventory | Items and services, stock movements and counts, stock sales and purchases, document settlement and reversals |
 | Customers and Suppliers | Contact statements, credit sales and bills, opening balances, receipts, payments and advances |
 | Receivables and Payables | Standalone and stock-linked amounts due, overdue balances and document history |
-| Reports | Scoped Cashbook summaries, exact chart data, report register and Excel export |
 | LedgerMate | Connected ledger questions and separately confirmed actions |
 | Settings | Profile, security, appearance, and data recovery |
 

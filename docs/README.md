@@ -10,3 +10,5 @@ Security, migration, and release records retain their original paths so links in
 [Workspace rebuild verification and screenshots](evidence/WORKSPACE_REBUILD.md).
 
 [Credit books verification and screenshots](evidence/CREDIT_BOOKS.md).
+
+[General ledger and accounting workflows](accounting.md).
