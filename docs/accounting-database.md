@@ -4,6 +4,8 @@ The accounting rebuild is an additive single-owner book. It does not alter cashb
 
 The fourth migration, `20261213142911_accounting_source_draft_preservation.sql`, updates functions only: it preserves exact server draft evidence, exposes its review status and carries the current empty-book/name safeguards into the installed cutover API. All four versions match the connected production migration ledger. It does not update source financial rows or automatically post drafts.
 
+The fifth migration, `20261213145823_accounting_deferred_validation_privileges.sql`, makes the private deferred balance validator a non-callable `SECURITY DEFINER` trigger with an empty search path. PostgreSQL 17 runs deferred events using the role active at commit, after the checked RPC has restored the authenticated caller. This narrow elevation lets the validator read journal lines without granting browser roles direct table access. Regression coverage includes explicit transaction boundaries and a queued-event probe that reproduces this permission context on newer PostgreSQL engines.
+
 ## API contract
 
 The public RPCs are `SECURITY INVOKER` wrappers around private implementations. A live Supabase session, the book owner, and `aal2` when a verified MFA factor is enrolled are required. A deleted/revoked session cannot read or retry a write. No browser role receives direct table grants.

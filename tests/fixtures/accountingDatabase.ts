@@ -19,7 +19,7 @@ export function cashJournal(id = 'journal-1', amount = 10000, date = '2026-12-01
     { id: `${id}-income`, accountId: 'income', debit: 0, credit: amount },
   ] };
 }
-export async function accountingDatabase() {
+export async function accountingDatabase(options: { withDeferredPrivilegeFix?: boolean } = {}) {
   const db = await PGlite.create();
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth;
@@ -34,7 +34,7 @@ export async function accountingDatabase() {
     INSERT INTO auth.sessions(id,user_id) VALUES ('${ACCOUNTING_SESSION}','${ACCOUNTING_OWNER}'),('44444444-4444-4444-4444-444444444444','${ACCOUNTING_OTHER}');
   `);
   const directory = new URL('../../supabase/migrations/', import.meta.url);
-  for (const name of readdirSync(directory).filter(name => /_accounting_(foundation|api)\.sql$/.test(name)).sort()) {
+  for (const name of readdirSync(directory).filter(name => /_accounting_(foundation|api)\.sql$/.test(name) || (options.withDeferredPrivilegeFix !== false && name.endsWith('_accounting_deferred_validation_privileges.sql'))).sort()) {
     await db.exec(readFileSync(new URL(name, directory), 'utf8'));
   }
   async function identity(user = ACCOUNTING_OWNER, aal = 'aal2', session = user === ACCOUNTING_OWNER ? ACCOUNTING_SESSION : '44444444-4444-4444-4444-444444444444') {

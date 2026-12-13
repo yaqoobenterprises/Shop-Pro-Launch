@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
 import type { AccountingWorkspaceProps, BookData, Party } from './types';
 import { partyStatement, reconcileControls } from '../core/subledgers';
@@ -13,10 +13,12 @@ interface Props {
   onDocument: AccountingWorkspaceProps['onCreateDocument'];
   onAllocate: AccountingWorkspaceProps['onAllocate'];
   onReverseAllocation?: AccountingWorkspaceProps['onReverseAllocation'];
+  onNavigate?: () => void;
 }
 
-export function ContactsView({ book, onSave, onDocument, onAllocate, onReverseAllocation }: Props) {
+export function ContactsView({ book, onSave, onDocument, onAllocate, onReverseAllocation, onNavigate }: Props) {
   const [selectedId, setSelectedId] = useState<string>();
+  useLayoutEffect(() => { onNavigate?.(); }, [selectedId, onNavigate]);
   const [editing, setEditing] = useState<Party | 'new'>();
   const [kind, setKind] = useState('all');
   const [search, setSearch] = useState('');
