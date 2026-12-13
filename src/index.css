@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource/noto-naskh-arabic";
 
+@source ".";
+
 /* Make Tailwind dark: utilities follow the app's saved .dark class, not OS preference. */
 @custom-variant dark (&:where(.dark, .dark *));
 
