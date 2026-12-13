@@ -17,6 +17,6 @@ Cashbook uses a single structured form and account review before posting. Parser
 
 LedgerMate requires a working connected session and server-provided context for authoritative queries. The app presents connection and conversation storage status separately and uses the existing confirmation flow for changes.
 
-The `languageUr` and `regionSettings` flags are staged. The visible Cashbook uses the structured form. LedgerMate follows its configured feature flag. Inventory and inventory-backed contacts and obligations follow `VITE_ENABLE_INVENTORY`. The [standalone credit book work](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/141) has a separate backend and release path.
+The `languageUr` and `regionSettings` flags are staged. The visible Cashbook uses the structured form. LedgerMate follows its configured feature flag. Inventory, contacts and obligations follow `VITE_ENABLE_INVENTORY`. [Credit books](docs/credit-books.md) share Inventory contact IDs and use role-gated reads and posting workflows.
 
 See [Database](DATABASE.md), [Sync](SYNC.md), [Security](SECURITY.md) and the [legacy compatibility audit](docs/legacy-audit.md) for domain contracts.
