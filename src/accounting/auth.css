@@ -1,0 +1,30 @@
+.accounting-auth { min-height:100dvh;background:#f6f6f1;color:#152523;font:400 14px/1.45 'IBM Plex Sans','Shop Pro Naskh',Arial,sans-serif;display:flex;flex-direction:column;align-items:center;padding:40px 24px;box-sizing:border-box; }
+.accounting-auth * { box-sizing:border-box; }
+.accounting-auth .aa-brand {display:flex;align-items:center;gap:8px;align-self:flex-start;font-size:20px;font-weight:600;letter-spacing:-.03em;color:#152523;line-height:24px;}
+.accounting-auth .aa-brand-detail {display:block;font-size:10px;font-weight:500;letter-spacing:2px;margin-top:3px;line-height:16px;color:#52625e;}
+.accounting-auth .aa-sign-in {width:100%;max-width:410px;margin:auto;padding:48px 0;}
+.accounting-auth .aa-eyebrow {font-size:12px;line-height:16px;letter-spacing:1.2px;font-weight:500;color:#52625e;}
+.accounting-auth h1 {font-size:26px;line-height:32px;font-weight:600;letter-spacing:-.02em;margin:12px 0;}
+.accounting-auth p {color:#384b47;line-height:24px;margin:0 0 28px;}
+.accounting-auth form {display:grid;gap:16px;}
+.accounting-auth label {display:grid;gap:8px;font-size:13px;line-height:18px;font-weight:500;}
+.accounting-auth input {font:inherit;font-weight:400;width:100%;height:44px;border:1px solid #70817c;background:white;border-radius:6px;padding:10px 12px;color:#152523;}
+.accounting-auth input:focus-visible,.accounting-auth button:focus-visible {outline:2px solid #0056b8;outline-offset:2px;}
+.accounting-auth button {font:inherit;font-size:14px;line-height:20px;cursor:pointer;border-radius:6px;min-height:40px;font-weight:500;}
+.accounting-auth button:disabled {cursor:wait;background:#edefea;color:#52625e;border-color:#dae0da;}
+.accounting-auth .aa-primary {background:#00665f;color:white;border:1px solid #00665f;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:4px;}
+.accounting-auth .aa-secondary {border:1px solid #70817c;background:#fff;color:#384b47;width:100%;}
+.accounting-auth .aa-text-button {border:0;background:none;color:#005d58;padding:0;margin:8px 0 16px;}
+.accounting-auth .aa-auth-error {background:#fce7e5;border:1px solid #ebc7c4;color:#9b2934;padding:12px;margin:16px 0;border-radius:6px;font-size:12px;}
+.accounting-auth .aa-auth-message {background:#e2f5e8;border:1px solid #c8e4d1;color:#17603d;padding:12px;margin:16px 0;border-radius:6px;font-size:12px;}
+.accounting-auth .aa-review {border-top:1px solid #dae0da;margin-top:24px;padding-top:24px;}
+.accounting-auth .aa-review p {font-size:12px;line-height:18px;margin:12px 0 0;color:#52625e;}
+.accounting-auth footer {display:flex;gap:7px;align-items:center;color:#52625e;font-size:12px;line-height:16px;padding-top:28px;}
+
+.accounting-auth .aa-brand>svg {color:#00665f;}
+.accounting-auth .aa-primary:hover:not(:disabled) {background:#00554f;border-color:#00554f;}
+.accounting-auth .aa-primary:active:not(:disabled) {background:#004540;border-color:#004540;}
+.accounting-auth .aa-primary:disabled {background:#edefea;color:#52625e;border-color:#dae0da;}
+.accounting-auth .aa-secondary:hover:not(:disabled) {background:#e6ece8;}
+.accounting-auth .aa-text-button:hover {text-decoration:underline;text-underline-offset:3px;}
+@media(max-width:760px) { .accounting-auth {padding:24px 16px;}.accounting-auth button {min-height:44px;}.accounting-auth input {font-size:16px;}.accounting-auth h1 {font-size:22px;line-height:28px;} }
