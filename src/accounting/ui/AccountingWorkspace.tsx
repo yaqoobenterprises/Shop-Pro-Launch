@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   ChartNoAxesCombined,
@@ -33,15 +33,10 @@ type View = 'overview' | 'journal' | 'accounts' | 'contacts' | 'reports' | 'reco
 
 const navigation = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-
   { id: 'journal', label: 'Journal', icon: BookOpen },
-
   { id: 'accounts', label: 'Chart of Accounts', icon: ChartNoAxesCombined },
-
   { id: 'contacts', label: 'Contacts', icon: Users },
-
   { id: 'reports', label: 'Reports', icon: FileBarChart2 },
-
   { id: 'reconcile', label: 'Reconcile', icon: ShieldCheck },
 ] as const;
 
@@ -53,8 +48,12 @@ export function AccountingWorkspace(props: AccountingWorkspaceProps) {
   const [notice, setNotice] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState('');
+  const main = useRef<HTMLElement>(null);
+  const resetMainScroll = useCallback(() => { if (main.current) main.current.scrollTop = 0; }, []);
+  useLayoutEffect(resetMainScroll, [view, selectedAccount, resetMainScroll]);
 
   const navigate = (next: View) => {
+    resetMainScroll();
     setView(next);
     setMobileOpen(false);
     setNotice('');
@@ -189,7 +188,7 @@ export function AccountingWorkspace(props: AccountingWorkspaceProps) {
           </div>
         </header>
 
-        <main id="accounting-main" className="ac-main" tabIndex={-1} aria-busy={props.loading}>
+        <main ref={main} id="accounting-main" className="ac-main" tabIndex={-1} aria-busy={props.loading}>
           {(props.error || refreshError) && <Alert tone="red">{props.error || refreshError}</Alert>}
           {notice && (
             <div className="ac-dismissible-notice">
@@ -245,6 +244,7 @@ export function AccountingWorkspace(props: AccountingWorkspaceProps) {
 
               {view === 'contacts' && (
                 <ContactsView
+                  onNavigate={resetMainScroll}
                   book={props.book}
                   onSave={props.onSaveParty}
                   onDocument={props.onCreateDocument}

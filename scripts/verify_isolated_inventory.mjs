@@ -227,3 +227,55 @@ await verifyDoubleEntry({
   client, outsider: other.client, shop, userId, account, item, sale, bill, receipt, payment, day,
   customer, vendor, newCustomer: newContact.id,
 });
+
+// Exercise the independent book through real Auth/PostgREST/PG17 transactions.
+// Its deferred validator must succeed at COMMIT without giving clients table SELECT.
+const accountingMigrations = readdirSync('supabase/migrations').filter(name =>
+  /_accounting_(foundation|api|legacy_cutover|source_draft_preservation|deferred_validation_privileges)\.sql$/.test(name)).sort();
+assert.equal(accountingMigrations.length, 5, 'Apply the complete independent accounting migration sequence');
+const legacyBeforeAccounting = await snapshot();
+for (const name of accountingMigrations) {
+  copyFileSync(join('supabase/migrations', name), join(isolatedDir, 'supabase/migrations', name));
+}
+execFileSync(realpathSync('node_modules/.bin/supabase'), ['--workdir', isolatedDir, 'migration', 'up', '--local'], { stdio: 'inherit' });
+const chart = [
+  { id: 'ci-assets', code: '1000', name: 'Assets', type: 'asset', posting: false, active: true, cash: false },
+  { id: 'ci-cash', code: '1100', name: 'Cash', type: 'asset', parentId: 'ci-assets', posting: true, active: true, cash: true },
+  { id: 'ci-income', code: '4000', name: 'Income', type: 'income', posting: false, active: true, cash: false },
+  { id: 'ci-service', code: '4100', name: 'Service income', type: 'income', parentId: 'ci-income', posting: true, active: true, cash: false, cashFlowCategory: 'operating' },
+];
+let book;
+for (let retry = 0; retry < 20; retry++) {
+  const response = await client.rpc('accounting_bootstrap', {
+    p_name: 'Independent accounting CI', p_currency: 'PKR', p_fiscal_start_month: 7, p_accounts: chart,
+  });
+  if (response.error?.code !== 'PGRST202') { book = expectData(response); break; }
+  await new Promise(resolve => setTimeout(resolve, 1000));
+}
+assert.ok(book?.bookId, 'PostgREST must expose the new accounting API after schema reload');
+assert.equal(book.revision, 0);
+const readBook = () => client.rpc('accounting_read', { p_book_id: book.bookId });
+assert.deepEqual(expectData(await readBook()).journals, []);
+const postedJournal = {
+  id: randomUUID(), date: day, reference: `API-CI-${randomUUID()}`, memo: 'Synthetic exact-minor-unit cash sale',
+  status: 'posted', createdAt: new Date().toISOString(), lines: [
+    { id: randomUUID(), accountId: 'ci-cash', debit: 12345, credit: 0 },
+    { id: randomUUID(), accountId: 'ci-service', debit: 0, credit: 12345 },
+  ],
+};
+const posting = { p_book_id: book.bookId, p_operation: randomUUID(), p_expected_revision: 0, p_action: 'POST', p_data: { journal: postedJournal } };
+const confirmation = expectData(await client.rpc('accounting_write', posting));
+assert.equal(confirmation.revision, 1, 'A successful HTTP response must include the committed posting');
+assert.deepEqual(expectData(await client.rpc('accounting_write', posting)), confirmation);
+const postedBook = expectData(await readBook());
+assert.equal(postedBook.revision, 1);
+assert.equal(postedBook.journals.length, 1, 'Idempotent retries must not duplicate journals');
+assert.equal(postedBook.counts.lines, 2);
+assert.equal(postedBook.journals[0].id, postedJournal.id);
+assert.deepEqual(postedBook.journals[0].lines.map(row => [row.accountId, row.debit, row.credit]), [['ci-cash', 12345, 0], ['ci-service', 0, 12345]]);
+assert.equal((await other.client.rpc('accounting_read', { p_book_id: book.bookId })).error?.code, '42501');
+assert.equal((await other.client.rpc('accounting_write', posting)).error?.code, '42501');
+assert.equal((await client.from('accounting_lines').select('id')).error?.code, '42501');
+assert.equal((await createTestClient().rpc('accounting_read', { p_book_id: book.bookId })).error?.code, '42501');
+assert.deepEqual(await snapshot(), legacyBeforeAccounting);
+console.log('Verified independent accounting through real PostgreSQL17/PostgREST commit, exact two-line journal, idempotent retry, owner isolation, private tables and unchanged legacy records.');

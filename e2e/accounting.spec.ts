@@ -87,7 +87,11 @@ test('mobile navigation, account directory and journal dialog stay inside the vi
   await page.setViewportSize({ width: 390, height: 844 }); await open(page); await navigate(page, 'Chart of Accounts');
   await expect(page.getByRole('heading', { name: 'Chart of Accounts', exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
-  await navigate(page, 'Overview'); await page.getByRole('button', { name: 'New transaction', exact: true }).click();
+  await page.locator('.ac-main').evaluate(element => { element.scrollTop = 1399; });
+  await expect.poll(() => page.locator('.ac-main').evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await navigate(page, 'Overview');
+  await expect.poll(() => page.locator('.ac-main').evaluate(element => element.scrollTop)).toBe(0);
+  await page.getByRole('button', { name: 'New transaction', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
