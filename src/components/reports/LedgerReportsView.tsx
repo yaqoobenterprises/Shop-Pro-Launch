@@ -137,6 +137,7 @@ export const LedgerReportsView: React.FC = () => {
       <header className="reports-modern__hero">
         <div>
           <h1>Reports</h1>
+          <p className="sp-page-subtitle">Cashbook entries. Credit sales, supplier bills and their payments are in Customers and Suppliers.</p>
         </div>
         <button type="button" className="reports-modern__export" onClick={handleExport} disabled={isExporting || isLoading || Boolean(loadError)}>
           <FileSpreadsheet size={17} aria-hidden="true" />

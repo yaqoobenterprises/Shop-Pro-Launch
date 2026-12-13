@@ -3,6 +3,7 @@ import { formatKarachiTime, getKarachiBusinessDate } from "../../lib/dates";
 import type { ReportTrendBucket, TrendGrouping } from "../../lib/reportAnalytics";
 import { calculateReportTotals, buildReportCategoryBreakdown } from "../../lib/reportAnalytics";
 import type { WorkbookSheet } from "../../lib/premiumXlsx";
+import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 
 export interface ReportsWorkbookInput {
   transactions: Transaction[];
@@ -21,9 +22,9 @@ const typeLabel = (type: string): string => ({
   all: "All transaction types",
   income: "Income",
   expense: "Expenses",
-  capital_in: "Capital introduced",
-  withdrawal: "Owner drawings",
-  adjustment: "Cash adjustments",
+  capital_in: "Capital added",
+  withdrawal: "Owner withdrawals",
+  adjustment: "Balance adjustments",
 }[type] || "All transaction types");
 
 export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: WorkbookSheet[]; fileName: string } => {
@@ -38,6 +39,7 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
     `Type: ${typeLabel(type)}`,
     `Category: ${categoryLabel}`,
     "Active transactions only",
+    "Cashbook only; customer/supplier documents and payments are in their statements",
   ].join(" · ");
   const transactionRows = [...transactions]
     .sort((left, right) => right.business_date.localeCompare(left.business_date) || right.device_entry_time.localeCompare(left.device_entry_time))
@@ -45,7 +47,7 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
       values: [
         transaction.business_date,
         formatKarachiTime(transaction.device_entry_time),
-        transaction.type.replace("_", " "),
+        ENTRY_TYPE_LABELS[transaction.type],
         transaction.category_name || "Uncategorised",
         transaction.account_name || "Cash In Hand",
         rupees(transaction.amount_paisa),
@@ -57,11 +59,11 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
   const summaryRows = [
     { values: ["Income", rupees(totals.income_paisa), null, "Matched active entries"], kind: "data" as const },
     { values: ["Expenses", rupees(totals.expense_paisa), null, "Matched active entries"], kind: "data" as const },
-    { values: ["Net profit", rupees(totals.net_profit_paisa), null, "Income less operating expenses"], kind: "total" as const },
-    { values: ["Capital introduced", rupees(totals.capital_in_paisa), null, "Non-operating inflow"], kind: "data" as const },
-    { values: ["Owner drawings", rupees(totals.withdrawal_paisa), null, "Non-operating outflow"], kind: "data" as const },
-    { values: ["Cash adjustments in", rupees(totals.adjustment_in_paisa), null, "Separate from operating profit"], kind: "data" as const },
-    { values: ["Cash adjustments out", rupees(totals.adjustment_out_paisa), null, "Separate from operating profit"], kind: "data" as const },
+    { values: ["Net result", rupees(totals.net_profit_paisa), null, "Cashbook income minus operating expenses"], kind: "total" as const },
+    { values: ["Capital added", rupees(totals.capital_in_paisa), null, "Owner money added; separate from income"], kind: "data" as const },
+    { values: ["Owner withdrawals", rupees(totals.withdrawal_paisa), null, "Owner money taken out; separate from expenses"], kind: "data" as const },
+    { values: ["Balance increases", rupees(totals.adjustment_in_paisa), null, "Separate from the net result"], kind: "data" as const },
+    { values: ["Balance decreases", rupees(totals.adjustment_out_paisa), null, "Separate from the net result"], kind: "data" as const },
     { values: ["Active transactions", null, totals.transaction_count, "Count of filtered active entries"], kind: "total" as const },
   ];
   const sheets: WorkbookSheet[] = [
@@ -106,7 +108,7 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
         { header: "Total (Rs)", width: 18, kind: "money" },
       ],
       rows: categoryBreakdown.map((item) => ({
-        values: [item.category_name, item.type.replace("_", " "), item.entry_count, rupees(item.total_paisa)],
+        values: [item.category_name, ENTRY_TYPE_LABELS[item.type], item.entry_count, rupees(item.total_paisa)],
       })),
       autoFilter: true,
       freezeRows: 5,
@@ -115,12 +117,12 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
       name: "Trend",
       title: "CASH FLOW TREND",
       subtitle: `${grouping === "day" ? "Daily" : grouping === "week" ? "Weekly" : "Monthly"} totals · ${rangeLabel}`,
-      metadata: "Net profit is income minus operating expenses; capital and drawings are shown separately.",
+      metadata: "Net result is cashbook income minus operating expenses; capital and owner withdrawals are shown separately.",
       columns: [
         { header: "Period", width: 22 },
         { header: "Income (Rs)", width: 18, kind: "money" },
         { header: "Expenses (Rs)", width: 18, kind: "money" },
-        { header: "Net profit (Rs)", width: 18, kind: "money" },
+        { header: "Net result (Rs)", width: 18, kind: "money" },
         { header: "Transactions", width: 16, kind: "number" },
       ],
       rows: trend.map((bucket) => ({

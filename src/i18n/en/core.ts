@@ -3,7 +3,7 @@ export const english = {
   "nav.overview": "Overview",
   "nav.entries": "Entries",
   "nav.reports": "Reports",
-  "nav.accounts": "Accounts",
+  "nav.accounts": "Cash & bank",
   "nav.settings": "Settings",
   "nav.lockRegister": "Lock Register",
   "nav.profileSettings": "Profile & Settings",

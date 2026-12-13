@@ -49,6 +49,7 @@ const AccountsView = lazy(() =>
   import("./components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
 const InventoryView = lazy(() => import('./components/inventory/InventoryView').then(module=>({default:module.InventoryView})));
+const PartyBookView = lazy(() => import('./components/parties/PartyBookView').then(module => ({ default: module.PartyBookView })));
 
 const I18nPreferenceSync: React.FC = () => {
   const { user, isCloudAccount } = useAuth();
@@ -114,6 +115,8 @@ const MainShell: React.FC = () => {
 
   const renderActiveView = () => {
     switch (currentView) {
+      case 'customers': return <PartyBookView kind="CUSTOMER" />;
+      case 'suppliers': return <PartyBookView kind="SUPPLIER" />;
       case 'inventory': return <InventoryView />;
       case "chat":
         return <ChatView />;

@@ -272,7 +272,8 @@ export const AccountsView: React.FC = () => {
       {confirmationDialog}
       <div className="page-title">
         <div className="accounts-page-heading">
-          <h1 ref={pageHeading} tabIndex={-1}>Accounts</h1>
+          <h1 ref={pageHeading} tabIndex={-1}>Cash & bank</h1>
+          <p className="sp-page-subtitle">Cash, bank accounts and digital wallets.</p>
         </div>
 
         <div className="title-actions">

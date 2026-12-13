@@ -40,11 +40,12 @@ export function OverviewMovement({ totals, loading, unavailable, range }: {
     series: [{ type: "bar", barMaxWidth: 20, data: chartRows.map(row => ({ value: row.amount, itemStyle: { color: row.amount < 0 ? theme.expense : theme.income, opacity: row.key === active?.key ? 1 : .6, borderRadius: 3 } })), markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: theme.zero, type: "solid" }, data: [{ xAxis: 0 }] } }],
   }), [chartRows, active?.key, theme]);
   return <section className="panel overview-movement">
-    <div className="panel-heading"><div><h2>From result to money movement</h2><p className="overview-chart-range">{range}</p></div></div>
+    <div className="panel-heading"><div><h2>From result to money movement</h2><p className="overview-chart-range">{range} · Cashbook entries only</p></div></div>
     {loading ? <p role="status" className="aq-overview__empty">Loading money movement…</p>
       : unavailable || !movement ? <p className="aq-overview__empty">Money movement unavailable.</p>
         : <>
           <div className="overview-movement__result"><span>Recorded net movement</span><strong className="num">{movement.net === null ? "Amount exceeds supported range" : formatPaisa(movement.net)}</strong></div>
+          <p className="overview-chart-range">Customer receipts and supplier payments are shown in their statements.</p>
           {chartRows.length > 1 && <EChart option={option} height={80 + chartRows.length * 36} label="Contributions to recorded net movement. Positive bars add money; negative bars take money out. Exact amounts follow." onSelect={index => setSelected(chartRows[index]?.key || "net")} />}
           {chartRows.length === 0 && <p className="overview-movement__summary">No money movement recorded for this period.</p>}
           {active && <p className="sr-only" role="status">{active.label}: {active.explanation}</p>}

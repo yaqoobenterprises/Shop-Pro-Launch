@@ -129,7 +129,7 @@ export const QuickExpenseModal: React.FC = () => {
       {options.error && <div className="expense-entry__error" role="alert"><p>{options.error}</p>
         <Button ref={retryButton} type="button" variant="outline" onClick={() => { requestedRetry.current = true; options.retry(); }}><RefreshCw size={16} aria-hidden="true" />Retry loading</Button></div>}
       {!options.loading && !options.error && !options.categories.length && <p className="expense-entry__notice" role="status">No expense categories are configured for this shop yet. Add one in Settings → Categories.</p>}
-      {!options.loading && !options.error && !options.accounts.length && <p className="expense-entry__notice" role="status">Add an active payment account in Accounts before recording an expense.</p>}
+      {!options.loading && !options.error && !options.accounts.length && <p className="expense-entry__notice" role="status">Add an active payment account in Cash & bank before recording an expense.</p>}
       {draftId && !busy && <p className="expense-entry__notice" role="status">Pending on this device. Retry posting with the same details, or find this expense in Cashbook.</p>}
       <fieldset disabled={locked} className="expense-entry__fields">
         <div className="expense-entry__amount">

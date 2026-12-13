@@ -1,0 +1,133 @@
+// @vitest-environment node
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { partyDatabase, CASH, FOREIGN_CASH, SHOP, OWNER, CASHIER, OUTSIDER } from './fixtures/partyDatabase';
+let f: Awaited<ReturnType<typeof partyDatabase>>;
+beforeEach(async () => { f = await partyDatabase(); });
+afterEach(async () => { await f?.close(); });
+const contact = (kind = 'CUSTOMER', extra = {}) => f.write('CREATE', { kind, name: 'Ali', phone: '03001234567', notes: '', openingMinor: '0', openingDirection: 'DUE', date: '2026-12-01', ...extra });
+const balance = async () => (await f.admin('SELECT balance_paisa::text amount FROM payment_accounts WHERE id=$1', [CASH]))[0].amount;
+it('records a partial credit sale and settles it once without duplicating cashbook income', async () => {
+  const p = await contact();
+  await f.write('DOCUMENT', { partyId: p.id, amountMinor: '100000', paidMinor: '40000', accountId: CASH, date: '2026-12-01', dueDate: '2026-12-02', reference: 'INV-1', note: 'Printing job' });
+  const statement = await f.read({ partyId: p.id });
+  expect(statement.summary).toMatchObject({ dueMinor: '60000', advanceMinor: '0', overdueMinor: '60000' });
+  const op = crypto.randomUUID(), data = { partyId: p.id, documentId: statement.documents[0].id, amountMinor: '60000', accountId: CASH, date: '2026-12-03', reference: 'Final payment', note: '' };
+  const paid = await f.write('PAYMENT', data, op);
+  expect(await f.write('PAYMENT', data, op)).toEqual(paid);
+  await expect(f.write('PAYMENT', { ...data, amountMinor: '60001' }, op)).rejects.toThrow(/different details/);
+  expect((await f.read({ partyId: p.id })).summary.dueMinor).toBe('0');
+  expect(await balance()).toBe('200000');
+  expect((await f.admin('SELECT count(*)::int n FROM transactions'))[0].n).toBe(0);
+  expect((await f.admin("SELECT count(*)::int n FROM account_ledger_entries WHERE entry_type='CUSTOMER_RECEIPT'"))[0].n).toBe(2);
+});
+it('tracks supplier bills and opening balances without creating a purchase or cash movement twice', async () => {
+  const p = await contact('SUPPLIER', { openingMinor: '200000' });
+  expect(await balance()).toBe('100000');
+  let statement = await f.read({ partyId: p.id });
+  await f.write('PAYMENT', { partyId: p.id, documentId: statement.documents[0].id, amountMinor: '50000', accountId: CASH, date: '2026-12-03', reference: '', note: '' });
+  statement = await f.read({ partyId: p.id });
+  expect(statement.summary.dueMinor).toBe('150000'); expect(await balance()).toBe('50000');
+  await f.write('PAYMENT', { partyId: p.id, documentId: statement.documents[0].id, amountMinor: '150000', accountId: CASH, date: '2026-12-04', reference: '', note: '' });
+  expect((await f.read({ partyId: p.id })).summary.dueMinor).toBe('0');
+  expect(await balance()).toBe('-100000'); // Existing shop overdraft behavior is preserved.
+});
+it('keeps advances separate, allocates them explicitly and reverses payments with audit history', async () => {
+  const p = await contact('CUSTOMER', { openingMinor: '30000', openingDirection: 'ADVANCE' });
+  await f.write('DOCUMENT', { partyId: p.id, amountMinor: '100000', paidMinor: '0', date: '2026-12-02', reference: 'INV-2', note: '' });
+  let s = await f.read({ partyId: p.id });
+  expect(s.summary).toMatchObject({ dueMinor: '100000', advanceMinor: '30000' });
+  await f.write('ALLOCATE', { partyId: p.id, paymentId: s.payments[0].id, documentId: s.documents[0].id, amountMinor: '30000' });
+  s = await f.read({ partyId: p.id }); expect(s.summary).toMatchObject({ dueMinor: '70000', advanceMinor: '0' });
+  await expect(f.write('VOID_DOCUMENT', { partyId: p.id, id: s.documents[0].id, reason: 'Wrong bill' })).rejects.toThrow(/allocated/);
+  await f.write('PAYMENT', { partyId: p.id, amountMinor: '80000', documentId: s.documents[0].id, accountId: CASH, date: '2026-12-03', reference: '', note: '' });
+  s = await f.read({ partyId: p.id }); expect(s.summary).toMatchObject({ dueMinor: '0', advanceMinor: '10000' });
+  const receipt = s.payments.find((row: any) => !row.opening);
+  const op = crypto.randomUUID(), data = { partyId: p.id, id: receipt.id, reason: 'Payment entered twice' };
+  await f.write('VOID_PAYMENT', data, op); await f.write('VOID_PAYMENT', data, op);
+  expect(await balance()).toBe('100000');
+  s = await f.read({ partyId: p.id }); expect(s.summary.dueMinor).toBe('70000');
+  expect(s.payments.find((row: any) => row.id === receipt.id).voidReason).toBe(data.reason);
+  expect((await f.admin('SELECT sum(amount_paisa)::text n FROM account_ledger_entries WHERE account_id=$1', [CASH]))[0].n).toBe(await balance());
+});
+it('rejects invalid money, dates, foreign accounts and over-allocation atomically', async () => {
+  const p = await contact();
+  const data = { partyId: p.id, amountMinor: '100', paidMinor: '20', accountId: FOREIGN_CASH, date: '2026-12-01', reference: 'Bad', note: '' };
+  await expect(f.write('DOCUMENT', data)).rejects.toThrow(/account/i);
+  expect((await f.read({ partyId: p.id })).documents).toHaveLength(0);
+  for (const amountMinor of ['0', '-1', '1.1', '1e2', '1000000000000']) await expect(f.write('PAYMENT', { ...data, amountMinor, accountId: CASH })).rejects.toThrow();
+  for (const date of ['2026-02-30', '2999-01-01', 'not-a-date']) await expect(f.write('DOCUMENT', { ...data, paidMinor: '0', date })).rejects.toThrow();
+  expect(await balance()).toBe('100000');
+});
+it('enforces financial role, tenant, MFA, live session and browser privilege boundaries', async () => {
+  const p = await contact();
+  await f.identity(CASHIER); await expect(f.read()).rejects.toThrow(/owner or manager/);
+  await f.identity(OUTSIDER); await expect(f.read()).rejects.toThrow(/owner or manager/);
+  await f.identity(OWNER, 'aal1'); await expect(f.read()).rejects.toThrow(/owner or manager/);
+  await f.identity(); await expect(f.db.query('SELECT * FROM party_contacts')).rejects.toThrow(/permission denied/);
+  await expect(f.write('EDIT', { id: p.id, version: p.version, kind: 'SUPPLIER', name: 'Wrong', phone: '', notes: '' }, crypto.randomUUID(), 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')).rejects.toThrow();
+  await f.admin('DELETE FROM auth.sessions WHERE user_id=$1', [OWNER]); await expect(f.read()).rejects.toThrow(/owner or manager/);
+});
+it('paginates contacts and both statement lists without treating a page as complete history', async () => {
+  await f.admin("INSERT INTO party_contacts(organization_id,kind,name) SELECT $1,'CUSTOMER','Contact '||lpad(n::text,3,'0') FROM generate_series(1,102) n", [SHOP]);
+  const first = await f.read({ kind: 'CUSTOMER' }); expect(first.rows).toHaveLength(100); expect(first.hasMore).toBe(true);
+  const last = await f.read({ kind: 'CUSTOMER', after: first.cursor }); expect(last.rows).toHaveLength(2);
+  const p = await contact();
+  await f.admin("INSERT INTO party_documents(organization_id,party_id,kind,amount_minor,business_date,reference) SELECT $1,$2,'SALE',100,'2026-12-01','INV-'||n FROM generate_series(1,52) n", [SHOP, p.id]);
+  const s = await f.read({ partyId: p.id }); expect(s.documents).toHaveLength(50); expect(s.documentsMore).toBe(true); expect(s.summary.dueMinor).toBe('5200');
+  const next = await f.read({ partyId: p.id, documentsAfter: s.documentsCursor }); expect(next.documents).toHaveLength(2);
+  expect(new Set([...s.documents, ...next.documents].map((row: any) => row.id)).size).toBe(52);
+});
+it('unapplies money from an incorrect bill without reversing real cash, then reallocates the advance', async () => {
+  const p = await contact();
+  await f.write('DOCUMENT', { partyId: p.id, amountMinor: '10000', paidMinor: '5000', accountId: CASH, date: '2026-12-01', reference: 'Wrong bill' });
+  let s = await f.read({ partyId: p.id }); const wrong = s.documents[0];
+  await f.write('UNALLOCATE', { partyId: p.id, id: wrong.id, reason: 'Wrong document total' });
+  await f.write('VOID_DOCUMENT', { partyId: p.id, id: wrong.id, reason: 'Replaced with corrected document' });
+  expect(await balance()).toBe('105000');
+  s = await f.read({ partyId: p.id }); expect(s.summary).toMatchObject({ dueMinor: '0', advanceMinor: '5000' });
+  await f.write('DOCUMENT', { partyId: p.id, amountMinor: '7000', date: '2026-12-01', reference: 'Corrected bill' });
+  s = await f.read({ partyId: p.id });
+  await f.write('ALLOCATE', { partyId: p.id, paymentId: s.payments[0].id, documentId: s.documents.find((d: any) => !d.voidedAt).id, amountMinor: '5000' });
+  expect((await f.read({ partyId: p.id })).summary).toMatchObject({ dueMinor: '2000', advanceMinor: '0' });
+  expect((await f.admin('SELECT void_reason FROM party_allocations WHERE voided_at IS NOT NULL'))[0].void_reason).toBe('Wrong document total');
+});
+it('prevents stale edits, archives only settled contacts and rejects allocation beyond either balance', async () => {
+  const p = await contact('CUSTOMER', { openingMinor: '10000', openingDirection: 'ADVANCE' });
+  await f.write('EDIT', { id: p.id, version: p.version, name: 'Ali updated', phone: '', notes: '' });
+  await expect(f.write('EDIT', { id: p.id, version: p.version, name: 'Stale', phone: '', notes: '' })).rejects.toThrow(/changed/);
+  await expect(f.write('ARCHIVE', { id: p.id, version: 2 })).rejects.toThrow(/advances/);
+  await f.write('DOCUMENT', { partyId: p.id, amountMinor: '5000', date: '2026-12-01' });
+  const s = await f.read({ partyId: p.id }), data = { partyId: p.id, paymentId: s.payments[0].id, documentId: s.documents[0].id, amountMinor: '6000' };
+  await expect(f.write('ALLOCATE', data)).rejects.toThrow(/exceeds/);
+  await f.write('ALLOCATE', { ...data, amountMinor: '5000' });
+  await expect(f.write('ALLOCATE', { ...data, amountMinor: '1' })).rejects.toThrow(/exceeds/);
+  await f.write('VOID_PAYMENT', { partyId: p.id, id: s.payments[0].id, reason: 'Opening balance corrected' });
+  await f.write('VOID_DOCUMENT', { partyId: p.id, id: s.documents[0].id, reason: 'Incorrect credit entry' });
+  await f.write('ARCHIVE', { id: p.id, version: 2 });
+  expect((await f.read()).rows).toHaveLength(0);
+  await expect(f.write('DOCUMENT', { partyId: p.id, amountMinor: '100', date: '2026-12-01' })).rejects.toThrow(/Restore/);
+  const archived = (await f.read({ state: 'archived' })).rows[0];
+  await f.write('RESTORE', { id: p.id, version: archived.version }); expect((await f.read()).rows).toHaveLength(1);
+});
+it('exposes only scoped payment accounts and keeps exact paisa when balances exceed a single document limit', async () => {
+  const accounts = await f.read({ accounts: true }); expect(accounts.map((row: any) => row.id)).toEqual([CASH]);
+  const p = await contact();
+  for (let i = 0; i < 3; i++) await f.write('DOCUMENT', { partyId: p.id, amountMinor: '999999999999', date: '2026-12-01', reference: `Large ${i}` });
+  expect((await f.read()).summary.dueMinor).toBe('2999999999997');
+  await f.admin('UPDATE payment_accounts SET is_active=false WHERE id=$1', [CASH]);
+  await expect(f.write('PAYMENT', { partyId: p.id, amountMinor: '1', accountId: CASH, date: '2026-12-01' })).rejects.toThrow(/inactive/);
+  expect((await f.read({ partyId: p.id })).payments).toHaveLength(0);
+});
+it('gives no anonymous, browser-table or helper access, and preserves idempotency after membership revocation', async () => {
+  const op = crypto.randomUUID(), data = { kind: 'CUSTOMER', name: 'Saved once' };
+  await f.write('CREATE', data, op);
+  await f.admin('UPDATE organization_members SET is_active=false WHERE user_id=$1', [OWNER]);
+  await expect(f.write('CREATE', data, op)).rejects.toThrow(/owner or manager/);
+  await f.admin('UPDATE organization_members SET is_active=true WHERE user_id=$1', [OWNER]);
+  await expect(f.db.query("SELECT private.party_amount('100')")).rejects.toThrow(/permission denied/);
+  const audit = await f.admin(`SELECT tablename,rowsecurity FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'party_%'`);
+  expect(audit).toHaveLength(5); expect(audit.every((row: any) => row.rowsecurity)).toBe(true);
+  const grants = await f.admin("SELECT has_function_privilege('anon','public.party_write(uuid,uuid,text,jsonb)','EXECUTE') write,has_function_privilege('anon','public.party_read(uuid,jsonb)','EXECUTE') read");
+  expect(grants[0]).toEqual({ write: false, read: false });
+  await f.db.exec('RESET ROLE; SET ROLE anon'); await expect(f.read()).rejects.toThrow(/permission denied/);
+});

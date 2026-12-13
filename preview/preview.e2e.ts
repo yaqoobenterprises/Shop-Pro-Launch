@@ -1,11 +1,31 @@
 import {test,expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
-test('original Shop Pro keeps only one new Inventory option with safe stock controls',async({page,baseURL})=>{
+test('sales reduce stock and purchases increase it while party balances update',async({page})=>{
+  await page.goto('/');await expect(page.getByRole('heading',{name:'Inventory',level:1,exact:true})).toBeVisible();
+  const nav=page.getByRole('complementary',{name:'Workspace sidebar'});
+  await nav.getByRole('button',{name:'Customers',exact:true}).click();await page.getByRole('button',{name:'Open statement for Ali Traders',exact:true}).click();
+  await page.getByRole('button',{name:'Add credit sale',exact:true}).click();await page.getByLabel('Include inventory items / services').check();
+  const items=page.getByLabel('Add stock item',{exact:true});await expect(items).toBeEnabled();
+  await items.selectOption((await items.getByRole('option',{name:/A4 paper/}).getAttribute('value'))!);
+  await page.getByLabel('Quantity 1',{exact:true}).fill('5');await expect(page.getByLabel('Document total (Rs)',{exact:true})).toHaveValue('10.00');
+  await page.getByLabel('Received now (Rs)',{exact:true}).fill('4');await page.getByLabel('Reference (optional)',{exact:true}).fill('AUTO-SALE');
+  await page.getByRole('button',{name:'Save document',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.party-record').filter({hasText:'AUTO-SALE'}).first()).toContainText('Rs 6.00 unpaid');
+  await nav.getByRole('button',{name:'Inventory',exact:true}).click();await expect(page.getByRole('row',{name:/A4 paper/})).toContainText('995');
+  await nav.getByRole('button',{name:'Suppliers',exact:true}).click();await page.getByRole('button',{name:'Open statement for Paper Supplier',exact:true}).click();
+  await page.getByRole('button',{name:'Add bill',exact:true}).click();await page.getByLabel('Include inventory items / services').check();
+  const stock=page.getByLabel('Add stock item',{exact:true});await expect(stock).toBeEnabled();await stock.selectOption((await stock.getByRole('option',{name:/A4 paper/}).getAttribute('value'))!);
+  await page.getByLabel('Quantity 1',{exact:true}).fill('10');await page.getByLabel('Reference (optional)',{exact:true}).fill('AUTO-PURCHASE');
+  await page.getByRole('button',{name:'Save document',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.party-record').filter({hasText:'AUTO-PURCHASE'}).first()).toContainText('Rs 10.00 unpaid');
+  await nav.getByRole('button',{name:'Inventory',exact:true}).click();await expect(page.getByRole('row',{name:/A4 paper/})).toContainText('1005');
+});
+test('Shop Pro keeps its existing screens and safe Inventory controls alongside customer and supplier books',async({page,baseURL})=>{
   const errors:string[]=[],external:string[]=[];const origin=new URL(baseURL!).origin;
   page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{const url=new URL(request.url());if(url.protocol.startsWith('http')&&url.origin!==origin)external.push(url.origin);});
   await page.goto('/');await expect(page.getByRole('heading',{name:'Inventory',level:1,exact:true})).toBeVisible();
   const sidebar=page.getByRole('complementary',{name:'Workspace sidebar'});
-  expect(await sidebar.getByRole('navigation',{name:'Main navigation'}).getByRole('button').allTextContents()).toEqual(['Overview','Cashbook','Entries','Accounts','Inventory','Reports','LedgerMate','Settings']);
+  expect(await sidebar.getByRole('navigation',{name:'Main navigation'}).getByRole('button').allTextContents()).toEqual(['Overview','Cashbook','Entries','Cash & bank','Inventory','Customers','Suppliers','Reports','LedgerMate','Settings']);
   await expect(sidebar.getByRole('button',{name:'New entry',exact:true})).toBeVisible();
   await expect(page.getByRole('row',{name:/A4 paper/})).toContainText('1000');
   await page.getByRole('row',{name:/A4 paper/}).getByRole('button',{name:'Stock in',exact:true}).click();
@@ -17,8 +37,50 @@ test('original Shop Pro keeps only one new Inventory option with safe stock cont
   await page.getByRole('button',{name:'Add item',exact:true}).click();await page.getByLabel('Item name',{exact:true}).fill('Sample notebook');await page.getByLabel('Opening stock',{exact:true}).fill('12');await page.getByLabel('Purchase rate (PKR)',{exact:true}).fill('50');await page.getByLabel('Sale rate (PKR)',{exact:true}).fill('70');await page.getByRole('dialog').getByRole('button',{name:'Add item',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByRole('row',{name:/Sample notebook/})).toContainText('12');
   await mkdir('backups/preview-browser-evidence',{recursive:true});await page.screenshot({path:'backups/preview-browser-evidence/desktop-inventory.png',fullPage:true});
   await sidebar.getByRole('button',{name:'Overview',exact:true}).click();await expect(page.getByRole('heading',{name:'Overview',exact:true,level:1})).toBeVisible();await page.screenshot({path:'backups/preview-browser-evidence/original-overview.png',fullPage:true});
-  await sidebar.getByRole('button',{name:'Accounts',exact:true}).click();await expect(page.getByRole('heading',{name:'Accounts',exact:true,level:1})).toBeVisible();
+  await sidebar.getByRole('button',{name:'Cash & bank',exact:true}).click();await expect(page.getByRole('heading',{name:'Cash & bank',exact:true,level:1})).toBeVisible();
   await page.setViewportSize({width:375,height:812});await page.getByRole('button',{name:'More navigation options'}).click();await page.getByRole('dialog').getByRole('button',{name:'Inventory',exact:true}).click();await expect(page.getByRole('heading',{name:'Inventory',exact:true,level:1})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'backups/preview-browser-evidence/mobile-inventory.png',fullPage:true});
   await page.getByRole('button',{name:'Restart sample'}).click();await expect(page.getByRole('row',{name:/A4 paper/})).toContainText('1000');
   expect(errors).toEqual([]);expect(external).toEqual([]);
+});
+
+test('credit sale and partial supplier payment update their statements and the existing payment accounts once',async({page,baseURL})=>{
+  const errors:string[]=[],external:string[]=[];const origin=new URL(baseURL!).origin;
+  page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{const url=new URL(request.url());if(url.protocol.startsWith('http')&&url.origin!==origin)external.push(url.origin);});
+  await page.goto('/');await expect(page.getByRole('heading',{name:'Inventory',level:1,exact:true})).toBeVisible();
+  const sidebar=page.getByRole('complementary',{name:'Workspace sidebar'});
+  await sidebar.getByRole('button',{name:'Customers',exact:true}).click();await page.getByRole('button',{name:'Add customer',exact:true}).click();
+  await page.getByLabel('Customer name',{exact:true}).fill('Credit test customer');await page.getByRole('dialog').getByRole('button',{name:'Add customer',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Credit test customer',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Add credit sale',exact:true}).click();await page.getByLabel('Document total (Rs)',{exact:true}).fill('1000');await page.getByLabel('Received now (Rs)',{exact:true}).fill('400');
+  await page.getByLabel('Reference (optional)',{exact:true}).fill('CREDIT-001');await page.getByRole('button',{name:'Save document',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.party-totals').getByText('Rs 600.00',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Receive payment',exact:true}).click();await expect(page.getByLabel('Amount received (Rs)',{exact:true})).toHaveValue('600.00');await page.getByRole('dialog').getByRole('button',{name:'Record receipt',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.locator('.party-record').filter({hasText:'CREDIT-001'}).first()).toContainText('Paid');
+  await expect(page.locator('.party-records').last().locator('li')).toHaveCount(2);
+  await mkdir('backups/preview-browser-evidence',{recursive:true});await page.screenshot({path:'backups/preview-browser-evidence/customer-statement.png',fullPage:true});
+  await sidebar.getByRole('button',{name:'Suppliers',exact:true}).click();await page.getByRole('button',{name:'Add supplier',exact:true}).click();
+  await page.getByLabel('Supplier name',{exact:true}).fill('Credit test supplier');await page.getByLabel('Opening balance (Rs)',{exact:true}).fill('2000');await page.getByRole('dialog').getByRole('button',{name:'Add supplier',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Credit test supplier',exact:true})).toBeVisible();await page.getByRole('button',{name:'Pay bill',exact:true}).click();
+  await page.getByLabel('Amount paid (Rs)',{exact:true}).fill('500');await page.getByRole('dialog').getByRole('button',{name:'Record payment',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.party-totals').getByText('Rs 1,500.00',{exact:true})).toBeVisible();
+  await page.screenshot({path:'backups/preview-browser-evidence/supplier-statement.png',fullPage:true});
+  await sidebar.getByRole('button',{name:'Cash & bank',exact:true}).click();await expect(page.locator('.account-card').filter({hasText:'Cash Drawer'})).toContainText('Rs 45,900');
+  expect(errors).toEqual([]);expect(external).toEqual([]);
+});
+
+test('mobile advances can be applied, unapplied and preserved through document cancellation',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.setViewportSize({width:375,height:812});await page.goto('/');await expect(page.getByRole('heading',{name:'Inventory',level:1,exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'More navigation options'}).click();await page.getByRole('dialog').getByRole('button',{name:'Customers',exact:true}).click();
+  await page.getByRole('button',{name:'Open statement for School Office',exact:true}).click();await page.getByRole('button',{name:'Add credit sale',exact:true}).click();
+  await page.getByLabel('Document total (Rs)',{exact:true}).fill('1000');await page.getByLabel('Reference (optional)',{exact:true}).fill('MOBILE-1');await page.getByRole('button',{name:'Save document',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);await page.getByRole('button',{name:'Apply advance',exact:true}).click();
+  await page.getByLabel('Unpaid document',{exact:true}).selectOption({label:'MOBILE-1 · Rs 1,000.00'});await page.getByLabel('Amount to apply (Rs)',{exact:true}).fill('1000');await page.getByRole('dialog').getByRole('button',{name:'Apply advance',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.locator('.party-totals').getByText('Rs 1,500.00',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Unapply payments',exact:true}).click();await page.getByLabel('Reason',{exact:true}).fill('Wrong bill selected');await page.getByRole('dialog').getByRole('button',{name:'Unapply payments',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);await page.getByRole('button',{name:'Cancel document',exact:true}).click();await page.getByLabel('Reason',{exact:true}).fill('Job cancelled');await page.getByRole('button',{name:'Confirm cancellation',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.locator('.party-totals').getByText('Rs 2,500.00',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Switch to dark mode',exact:true}).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await mkdir('backups/preview-browser-evidence',{recursive:true});await page.screenshot({path:'backups/preview-browser-evidence/mobile-customer-dark.png',fullPage:true});expect(errors).toEqual([]);
 });

@@ -25,7 +25,14 @@ export default defineConfig({
     },
     load(id) {
       if (id !== '\0preview-bootstrap') return;
-      const schema=readFileSync(resolve(root,'tests/fixtures/inventory_bootstrap.sql'),'utf8');
+      const baseline=readFileSync(resolve(root,'supabase/migrations/20261016094952_shop_pro_launch_baseline.sql'),'utf8');
+      const schema=readFileSync(resolve(root,'tests/fixtures/inventory_bootstrap.sql'),'utf8')+`
+        ALTER TABLE organizations ADD COLUMN timezone TEXT NOT NULL DEFAULT 'Asia/Karachi';
+        CREATE TABLE payment_accounts(id UUID PRIMARY KEY,organization_id UUID REFERENCES organizations(id),name TEXT,
+          balance_paisa BIGINT NOT NULL DEFAULT 0,current_balance NUMERIC NOT NULL DEFAULT 0,is_active BOOLEAN NOT NULL DEFAULT true,
+          is_default BOOLEAN NOT NULL DEFAULT false,UNIQUE(id,organization_id));
+        CREATE TABLE transactions(id UUID PRIMARY KEY); CREATE TABLE account_transfers(id UUID PRIMARY KEY);
+      `+baseline.match(/CREATE TABLE IF NOT EXISTS public.account_ledger_entries \([\s\S]*?\n\);/)[0];
       const ids={SHOP:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',OWNER:'11111111-1111-1111-1111-111111111111',SESSION:'44444444-4444-4444-4444-444444444444'};
       return 'export const ids='+JSON.stringify(ids)+';export const schema='+JSON.stringify(schema)+';export const databaseVersion='+JSON.stringify(databaseVersion)+';';
     },

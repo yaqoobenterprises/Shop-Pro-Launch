@@ -53,7 +53,7 @@ export const PaymentAccountInsights: React.FC<Props> = ({ accounts, onRefresh, i
 
     <section className="aq-accounts-insights__panel aq-accounts-insights__status">
       <div>
-        <h2>Accounts at a glance</h2>
+        <h2>Payment accounts at a glance</h2>
       </div>
       <dl>
         <div><dt>Active accounts</dt><dd>{active.length}</dd></div>

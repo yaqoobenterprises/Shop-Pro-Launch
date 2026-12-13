@@ -5,7 +5,7 @@
 Shop Pro is an actively developed **React 19 + TypeScript progressive web app (PWA)** for recording shop receipts and payments, managing cash/bank/wallet balances, and reviewing operating reports. It combines fast, natural-language entry with an account-based cashbook, optional offline work queues, and an authenticated AI assistant.
 
 > [!IMPORTANT]
-> **Current product: cashbook, not a complete double-entry ERP.** General Journal, General Ledger, Trial Balance, Balance Sheet, customer/vendor subledgers, inventory, purchases, sales invoicing, and broader ERP capabilities are **planned**, not features available in the current production application.
+> **Production remains a cashbook, not a complete double-entry ERP.** Local development includes Inventory linked to itemized sales/purchases and customer/supplier credit books, pending reviewed database rollout. General journals, combined financial statements and broader ERP capabilities remain planned. See the [current scope and implementation boundary](docs/SHOP_PRO_PLAN.md).
 >
 > **Current review:** The [2 December audit](docs/audit/2026-12-02.md) records the verified live state, first reliability fixes, and remaining release blockers. Recovery, legacy expense/import paths, identity lifecycle, and AI authorization still need work before the broader redesign is released. See [Security](SECURITY.md), [Database](DATABASE.md), and [Rollout](docs/ROLLOUT.md).
 
@@ -18,7 +18,9 @@ Shop Pro is an actively developed **React 19 + TypeScript progressive web app (P
 | **Overview** | Daily/period financial summaries, selected cashbook trends, account snapshots, and expense breakdowns. |
 | **Entries** | Filter, inspect, export, and review recorded cashbook transactions. |
 | **Cashbook / Ledger** | Type a short receipt/payment instruction, review classification and amount, select an account, and submit. |
-| **Accounts** | Track payment accounts such as cash, bank, and digital wallets; support account movements and transfers. |
+| **Cash & bank** | Track cash, bank and digital-wallet balances; support account movements and transfers. |
+| **Inventory — local implementation** | Manual stock in/out, counts, item rates, low-stock alerts and history; requires its reviewed migration. |
+| **Customers / Suppliers — local implementation** | Opening balances, credit documents, partial receipts/payments, advances, allocations, overdue balances and cancellation history; requires the new credit-book migrations. Stock linkage is a separate stage. |
 | **Reports** | Income/expense analysis, selected period filters, and spreadsheet exports. |
 | **LedgerMate AI** | Authenticated cloud chat using selected ledger context, with separately confirmed transaction-action flows. |
 | **Settings** | Supported account, category, identity, preference, and data-management controls. |
@@ -162,7 +164,7 @@ Feature flags are defined in [`src/config/features.ts`](src/config/features.ts).
 
 ## Product direction
 
-**Planned, not shipped:** an expanded modular business-management platform with professional double-entry accounting (Chart of Accounts, manual journals, General Ledger, Trial Balance, financial statements), customer/vendor subledgers, invoicing, purchasing, inventory, reconciliation, and a more capable permission-controlled AI assistant.
+**Current direction:** a simple solo-shop workflow, preserving the existing app. Customer/supplier credit books and manual Inventory are implemented locally with separate release gates. Next are itemized invoicing/purchasing linked to stock and reconciled combined reporting. Broader double-entry tools remain future scope, not a reason to restore the earlier full accounting interface. See [the delivery plan](docs/SHOP_PRO_PLAN.md).
 
 The intended UX supports **both fast natural-language input and standard debit/credit entry**, using one authoritative accounting engine. Any such migration must preserve and reconcile existing cashbook data; avoid parallel books or undocumented historical reclassification. A comprehensive UI redesign is planned after financial-integrity foundations are verified.
 

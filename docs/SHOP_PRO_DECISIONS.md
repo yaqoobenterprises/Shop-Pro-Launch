@@ -1,4 +1,4 @@
-> Superseded scope: the owner requested original Shop Pro plus Inventory only, including the original colours, animations and theme. See [current specification](SHOP_PRO_INVENTORY.md). Earlier full-accounting decisions below are historical.
+> Historical decisions: the 13 December owner request now includes Inventory, Customers and amounts to collect/pay for a solo shop. See [current direction](SHOP_PRO_PLAN.md). The earlier full-accounting and Inventory-only decisions below are history; do not restore the previous full system automatically.
 
 # Approved business decisions — 5 December 2026
 

@@ -364,7 +364,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             {renderEditor(single, setSingle)}
             {!accounts.some((account) => account.is_active) && (
               <p role="alert" className="rounded-lg border border-warning-border bg-warning-bg p-3 text-sm text-on-surface">
-                No active account. Reconnect or add an account in Accounts.
+                No active payment account. Reconnect or add one in Cash & bank.
               </p>
             )}
             {validationError && (
