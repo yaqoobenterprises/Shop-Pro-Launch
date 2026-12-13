@@ -83,6 +83,12 @@ await postDocument('opening', [line(item, '10', 100)]);
 const bill = await postDocument('purchase', [line(item, '10', 200)], { party_id: vendor, paid_paisa: 500, account_id: account });
 const sale = await postDocument('sale', [line(item, '2', 300), line(service, '4', 400)], { party_id: customer });
 await stock(12, 1800);
+const history = expectData(await client.from('inventory_movements')
+  .select('id,quantity_change::text,value_change_paisa,reverses_movement_id,inventory_lines(inventory_documents(business_date,document_number)),inventory_document_reversals(business_date)')
+  .eq('organization_id', shop).eq('item_id', item));
+assert.equal(history.length, 4);
+assert(history.every(row => row.inventory_lines?.inventory_documents?.business_date === day));
+assert.deepEqual(history.map(row => Number(row.quantity_change)).sort((a, b) => a - b), [-6, -2, 10, 10]);
 await documentAmounts(bill, { paid_paisa: 500, due_paisa: 1500, cogs_paisa: 0 });
 await documentAmounts(sale, { paid_paisa: 0, due_paisa: 2200, cogs_paisa: 1200 });
 

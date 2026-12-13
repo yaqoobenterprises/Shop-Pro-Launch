@@ -1,6 +1,6 @@
 import React from "react";
 import { Transaction } from "../../types/ledger";
-import { receiptAmount, receiptRecordedAt } from "../../lib/receiptPresentation";
+import { receiptAmount, receiptRecordedAt, entryStatusLabel } from "../../lib/receiptPresentation";
 import { formatBusinessDateTime } from "../../regional/format";
 
 interface TransactionPrintReceiptProps {
@@ -60,17 +60,17 @@ export const TransactionPrintReceipt: React.FC<TransactionPrintReceiptProps> = (
     }
   `}</style>
   <div className="transaction-receipt-print" aria-hidden="true">
-    <div style={{ maxWidth: 640, margin: "0 auto", fontFamily: '"SP Manrope", sans-serif', fontSize: 13, lineHeight: 1.5 }}>
+    <div style={{ maxWidth: 640, margin: "0 auto", fontFamily: "var(--sp-font)", fontSize: 13, lineHeight: 1.5 }}>
       <header style={{ textAlign: "center", paddingBottom: 16, marginBottom: 16, borderBottom: "2px solid #222" }}>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Shop Pro</h1>
-        <p style={{ margin: "4px 0 0", fontSize: 14 }}>Entry receipt</p>
+        <p style={{ margin: "4px 0 0", fontSize: 14 }}>{transaction.local_posting ? "Pending entry" : "Entry receipt"}</p>
         <p style={{ margin: "4px 0 0", fontSize: 11 }}>Receipt ID: {transaction.id}</p>
       </header>
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 20, marginBottom: 16 }}>
         <div style={{ minWidth: 0, flex: '1 1 240px' }}>
           <p style={{ margin: 0, fontSize: 11, color: "#555" }}>CATEGORY</p>
           <p style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>{transaction.category_name || typeLabel}</p>
-          <p style={{ margin: "2px 0 0" }}>{typeLabel} · {isVoided ? "Voided" : "Active"}</p>
+          <p style={{ margin: "2px 0 0" }}>{typeLabel} · {entryStatusLabel(transaction)}</p>
         </div>
         <div style={{ textAlign: "right", minWidth: 0, flex: '1 1 240px' }}>
           <p style={{ margin: 0, fontSize: 11, color: "#555" }}>AMOUNT</p>

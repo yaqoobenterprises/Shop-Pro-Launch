@@ -84,7 +84,7 @@ export function InventoryDocumentForm({ shop, kind, catalog, onClose, onPosted, 
         <div className="inventory-fields">
           <label className="settings-field">Business date<input type="date" value={businessDate} max={today} onChange={e => setBusinessDate(e.target.value)} required /></label>
           {trade && <div>
-            <label className="settings-field">{kind === 'sale' ? 'Customer' : 'Vendor'}
+            <label className="settings-field">{kind === 'sale' ? 'Customer' : 'Supplier'}
               <Select value={partyId} onChange={e => setPartyId(e.target.value)}>
                 <option value="">{parties.length ? 'Choose contact' : 'No contacts yet'}</option>
                 {parties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}

@@ -16,12 +16,10 @@ export const TodayStrip: React.FC<Props> = ({ summary, loading = false, unavaila
     { label: t("dashboard.netProfit"), value: summary?.net_profit_paisa ?? 0, Icon: TrendingUp, tone: (summary?.net_profit_paisa ?? 0) < 0 ? "expense" : "default" },
   ] satisfies { label: string; value: number; Icon: typeof TrendingUp; tone: FinancialMetricTone }[];
   return <section className="cashbook-summary">
-    <WorkspacePageHeader view="chat" headingRef={headingRef} description={`Today · ${formatDisplayDate(getKarachiBusinessDate())}`} actions={
-      <span className="cashbook-entry-count">{loading ? "Loading entries…" : unavailable || !summary ? "Count unavailable" : `${summary.transaction_count} ${summary.transaction_count === 1 ? "entry" : "entries"}`}</span>
-    } />
+    <WorkspacePageHeader view="chat" headingRef={headingRef} description={`Today · ${formatDisplayDate(getKarachiBusinessDate())}`} />
     {!loading && !unavailable && summary?.is_partial && <p role="status" className="sp-comparison-note">Device totals · Cloud history is unavailable.</p>}
-    <div className="sp-financial-grid" aria-label="Today's Cash Book totals">{metrics.map(({ label, value, Icon, tone }) =>
-      <FinancialMetric key={label} label={label} amountPaisa={value} icon={Icon} tone={tone} state={state} />)}</div>
+    <section className="sp-financial-summary" aria-busy={loading || undefined} aria-label="Today's Cashbook totals">{loading && <span role="status" className="sr-only">Loading entries…</span>}<div className="sp-financial-grid">{metrics.map(({ label, value, Icon, tone }) =>
+      <FinancialMetric key={label} label={label} amountPaisa={value} icon={Icon} tone={tone} state={state} />)}</div></section>
     {inventoryEnabled && <p className="sp-comparison-note">Inventory payments appear separately in activity.</p>}
   </section>;
 };

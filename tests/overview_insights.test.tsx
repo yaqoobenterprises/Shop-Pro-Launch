@@ -77,9 +77,7 @@ describe('Overview financial understanding', () => {
     expect(list).toHaveTextContent('Printing'); expect(list).not.toHaveTextContent('Paper');
     expect(screen.getByText(/Income categories do not match/)).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Printing/ }));
-    expect(screen.getByText('Selected category')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Printing/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(list).toHaveTextContent('Rs 300.91');
   });
 
   it('keeps missing, loading and failed income sources distinct and retries the supporting read', () => {

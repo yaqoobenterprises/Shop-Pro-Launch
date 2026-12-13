@@ -1,20 +1,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
-import './index.css';
-import './design-system/tokens.css';
-import './design-system/foundation.css';
-import './design-system/app.css';
-import './design-system/public.css';
-import './design-system/assistant.css';
-import './design-system/charts.css';
-import './design-system/cashbook.css';
-import './design-system/workflows.css';
-import './design-system/accounts-assistant.css';
-import './design-system/settings-access.css';
-import './design-system/workspace-feedback.css';
-import './design-system/workspace-layout.css';
-import './design-system/financial-summary.css';
+import './design-system/styles';
 import { applyTheme, getSavedTheme } from './lib/theme';
 
 // Handle OAuth popup window callback: notify parent window and auto-close

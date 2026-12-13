@@ -7,7 +7,7 @@
   },
   "rewrites": [
     {
-      "source": "/((?!assets/|sw.js|manifest.json|favicon.ico|.*\\..*).*)",
+      "source": "/((?!assets/|sw.js|manifest.json|bootstrap.js|theme.css|favicon.ico|.*\\..*).*)",
       "destination": "/index.html"
     }
   ],
@@ -22,7 +22,7 @@
       ]
     },
     {
-      "source": "/(sw.js|manifest.json)",
+      "source": "/(sw.js|manifest.json|bootstrap.js|theme.css)",
       "headers": [
         {
           "key": "Cache-Control",

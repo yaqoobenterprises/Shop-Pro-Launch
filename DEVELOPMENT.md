@@ -1,33 +1,29 @@
 # Development
 
-## Prerequisites
+## Local setup
 
-- Node.js 22 or newer
-- npm
+1. Use Node.js 22 or 24 and run `npm ci`.
+2. Start the public app and demo with `npm run dev`.
+3. Use a disposable Supabase project for connected work. Copy `.env.example` and supply only the public URL and publishable key in Vite variables. `VITE_ENABLE_INVENTORY=true` exposes Inventory and its contact and due-book views.
 
-## Start locally
+The repository retains Arabic font and locale support for user-entered data and staged preferences. New interface labels use the English dictionary. Use existing regional money and business-date helpers.
 
-1. Install the lockfile dependencies with `npm ci`.
-2. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for cloud sign-in and sync.
-3. Run `npm run dev` and open `http://localhost:3000`.
+## Verification
 
-The browser client also accepts `VITE_SUPABASE_ANON_KEY` for compatibility. Only public publishable/anon keys may be used in browser variables.
+```sh
+npm run tokens:generate
+npm run check:tokens
+npm run lint
+npm run typecheck
+npm run check:strict
+npm test -- --reporter=dot
+npm run check:size
+npm audit --audit-level=high
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
 
-## Verification commands
+The build reports initial executable JavaScript against the checked-in compressed budget. Browser tests start a separate credential-free server with disposable demo data. Browser traces land in `backups/playwright`. The existing isolated Auth/accounting job runs `bash scripts/verify_isolated_inventory.sh` with Docker and a disposable Supabase stack.
 
-- `npm run lint` — ESLint checks
-- `npm run typecheck` — TypeScript project check
-- `npm run check:strict` — additional strict TypeScript check
-- `npm test -- --reporter=dot` — test suite
-- `npm run check:size` — file-size ratchet
-- `npm run build` — production bundle
-- `npm audit` — dependency advisory check
-
-## Working conventions
-
-- Put React components under `src/components/<area>/` and shared behavior in the existing `src/lib/`, `src/services/`, `src/regional/`, or `src/i18n/` modules.
-- Keep financial amounts in integer paisa in ledger and database paths. Use the shared amount and date helpers for display and business-date rules.
-- Route online ledger writes through `ledgerService` and the database draft/posting path. Preserve its offline queue and retry behavior.
-- Keep tenant and role checks in PostgreSQL RLS and database functions. Client-side checks improve the experience but do not replace backend authorization.
-- Database tests use PGlite. They validate selected local schema behavior and do not prove live-project parity.
-- Keep incomplete feature flags disabled until their checks in `docs/ROLLOUT.md` are complete.
+Run the checks against the final merge candidate. Compare visual changes at phone, tablet and desktop sizes in both themes. Use actual field values, complete dialog flows and exact exports as evidence. Historical reviews and screenshots are indexed in [docs](docs/README.md).

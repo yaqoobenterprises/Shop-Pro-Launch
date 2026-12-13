@@ -9,8 +9,9 @@ import { documentLabels, PaymentAccountSelect } from './InventoryDocumentForm';
 import { useInventoryPosting } from './useInventoryPosting';
 import { InventoryReversalDialog, type ReversalTarget } from './InventoryReversalDialog';
 
-export function InventoryDetail({ shop, initialRecord, catalog, canWrite, onClose, onChanged }: {
+export function InventoryDetail({ shop, initialRecord, catalog, canWrite, readDetail = loadInventoryDetail, onClose, onChanged }: {
   shop: string; initialRecord: InventoryDocument; catalog: InventoryCatalog; canWrite: boolean;
+  readDetail?: typeof loadInventoryDetail;
   onClose: () => void; onChanged: (message: string) => void;
 }) {
   const today = getKarachiBusinessDate();
@@ -37,10 +38,10 @@ export function InventoryDetail({ shop, initialRecord, catalog, canWrite, onClos
   useEffect(() => {
     let active = true;
     setIssue('');
-    void loadInventoryDetail(shop, record.id).then(result => { if (active) setDetail(result); })
+    void readDetail(shop, record.id).then(result => { if (active) setDetail(result); })
       .catch(failure => { if (active) setIssue(failure instanceof Error ? failure.message : 'Could not load document details.'); });
     return () => { active = false; };
-  }, [shop, record.id, attempt]);
+  }, [shop, record.id, attempt, readDetail]);
 
   const trade = record.kind === 'sale' || record.kind === 'purchase';
   const contact = catalog.parties.find(party => party.id === record.party_id);

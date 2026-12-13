@@ -78,6 +78,6 @@ export const english = {
   "shortcuts.description": "Available keyboard shortcuts.",
   "shortcuts.palette": "Open navigation and quick actions",
   "shortcuts.newEntry": "Open the ledger screen and focus the entry field",
-  "shortcuts.quickExpense": "Open the quick expense form",
+  "shortcuts.quickExpense": "Start an expense entry",
   "shortcuts.closeDialog": "Close the current dialog",
 } as const;
