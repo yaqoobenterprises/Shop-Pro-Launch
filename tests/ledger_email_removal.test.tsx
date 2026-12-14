@@ -80,10 +80,10 @@ describe("Cashbook rows and transaction receipt", () => {
     expect(screen.getByRole('dialog').querySelector('.sp-receipt-amount')).toHaveTextContent('−Rs 0.75');
   });
 
-  it("TransactionsExplorerView localizes the 'Account' header and keeps transaction details accessible", async () => {
+  it("TransactionsExplorerView keeps account details in the existing receipt", async () => {
     const explorerSource = await import("../src/components/sales/TransactionsExplorerView?raw");
 
-    expect(explorerSource.default).toContain('t("transactions.account")');
+    expect(explorerSource.default).toContain('TransactionRegister');
     expect(explorerSource.default).not.toContain(">Entered By<");
     expect(explorerSource.default).toContain("TransactionDetailModal");
   });

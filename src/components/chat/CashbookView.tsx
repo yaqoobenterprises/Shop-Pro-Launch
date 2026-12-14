@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, CirclePlus, Package } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, CirclePlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
-import { canManageInventory, canVoidExpense } from "../../lib/permissions";
+import { canVoidExpense } from "../../lib/permissions";
 import { getProfileDisplayName } from "../../lib/profileDisplay";
 import { getModuleRegion } from "../../regional";
 import { parseLocalizedMoneyInput } from "../../regional/moneyInput";
 import { ledgerService } from "../../services/ledgerService";
 import type { Transaction, TransactionDraft } from "../../types/ledger";
-import { inventoryEnabled } from "../../config/inventory";
 import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
-import { InventoryCashActivity } from "../inventory/InventoryCashActivity";
 import { CashbookRegister } from "./CashbookRegister";
 import { useCashbookDay } from "./useCashbookDay";
 import "./cashbook-entry.css";
@@ -28,8 +26,8 @@ export type CashbookEntryType = typeof types[number]["value"];
 type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["type"] };
 
 export function CashbookView() {
-  const { user, organization, isDemoMode } = useAuth();
-  const { setCurrentView, newEntryRequestId, newEntryKind, dataVersion, setInventoryEntryRequest } = useApp();
+  const { user } = useAuth();
+  const { setCurrentView, newEntryRequestId, newEntryKind } = useApp();
   const today = getKarachiBusinessDate();
   const [date, setDate] = useState(today);
   const [typeChoice, setTypeChoice] = useState<{ request: number; type: CashbookEntryType }>();
@@ -126,15 +124,6 @@ export function CashbookView() {
                 <Icon size={16} aria-hidden="true" />{label}
               </button>)}
             </div>
-            {inventoryEnabled && !isDemoMode && canManageInventory(user?.role) && type !== "capital_in" && !retained &&
-              <button type="button" className="cashbook-stock-link" disabled={busy} onClick={() => {
-                setInventoryEntryRequest({ kind: type === "income" ? "sale" : "purchase", date, accountId: account?.id });
-                setCurrentView("inventory");
-              }}>
-                <Package size={16} aria-hidden="true" />
-                <span>{type === "income" ? "Record item or service sale" : "Record stock purchase"}</span>
-                <ChevronRight size={15} aria-hidden="true" />
-              </button>}
             <div className="cashbook-entry-fields">
               <label className="cashbook-amount-field"><span>Amount</span>
                 <span className="cashbook-amount-input"><span aria-hidden="true">{getModuleRegion().currency}</span>
@@ -196,8 +185,6 @@ export function CashbookView() {
       </section>
       <CashbookRegister key={today} transactions={day.transactions} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
         accounts={accounts} busy={busy} loading={day.loading} error={day.dayLoadError}
-        inventoryActivity={inventoryEnabled && !isDemoMode && organization?.id ?
-          <InventoryCashActivity shop={organization.id} date={today} revision={dataVersion} onOpen={() => setCurrentView("inventory")} showEmpty /> : undefined}
         onEntries={() => setCurrentView("sales")} onRetry={() => void day.loadEntries()}
         onPost={(id, accountId) => void run(async () => {
           setError(""); setFeedback("");

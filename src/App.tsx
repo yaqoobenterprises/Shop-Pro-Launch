@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect } from "react";
+import React, { Suspense, lazy, useEffect, useRef } from "react";
+import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { AppProvider, useApp } from "./context/AppContext";
 import { I18nProvider, useI18n } from "./i18n";
@@ -51,7 +52,6 @@ const AccountsView = lazy(() =>
   import("./components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
 
-const InventoryView = lazy(() => import("./components/inventory/InventoryView").then(module => ({ default: module.InventoryView })));
 
 const I18nPreferenceSync: React.FC = () => {
   const { user, isCloudAccount } = useAuth();
@@ -73,11 +73,18 @@ const I18nPreferenceSync: React.FC = () => {
 };
 
 const MainShell: React.FC = () => {
-  const { currentView, isShortcutsHelpOpen } = useApp();
-  const { organization, user } = useAuth();
+  const { currentView, settingsOpen, closeSettings, isShortcutsHelpOpen } = useApp();
+  const { organization, user, lock, hasPinSetup, isDemoMode } = useAuth();
   const { t } = useI18n();
   const activeView = currentView === "inventory" && !inventoryEnabled ? "chat" : currentView;
-  const pageName = t(workspaceViews[activeView].label);
+  const pageName = t(workspaceViews[settingsOpen ? "settings" : activeView].label);
+  const settingsBack = useRef<HTMLButtonElement>(null);
+  const wasInSettings = useRef(false);
+  useEffect(() => {
+    if (settingsOpen) settingsBack.current?.focus();
+    else if (wasInSettings.current) document.getElementById("main-content")?.focus();
+    wasInSettings.current = settingsOpen;
+  }, [settingsOpen]);
   const regionSettingsEnabled = isFeatureEnabled("regionSettings");
   const [showRegionalSetup, setShowRegionalSetup] = React.useState(false);
 
@@ -137,10 +144,6 @@ const MainShell: React.FC = () => {
         return <LedgerReportsView />;
       case "accounts":
         return <AccountsView />;
-      case "inventory":
-        return <InventoryView />;
-      case "settings":
-        return <LedgerSettingsView />;
       default:
         return <CashbookView />;
     }
@@ -148,7 +151,7 @@ const MainShell: React.FC = () => {
 
   return (
     <TooltipProvider delayDuration={350}><div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface">
-      <div className="flex flex-1 min-h-0 w-full overflow-hidden">
+      <div className="sp-main-workspace flex flex-1 min-h-0 w-full overflow-hidden" hidden={settingsOpen} inert={settingsOpen}>
         <a
           href="#main-content"
           className="sr-only z-50 rounded-md bg-white px-4 py-2 text-sm font-semibold text-primary shadow-level-2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -180,6 +183,14 @@ const MainShell: React.FC = () => {
 
         <MobileNav />
       </div>
+
+      {settingsOpen && <main className="workspace sp-settings-screen" id="settings-main-content">
+        <div className="sp-settings-topbar">
+          <button ref={settingsBack} type="button" className="sp-settings-back" onClick={closeSettings}><ArrowLeft size={19} aria-hidden="true" />{t("header.backToWorkspace")}</button>
+          {hasPinSetup && !isDemoMode && <button type="button" className="sp-settings-lock" onClick={lock}><LockKeyhole size={17} aria-hidden="true" />{t("header.lockRegister")}</button>}
+        </div>
+        <WorkspaceErrorBoundary><Suspense fallback={<WorkspaceSkeleton />}><LedgerSettingsView /></Suspense></WorkspaceErrorBoundary>
+      </main>}
 
       {/* Global Modals & Overlays */}
       <Suspense fallback={null}>{isShortcutsHelpOpen && <ShortcutsHelpModal />}</Suspense>

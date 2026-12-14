@@ -31,6 +31,8 @@ export type InventoryEntryRequest = { kind: "purchase" | "sale"; date: string; a
 
 interface AppContextType {
   currentView: AppView;
+  settingsOpen: boolean;
+  closeSettings: () => void;
   setCurrentView: (view: AppView) => void;
   entryMode: EntryMode;
   setEntryMode: (mode: EntryMode) => void;
@@ -64,7 +66,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const { user } = useAuth();
   const entryModesEnabled = isFeatureEnabled("entryModes");
-  const [currentView, setCurrentView] = useState<AppView>("dashboard");
+  const [currentView, setWorkspaceView] = useState<AppView>("dashboard");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const setCurrentView = useCallback((view: AppView) => {
+    if (view === "settings") {
+      setSettingsOpen(true);
+      return;
+    }
+    setWorkspaceView(view);
+    setSettingsOpen(false);
+  }, []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  useEffect(() => { setSettingsOpen(false); }, [user?.id]);
   const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -119,13 +132,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setCurrentView("chat");
     setNewEntryKind("income");
     setNewEntryRequestId((requestId) => requestId + 1);
-  }, []);
+  }, [setCurrentView]);
 
   const startExpenseEntry = useCallback(() => {
     setCurrentView("chat");
     setNewEntryKind("expense");
     setNewEntryRequestId((requestId) => requestId + 1);
-  }, []);
+  }, [setCurrentView]);
 
   useEffect(() => {
     if (currentView !== "chat") setNewEntryRequestId(0);
@@ -135,6 +148,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      if (settingsOpen && e.key !== "Escape") return;
       // Ctrl+N moves focus to the entry form.
       if (
         (e.ctrlKey || e.metaKey) &&
@@ -168,6 +182,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
+    settingsOpen,
     isCommandPaletteOpen,
     isQuickExpenseOpen,
     isShortcutsHelpOpen,
@@ -179,6 +194,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     <AppContext.Provider
       value={{
         currentView,
+        settingsOpen,
+        closeSettings,
         setCurrentView,
         entryMode,
         setEntryMode,

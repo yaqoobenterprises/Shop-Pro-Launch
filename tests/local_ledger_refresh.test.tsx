@@ -52,3 +52,23 @@ describe('local posting refresh contract', () => {
     expect(read).not.toHaveBeenCalled();
   });
 });
+
+describe('Full-screen settings navigation', () => {
+  it('keeps the previous workspace selected while settings is open and returns to it', () => {
+    function Navigation() {
+      const { currentView, settingsOpen, closeSettings, setCurrentView } = useApp();
+      return <><output>{currentView}</output><output>{settingsOpen ? 'Settings open' : 'Workspace open'}</output>
+        <button onClick={() => setCurrentView('chat')}>Cash Book</button>
+        <button onClick={() => setCurrentView('settings')}>Settings</button>
+        <button onClick={closeSettings}>Back</button></>;
+    }
+    render(<AppProvider><Navigation /></AppProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Cash Book' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByText('Settings open')).toBeInTheDocument();
+    expect(screen.getByText('chat')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Workspace open')).toBeInTheDocument();
+    expect(screen.getByText('chat')).toBeInTheDocument();
+  });
+});

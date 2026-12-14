@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CirclePlus, ChevronLeft, ChevronRight } from "lucide-react";
+import { formatKarachiTime } from "../../lib/dates";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { formatPaisa } from "../../lib/money";
 import type { LedgerAccount, Transaction, TransactionDraft } from "../../types/ledger";
 
 const description = (entry: Transaction | TransactionDraft) =>
   entry.note?.trim() || entry.category_name || ENTRY_TYPE_LABELS[entry.type];
+
+const activityTitle = (entry: Transaction) => entry.category_name?.trim() || description(entry);
+const activityIcons = {
+  income: ArrowDownLeft, expense: ArrowUpRight, capital_in: CirclePlus,
+  withdrawal: ArrowUpRight, adjustment: ArrowLeftRight,
+} as const;
 
 function PendingEntry({ draft, accounts, busy, onPost }: {
   draft: TransactionDraft; accounts: LedgerAccount[]; busy: boolean;
@@ -56,7 +63,8 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
     if (!element || typeof ResizeObserver === "undefined") return;
     const measure = () => {
       const fitted = window.matchMedia("(min-width: 1001px) and (min-height: 620px)").matches;
-      setSize(fitted ? Math.max(1, Math.floor(element.clientHeight / 56)) : 6);
+      const rowHeight = parseFloat(getComputedStyle(element).getPropertyValue("--cashbook-row-height")) || 64;
+      setSize(fitted ? Math.max(1, Math.floor(element.clientHeight / rowHeight)) : 6);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -72,7 +80,7 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
       <h2 id="cashbook-activity">Activity</h2>
       <div className="cashbook-activity-actions">
         {inventoryActivity && <button type="button" className="cashbook-link" aria-pressed={inventoryOpen} onClick={() => setShowInventory(value => !value)}>{inventoryOpen ? "Cash Book" : "Inventory payments"}</button>}
-        <button type="button" className="cashbook-link" onClick={onEntries}>All entries</button>
+        <button type="button" className="cashbook-link" onClick={onEntries}>All transactions</button>
       </div>
     </div>
     {!inventoryOpen && error && <div className="cashbook-inline-error" role="alert"><span>{transactions.length || drafts.length ? "Showing last loaded entries." : "Activity could not load."}</span><button type="button" onClick={onRetry}>Retry activity</button></div>}
@@ -86,8 +94,11 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
         {visible.entries.length > 0 && <ul className="cashbook-records" aria-label="Cash Book entries">
           {visible.entries.map(entry => {
             const outflow = entry.type === "expense" || entry.type === "withdrawal" || entry.adjustment_dir === "out";
-            return <li className="cashbook-record" key={entry.id} data-voided={entry.status === "voided"}>
-              <span><strong title={description(entry)}>{description(entry)}</strong><small>{ENTRY_TYPE_LABELS[entry.type]}{entry.account_name && ` · ${entry.account_name}`}{entry.status === "voided" && " · Voided"}</small></span>
+            const Icon = activityIcons[entry.type];
+            const title = activityTitle(entry);
+            return <li className="cashbook-record cashbook-record--posted" key={entry.id} data-voided={entry.status === "voided"}>
+              <div className="cashbook-record-icon" data-kind={entry.type} role="img" aria-label={ENTRY_TYPE_LABELS[entry.type]}><Icon size={19} aria-hidden="true" /></div>
+              <span><strong title={title}>{title}</strong><small>{entry.created_at ? formatKarachiTime(entry.created_at) : "—"}{entry.status === "voided" && <span className="sr-only"> · Voided</span>}</small></span>
               <strong className="cashbook-record-amount" data-outflow={outflow}>{outflow ? "−" : "+"}{formatPaisa(entry.amount_paisa)}</strong>
             </li>;
           })}

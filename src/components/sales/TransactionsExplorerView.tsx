@@ -3,16 +3,15 @@ import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
 import { minorUnitsToDecimal } from "../../lib/decimalMoney";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
-import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useState, useEffect, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { hasPermission } from "../../lib/permissions";
 import { Select } from "../common/Select";
 import { ledgerService } from "../../services/ledgerService";
 import { SupabaseSessionRequiredError } from "../../lib/supabase";
 import { Transaction, Category } from "../../types/ledger";
-import { DataTable } from "../tables/DataTable";
-import { transactionColumns } from "../tables/transactionColumns";
-import { TransactionMobileRow } from "../tables/TransactionMobileRow";
+import { TransactionRegister } from "./TransactionRegister";
+import "./transactions-workspace.css";
 import { DatePicker } from "../common/DatePicker";
 import { useRegion } from "../../regional/region";
 import { useI18n } from "../../i18n";
@@ -68,10 +67,6 @@ export const TransactionsExplorerView: React.FC = () => {
     entryReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSelectedDetailTx(transaction);
   }, []);
-  const voidEntry = useCallback((transaction: Transaction) => {
-    entryReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setVoidingTx(transaction);
-  }, []);
 
   const getCurrentFilter = useCallback(() => ({
     searchQuery: searchQuery.trim() || undefined,
@@ -124,7 +119,7 @@ export const TransactionsExplorerView: React.FC = () => {
       setLoadError(
         err instanceof SupabaseSessionRequiredError
           ? err.message
-          : "Entries could not load. Retry to keep your search and filters.",
+          : "Transactions could not load. Retry to keep your search and filters.",
       );
     } finally {
       if (request === requestId.current) setIsLoading(false);
@@ -197,10 +192,8 @@ export const TransactionsExplorerView: React.FC = () => {
 
   useLedgerRefresh(loadData);
 
-  const columns = useMemo(() => transactionColumns(viewEntry, canManage ? voidEntry : undefined, t("transactions.account")), [t, canManage, viewEntry, voidEntry]);
-
   return (
-    <div className="sp-workspace-page entries-page">
+    <div className="sp-workspace-page transactions-page">
       <WorkspacePageHeader view="sales" headingRef={entriesHeading} actions={
           <button
             type="button"
@@ -228,21 +221,21 @@ export const TransactionsExplorerView: React.FC = () => {
       )}
 
       {/* Filter Panel */}
-      <section className="panel filter-panel">
-        <form onSubmit={handleSearchSubmit} className="search-field">
+      <section className="transactions-toolbar">
+        <form onSubmit={handleSearchSubmit} className="transactions-search">
           <Search className="h-4 w-4" aria-hidden="true" />
           <input
             ref={searchInput}
             value={searchQuery}
             onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
-            placeholder="Search description or note…"
-            aria-label="Search entries"
+            placeholder="Search transactions…"
+            aria-label="Search transactions"
           />
         </form>
-        <button type="button" className="entries-filter-toggle button button-ghost" aria-expanded={filtersExpanded} aria-controls="entries-filter-options" onClick={() => setFiltersExpanded(value => !value)}><SlidersHorizontal size={17} aria-hidden="true" /><span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span></button>
-        <div id="entries-filter-options" className="entries-filter-options" data-expanded={filtersExpanded}>
-        <DatePicker value={startDate} onChange={v => { setStartDate(v); setPage(0); }} ariaLabel="Entries start date" placeholder="From date" max={endDate || undefined} />
-        <DatePicker value={endDate} onChange={v => { setEndDate(v); setPage(0); }} ariaLabel="Entries end date" placeholder="To date" min={startDate || undefined} />
+        <button type="button" className="transactions-filter-toggle button button-secondary" aria-expanded={filtersExpanded} aria-controls="entries-filter-options" onClick={() => setFiltersExpanded(value => !value)}><SlidersHorizontal size={17} aria-hidden="true" /><span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span></button>
+        <div id="entries-filter-options" className="transactions-filter-options" hidden={!filtersExpanded}>
+        <DatePicker value={startDate} onChange={v => { setStartDate(v); setPage(0); }} ariaLabel="Transactions start date" placeholder="From date" max={endDate || undefined} />
+        <DatePicker value={endDate} onChange={v => { setEndDate(v); setPage(0); }} ariaLabel="Transactions end date" placeholder="To date" min={startDate || undefined} />
         <Select
           value={selectedType}
           onChange={(e) => {
@@ -309,9 +302,9 @@ export const TransactionsExplorerView: React.FC = () => {
         </div>
       </section>
 
-      <section className="panel"><DataTable data={transactions} columns={columns} label="Entries" loading={isLoading} error={loadError} onRetry={() => void loadData()} getRowId={tx => tx.id}
-        renderMobileRow={tx => <TransactionMobileRow transaction={tx} onView={viewEntry} />}
-        server={{ total: totalCount, pagination: { pageIndex: page, pageSize }, onChange: updater => setPage(current => (typeof updater === "function" ? updater({ pageIndex: current, pageSize }) : updater).pageIndex) }} /></section>
+      <TransactionRegister transactions={transactions} total={totalCount} page={page} pageSize={pageSize}
+        loading={isLoading} error={loadError} onView={viewEntry} onRetry={() => void loadData()}
+        onPageChange={setPage} />
 
       {/* Real modals preserved */}
       {voidingTx && (

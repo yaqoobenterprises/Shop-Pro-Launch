@@ -37,23 +37,23 @@ describe('Entries recovery, pagination and export', () => {
   it('keeps entries usable when category filters fail, and retries only the supporting read', async () => {
     vi.mocked(ledgerService.getCategories).mockRejectedValueOnce(new Error('Synthetic category failure'));
     await ready();
-    expect(screen.getByRole('table')).toHaveTextContent('Courier delivery');
+    expect(screen.getByRole('list', { name: 'Transaction records' })).toHaveTextContent('Courier delivery');
     expect(screen.queryByText('Records unavailable')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search entries' }), { target: { value: 'Courier' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'Courier' } });
     await waitFor(() => expect(ledgerService.getFilteredTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ searchQuery: 'Courier', offset: 0 })));
     const reads = vi.mocked(ledgerService.getFilteredTransactions).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Retry categories' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry categories' })).not.toBeInTheDocument());
-    expect(screen.getByRole('textbox', { name: 'Search entries' })).toHaveValue('Courier');
+    expect(screen.getByRole('textbox', { name: 'Search transactions' })).toHaveValue('Courier');
     expect(ledgerService.getFilteredTransactions).toHaveBeenCalledTimes(reads);
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Search entries' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Search transactions' })).toHaveFocus());
   });
   it('starts a changed search on the first page, including when Enter is not pressed', async () => {
     vi.mocked(ledgerService.getFilteredTransactions).mockImplementation(async filter => ({ transactions: [entry()], count: filter?.searchQuery ? 1 : 50 }));
     await ready();
     fireEvent.click(screen.getByRole('button', { name: 'Next transaction page' }));
     await waitFor(() => expect(screen.getByText('Page 2 of 2')).toBeInTheDocument());
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search entries' }), { target: { value: 'Courier' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'Courier' } });
     await waitFor(() => expect(screen.getByText('Page 1 of 1')).toBeInTheDocument());
     const queries = vi.mocked(ledgerService.getFilteredTransactions).mock.calls.map(([filter]) => filter).filter(filter => filter?.searchQuery === 'Courier');
     expect(queries.length).toBeGreaterThan(0);
@@ -68,19 +68,19 @@ describe('Entries recovery, pagination and export', () => {
     count = 25;
     window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT));
     await waitFor(() => expect(screen.getByText('Page 1 of 1')).toBeInTheDocument());
-    expect(screen.getByRole('table')).toHaveTextContent('Courier delivery');
+    expect(screen.getByRole('list', { name: 'Transaction records' })).toHaveTextContent('Courier delivery');
     expect(ledgerService.getFilteredTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0 }));
   });
   it('shows unavailable counts on read failure and retries with the search retained', async () => {
     await ready();
     vi.mocked(ledgerService.getFilteredTransactions).mockRejectedValueOnce(new Error('Synthetic read failure'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search entries' }), { target: { value: 'Courier' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'Courier' } });
     expect(await screen.findByText('Count unavailable')).toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.queryByText('0 records')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry', exact: true }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled());
-    expect(screen.getByRole('textbox', { name: 'Search entries' })).toHaveValue('Courier');
+    expect(screen.getByRole('textbox', { name: 'Search transactions' })).toHaveValue('Courier');
   });
   it('exports every exact minor unit and appends account/direction fields without reordering existing columns', async () => {
     await ready();
@@ -118,7 +118,7 @@ describe('Entries recovery, pagination and export', () => {
   });
   it('retains the reason on void failure, guards busy dismissal, and returns Cancel to the originating receipt row', async () => {
     await ready();
-    const view = within(screen.getByRole('table')).getByRole('button', { name: /View receipt for Courier delivery/ });
+    const view = within(screen.getByRole('list', { name: 'Transaction records' })).getByRole('button', { name: /View receipt for Courier delivery/ });
     view.focus(); fireEvent.click(view);
     fireEvent.click(screen.getByRole('button', { name: 'Void entry', exact: true }));
     const reason = await screen.findByRole('textbox', { name: 'Reason for voiding' });
@@ -144,12 +144,31 @@ describe('Entries recovery, pagination and export', () => {
   it('acknowledges a confirmed void and returns focus to the stable Entries heading', async () => {
     await ready();
     vi.mocked(ledgerService.voidTransaction).mockResolvedValue(false);
-    const action = within(screen.getByRole('table')).getByRole('button', { name: /Void entry: Courier delivery/ });
+    const action = within(screen.getByRole('list', { name: 'Transaction records' })).getByRole('button', { name: /View receipt for Courier delivery/ });
     action.focus(); fireEvent.click(action);
+    fireEvent.click(screen.getByRole('button', { name: 'Void entry', exact: true }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Reason for voiding' }), { target: { value: 'Duplicate' } });
     fireEvent.click(screen.getByRole('button', { name: 'Void entry', exact: true }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('Entry voided. It remains in history.');
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Entries', exact: true })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Transactions', exact: true })).toHaveFocus());
+  });
+});
+
+describe('Minimal transaction register', () => {
+  it('keeps advanced filters collapsed until requested and opens receipts by clicking the row', async () => {
+    await ready();
+    const toggle = screen.getByRole('button', { name: 'Filters' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('combobox', { name: 'Filter by type' })).toBeVisible();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const row = within(screen.getByRole('list', { name: 'Transaction records' })).getByRole('button', { name: /View receipt for Courier delivery/ });
+    expect(row).toHaveTextContent('Supplies');
+    expect(row).not.toHaveTextContent('Counter cash');
+    fireEvent.click(row);
+    expect(screen.getByRole('dialog', { name: 'Entry receipt' })).toHaveTextContent('Counter cash');
   });
 });

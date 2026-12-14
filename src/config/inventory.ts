@@ -1,2 +1,2 @@
-/** Deploy with the inventory database migrations verified on the target environment. */
-export const inventoryEnabled = import.meta.env.VITE_ENABLE_INVENTORY === 'true';
+/** Inventory workspace retired from the user interface. Historical financial records remain intact. */
+export const inventoryEnabled: boolean = false;

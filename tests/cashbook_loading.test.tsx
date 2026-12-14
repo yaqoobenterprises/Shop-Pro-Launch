@@ -116,3 +116,16 @@ describe('Cashbook activity pagination', () => {
     expect(ledgerService.getTransactionDrafts).toHaveBeenCalledWith('2026-12-03');
   });
 });
+
+describe('Compact cashbook activity rows', () => {
+  it('prefers the category and preserves timestamp, amount and accessible type without account wording', () => {
+    render(<CashbookRegister transactions={[{ ...transaction, category_name: 'Photocopy', account_name: 'Till',
+      created_at: '2026-12-03T05:42:00Z' }]} drafts={[]} accounts={[account]}
+      busy={false} loading={false} error={null} onPost={vi.fn()} onRetry={vi.fn()} onEntries={vi.fn()} />);
+    expect(screen.getByText('Photocopy')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Income' })).toBeInTheDocument();
+    expect(screen.queryByText('Printing order')).toBeNull();
+    expect(screen.queryByText(/Income · Till/)).toBeNull();
+    expect(screen.getByText(/10:42\s*AM/i)).toBeInTheDocument();
+  });
+});
