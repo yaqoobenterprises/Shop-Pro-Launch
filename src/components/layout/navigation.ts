@@ -1,6 +1,5 @@
-import { BookOpenText, ChartNoAxesCombined, LayoutDashboard, ListFilter, MessageCircle, Package, Settings2, WalletCards } from "lucide-react";
+import { BookOpenText, ChartNoAxesCombined, LayoutDashboard, ListFilter, Package, Settings2, WalletCards, Users } from "lucide-react";
 import type { AppView } from "../../context/AppContext";
-import { isFeatureEnabled } from "../../config/features";
 import { inventoryEnabled } from "../../config/inventory";
 import { type TranslationKey, useI18n } from "../../i18n";
 
@@ -9,14 +8,14 @@ export const workspaceViews = {
   chat: { label: "nav.ledger", icon: BookOpenText, group: "Workspace" },
   sales: { label: "nav.entries", icon: ListFilter, group: "Workspace" },
   inventory: { label: "nav.inventory", icon: Package, group: "Workspace" },
+  parties: { label: "nav.parties", icon: Users, group: "Workspace" },
   accounts: { label: "nav.accounts", icon: WalletCards, group: "Workspace" },
   reports: { label: "nav.reports", icon: ChartNoAxesCombined, group: "Insights" },
-  ai: { label: "nav.ledgermate", icon: MessageCircle, group: "Insights" },
   settings: { label: "nav.settings", icon: Settings2, group: "Manage" },
 } satisfies Record<AppView, { label: TranslationKey; icon: typeof LayoutDashboard; group: string }>;
 
 const visibleViews = (Object.keys(workspaceViews) as AppView[]).filter(view =>
-  (view !== "inventory" || inventoryEnabled) && (view !== "ai" || isFeatureEnabled("chatQueries")),
+  (view !== "inventory" || inventoryEnabled),
 );
 
 export function useWorkspaceNavigation() {

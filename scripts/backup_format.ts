@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 
 export const BACKUP_FORMAT = 'SHOP_PRO_SUPABASE_BACKUP_V1';
-export const BACKUP_VERSION = '4.0.0';
-export const BACKUP_SCHEMA_VERSION = '20261210073959';
+export const BACKUP_VERSION = '5.0.0';
+export const BACKUP_SCHEMA_VERSION = '20261214090729';
 
 const V3_BACKUP_TABLES = [
   { name: 'organizations', primaryKey: 'id' },
@@ -32,7 +32,7 @@ const V3_BACKUP_TABLES = [
   { name: 'transaction_drafts', primaryKey: 'id' },
 ] as const;
 
-export const BACKUP_TABLES = [
+const V4_BACKUP_TABLES = [
   ...V3_BACKUP_TABLES,
   { name: 'inventory_items', primaryKey: 'id' },
   { name: 'inventory_components', primaryKey: 'id' },
@@ -45,6 +45,18 @@ export const BACKUP_TABLES = [
   { name: 'ai_accountant_conversations', primaryKey: 'id' },
   { name: 'ai_accountant_messages', primaryKey: 'id' },
   { name: 'user_preferences', primaryKey: 'user_id' },
+] as const;
+
+export const BACKUP_TABLES = [
+ ...V4_BACKUP_TABLES,
+ {name:'party_documents',primaryKey:'id'}, {name:'party_payments',primaryKey:'id'},
+ {name:'party_allocations',primaryKey:'id'}, {name:'party_operations',primaryKey:'operation',scopeKey:'organization_id'},
+ {name:'ticket_bookings',primaryKey:'id'}, {name:'inventory_corrections',primaryKey:'id'},
+ {name:'accounting_books',primaryKey:'id'},
+ ...(['accounting_accounts','accounting_parties','accounting_journals','accounting_documents','accounting_lines',
+ 'accounting_allocations','accounting_import_archives','accounting_reconciliations'] as const).map(name=>({name,primaryKey:'id',scopeKey:'book_id'} as const)),
+ {name:'accounting_reconciliation_lines',primaryKey:'line_id',scopeKey:'book_id'},
+ {name:'accounting_operations',primaryKey:'operation',scopeKey:'book_id'}, {name:'accounting_audit',primaryKey:'id'},
 ] as const;
 
 const BACKUP_RELATIONSHIPS = [
@@ -145,7 +157,8 @@ export function hashBackupTables(tables: Partial<BackupTables>): string {
 }
 
 export function assertUniquePrimaryKeys(tableName: BackupTableName, rows: BackupRows): void {
-  const { primaryKey } = BACKUP_TABLES.find((table) => table.name === tableName)!;
+  const spec = BACKUP_TABLES.find((table) => table.name === tableName)!;
+  const {primaryKey}=spec;
   const seen = new Set<unknown>();
 
   for (const [index, row] of rows.entries()) {
@@ -153,8 +166,8 @@ export function assertUniquePrimaryKeys(tableName: BackupTableName, rows: Backup
       throw new Error(`Invalid row ${index} in ${tableName}: expected an object`);
     }
 
-    const key = row[primaryKey];
-    if (key === null || key === undefined || seen.has(key)) {
+    const key = 'scopeKey' in spec ? JSON.stringify([row[spec.scopeKey],row[primaryKey]]) : row[primaryKey];
+    if (row[primaryKey] === null || row[primaryKey] === undefined || ('scopeKey' in spec && row[spec.scopeKey] == null) || seen.has(key)) {
       throw new Error(`Invalid or duplicate ${primaryKey} in ${tableName} at row ${index}`);
     }
     seen.add(key);
@@ -235,12 +248,13 @@ export function validateBackupArchive(value: unknown): ValidatedBackup {
   if (value.format === BACKUP_FORMAT) {
     const { metadata } = value;
     const current = metadata.version === BACKUP_VERSION && metadata.schemaVersion === BACKUP_SCHEMA_VERSION;
+    const v4 = metadata.version === '4.0.0' && metadata.schemaVersion === '20261210073959';
     const previous = metadata.version === '3.0.0' && metadata.schemaVersion === '20261004007000';
-    if ((!current && !previous) || !isRecord(value.tables)) {
+    if ((!current && !previous && !v4) || !isRecord(value.tables)) {
       throw new Error('Unsupported or malformed Shop Pro backup');
     }
 
-    const schemaTables = current ? BACKUP_TABLES : V3_BACKUP_TABLES;
+    const schemaTables = current ? BACKUP_TABLES : v4 ? V4_BACKUP_TABLES : V3_BACKUP_TABLES;
     const expectedNames = schemaTables.map(({ name }) => name).sort();
     const actualNames = Object.keys(value.tables).sort();
     if (JSON.stringify(actualNames) !== JSON.stringify(expectedNames)) {

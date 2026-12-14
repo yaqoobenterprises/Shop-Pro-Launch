@@ -10,7 +10,7 @@ import { formatDisplayDate } from "../../lib/dates";
 
 export function useDailyOverviewTrend(date: string | null, version: number) {
   const [request, setRequest] = useState(0);
-  const [state, setState] = useState<{ key: string; rows?: ReportTrendBucket[]; error?: boolean }>();
+  const [state, setState] = useState<{ key: string; rows?: ReportTrendBucket[]; error?: boolean; costsComplete?: boolean }>();
   const key = `${date}:${version}:${request}`;
   useEffect(() => {
     if (!date || version === 0) return;
@@ -19,16 +19,16 @@ export function useDailyOverviewTrend(date: string | null, version: number) {
     from.setUTCDate(from.getUTCDate() - 6);
     let active = true;
     void loadPeriodAnalytics({ startDate: from.toISOString().slice(0, 10), endDate: date })
-      .then(result => { if (active) setState({ key, rows: result.trend }); })
+      .then(result => { if (active) setState({ key, rows: result.trend, costsComplete:result.totals.costs_complete }); })
       .catch(() => { if (active) setState({ key, error: true }); });
     return () => { active = false; };
   }, [date, key, version]);
   return { ...(state?.key === key ? state : {}), retry: () => setRequest(value => value + 1) };
 }
 
-export function OverviewTrend({ rows, loading, unavailable, onRetry, range }: {
+export function OverviewTrend({ rows, loading, unavailable, onRetry, range, costsIncomplete = false }: {
   rows: ReportTrendBucket[]; loading: boolean; unavailable: boolean;
-  onRetry: () => void; range: string;
+  onRetry: () => void; range: string; costsIncomplete?: boolean;
 }) {
   const theme = useChartTheme();
   const id = useId();
@@ -45,24 +45,25 @@ export function OverviewTrend({ rows, loading, unavailable, onRetry, range }: {
       ...bars,
       series: [
         ...(Array.isArray(bars.series) ? bars.series : []),
-        ...(Array.isArray(net.series) ? net.series.map(series => ({
+        ...(!costsIncomplete && Array.isArray(net.series) ? net.series.map(series => ({
           ...series, color: theme.text, areaStyle: undefined, lineStyle: { width: 2, type: "dashed" },
         })) : []),
       ],
     };
-  }, [rows, theme]);
+  }, [rows, theme, costsIncomplete]);
   const pick = (index: number) => setSelection(rows[Math.max(0, Math.min(rows.length - 1, index))]?.key);
   return <section className="overview-panel overview-trend" aria-labelledby={`${id}-title`}>
     <div className="overview-panel-head">
-      <div><h2 id={`${id}-title`}>Income & expenses</h2><p>{range}</p></div>
+      <div><h2 id={`${id}-title`}>Revenue & costs</h2><p>{range}</p></div>
       <span className="overview-currency">{getModuleRegion().currency}</span>
     </div>
+    {costsIncomplete&&<p role="status">Historical costs missing · Profit unavailable</p>}
     {loading ? <div className="overview-chart-placeholder" role="status">Loading trend…</div>
       : unavailable || !valid ? <div className="overview-chart-placeholder" role="status">
         <span>Trend unavailable.</span><button className="overview-link" type="button" onClick={onRetry}>Retry trend</button>
       </div> : latest < 0 ? <div className="overview-chart-placeholder">No income or expenses in this range.</div>
       : <>
-        <div className="overview-chart-key"><span><i />Income</span><span><i />Expenses</span><span><i />Net result</span></div>
+        <div className="overview-chart-key"><span><i />Revenue</span><span><i />Expenses</span>{!costsIncomplete&&<span><i />Profit</span>}</div>
         <EChart option={option} height={242} label="Income, expenses and net result by date. Use arrow keys to explore values."
           descriptionId={`${id}-reading`} onSelect={pick} onKeyDown={event => {
             const positions = { ArrowLeft: selectedIndex - 1, ArrowRight: selectedIndex + 1, Home: 0, End: rows.length - 1 };
@@ -83,11 +84,11 @@ export function OverviewTrend({ rows, loading, unavailable, onRetry, range }: {
         <details className="overview-data-table">
           <summary>Chart data</summary>
           <div tabIndex={0} role="region" aria-label="Exact chart values"><table>
-            <thead><tr><th scope="col">Date</th><th scope="col">Income</th><th scope="col">Expenses</th><th scope="col">Net result</th></tr></thead>
+            <thead><tr><th scope="col">Date</th><th scope="col">Revenue</th><th scope="col">Expenses</th><th scope="col">Profit</th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.key}><th scope="row">{row.title}</th>
               <td title={`Income: ${exactMoney(row.income_paisa)}`}>{exactMoney(row.income_paisa)}</td>
               <td title={`Expenses: ${exactMoney(row.expense_paisa)}`}>{exactMoney(row.expense_paisa)}</td>
-              <td>{exactMoney(row.net_profit_paisa)}</td>
+              <td>{costsIncomplete?"—":exactMoney(row.net_profit_paisa)}</td>
             </tr>)}</tbody>
           </table></div>
         </details>

@@ -1,8 +1,4 @@
-/**
- * Category & Keyword Matcher
- * Matches normalized tokens against system categories, known aliases,
- * length-scaled fuzzy distance, and phonetic heuristics.
- */
+/** Match configured categories and legacy print aliases. */
 
 import { getAllowedFuzzyDistance, levenshteinDistance } from './distance';
 import { isPhoneticMatch } from './phonetic';
@@ -22,7 +18,7 @@ export interface SystemActionKeyword {
   aliases: string[];
 }
 
-export const SEED_CATEGORIES: SeedCategory[] = [
+export const PRINT_SHOP_CATEGORIES: SeedCategory[] = [
   {
     id: 'cat-printing',
     name: 'Printing',
@@ -68,6 +64,9 @@ export const SEED_CATEGORIES: SeedCategory[] = [
   },
 ];
 
+export { GENERAL_SHOP_CATEGORIES } from './shopDefaults';
+export const SEED_CATEGORIES = PRINT_SHOP_CATEGORIES;
+
 export const SYSTEM_KEYWORDS: SystemActionKeyword[] = [
   {
     type: 'capital_in',
@@ -102,7 +101,7 @@ export interface MatchResult {
  */
 export function matchCategoryOrAction(
   phrase: string,
-  categories: SeedCategory[] = SEED_CATEGORIES,
+  categories: SeedCategory[] = PRINT_SHOP_CATEGORIES,
   systemActions: SystemActionKeyword[] = SYSTEM_KEYWORDS
 ): MatchResult {
   const query = phrase.trim().toUpperCase();

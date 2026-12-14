@@ -99,6 +99,7 @@ export const buildReportTrend = (
     }
   }
   for (const transaction of transactions) {
+    if (transaction.status === "voided") continue;
     if (transaction.business_date < startDate || transaction.business_date > endDate) continue;
     const key = bucketStart(transaction.business_date, grouping);
     let bucket = buckets.get(key);
@@ -157,7 +158,7 @@ export const buildReportCategoryBreakdown = (
   return [...grouped.values()].sort((left, right) => right.total_paisa - left.total_paisa);
 };
 export const calculateReportTotals = (transactions: Transaction[]) => {
-  return transactions.reduce((totals, transaction) => {
+  const result = transactions.filter(row => row.status !== "voided").reduce((totals, transaction) => {
     const amount = Number(transaction.amount_paisa) || 0;
     totals.transaction_count += 1;
     switch (transaction.type) {
@@ -191,4 +192,8 @@ export const calculateReportTotals = (transactions: Transaction[]) => {
     adjustment_out_paisa: 0,
     transaction_count: 0,
   });
+  if (Object.values(result).some(value => !Number.isSafeInteger(value))) throw new Error('Report total exceeds supported precision.');
+  return result;
 };
+
+export { profitEventsToRecords, type ProfitEvent } from './profitEvents';

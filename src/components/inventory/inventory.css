@@ -130,3 +130,19 @@
 }
 
 .inventory-actions-start { justify-content: flex-start; }
+
+/* Entry surfaces share the workspace tokens; rows are grouped by space. */
+.inventory-panel { border: 0; }
+.inventory-entry-line, .inventory-materials, .inventory-payment { border: 0; box-shadow: none; background: var(--sp-surface-subtle); padding: var(--sp-space-16); border-radius: var(--sp-radius-control); }
+.inventory-entry-line .inventory-line { border: 0; background: transparent; padding: 0; }
+.inventory-materials summary { min-height: var(--sp-control-default); cursor: pointer; display: flex; align-items: center; }
+.inventory-text-button { min-height: var(--sp-control-default); }
+.home-quick-actions { display: flex; flex-wrap: wrap; gap: var(--sp-space-8); }
+.posting-status { padding: var(--sp-space-12) var(--sp-space-24); background: var(--sp-surface-subtle); display: flex; gap: var(--sp-space-16); flex-wrap: wrap; }
+@media(prefers-reduced-motion:no-preference) {
+ .sp-workspace-page { animation: shop-page-enter 180ms var(--sp-ease); }
+ .button:active { transform: scale(.98); }
+ .inventory-list li { animation: shop-page-enter 160ms var(--sp-ease); }
+}
+@keyframes shop-page-enter { from {opacity:0;transform:translateY(var(--sp-space-4));} to {opacity:1;transform:translateY(0);} }
+@media(prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:0s !important; transition-duration:0s !important; scroll-behavior:auto !important; } }

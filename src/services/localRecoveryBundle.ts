@@ -1,3 +1,4 @@
+import type { Posting } from "./postingOutbox";
 import type { TransactionDraft } from "../types/ledger";
 import type { QueuedTransaction } from "./offlineQueue";
 
@@ -12,12 +13,14 @@ export interface LocalRecoveryBundle {
   indexedDb: {
     queuedTransactions: QueuedTransaction[];
     offlineDrafts: TransactionDraft[];
+    inventoryPostings?: Posting[];
   };
   sqliteBackup: unknown;
   integrity: { algorithm: "SHA-256"; digest: string };
 }
 
 export interface LocalRecoveryRestoreDependencies {
+  restorePostings?: (rows: Posting[]) => Promise<number>;
   getQueue: () => Promise<QueuedTransaction[]>;
   getDrafts: (organizationId: string) => Promise<TransactionDraft[]>;
   saveQueueItem: (transaction: QueuedTransaction) => Promise<void>;
@@ -42,6 +45,7 @@ export async function createLocalRecoveryBundle(
   sqliteBackup: unknown,
   sqliteBackupUnavailable = false,
   exportedAt = new Date().toISOString(),
+  postings?: Posting[],
 ): Promise<LocalRecoveryBundle> {
   const queuedTransactions = queue.filter(
     (transaction) => transaction.organizationId === organizationId,
@@ -71,6 +75,7 @@ export async function createLocalRecoveryBundle(
         : []),
     ],
     indexedDb: {
+      ...(postings ? {inventoryPostings:postings.filter(row=>row.shop===organizationId)} : {}),
       queuedTransactions,
       offlineDrafts: drafts.filter(
         (draft) => draft.organization_id === organizationId,
@@ -138,6 +143,7 @@ export async function validateLocalRecoveryBundle(
     throw new Error("Local recovery bundle contains data from another shop.");
   }
 
+  if(bundle.indexedDb.inventoryPostings?.some(row=>row.shop!==organizationId)) throw new Error("Pending work belongs to another shop.");
   const { integrity: _integrity, ...payload } = bundle;
   if (await sha256(payload) !== bundle.integrity.digest) {
     throw new Error("Local recovery bundle checksum verification failed.");
@@ -149,7 +155,7 @@ export async function restoreLocalRecoveryBundle(
   value: unknown,
   organizationId: string,
   dependencies: LocalRecoveryRestoreDependencies,
-): Promise<{ queuedTransactions: number; offlineDrafts: number }> {
+): Promise<{ queuedTransactions: number; offlineDrafts: number; inventoryPostings?: number }> {
   const bundle = await validateLocalRecoveryBundle(value, organizationId);
   const [currentQueue, currentDrafts] = await Promise.all([
     dependencies.getQueue(),
@@ -204,6 +210,7 @@ export async function restoreLocalRecoveryBundle(
     if (!existing) draftsToSave.push(draft);
   }
 
+  if(bundle.indexedDb.inventoryPostings?.length&&!dependencies.restorePostings) throw new Error("This device cannot restore pending inventory work.");
   if (bundle.sqliteBackup !== null) {
     if (!dependencies.restoreSqliteBackup) {
       throw new Error("This device or user is not authorized to restore the SQLite backup.");
@@ -219,6 +226,7 @@ export async function restoreLocalRecoveryBundle(
   }
 
   return {
+    ...(bundle.indexedDb.inventoryPostings ? {inventoryPostings:await dependencies.restorePostings?.(bundle.indexedDb.inventoryPostings)||0} : {}),
     queuedTransactions: queueToSave.length,
     offlineDrafts: draftsToSave.length,
   };

@@ -2,6 +2,8 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LedgerDashboardView } from '../src/components/dashboard/LedgerDashboardView';
+import * as period from "../src/services/periodAnalyticsService";
+import {calculateReportTotals,buildReportTrend,buildReportCategoryBreakdown} from "../src/lib/reportAnalytics";
 import { ledgerService } from '../src/services/ledgerService';
 import type { Transaction } from '../src/types/ledger';
 import { getKarachiBusinessDate } from '../src/lib/dates';
@@ -103,10 +105,11 @@ describe('real-data dashboard charts', () => {
   it('plots daily cash flow for the selected month and exposes the date range modes', async () => {
     const today = getKarachiBusinessDate();
     vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([]);
-    const allTransactions = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([
+    const rows = [
       makeTransaction('income-month', 'income', 30_000, today),
       makeTransaction('expense-month', 'expense', 10_000, today),
-    ]);
+    ];
+    const analytics=vi.spyOn(period,'loadPeriodAnalytics').mockImplementation(async filter=>({records:rows,totals:calculateReportTotals(rows),trend:buildReportTrend(rows,filter.startDate,filter.endDate),categories:buildReportCategoryBreakdown(rows)}));
 
     render(<LedgerDashboardView />);
     expect(screen.getByRole('button', { name: 'Week' })).toBeTruthy();
@@ -115,10 +118,9 @@ describe('real-data dashboard charts', () => {
 
     await waitFor(() => expect(screen.getByTitle('Income: Rs 300')).toBeTruthy());
     expect(screen.getByTitle('Expenses: Rs 100')).toBeTruthy();
-    expect(allTransactions).toHaveBeenCalledWith({
+    expect(analytics).toHaveBeenCalledWith({
       startDate: `${today.slice(0, 7)}-01`,
       endDate: today,
-      status: 'active',
-    }, { requireCloudSource: true });
+    });
   });
 });

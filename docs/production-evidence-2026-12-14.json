@@ -1,0 +1,134 @@
+{
+  "verifiedAt": "2026-12-14",
+  "auditedCommit": "c1648e9",
+  "project": "xarbzazjzcaezcpstiga",
+  "appliedMigrations": [
+    {
+      "version": "20261016094952",
+      "name": "shop_pro_launch_baseline"
+    },
+    {
+      "version": "20261016122204",
+      "name": "enforce_mfa_for_enrolled_users"
+    },
+    {
+      "version": "20261020055612",
+      "name": "fix_mfa_factor_access_policy"
+    },
+    {
+      "version": "20261020060229",
+      "name": "fix_profiles_rls_recursion"
+    },
+    {
+      "version": "20261116195744",
+      "name": "ai_accountant_chat_sync"
+    },
+    {
+      "version": "20261116195839",
+      "name": "ai_accountant_chat_sync_indexes"
+    },
+    {
+      "version": "20261128073445",
+      "name": "reassert_active_shop_draft_boundaries"
+    },
+    {
+      "version": "20261128073506",
+      "name": "cashbook_analytics_read_api"
+    },
+    {
+      "version": "20261128073648",
+      "name": "isolate_privileged_rpc_implementations"
+    },
+    {
+      "version": "20261128073704",
+      "name": "preserve_policy_access_and_tune_reads"
+    },
+    {
+      "version": "20261128074259",
+      "name": "preserve_server_rpc_compatibility"
+    },
+    {
+      "version": "20261210070805",
+      "name": "inventory_posting"
+    },
+    {
+      "version": "20261210071150",
+      "name": "inventory_document_posting"
+    },
+    {
+      "version": "20261210073920",
+      "name": "inventory_reversal_history"
+    },
+    {
+      "version": "20261210073959",
+      "name": "inventory_document_reversals"
+    },
+    {
+      "version": "20261213120800",
+      "name": "party_credit_books"
+    },
+    {
+      "version": "20261213120900",
+      "name": "party_credit_workflows"
+    },
+    {
+      "version": "20261213122900",
+      "name": "account_codes"
+    },
+    {
+      "version": "20261213123000",
+      "name": "accounting_journal"
+    },
+    {
+      "version": "20261213123100",
+      "name": "accounting_reads"
+    },
+    {
+      "version": "20261213123200",
+      "name": "accounting_stock_use"
+    },
+    {
+      "version": "20261213123300",
+      "name": "accounting_subledgers"
+    },
+    {
+      "version": "20261213141916",
+      "name": "accounting_foundation"
+    },
+    {
+      "version": "20261213141919",
+      "name": "accounting_api"
+    },
+    {
+      "version": "20261213141922",
+      "name": "accounting_legacy_cutover"
+    },
+    {
+      "version": "20261213142911",
+      "name": "accounting_source_draft_preservation"
+    },
+    {
+      "version": "20261213145823",
+      "name": "accounting_deferred_validation_privileges"
+    },
+    {
+      "version": "20261213211836",
+      "name": "restore_legacy_ledger_write_access"
+    },
+    {
+      "version": "20261214044420",
+      "name": "inventory_sale_material_usage"
+    }
+  ],
+  "cutoverRecords": 1,
+  "organizations": 9,
+  "cutoverMarkers": 1,
+  "reactivatedBooks": 1,
+  "writableOrganizations": 9,
+  "allPublicTablesHaveRls": true,
+  "verifiedRecoveryBackup": false,
+  "authenticatedCashbookInsert": true,
+  "authenticatedInventoryRpcExecute": true,
+  "authenticatedMaterialsRpcExecute": true,
+  "liveWritesTested": false
+}

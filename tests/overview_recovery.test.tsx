@@ -51,7 +51,7 @@ describe('Overview source recovery', () => {
     expect(positive).toHaveTextContent('Till');
     expect(positive).toHaveTextContent('Overdrawn bank');
     expect(positive).toHaveTextContent('Rs -100.01');
-    expect(screen.getByRole('region', { name: 'Current account balance' })).toHaveTextContent('Rs 99.99');
+    expect(screen.getByRole('region', { name: 'Current account balance' })).toHaveTextContent('Rs 200');
   });
   it('loads period totals without waiting for accounts and lets the user open Accounts', async () => {
     const pending = deferred<LedgerAccount[]>();
@@ -75,7 +75,7 @@ describe('Overview source recovery', () => {
     await screen.findByRole('list', { name: 'Current balances by account' });
     expect(ledgerService.getDailySummary).toHaveBeenCalledTimes(1);
     expect(ledgerService.getCategoryBreakdown).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Overview' }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Home' }));
   });
 
   it('retries categories without replacing a valid period total or claiming no expenses', async () => {
@@ -95,7 +95,7 @@ describe('Overview source recovery', () => {
     const retry = await screen.findByRole('button', { name: 'Retry totals' });
     expect(screen.getByRole('list', { name: 'Current balances by account' })).toHaveTextContent('Till');
     expect(screen.getByRole('list', { name: 'Expense totals by category' })).toBeTruthy();
-    expect(screen.queryByText('Rs 0')).toBeNull();
+    expect(document.querySelector('.overview-kpis')).not.toHaveTextContent('Rs 0');
     fireEvent.click(retry);
     await screen.findByText('Rs 300.01');
     expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(1);

@@ -13,7 +13,6 @@ import {
   DailySummary,
   MonthlySummary,
   CategoryBreakdown,
-  ReviewQueueItem,
   Category,
   AccountLedgerEntry,
   LedgerAccount,
@@ -21,7 +20,7 @@ import {
 } from '../types/ledger';
 import { getKarachiBusinessDate } from '../lib/dates';
 import { buildReportCategoryBreakdown } from '../lib/reportAnalytics';
-import { SeedCategory, SEED_CATEGORIES } from '../parser/matcher';
+import { SeedCategory, GENERAL_SHOP_CATEGORIES as SEED_CATEGORIES } from '../parser/matcher';
 import {
   DEMO_ORGANIZATION_ID,
   isDemoSessionActive,
@@ -59,6 +58,7 @@ export function isValidUUID(value: unknown): value is string {
 }
 
 export interface CreateTransactionPayload {
+  entryOrigin?: "other_income";
   type: 'income' | 'expense' | 'capital_in' | 'withdrawal' | 'adjustment';
   amountPaisa: number;
   categoryId: string | null;
@@ -201,6 +201,7 @@ export class LedgerService {
 
     const id = generateUUID();
     const draft: TransactionDraft = {
+      ...(payload.entryOrigin ? {entry_origin:payload.entryOrigin} : {}),
       id,
       organization_id: principal.organizationId,
       type: payload.type,
@@ -402,6 +403,7 @@ export class LedgerService {
       .from('transaction_drafts')
       .upsert({
         id: draft.id,
+        ...(draft.entry_origin ? {entry_origin:draft.entry_origin} : {}),
         organization_id: draft.organization_id,
         type: draft.type,
         amount_paisa: draft.amount_paisa,
@@ -936,7 +938,7 @@ export class LedgerService {
         throw error;
       }
 
-      const serverAccounts = (data || []).map(normalizeAccount);
+      const serverAccounts = (data || []).map(row=>({...normalizeAccount(row),balance_source:"live" as const}));
       await replaceCachedAccounts(principal.organizationId, serverAccounts);
       if (options.requireCloudSource) return serverAccounts;
       return this.mergeWithOfflineAccountOperations(principal.organizationId, serverAccounts);
@@ -980,7 +982,7 @@ export class LedgerService {
       return [];
     }
 
-    return this.mergeWithOfflineAccountOperations(organizationId, cachedAccounts);
+    return (await this.mergeWithOfflineAccountOperations(organizationId, cachedAccounts)).map(row=>({...row,balance_source:isDemoOrganization(organizationId)?"demo":"cached"}));
   }
 
   private async mergeWithOfflineAccountOperations(
@@ -1193,6 +1195,10 @@ export class LedgerService {
    * Fetches daily summary from security_invoker view
    */
   async getDailySummary(dateStr: string = getKarachiBusinessDate()): Promise<DailySummary> {
+    if (!isDemoOrganization(getSecurityPrincipal()?.organizationId)) {
+      const {loadPeriodAnalytics}=await import('./periodAnalyticsService');
+      return {business_date:dateStr,...(await loadPeriodAnalytics({startDate:dateStr,endDate:dateStr})).totals};
+    }
     const principal = getSecurityPrincipal();
     const supabase = getSupabaseClient();
     let data: any = null;
@@ -1253,6 +1259,10 @@ export class LedgerService {
   }
 
   async getCategoryBreakdown(dateStr: string = getKarachiBusinessDate()): Promise<CategoryBreakdown[]> {
+    if (!isDemoOrganization(getSecurityPrincipal()?.organizationId)) {
+      const {loadPeriodAnalytics}=await import('./periodAnalyticsService');
+      return (await loadPeriodAnalytics({startDate:dateStr,endDate:dateStr})).categories.map(row=>({...row,business_date:dateStr,category_id:row.category_id||row.key}));
+    }
     const principal = getSecurityPrincipal();
     if (!isDemoOrganization(principal?.organizationId) && principal && await hasConfiguredCloudSession(principal.id)) {
       try {
@@ -1566,130 +1576,6 @@ export class LedgerService {
     }
 
     return true;
-  }
-
-  /**
-   * Review Queue: Parks unhandled or skipped entry
-   */
-  async parkInReviewQueue(
-    rawText: string,
-    reason: string,
-    userId: string,
-    suggested?: { categoryId?: string; categoryName?: string; amountPaisa?: number }
-  ): Promise<void> {
-    const item: ReviewQueueItem = {
-      id: generateUUID(),
-      raw_text: rawText,
-      reason,
-      suggested_category_id: suggested?.categoryId || null,
-      suggested_category_name: suggested?.categoryName || null,
-      suggested_amount_paisa: suggested?.amountPaisa || null,
-      created_by: userId,
-      status: 'pending',
-      created_at: new Date().toISOString(),
-    };
-    this.saveLocalReviewQueueItem(item);
-
-    if (await hasConfiguredCloudSession(userId)) {
-      try {
-        const supabase = getSupabaseClient();
-        await supabase.from('review_queue').insert({
-          id: item.id,
-          raw_text: item.raw_text,
-          reason: item.reason,
-          suggested_category_id: item.suggested_category_id,
-          suggested_category_name: item.suggested_category_name,
-          suggested_amount_paisa: item.suggested_amount_paisa,
-          created_by: item.created_by,
-          status: item.status,
-        });
-      } catch (err) {
-        if (!isUnavailableOrUnauthorized(err)) {
-          console.warn('Could not sync review queue item to cloud:', err);
-        }
-      }
-    }
-  }
-
-  /**
-   * Review Queue: Fetch pending items
-   */
-  async getReviewQueue(): Promise<ReviewQueueItem[]> {
-    const principal = getSecurityPrincipal();
-    if (!principal || !(await hasConfiguredCloudSession(principal.id))) {
-      return this.getLocalReviewQueue();
-    }
-
-    try {
-      const supabase = getSupabaseClient();
-      const { data, error } = await supabase
-        .from('review_queue')
-        .select('*')
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        if (!isUnavailableOrUnauthorized(error)) {
-          console.error('Error fetching review queue:', error);
-        }
-        return this.getLocalReviewQueue();
-      }
-      return data || [];
-    } catch (err) {
-      if (!isUnavailableOrUnauthorized(err)) {
-        console.error('Error fetching review queue:', err);
-      }
-      return this.getLocalReviewQueue();
-    }
-  }
-
-  /**
-   * Review Queue: Resolve or dismiss item
-   */
-  async updateReviewQueueStatus(id: string, status: 'resolved' | 'dismissed'): Promise<void> {
-    const principal = getSecurityPrincipal();
-    if (principal && await hasConfiguredCloudSession(principal.id)) {
-      const { error } = await getSupabaseClient()
-        .from('review_queue')
-        .update({ status })
-        .eq('id', id);
-      if (error) throw error;
-    }
-    this.updateLocalReviewQueueStatus(id, status);
-  }
-
-  private getLocalReviewQueue(): ReviewQueueItem[] {
-    try {
-      const raw = localStorage.getItem('shop-pro:local-review-queue');
-      if (!raw) return [];
-      const items: ReviewQueueItem[] = JSON.parse(raw);
-      return (items || []).filter((item) => item.status === 'pending');
-    } catch {
-      return [];
-    }
-  }
-
-  private saveLocalReviewQueueItem(item: ReviewQueueItem): void {
-    try {
-      const raw = localStorage.getItem('shop-pro:local-review-queue');
-      const items: ReviewQueueItem[] = raw ? JSON.parse(raw) : [];
-      items.push(item);
-      localStorage.setItem('shop-pro:local-review-queue', JSON.stringify(items));
-    } catch {
-      // ignore
-    }
-  }
-
-  private updateLocalReviewQueueStatus(id: string, status: 'resolved' | 'dismissed'): void {
-    try {
-      const raw = localStorage.getItem('shop-pro:local-review-queue');
-      if (!raw) return;
-      const items: ReviewQueueItem[] = JSON.parse(raw);
-      const updated = items.map((i) => (i.id === id ? { ...i, status } : i));
-      localStorage.setItem('shop-pro:local-review-queue', JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
   }
 
   /**

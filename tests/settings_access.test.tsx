@@ -101,7 +101,7 @@ describe('settings choices', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import register' }));
     expect(device).toHaveBeenCalledOnce(); expect(restore).toHaveBeenCalledOnce();
     expect(records.mock.calls).toEqual([['csv'], ['json']]); expect(register).toHaveBeenCalledOnce();
-    const exportDetails = screen.getByText(/Cloud records, including voided entries. Record exports are not a complete database backup/);
+    const exportDetails = screen.getByText(/Sales, purchases, stock, expenses and udhaar. Not a database backup/);
     expect(exportDetails).not.toBeVisible();
     fireEvent.click(screen.getByText('Export details'));
     expect(exportDetails).toBeVisible();

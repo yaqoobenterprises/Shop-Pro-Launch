@@ -43,3 +43,4 @@
 .cashbook-stock-link span{flex:1}
 .cashbook-stock-link svg{flex:none}
 .cashbook-stock-link:hover:not(:disabled){background:var(--sp-surface-subtle)}
+.cashbook-entry-types { grid-template-columns:repeat(2,minmax(0,1fr)); }

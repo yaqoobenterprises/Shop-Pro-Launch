@@ -8,6 +8,7 @@ import { WorkspaceErrorBoundary } from "./components/common/WorkspaceErrorBounda
 import { WorkspaceOpening } from "./components/common/WorkspaceOpening";
 import { WorkspaceSkeleton } from "./components/common/WorkspaceSkeleton";
 import { MobileNav } from "./components/layout/MobileNav";
+import { PendingEntries } from "./components/common/PendingEntries";
 import { Header } from "./components/layout/Header";
 import { workspaceViews } from "./components/layout/navigation";
 import { ToastContainer } from "./components/common/ToastContainer";
@@ -32,14 +33,11 @@ import { getUserPreferences } from "./services/userPreferencesService";
 const CashbookView = lazy(() =>
   import("./components/chat/CashbookView").then((module) => ({ default: module.CashbookView })),
 );
-const LedgerMateView = lazy(() =>
-  import("./components/chat/LedgerMateView").then((module) => ({ default: module.LedgerMateView })),
-);
 const LedgerDashboardView = lazy(() =>
   import("./components/dashboard/LedgerDashboardView").then((module) => ({ default: module.LedgerDashboardView })),
 );
 const TransactionsExplorerView = lazy(() =>
-  import("./components/sales/TransactionsExplorerView").then((module) => ({ default: module.TransactionsExplorerView })),
+  import("./components/sales/HistoryView").then((module) => ({ default: module.HistoryView })),
 );
 const LedgerReportsView = lazy(() =>
   import("./components/reports/LedgerReportsView").then((module) => ({ default: module.LedgerReportsView })),
@@ -51,6 +49,7 @@ const AccountsView = lazy(() =>
   import("./components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
 
+const PartiesView = lazy(() => import("./components/parties/PartiesView").then(module => ({ default: module.PartiesView })));
 const InventoryView = lazy(() => import("./components/inventory/InventoryView").then(module => ({ default: module.InventoryView })));
 
 const I18nPreferenceSync: React.FC = () => {
@@ -127,14 +126,14 @@ const MainShell: React.FC = () => {
     switch (activeView) {
       case "chat":
         return <CashbookView />;
-      case "ai":
-        return <LedgerMateView />;
       case "dashboard":
         return <LedgerDashboardView />;
       case "sales":
         return <TransactionsExplorerView />;
       case "reports":
         return <LedgerReportsView />;
+      case "parties":
+        return <PartiesView />;
       case "accounts":
         return <AccountsView />;
       case "inventory":
@@ -160,7 +159,7 @@ const MainShell: React.FC = () => {
 
         {/* Main Content Area */}
         <div className="workspace flex flex-1 flex-col overflow-hidden min-w-0">
-          <Header />
+          <Header /><PendingEntries />
 
           <main
             key={activeView}

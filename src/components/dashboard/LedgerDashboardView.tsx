@@ -1,12 +1,11 @@
 import { useRef, useState } from "react";
-import { Plus } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { inventoryEnabled } from "../../config/inventory";
 import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
 import { formatPaisa } from "../../lib/money";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { OverviewPeriodControls, type OverviewPeriod } from "./OverviewPeriodControls";
-import { OverviewCashMovement, OverviewCashPosition, OverviewCategories, OverviewValue } from "./OverviewPanels";
+import { OverviewCashPosition, OverviewCategories, OverviewValue } from "./OverviewPanels";
 import { OverviewTrend, overviewTrendRange, useDailyOverviewTrend } from "./OverviewTrend";
 import { OverviewInventory } from "./OverviewInventory";
 import { overviewRange, previousRange, useOverviewComparison } from "./useOverviewComparison";
@@ -14,9 +13,8 @@ import { useOverviewData } from "./useOverviewData";
 import "./overview-workspace.css";
 
 const metricLabels = [
-  { key: "income_paisa", label: "Income", kind: "income" },
-  { key: "expense_paisa", label: "Expenses", kind: "expense" },
-  { key: "net_profit_paisa", label: "Net result", kind: "net" },
+  { key: "income_paisa", label: "Sales", kind: "income" },
+  { key: "net_profit_paisa", label: "Profit", kind: "net" },
 ] as const;
 
 const dateRange = (start: string, end: string) => start === end ? formatDisplayDate(start)
@@ -29,7 +27,7 @@ function comparisonAmount(amount: number | undefined, prior: number | undefined)
 }
 
 export function LedgerDashboardView() {
-  const { startNewEntry, setCurrentView } = useApp();
+  const { startNewEntry, startExpenseEntry, setInventoryEntryRequest, setCurrentView } = useApp();
   const today = getKarachiBusinessDate();
   const [period, setPeriod] = useState<OverviewPeriod>("day");
   const [date, setDate] = useState(today);
@@ -51,15 +49,24 @@ export function LedgerDashboardView() {
     if (document.activeElement === document.body) heading.current?.focus();
   };
 
+  const trend = <OverviewTrend costsIncomplete={(day?rolling.costsComplete:summary&&"costs_complete" in summary?summary.costs_complete:true)===false} rows={day ? rolling.rows || [] : data.trend} loading={day ? !rolling.rows && !rolling.error : data.loading}
+        unavailable={day ? Boolean(rolling.error) : Boolean(data.error)}
+        range={day ? overviewTrendRange(rolling.rows || [], "Last 7 days") : range}
+        onRetry={day ? rolling.retry : () => void retry(data.loadPeriod)} />;
+
   return <div className="sp-workspace-page overview-workspace">
-    <WorkspacePageHeader view="dashboard" headingRef={heading}
-      actions={<button type="button" className="button button-primary overview-mobile-entry" onClick={startNewEntry}><Plus size={16} />New entry</button>} />
-    <OverviewCashPosition accounts={data.accounts} loading={data.accountsLoading} error={data.accountsError}
-      onRetry={() => void retry(data.loadAccounts)} onOpen={() => setCurrentView("accounts")} />
+    <WorkspacePageHeader view="dashboard" headingRef={heading} />
+    <div className="home-quick-actions">
+      <button className="button button-primary" onClick={startNewEntry}>New sale</button>
+      <button className="button button-secondary" onClick={()=>setCurrentView('parties')}>Receive payment</button>
+      <button className="button button-secondary" onClick={startExpenseEntry}>Add expense</button>
+      <button className="button button-secondary" onClick={()=>{setInventoryEntryRequest({kind:'purchase',date:today});setCurrentView('inventory');}}>Add purchase</button>
+    </div>
+
 
     <section className="overview-activity" aria-labelledby="overview-period-heading">
       <div className="overview-activity-header">
-        <div><h2 id="overview-period-heading">Cash Book activity</h2><p>{range}</p></div>
+        <div><h2 id="overview-period-heading">Today</h2><p>{range}</p></div>
         <OverviewPeriodControls period={period} setPeriod={setPeriod} currentDate={date}
           setCurrentDate={value => { if (value.slice(0, 7) <= today.slice(0, 7)) setDate(value); }}
           rangeStart={start} setRangeStart={setStart} rangeEnd={end} setRangeEnd={setEnd}
@@ -72,20 +79,17 @@ export function LedgerDashboardView() {
         : comparison.totals ? `Prior period · ${dateRange(...comparisonRange)}` : "Loading comparison…"}</p>}
       <div className="overview-kpis" aria-busy={data.loading}>
         {metricLabels.map(({ key, label, kind }) => <div className="overview-kpi" data-kind={kind} key={key}>
-          <span>{label}</span><OverviewValue amount={summary?.[key]} />
+          <span>{label}</span><OverviewValue amount={key==="net_profit_paisa"&&summary&&"costs_complete" in summary&&summary.costs_complete===false?undefined:key==="income_paisa"&&summary&&"sales_paisa" in summary?summary.sales_paisa:summary?.[key]} />
+          {key==="net_profit_paisa"&&summary&&"costs_complete" in summary&&summary.costs_complete===false&&<small>Historical costs missing</small>}
           {compare && !partial && <small>{comparisonAmount(summary?.[key], comparison.totals?.[key])}</small>}
         </div>)}
-        <div className="overview-kpi"><span>Entries</span><strong className="overview-value">{summary?.transaction_count.toLocaleString() ?? "—"}</strong></div>
       </div>
     </section>
 
-    <div className="overview-analysis">
-      <OverviewTrend rows={day ? rolling.rows || [] : data.trend} loading={day ? !rolling.rows && !rolling.error : data.loading}
-        unavailable={day ? Boolean(rolling.error) : Boolean(data.error)}
-        range={day ? overviewTrendRange(rolling.rows || [], "Last 7 days") : range}
-        onRetry={day ? rolling.retry : () => void retry(data.loadPeriod)} />
-      <OverviewCashMovement totals={summary} />
-    </div>
+    <OverviewCashPosition accounts={data.accounts} loading={data.accountsLoading} error={data.accountsError}
+      onRetry={() => void retry(data.loadAccounts)} onOpen={() => setCurrentView("accounts")} />
+    {inventoryEnabled ? <OverviewInventory onOpen={() => setCurrentView("inventory")}>{trend}</OverviewInventory> : trend}
+
     {data.categoriesError ? <section className="overview-panel" aria-label="Category breakdown">
       <div className="overview-panel-head"><h2>Category breakdown</h2></div>
       <p className="overview-state" role="alert">Categories unavailable. <button type="button" className="overview-link" onClick={() => void retry(data.loadCategories)}>Retry categories</button></p>
@@ -94,6 +98,5 @@ export function LedgerDashboardView() {
         rows={data.categories} total={type === "income" ? summary?.income_paisa : summary?.expense_paisa}
         loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />)}
     </div>}
-    {inventoryEnabled && <OverviewInventory onOpen={() => setCurrentView("inventory")} />}
   </div>;
 }

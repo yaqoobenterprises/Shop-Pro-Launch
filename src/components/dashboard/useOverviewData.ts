@@ -103,7 +103,7 @@ export function useOverviewData(day: boolean, start: string, end: string) {
       setPeriod({ ...emptyPeriod(key), loading: false, categoriesLoading: false,
         summary: result.totals, trend: result.trend, categories: result.categories.map(item => ({
           business_date: start, type: item.type, category_id: item.category_id || "uncategorized",
-          category_name: item.category_id ? item.category_name : "Uncategorized", total_paisa: item.total_paisa, entry_count: item.entry_count,
+          category_name: item.category_name, total_paisa: item.total_paisa, entry_count: item.entry_count,
         })) });
     } catch (error) {
       if (request === periodRequest.current) setPeriod({ ...emptyPeriod(key), loading: false,

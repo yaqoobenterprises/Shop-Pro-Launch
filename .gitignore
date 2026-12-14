@@ -35,3 +35,5 @@ supabase/.temp/
 *.csv
 *.xlsx
 *.xls
+
+*.restore.sql

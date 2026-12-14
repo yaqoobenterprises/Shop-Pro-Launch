@@ -6,14 +6,12 @@ describe('Feature Flags Configuration', () => {
     'regionSettings',
     'languageUr',
     'entryModes',
-    'chatQueries',
   ];
 
   const expectedState: Record<keyof FeatureFlags, boolean> = {
     regionSettings: false,
     languageUr: false,
     entryModes: false,
-    chatQueries: true,
   };
 
   it('declares all expected feature flags with the intended release state', () => {
@@ -29,7 +27,7 @@ describe('Feature Flags Configuration', () => {
     }
   });
 
-  it('contains exactly the 4 required feature flags and no unauthorized extra flags', () => {
+  it('contains exactly the 3 active feature flags and no unauthorized extra flags', () => {
     const keys = Object.keys(FEATURES) as (keyof FeatureFlags)[];
     expect(keys.sort()).toEqual(expectedFlags.slice().sort());
   });

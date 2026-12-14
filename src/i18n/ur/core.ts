@@ -1,4 +1,5 @@
 export const urdu = {
+  "nav.parties": "ادھار",
   "nav.ledger": "روزنامچہ",
   "nav.inventory": "اسٹاک",
   "nav.ledgermate": "LedgerMate",

@@ -40,7 +40,7 @@ export function RecoveryTools({
       <article className="recovery-tool">
         <span className="recovery-tool__icon"><Archive size={23} aria-hidden="true" /></span>
         <div>
-          <h3>Transaction exports</h3>
+          <h3>Shop exports</h3>
           <div className="recovery-tool__actions">
             <button className="button button-secondary" type="button" disabled={exportingRecords} onClick={() => onExportRecords("csv")}>
               <Download size={16} aria-hidden="true" />Export CSV
@@ -50,7 +50,7 @@ export function RecoveryTools({
             </button>
             {exportingRecords && <span role="status">Preparing export…</span>}
           </div>
-          <details><summary>Export details</summary><p>Cloud records, including voided entries. Record exports are not a complete database backup.</p></details>
+          <details><summary>Export details</summary><p>Sales, purchases, stock, expenses and udhaar. Not a database backup.</p></details>
         </div>
       </article>
       <article className="recovery-tool">

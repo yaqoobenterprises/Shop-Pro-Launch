@@ -150,6 +150,6 @@ describe('Entries recovery, pagination and export', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Void entry', exact: true }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('Entry voided. It remains in history.');
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Entries', exact: true })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Sales', exact: true })).toHaveFocus());
   });
 });

@@ -15,11 +15,7 @@ describe('cloud session boundaries', () => {
     await expect(ledgerService.getCategories()).rejects.toThrow(/cloud session/i);
     await expect(ledgerService.getFilteredTransactions()).rejects.toThrow(/cloud session/i);
     await expect(ledgerService.getAccountLedger('account-1')).resolves.toEqual([]);
-    await expect(ledgerService.getDailySummary('2026-10-17')).resolves.toMatchObject({
-      business_date: '2026-10-17',
-      income_paisa: 0,
-      expense_paisa: 0,
-    });
+    await expect(ledgerService.getDailySummary('2026-10-17')).rejects.toThrow(/cloud session/i);
     expect(from).not.toHaveBeenCalled();
   });
 });

@@ -83,7 +83,7 @@ export const LedgerReportsView: React.FC = () => {
 
   useLedgerRefresh(loadReport);
 
-  const totals = useMemo(() => analytics?.totals || calculateReportTotals(transactions), [analytics, transactions]);
+  const totals = useMemo<PeriodAnalytics["totals"]>(() => analytics?.totals || calculateReportTotals(transactions), [analytics, transactions]);
   const trend = useMemo(
     () => analytics?.trend || buildReportTrend(transactions, filters.fromDate, filters.toDate),
     [analytics, transactions, filters.fromDate, filters.toDate],
@@ -115,6 +115,7 @@ export const LedgerReportsView: React.FC = () => {
   const handleExport = async () => {
     setIsExporting(true); setExportError(null);
     try {
+      if(totals.costs_complete===false)throw new Error("Historical sale costs are missing. Export shop records from Settings for review.");
       const records = recordsLoaded ? transactions : await getRecords();
       await exportReportsWorkbook({
         transactions: records,
@@ -158,8 +159,8 @@ export const LedgerReportsView: React.FC = () => {
       <div className="report-visual-grid">
       <section className="reports-modern__chart-panel">
         <div className="reports-modern__section-heading">
-          <div><h2>Cash Book income &amp; expenses</h2></div>
-          <div className="reports-modern__legend"><span><i className="is-income" />Income</span><span><i className="is-expense" />Expenses</span></div>
+          <div><h2>Revenue &amp; costs</h2></div>
+          <div className="reports-modern__legend"><span><i className="is-income" />Revenue</span><span><i className="is-expense" />Expenses</span></div>
         </div>
         {isLoading ? <p role="status">Loading chart…</p> : loadError ? <p>Chart unavailable.</p> : <CashFlowChart rows={trend} range={`${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} />}
 

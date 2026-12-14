@@ -30,6 +30,7 @@ export interface CategoryAlias {
 }
 
 export interface LedgerAccount {
+  balance_source?: "live" | "cached" | "demo";
   id: string;
   organization_id: string;
   name: string;
@@ -57,6 +58,9 @@ export interface AccountLedgerEntry {
 }
 
 export interface Transaction {
+  legacy_cost_unknown?: boolean;
+  revenue_class?: "sale" | "other_income";
+  entry_origin?: "other_income";
   id: string;
   type: TransactionType;
   amount_paisa: number; // BigInt in DB, number in JS (safe up to 90 trillion paisa / 900 billion rupees)
@@ -82,6 +86,7 @@ export interface Transaction {
 }
 
 export interface TransactionDraft {
+  entry_origin?: "other_income";
   id: string;
   organization_id: string;
   type: TransactionType;
@@ -124,6 +129,8 @@ export interface ReviewQueueItem {
 }
 
 export interface DailySummary {
+  costs_complete?: boolean;
+  sales_paisa?: number;
   is_partial?: boolean;
   business_date: string;
   income_paisa: number;

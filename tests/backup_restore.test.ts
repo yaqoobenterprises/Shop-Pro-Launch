@@ -129,7 +129,7 @@ describe('database backup archive integrity', () => {
 
   it('validates older v3 backups with their original table set and checksum', () => {
     const full = createBackupArchive(emptyTables(), 'https://source.example.supabase.co');
-    const inV3 = (name: string) => !/^(inventory_|ai_accountant_|user_preferences$)/.test(name);
+    const inV3 = (name: string) => !/^(inventory_|party_|ticket_|accounting_|ai_accountant_|user_preferences$)/.test(name);
     const tables = Object.fromEntries(Object.entries(full.tables).filter(([name]) => inV3(name)));
     const legacy = { ...full, tables, metadata: { ...full.metadata, version: '3.0.0', schemaVersion: '20261004007000',
       tableCounts: Object.fromEntries(Object.entries(full.metadata.tableCounts).filter(([name]) => inV3(name))),

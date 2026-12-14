@@ -24,7 +24,6 @@
 .aq-landing__reassurance { color:var(--sp-text-secondary);font-size:.75rem;margin-top:14px; }
 .aq-landing__error { color:var(--sp-expense);font-size:.875rem;margin-top:16px;max-width:36ch; }
 .aq-landing__preview-wrap { min-width:0;position:relative;padding:12px 0; }
-.aq-landing__preview-wrap::before { content:"";position:absolute;inset:0 12px;background:var(--sp-surface-selected);border:1px solid var(--sp-border);border-radius:16px;transform:rotate(-3deg); }
 .aq-landing__preview-wrap .aq-preview { position:relative; }
 .aq-landing__platform { padding-block:56px 64px;border-top:1px solid var(--sp-border); }
 .aq-landing__section-head h2 { font-size:1.5rem;letter-spacing:-.035em;font-weight:600; }
@@ -110,6 +109,5 @@
   .aq-landing__button { transition:background 150ms,transform 150ms; }
   .aq-landing__button--primary:hover>svg { transform:translateX(3px); }
   .aq-landing__button--primary>svg { transition:transform 150ms; }
-  .aq-landing__preview-wrap { animation:landing-book-arrive 450ms ease-out both; }
   @keyframes landing-book-arrive { from { opacity:0;transform:translateY(12px); } to { opacity:1;transform:translateY(0); } }
 }

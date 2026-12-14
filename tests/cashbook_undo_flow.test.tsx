@@ -27,7 +27,7 @@ beforeEach(() => {
     transaction: { id: 'posted', updated_at: 'ack-version' } } as never);
 });
 
-async function fill(type = 'Income') {
+async function fill(type = 'Other income') {
   render(<CashbookView />);
   const form = within(screen.getByRole('form', { name: 'New Cash Book entry' }));
   await form.findByRole('option', { name: 'Till' });

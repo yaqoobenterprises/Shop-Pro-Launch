@@ -14,7 +14,6 @@ import type { ThemePreference } from "../../lib/theme";
 import { useI18n } from "../../i18n";
 import { Wordmark } from "../common/Wordmark";
 import { APP_NAME } from "../../config/app";
-import { LandingPreview } from "./LandingPreview";
 
 export interface LandingPageProps {
   onOpenAuth: (initialMode?: "signIn" | "signUp") => void;
@@ -110,9 +109,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
         <section className="aq-landing__hero" aria-labelledby="landing-title">
           <div className="aq-landing__container aq-landing__hero-grid">
             <div className="aq-landing__hero-content">
-              <h1 id="landing-title" ref={headingRef} tabIndex={-1}>Your shop.<span>In clear view.</span></h1>
+              <h1 id="landing-title" ref={headingRef} tabIndex={-1}>Shop Pro</h1>
               <p className="aq-landing__intro">
-                Income, expenses and balances, together.
+                Sales, stock, expenses and udhaar for small shops.
               </p>
               <div className="aq-landing__hero-actions">
                 <button type="button" className="aq-landing__button aq-landing__button--primary" onClick={() => onOpenAuth("signUp")}>
@@ -126,16 +125,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
               {demoError && <p role="alert" className="aq-landing__error">{demoError}</p>}
               <p className="aq-landing__reassurance" id="landing-demo-note">Sample shop. No account needed.</p>
             </div>
-            <div className="aq-landing__preview-wrap">
-              <LandingPreview />
-            </div>
+
           </div>
         </section>
 
         <section className="aq-landing__platform" id="platform" aria-labelledby="platform-title">
           <div className="aq-landing__container">
             <div className="aq-landing__section-head">
-              <h2 id="platform-title">A place for the day’s numbers.</h2>
+              <h2 id="platform-title">Shop records</h2>
             </div>
             <div className="aq-landing__features">
               {CAPABILITIES.map(({ icon: Icon, title, description }) => (

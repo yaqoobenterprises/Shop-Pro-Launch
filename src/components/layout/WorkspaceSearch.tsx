@@ -39,8 +39,9 @@ export function WorkspaceSearch() {
       {/new|add|entry/i.test(query) && <button type="button" onClick={() => { clear(); startNewEntry(); }}>New entry</button>}
       {search.loading && <p role="status">Finding entries…</p>}
       {search.error && <p role="status">{search.error}</p>}
+      {search.matches?.map(row=><button key={`${row.view}:${row.id}`} type="button" onClick={()=>{clear();setCurrentView(row.view);if(row.view==="parties")window.location.hash=`/udhaar/${row.id}`;}}><span><strong>{row.label}</strong><small>{row.detail}</small></span></button>)}
       {search.rows.map(tx => <button type="button" key={tx.id} className="sp-search-entry" onClick={() => { clear(); setSelected(tx); }}><ReceiptText size={18} /><span><strong>{tx.note || tx.raw_text}</strong><small>{tx.business_date} · {tx.account_name || tx.category_name}</small></span><b className="num">{formatPaisa(tx.amount_paisa, { showPaisaIfFraction: true })}</b></button>)}
-      {!routes.length && !search.loading && !search.error && !search.rows.length && <p role="status">No matches. Try a description or note.</p>}
+      {!routes.length && !search.loading && !search.error && !search.rows.length && !search.matches?.length && <p role="status">No matches. Try a description or note.</p>}
     </div>}
     <TransactionDetailModal isOpen={Boolean(selected)} transaction={selected} onClose={() => setSelected(null)} />
   </div>;

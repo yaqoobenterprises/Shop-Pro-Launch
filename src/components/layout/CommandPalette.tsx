@@ -26,6 +26,7 @@ export const CommandPalette: React.FC = () => {
         {search.loading && <p className="px-3 py-3 text-xs text-muted-foreground" role="status">Searching entries…</p>}
         {search.error && <p className="px-3 py-3 text-xs text-destructive" role="status">{search.error}</p>}
         {!search.loading && !search.error && search.rows.length === 0 && <p className="px-3 py-3 text-xs text-muted-foreground">No matching entries.</p>}
+        {search.matches?.map(row=><CommandItem key={`${row.view}:${row.id}`} value={`${query} ${row.label}`} onSelect={()=>run(()=>setCurrentView(row.view))}>{row.label} · {row.detail}</CommandItem>)}
         {search.rows.map(tx => <CommandItem key={tx.id} value={`${query} ${tx.id}`} onSelect={() => run(() => setDetail(tx))}><Receipt /><span className="min-w-0 flex-1 truncate">{tx.raw_text}<small className="block text-xs text-muted-foreground">{tx.business_date} · {tx.category_name || tx.type}</small></span><span className="shrink-0 text-xs tabular-nums">{formatPaisa(tx.amount_paisa, { showPaisaIfFraction: true })}</span></CommandItem>)}
       </CommandGroup></>}
     </CommandList>

@@ -22,7 +22,9 @@ export function OverviewCashPosition({ accounts, loading, error, onRetry, onOpen
   accounts: LedgerAccount[]; loading: boolean; error: string | null; onRetry: () => void; onOpen: () => void;
 }) {
   const active = accounts.filter(item => item.is_active);
-  const total = active.length ? Number(active.reduce((sum, item) => sum + BigInt(item.balance_paisa), 0n)) : null;
+  const total = active.length ? Number(active.filter(item=>item.type==="CASH").reduce((sum, item) => sum + BigInt(item.balance_paisa), 0n)) : null;
+  const source=active.some(row=>row.balance_source==="cached")?"Cached":active.some(row=>row.balance_source==="demo")?"Demo":"Live";
+  const bank=Number(active.filter(item=>item.type!=="CASH").reduce((sum,item)=>sum+BigInt(item.balance_paisa),0n));
   const ordered = [...active].sort((left, right) => right.balance_paisa - left.balance_paisa);
   const compact = useSyncExternalStore(subscribeToCompact, isCompact, () => false);
   const balances = <>
@@ -39,10 +41,11 @@ export function OverviewCashPosition({ accounts, loading, error, onRetry, onOpen
   </button>;
   return <section className="overview-cash-position" aria-label="Current account balance">
     <div className="overview-cash-lead">
-      <span className="overview-cash-label"><WalletCards size={18} aria-hidden="true" />Cash available now</span>
+      <span className="overview-cash-label"><WalletCards size={18} aria-hidden="true" />Cash in hand</span>
       <OverviewValue amount={loading || error ? undefined : total} />
-      <span className="overview-cash-caption">{loading ? "Loading accounts…" : error ? "Balance unavailable" : `${active.length} active ${active.length === 1 ? "account" : "accounts"}`}</span>
+      <span className="overview-cash-caption">{loading ? "Loading accounts…" : error ? "Balance unavailable" : `${source} · ${active.length} accounts`}</span>
     </div>
+    <div className="overview-cash-lead"><span className="overview-cash-label">Bank &amp; Wallets</span><OverviewValue amount={loading||error?undefined:bank}/><span className="overview-cash-caption">{source}</span></div>
     {compact ? <details className="overview-cash-disclosure">
       <summary>Account balances</summary><div className="overview-cash-accounts">{balances}{accountLink}</div>
     </details> : <div className="overview-cash-accounts">

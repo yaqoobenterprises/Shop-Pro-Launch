@@ -23,6 +23,7 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
+import { EditModal } from "../chat/EditModal";
 import { VoidModal } from "../chat/VoidModal";
 import { TransactionDetailModal } from "../common/TransactionDetailModal";
 
@@ -62,6 +63,7 @@ export const TransactionsExplorerView: React.FC = () => {
   const [recordFeedback, setRecordFeedback] = useState("");
   const entryReturnFocus = useRef<HTMLElement | null>(null);
   const entriesHeading = useRef<HTMLHeadingElement>(null);
+  const [editingTx,setEditingTx]=useState<Transaction|null>(null);
   const [voidingTx, setVoidingTx] = useState<Transaction | null>(null);
   const [selectedDetailTx, setSelectedDetailTx] = useState<Transaction | null>(null);
   const viewEntry = useCallback((transaction: Transaction) => {
@@ -329,11 +331,14 @@ export const TransactionsExplorerView: React.FC = () => {
         />
       )}
 
+      {editingTx && <EditModal transaction={editingTx} onClose={()=>setEditingTx(null)} onConfirmEdit={async(id,updates,version)=>{await ledgerService.editTransaction(id,updates,version);setRecordFeedback("Entry saved");void loadData();}}/>}
       <TransactionDetailModal
         transaction={selectedDetailTx}
         isOpen={Boolean(selectedDetailTx)}
         onClose={() => setSelectedDetailTx(null)}
         canManage={canManage}
+        onEdit={setEditingTx}
+        onRestore={async tx=>{try{await ledgerService.restoreTransaction(tx.id,tx.updated_at);setSelectedDetailTx(null);setRecordFeedback("Entry restored");void loadData();}catch(e){setRecordFeedback(e instanceof Error?e.message:"Restore failed");}}}
         onVoid={(tx) => {
           setSelectedDetailTx(null);
           setVoidingTx(tx);

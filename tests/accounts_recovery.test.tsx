@@ -43,7 +43,7 @@ describe('account recovery and keyboard editing', () => {
     expect(await screen.findByRole('article', { name: 'Counter cash' })).toHaveTextContent('Rs 1,250.50');
     expect(screen.queryByText('Accounts are unavailable')).not.toBeInTheDocument();
     expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(2);
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Accounts', exact: true })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Money', exact: true })).toHaveFocus());
     log.mockRestore();
   });
   it('focuses the visible name field and cancels with Escape back to the edit control', async () => {

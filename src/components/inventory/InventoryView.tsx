@@ -1,3 +1,4 @@
+import { InventoryDemo } from "./InventoryDemo";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, PackagePlus, Plus } from 'lucide-react';
@@ -12,6 +13,7 @@ import { loadInventory, loadInventoryDocuments, type DocumentFilter, type Invent
 import { Button } from '../common/Button';
 import { InventoryItemForm, InventoryPartyForm } from './InventoryCatalogForms';
 import { documentLabels, InventoryDocumentForm } from './InventoryDocumentForm';
+import { TicketBookingForm } from './TicketBookingForm';
 import { InventoryDetail } from './InventoryDetail';
 import './inventory.css';
 
@@ -20,25 +22,23 @@ type Dialog = { type: 'item'; item?: InventoryItem } | { type: 'party'; kind: In
   | { type: 'document'; kind: InventoryKind } | { type: 'detail'; record: InventoryDocument };
 
 const sections: { id: Section; name: string }[] = [
-  { id: 'stock', name: 'Items' }, { id: 'activity', name: 'Activity' },
+  { id: 'stock', name: 'Items' },
   { id: 'receivable', name: 'Receivable' }, { id: 'payable', name: 'Payable' },
 ];
 
 export function InventoryView() {
   const { organization, user, isDemoMode } = useAuth();
-  if (isDemoMode) return <div className="sp-workspace-page inventory-page">
-    <WorkspacePageHeader view="inventory" />
-    <p className="inventory-panel inventory-empty">Connect a shop to record inventory documents and account payments.</p>
-  </div>;
+  if (isDemoMode) return <InventoryDemo />;
   return <InventoryWorkspace key={organization.id} shop={organization.id} canWrite={canManageInventory(user?.role)} />;
 }
 
 function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolean }) {
   const { inventoryEntryRequest, setInventoryEntryRequest, setCurrentView, refreshData, showToast } = useApp();
   const [entry, setEntry] = useState<{ kind: 'sale' | 'purchase'; fromCashBook?: InventoryEntryRequest } | null>(
-    () => canWrite && inventoryEntryRequest ? { kind: inventoryEntryRequest.kind, fromCashBook: inventoryEntryRequest } : null,
+    () => canWrite && inventoryEntryRequest ? { kind: inventoryEntryRequest.kind, fromCashBook: inventoryEntryRequest } : canWrite&&/^#\/stock\/(sale|purchase)$/.test(window.location.hash)?{kind:window.location.hash.endsWith('/sale')?'sale':'purchase'}:null,
   );
   const entryHeading = useRef<HTMLHeadingElement>(null);
+  const [ticketOpen,setTicketOpen]=useState(false);
   const [section, setSection] = useState<Section>('stock');
   const [catalog, setCatalog] = useState<InventoryCatalog>();
   const [docs, setDocs] = useState<Awaited<ReturnType<typeof loadInventoryDocuments>>>();
@@ -78,12 +78,14 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
 
   const saved = (message: string, next?: Section) => {
     setDialog(null);
+    if(window.location.hash.startsWith("#/stock"))window.location.hash="/stock";
     if (next) selectSection(next);
     setRevision(value => value + 1);
     refreshData();
     showToast('success', message);
   };
   const selectSection = (next: Section) => {
+    if(next==='activity'){setCurrentView('sales');return;}
     if (next === section && page === 0) return;
     setDocs(undefined);
     setDocumentError('');
@@ -95,7 +97,7 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
   const hasStockItems = catalog?.items.some(item => item.kind === 'stock');
   const today = getKarachiBusinessDate();
   const closeEntry = () => {
-    if (entry?.fromCashBook) setCurrentView('chat');
+    if (entry?.fromCashBook) setCurrentView('chat');else window.location.hash='/stock';
     setEntry(null);
   };
   const entryTitle = entry?.kind === 'sale' ? 'New sale' : 'New purchase';
@@ -108,6 +110,8 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
       </Button>} />
       <section className="inventory-panel inventory-entry" aria-labelledby="inventory-entry-heading">
         <h2 id="inventory-entry-heading" ref={entryHeading} tabIndex={-1}>{entryTitle}</h2>
+        {entry.kind==='sale' && catalog && <Button variant="ghost" onClick={()=>setTicketOpen(true)}>Ticket booking</Button>}
+        {ticketOpen && catalog && <TicketBookingForm shop={shop} catalog={catalog} onClose={()=>setTicketOpen(false)} onPosted={()=>{setTicketOpen(false);setEntry(null);saved(navigator.onLine?'Booking saved':'Saved on device · Pending sync');}}/>}
         {catalogError ? <div role="alert" className="inventory-error">
           {catalogError} <Button variant="secondary" onClick={() => setRevision(value => value + 1)}>Retry loading</Button>
         </div> : !catalog ? <p role="status">Loading items…</p> : hasEligibleItems ?
@@ -117,7 +121,7 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
               setEntry(null);
               setCatalog(undefined);
               setQuery('');
-              saved(entry.kind === 'purchase' ? 'Purchase posted. Stock updated.' : 'Sale posted. Stock updated.', 'stock');
+              saved(navigator.onLine ? (entry.kind === 'purchase' ? 'Purchase saved' : 'Sale saved') : 'Saved on device · Pending sync', 'stock');
             }} /> :
           <div className="inventory-form">
             <p className="inventory-hint">{entry.kind === 'purchase' ? 'Add the stock item you bought.' : 'Add the item or service you sold.'}</p>
@@ -131,12 +135,13 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
   return <div className="sp-workspace-page inventory-page">
     <WorkspacePageHeader view="inventory" actions={canWrite && <>
         <Button variant="secondary" disabled={!catalog || Boolean(catalogError)}
-          onClick={() => setEntry({ kind: 'purchase' })}><ArrowDownToLine size={16} aria-hidden="true" />New purchase</Button>
-        <Button disabled={!catalog || Boolean(catalogError)} onClick={() => setEntry({ kind: 'sale' })}><Plus size={16} aria-hidden="true" />New sale</Button>
+          onClick={() => {window.location.hash='/stock/purchase';setEntry({kind:'purchase'});}}><ArrowDownToLine size={16} aria-hidden="true" />New purchase</Button>
+        <Button disabled={!catalog || Boolean(catalogError)} onClick={() => {window.location.hash='/stock/sale';setEntry({kind:'sale'});}}><Plus size={16} aria-hidden="true" />New sale</Button>
     </>} />
     {(catalogError || documentError) && <div role="alert" className="inventory-error">
       {catalogError || documentError} <Button variant="secondary" onClick={() => setRevision(value => value + 1)}>Retry loading</Button>
     </div>}
+    {catalog?.cached && <p role="status">Cached stock · Pending entries not included</p>}
     <nav className="inventory-tabs" aria-label="Inventory sections">{sections.map(({ id, name }) =>
       <button key={id} type="button" aria-current={id === section ? 'page' : undefined} onClick={() => selectSection(id)}>{name}</button>)}</nav>
     {section === 'stock' ? <section className="inventory-panel" aria-label="Inventory items">
@@ -145,6 +150,7 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
         {canWrite && catalog && !catalogError && <div className="inventory-actions">
           <Button variant="ghost" disabled={!hasStockItems} onClick={() => setDialog({ type: 'document', kind: 'opening' })}>Opening stock</Button>
           <Button variant="ghost" disabled={!hasStockItems} onClick={() => setDialog({ type: 'document', kind: 'count' })}>Stock count</Button>
+          <Button variant="ghost" disabled={!hasStockItems} onClick={() => setDialog({type:"document",kind:"use"})}>Use / wastage</Button>
           <Button variant="secondary" onClick={() => setDialog({ type: 'item' })}><PackagePlus size={16} />Add item</Button>
         </div>}
       </div>
@@ -154,7 +160,7 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
           const materialCount = catalog.components.filter(component => component.service_id === item.id).length;
           return <li key={item.id}>
             <div><strong>{item.name}</strong><small>{item.kind === 'service' ? 'Service' : 'Stock item'} · {item.unit}</small></div>
-            <div>{item.kind === 'stock' ? <><strong>{displayInventoryQuantity(item.quantity)} {item.unit}</strong><small>On hand · {formatPaisa(item.value_paisa)}</small></>
+            <div>{item.kind === 'stock' ? <><strong>{displayInventoryQuantity(item.quantity)} {item.unit}</strong><small>Avg cost · {formatPaisa(Number(item.quantity)>0?Math.round(item.value_paisa/Number(item.quantity)):0)}</small><small>Sell · {formatPaisa(item.selling_price_paisa||0)}</small><small>Last buy · {item.last_purchase_paisa==null?"—":formatPaisa(item.last_purchase_paisa)}</small>{Number(item.quantity)<=Number(item.minimum_quantity||0)&&<small className="text-danger">Low stock</small>}</>
               : <small>{materialCount ? `${materialCount} preset ${materialCount === 1 ? 'material' : 'materials'}` : 'No material preset'}</small>}</div>
             {canWrite && <Button variant="ghost" aria-label={`Edit ${item.name}`} onClick={() => setDialog({ type: 'item', item })}>Edit</Button>}
           </li>;
@@ -197,7 +203,7 @@ function InventoryWorkspace({ shop, canWrite }: { shop: string; canWrite: boolea
     {catalog && dialog?.type === 'item' && <InventoryItemForm shop={shop} catalog={catalog} item={dialog.item} onClose={() => setDialog(null)} onSaved={() => saved('Item saved')} />}
     {catalog && dialog?.type === 'party' && <InventoryPartyForm shop={shop} kind={dialog.kind} onClose={() => setDialog(null)} onSaved={() => saved('Contact saved')} />}
     {catalog && dialog?.type === 'document' && <InventoryDocumentForm shop={shop} catalog={catalog} kind={dialog.kind} onClose={() => setDialog(null)}
-      onPosted={() => saved('Inventory document posted', 'activity')} onCatalogChanged={() => setRevision(value => value + 1)} />}
+      onPosted={() => saved(navigator.onLine?'Stock entry saved':'Saved on device · Pending sync', 'stock')} onCatalogChanged={() => setRevision(value => value + 1)} />}
     {catalog && dialog?.type === 'detail' && <InventoryDetail key={dialog.record.id} shop={shop} catalog={catalog} initialRecord={dialog.record} canWrite={canWrite}
       onClose={() => setDialog(null)} onChanged={message => { setRevision(value => value + 1); refreshData(); showToast('success', message); }} />}
   </div>;

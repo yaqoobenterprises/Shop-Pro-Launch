@@ -3,7 +3,7 @@ import { LedgerAccount } from "../types/ledger";
 import { getKarachiBusinessDate } from "../lib/dates";
 import { replaceCachedAccounts } from "./offlineAccountStore";
 import { enqueueOfflineTransaction, getOfflineQueue, dequeueOfflineTransaction } from "./offlineQueue";
-import { SEED_CATEGORIES } from "../parser/matcher";
+import { GENERAL_SHOP_CATEGORIES as SEED_CATEGORIES } from "../parser/matcher";
 import { sqliteRepository } from "./sqliteRepository";
 
 export const DEMO_ORGANIZATION_ID = "demo-shop-org-0001";

@@ -114,7 +114,7 @@ export const FirstRunRegionalModal: React.FC<FirstRunRegionalModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="regional-setup-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
     >
       <div className="workspace-panel w-full max-w-lg rounded-2xl p-6 shadow-2xl space-y-5">
         <div className="flex items-center gap-3">

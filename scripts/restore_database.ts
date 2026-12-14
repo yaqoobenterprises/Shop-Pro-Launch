@@ -3,6 +3,7 @@
  * archives is an explicit operation guarded by a clean target and URL match.
  */
 
+import { buildRestoreSql } from './restore_sql';
 import { createClient } from '@supabase/supabase-js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -72,7 +73,7 @@ async function applyLegacyTransactionBackup(backup: LegacyBackupArchive): Promis
 
 export async function runRestore(args = process.argv.slice(2)): Promise<void> {
   const [mode, filePath, ...extraArgs] = args;
-  if (extraArgs.length || !filePath || !['--validate-only', '--apply'].includes(mode)) {
+  if (extraArgs.length || !filePath || !['--validate-only', '--apply', '--recovery-sql'].includes(mode)) {
     throw new Error(
       'Usage: npx tsx scripts/restore_database.ts --validate-only <backup.json>\n'
       + '   or: npx tsx scripts/restore_database.ts --apply <legacy-v2-backup.json>',
@@ -80,6 +81,12 @@ export async function runRestore(args = process.argv.slice(2)): Promise<void> {
   }
 
   const backup = readAndValidateBackup(filePath);
+  if(mode==='--recovery-sql') {
+    const sql=buildRestoreSql(backup);
+    fs.writeFileSync(`${path.resolve(filePath)}.restore.sql`,sql,{encoding:'utf8',mode:0o600,flag:'wx'});
+    console.log('Recovery SQL written. Run only against a verified empty recovery project after restoring Auth IDs.');
+    return;
+  }
   if (mode === '--validate-only') {
     if ('format' in backup) {
       console.log(`Valid Shop Pro backup: ${Object.values(backup.metadata.tableCounts).reduce((a, b) => a + b, 0)} rows across ${Object.keys(backup.tables).length} tables; SHA-256 ${backup.metadata.sha256}`);

@@ -1,3 +1,4 @@
+import { pendingPostings,restorePostings } from "../../services/postingOutbox";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { AppearancePicker } from "./AppearancePicker";
 import { RecoveryTools } from "./RecoveryTools";
@@ -48,7 +49,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { useTheme } from "../../design-system/useTheme";
 import { DEMO_ORGANIZATION_ID } from "../../services/demoModeService";
-import { SEED_CATEGORIES } from "../../parser/matcher";
+import { GENERAL_SHOP_CATEGORIES as SEED_CATEGORIES } from "../../parser/matcher";
 import { RegionSettingsSection } from "./RegionSettingsSection";
 import { UserPreferencesSection } from "./UserPreferencesSection";
 import { ProfileSettingsSection } from "./ProfileSettingsSection";
@@ -424,6 +425,8 @@ export const LedgerSettingsView: React.FC = () => {
         drafts,
         sqliteBackup,
         isTauriEnvironment() && !sqliteBackup,
+        new Date().toISOString(),
+        await pendingPostings(),
       );
       const blob = new Blob([JSON.stringify(bundle, null, 2)], {
         type: "application/json",
@@ -476,6 +479,7 @@ export const LedgerSettingsView: React.FC = () => {
         bundle,
         principal.organizationId,
         {
+          restorePostings,
           getQueue: getOfflineQueue,
           getDrafts: getOfflineDrafts,
           saveQueueItem: enqueueOfflineTransaction,
@@ -596,7 +600,7 @@ export const LedgerSettingsView: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="settings-icon"><Layers className="h-4 w-4" /></div>
             <div>
-              <h2 className="text-sm font-semibold text-on-surface">{t("settings.categories")}</h2>
+              <h2 className="text-sm font-semibold text-on-surface">{t("settings.categories")}</h2><button className="button button-secondary" type="button" disabled={isDemo||categoriesReadOnly} onClick={async()=>{try{const principal=getSecurityPrincipal();if(!principal)return;const {error}=await getSupabaseClient().rpc('add_print_shop_template',{target_shop:principal.organizationId});if(error)throw error;setCategories(await import('../../services/ledgerService').then(m=>m.ledgerService.getCategories()));showToast('success','Print shop template added');}catch{showToast('error','Template could not be added');}}}>Print shop template</button>
               {isDemo && <p className="mt-0.5 text-xs text-text-muted">Read-only in demo</p>}
             </div>
           </div>

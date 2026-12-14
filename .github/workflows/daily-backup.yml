@@ -1,6 +1,8 @@
-name: On-demand Database Backup
+name: Daily Database Backup
 
 on:
+  schedule:
+    - cron: "15 21 * * *" # 02:15 Asia/Karachi
   workflow_dispatch:
     inputs:
       confirm_live_backup:
@@ -19,7 +21,7 @@ concurrency:
 jobs:
   daily_backup:
     name: Export, validate, and store database backup
-    if: github.ref == 'refs/heads/main' && inputs.confirm_live_backup == true
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.confirm_live_backup == true)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -39,12 +41,14 @@ jobs:
 
       - name: Check required secrets are present
         env:
+          SHOP_DATABASE_URL: ${{ secrets.SHOP_DATABASE_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BACKUP_REPO_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
           BACKUP_REPO_NAME: ${{ secrets.BACKUP_REPO_NAME }}
         run: |
           set -euo pipefail
+          [ -n "$SHOP_DATABASE_URL" ] || { echo "::error::Missing repository secret SHOP_DATABASE_URL."; exit 1; }
           [ -n "$SUPABASE_URL" ] || { echo "::error::Missing repository secret SUPABASE_URL."; exit 1; }
           [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] || { echo "::error::Missing repository secret SUPABASE_SERVICE_ROLE_KEY."; exit 1; }
           [ -n "$BACKUP_REPO_TOKEN" ] || { echo "::error::Missing repository secret BACKUP_REPO_TOKEN."; exit 1; }
@@ -63,6 +67,12 @@ jobs:
           BACKUP_FILE="$(find backups -maxdepth 1 -type f -name 'shop_pro_backup_*.json' -print -quit)"
           [ -n "$BACKUP_FILE" ] || { echo "::error::Backup script did not create a Shop Pro archive."; exit 1; }
           ./node_modules/.bin/tsx scripts/restore_database.ts --validate-only "$BACKUP_FILE"
+
+      - name: Capture consistent Auth and private database recovery archive
+        env:
+          SHOP_DATABASE_URL: ${{ secrets.SHOP_DATABASE_URL }}
+          SHOP_PG_DOCKER: "true"
+        run: node scripts/database_recovery.mjs backup "backups/shop_pro_database_$(date -u +%Y-%m-%dT%H-%M-%SZ).dump"
 
       - name: Confirm backup repository is private
         env:
@@ -85,7 +95,7 @@ jobs:
           backup_name="$(basename "$BACKUP_FILE")"
           tag="shop-pro-backup-${backup_name#shop_pro_backup_}"
 
-          gh release create "$tag" "$BACKUP_FILE" \
+          gh release create "$tag" "$BACKUP_FILE" backups/*.dump backups/*.dump.json \
             --repo "$BACKUP_REPO_NAME" \
             --title "Shop Pro backup $backup_name" \
             --notes "Automated checksummed application-table export. Validate offline before recovery."

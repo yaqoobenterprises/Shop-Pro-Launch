@@ -83,3 +83,11 @@
   .overview-link{min-height:36px}
   .overview-activity-header .overview-period-picker:not([data-period=custom]){width:min(57vw,205px);flex:0 1 auto}
 }
+.overview-cash-position { border:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-space-16);background:transparent; }
+.overview-cash-position>.overview-cash-accounts,.overview-cash-position>.overview-cash-disclosure { grid-column:1/-1; }
+.overview-panel,.overview-kpis { border:0;box-shadow:none; }
+.overview-kpi { border:0;padding:var(--sp-space-16); }
+.overview-kpi:nth-child(n+3) { border:0; }
+.overview-panel-head { margin-bottom:var(--sp-space-16); }
+@media(max-width:600px) { .overview-cash-position { grid-template-columns:minmax(0,1fr); } }
+.overview-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }

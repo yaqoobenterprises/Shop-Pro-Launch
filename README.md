@@ -20,7 +20,6 @@ Shop Pro is an actively developed **React 19 + TypeScript progressive web app (P
 | **Cashbook / Ledger** | Type a short receipt/payment instruction, review classification and amount, select an account, and submit. |
 | **Accounts** | Track payment accounts such as cash, bank, and digital wallets; support account movements and transfers. |
 | **Reports** | Income/expense analysis, selected period filters, and spreadsheet exports. |
-| **LedgerMate AI** | Authenticated cloud chat using selected ledger context, with separately confirmed transaction-action flows. |
 | **Settings** | Supported account, category, identity, preference, and data-management controls. |
 
 Additional capabilities include Supabase authentication, role-aware cloud access, multi-device records, a PWA shell, demo/local compatibility paths, and IndexedDB-backed pending work. **Offline queueing does not mean every operation or report is complete while disconnected.** Corrections and authoritative reporting can require a cloud session.
@@ -85,7 +84,6 @@ React / TypeScript / Vite PWA
   ├─ Parser → user review → ledger service
   │    ├─ Supabase PostgreSQL: RLS, RPC posting, account movements
   │    └─ IndexedDB: local drafts and pending operations
-  └─ Vercel /api/ai-chat: Supabase token check → Groq inference
 ```
 
 **Stack:** React 19, TypeScript, Vite 6, Tailwind CSS 4, Lucide, Supabase Auth/PostgreSQL, Vercel serverless functions, Vitest, and PGlite database tests.
@@ -97,13 +95,10 @@ React / TypeScript / Vite PWA
 
 Read [Architecture](ARCHITECTURE.md), [Database](DATABASE.md), [Offline sync](SYNC.md), and [Legacy compatibility audit](docs/legacy-audit.md) for implementation boundaries.
 
-## LedgerMate AI and privacy
 
-LedgerMate's current cloud path uses **Groq** behind the authenticated Vercel function `/api/ai-chat`; the default model configuration is `openai/gpt-oss-20b`. The model does **not** connect directly to the database or receive privileged Supabase credentials. Shop Pro prepares allowed data/context through its own signed-in services. Any supported transaction-changing action must be reviewed and confirmed through the application; the assistant's text itself is never proof that an entry posted.
 
 Cloud AI sends selected chat messages and financial context to the inference provider. Do not include passwords, API keys, identity-document numbers, or unrelated personal information. Groq plan limits apply.
 
-Set `GROQ_API_KEY` as a **server-only** Vercel environment variable, optionally `GROQ_MODEL`; never `VITE_GROQ_API_KEY`. Consult [Groq setup](docs/GROQ_AI_SETUP.md) for details. The separate [local AI scaffold](local-ai/README.md) uses an Ollama bridge and is **not** a finished replacement for the cloud integration.
 
 ## Engineering checks
 
@@ -134,7 +129,6 @@ See [Security](SECURITY.md) and [Production rollout](docs/ROLLOUT.md) before ena
 
 ## Deployment and recovery
 
-The web app deploys from `main` to Vercel as a **Vite** application (`npm run build`, output `dist`). `vercel.json` handles SPA routing and the AI endpoint. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and the server-only `GROQ_API_KEY` in the appropriate Vercel environments. Configure the deployed domain in Supabase Auth redirect settings.
 
 **Database migrations are not applied by importing the Vercel project.** Check the connected migration ledger, effective permissions, and staging results before any schema rollout; pending authorization and AI-chat migrations require separate review.
 
@@ -153,7 +147,6 @@ api/                     Vercel API endpoint for Groq
 supabase/migrations/     Active SQL migration sequence
 supabase/migration-history/  Archived migration history (not to reapply)
 tests/                   Unit, UI, and PGlite test fixtures
-local-ai/                Optional experimental Ollama bridge
 scripts/                 Verification, icons, backup validation
 docs/                    Engineering, rollout, historical notes
 ```
@@ -171,6 +164,7 @@ The intended UX supports **both fast natural-language input and standard debit/c
 - [Development setup](DEVELOPMENT.md) · [Architecture](ARCHITECTURE.md) · [Database](DATABASE.md)
 - [Security and release blockers](SECURITY.md) · [Production rollout](docs/ROLLOUT.md) · [Offline sync](SYNC.md)
 - [Current design guidance](DESIGN.md) · [Legacy compatibility audit](docs/legacy-audit.md)
-- [Groq AI setup](docs/GROQ_AI_SETUP.md) · [Local AI scaffold](local-ai/README.md) · [Repository cleanup history](docs/cleanup.md)
 
 > **Documentation standard:** Historical delivery reports and early plans are useful background, not verified release evidence. Prefer the current source, current CI results, reconciled financial tests, and the deployed schema when they disagree.
+
+Shop workflow implementation and release gates: [implementation report](docs/SHOP_PRO_IMPLEMENTATION.md).

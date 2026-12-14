@@ -1,8 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {beforeEach,afterEach, describe, expect, it, vi } from 'vitest';
+import * as policy from '../src/services/ledgerReadPolicy';
+import * as supabase from '../src/lib/supabase';
 import { ledgerService } from '../src/services/ledgerService';
 import { prepareSettingsExport } from '../src/services/settingsExportService';
 import type { Transaction } from '../src/types/ledger';
 
+beforeEach(()=>{vi.spyOn(policy,'requireAuthoritativeCloudRead').mockResolvedValue(undefined);vi.spyOn(supabase,'getSupabaseClient').mockReturnValue({rpc:vi.fn().mockResolvedValue({data:[],error:null})} as never);});
 afterEach(() => vi.restoreAllMocks());
 
 describe('settings record exports', () => {
@@ -11,8 +14,10 @@ describe('settings record exports', () => {
     const read = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue(rows);
     const result = await prepareSettingsExport('json');
     expect(read).toHaveBeenCalledWith({ status: 'all' }, { requireCloudSource: true });
-    expect(JSON.parse(result.content)).toEqual(rows);
-    expect(result.filename).toMatch(/^shop_pro_transactions_\d{4}-\d{2}-\d{2}\.json$/);
+    expect(JSON.parse(result.content).tables.transactions).toEqual(rows);
+    expect(JSON.parse(result.content).tables).toHaveProperty("party_payments");
+    expect(JSON.parse(result.content).tables).toHaveProperty("inventory_movements");
+    expect(result.filename).toMatch(/^shop_pro_records_\d{4}-\d{2}-\d{2}\.json$/);
   });
 
   it('quotes register text and neutralizes spreadsheet formulas in CSV', async () => {
@@ -22,7 +27,7 @@ describe('settings record exports', () => {
       status: 'posted', created_by_name: 'Owner',
     }] as Transaction[]);
     const result = await prepareSettingsExport('csv');
-    expect(result.content).toContain('"Amount (Paisa)"');
+    expect(result.content).toContain('"amount_paisa"');
     expect(result.content).toContain('"12345"');
     expect(result.content).toContain('"\'=HYPERLINK(""bad"")"');
     expect(result.content).toContain('"Parts, ""screen""\nrepair"');

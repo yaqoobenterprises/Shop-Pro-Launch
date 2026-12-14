@@ -2,6 +2,8 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LedgerReportsView } from "../src/components/reports/LedgerReportsView";
+import * as period from "../src/services/periodAnalyticsService";
+import {calculateReportTotals,buildReportTrend,buildReportCategoryBreakdown} from "../src/lib/reportAnalytics";
 import { ledgerService } from "../src/services/ledgerService";
 import { getKarachiBusinessDate } from "../src/lib/dates";
 import type { Transaction } from "../src/types/ledger";
@@ -23,6 +25,7 @@ describe("AQVORA report register usability", () => {
     }));
     vi.spyOn(ledgerService, "getCategories").mockResolvedValue([]);
     vi.spyOn(ledgerService, "getAllFilteredTransactions").mockResolvedValue(transactions);
+    vi.spyOn(period,"loadPeriodAnalytics").mockResolvedValue({records:transactions,totals:calculateReportTotals(transactions),trend:buildReportTrend(transactions,date,date),categories:buildReportCategoryBreakdown(transactions)});
     render(<LedgerReportsView />);
     await waitFor(() => expect(screen.getByText("17 matching entries")).toBeTruthy());
     expect(screen.queryByText(/Showing 1–15 of 17 records/)).toBeNull();

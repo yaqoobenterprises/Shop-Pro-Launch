@@ -7,14 +7,12 @@ export interface FeatureFlags {
   regionSettings: boolean;
   languageUr: boolean;
   entryModes: boolean;
-  chatQueries: boolean;
 }
 
 export const FEATURES: FeatureFlags = {
   regionSettings: false,
   languageUr: false,
   entryModes: false,
-  chatQueries: true,
 };
 
 /**

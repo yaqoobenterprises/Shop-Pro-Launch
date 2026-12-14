@@ -6,7 +6,6 @@ import './design-system/tokens.css';
 import './design-system/foundation.css';
 import './design-system/app.css';
 import './design-system/public.css';
-import './design-system/assistant.css';
 import './design-system/charts.css';
 import './design-system/cashbook.css';
 import './design-system/workflows.css';

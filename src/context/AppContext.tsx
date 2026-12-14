@@ -12,10 +12,10 @@ import { LOCAL_LEDGER_CHANGE_EVENT } from "../lib/ledgerRefresh";
 
 export type AppView =
   | "chat"
-  | "ai"
   | "dashboard"
   | "sales"
   | "accounts"
+  | "parties"
   | "inventory"
   | "reports"
   | "settings";
@@ -59,12 +59,21 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+const routes: Record<string, AppView> = { home:'dashboard', sales:'sales', stock:'inventory', udhaar:'parties', money:'accounts', expenses:'chat', reports:'reports', settings:'settings' };
+const readRoute = () => routes[window.location.hash.slice(2).split('/')[0]] || 'dashboard';
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { user } = useAuth();
   const entryModesEnabled = isFeatureEnabled("entryModes");
-  const [currentView, setCurrentView] = useState<AppView>("dashboard");
+  const [currentView, updateCurrentView] = useState<AppView>(readRoute);
+  const setCurrentView = useCallback((view: AppView) => {
+    const path = Object.entries(routes).find(([,value]) => value === view)?.[0] || 'home';
+    if (!(view==="inventory"&&window.location.hash.startsWith("#/stock/")) && window.location.hash !== `#/${path}`) window.location.hash = `/${path}`;
+    updateCurrentView(view);
+  }, []);
+  useEffect(() => { const back = () => updateCurrentView(readRoute()); window.addEventListener('hashchange', back); return () => window.removeEventListener('hashchange', back); }, []);
   const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -75,7 +84,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     useState<boolean>(false);
   const [newEntryRequestId, setNewEntryRequestId] = useState(0);
   const [newEntryKind, setNewEntryKind] = useState<"expense" | "income">("income");
-  const [inventoryEntryRequest, setInventoryEntryRequest] = useState<InventoryEntryRequest | null>(null);
+  const [inventoryEntryRequest, updateInventoryEntryRequest] = useState<InventoryEntryRequest | null>(null);
+
+  const setInventoryEntryRequest=useCallback((request:InventoryEntryRequest|null)=>{updateInventoryEntryRequest(request);if(request)window.location.hash=`/stock/${request.kind}`;},[]);
 
   useEffect(() => {
     let active = true;
@@ -116,16 +127,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const startNewEntry = useCallback(() => {
-    setCurrentView("chat");
+    setInventoryEntryRequest({kind:"sale",date:new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"})});
+    setCurrentView("inventory");
     setNewEntryKind("income");
     setNewEntryRequestId((requestId) => requestId + 1);
-  }, []);
+  }, [setCurrentView,setInventoryEntryRequest]);
 
   const startExpenseEntry = useCallback(() => {
     setCurrentView("chat");
     setNewEntryKind("expense");
     setNewEntryRequestId((requestId) => requestId + 1);
-  }, []);
+  }, [setCurrentView]);
 
   useEffect(() => {
     if (currentView !== "chat") setNewEntryRequestId(0);

@@ -409,37 +409,8 @@ describe('ledger mutation concurrency', () => {
     )).rejects.toThrow(/already used by a different entry/i);
   });
 
-  it('does not hide a failed review-status update or locally dismiss the item', async () => {
-    const previousQueue = localStorage.getItem('shop-pro:local-review-queue');
-    localStorage.setItem(
-      'shop-pro:local-review-queue',
-      JSON.stringify([{ id: 'review-item-1', status: 'pending' }]),
-    );
-    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
-    vi.spyOn(supabaseLib, 'isSupabaseConfigured').mockReturnValue(true);
-    const query = {
-      eq: vi.fn().mockResolvedValue({ error: new Error('Review update denied') }),
-    };
-    const mockClient = {
-      from: vi.fn().mockReturnValue({
-        update: vi.fn().mockReturnValue(query),
-      }),
-    };
-    vi.spyOn(supabaseLib, 'getSupabaseClient').mockReturnValue(mockClient as never);
 
-    try {
-      await expect(
-        ledgerService.updateReviewQueueStatus('review-item-1', 'resolved'),
-      ).rejects.toThrow('Review update denied');
-      expect(JSON.parse(localStorage.getItem('shop-pro:local-review-queue') || '[]'))
-        .toEqual([{ id: 'review-item-1', status: 'pending' }]);
-    } finally {
-      if (previousQueue === null) localStorage.removeItem('shop-pro:local-review-queue');
-      else localStorage.setItem('shop-pro:local-review-queue', previousQueue);
-    }
-  });
-
-  it('shows queued chat transactions immediately in the feed and daily totals', async () => {
+  it('keeps queued entries in the feed while real profit uses verified economic events', async () => {
     const pendingIncome = makeQueuedTransaction();
     const pendingExpense = makeQueuedTransaction({
       id: 'queued-tx-2',
@@ -502,9 +473,8 @@ describe('ledger mutation concurrency', () => {
       error: null,
     });
     const mockClient = {
-      from: vi.fn((table: string) =>
-        table === 'transactions' ? transactionQuery : summaryQuery,
-      ),
+      rpc:vi.fn().mockResolvedValue({data:[{id:'cloud-sale',business_date:'2026-10-04',type:'income',category_id:null,category_name:'Sale',revenue_paisa:10000,cogs_paisa:0,material_cost_paisa:0,wastage_paisa:0,business_expense_paisa:0,other_paisa:0,adjustment_dir:null}],error:null}),
+      from: vi.fn((table: string) => table === 'transactions' ? transactionQuery : summaryQuery),
     };
     vi.spyOn(supabaseLib, 'getSupabaseClient').mockReturnValue(mockClient as never);
 
@@ -519,10 +489,10 @@ describe('ledger mutation concurrency', () => {
     expect(transactionQuery.select).toHaveBeenCalledWith('*, categories(name)');
     expect(transactions[0].account_name).toBe('Cash Wallet');
     expect(transactions[1].created_at).toBe('');
-    expect(summary.income_paisa).toBe(13000);
-    expect(summary.expense_paisa).toBe(1500);
-    expect(summary.net_profit_paisa).toBe(11500);
-    expect(summary.transaction_count).toBe(3);
+    expect(summary.income_paisa).toBe(10000);
+    expect(summary.expense_paisa).toBe(0);
+    expect(summary.net_profit_paisa).toBe(10000);
+    expect(summary.transaction_count).toBe(1);
   });
 
   it('flushes queued transactions with their original organization and creator', async () => {

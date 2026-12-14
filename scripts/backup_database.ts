@@ -30,7 +30,8 @@ export async function runBackup(): Promise<string> {
   const tables = {} as Record<BackupTableName, BackupRows>;
   console.log('--- Starting Shop Pro Supabase Backup ---');
 
-  for (const { name: tableName, primaryKey } of BACKUP_TABLES) {
+  for (const spec of BACKUP_TABLES) {
+    const {name:tableName,primaryKey}=spec;
     const { count, error: countError } = await supabase
       .from(tableName)
       .select('*', { count: 'exact', head: true });
@@ -39,25 +40,13 @@ export async function runBackup(): Promise<string> {
 
     if (count === null) throw new Error(`Missing row count for ${tableName}`);
     const rows: BackupRows = [];
-    let lastKey: string | undefined;
-
-    while (rows.length < count) {
-      const query = supabase
-        .from(tableName)
-        .select('*')
-        .order(primaryKey, { ascending: true })
-        .limit(PAGE_SIZE);
-      const { data, error } = await (lastKey === undefined ? query : query.gt(primaryKey, lastKey));
-
-      if (error) throw new Error(`Failed to fetch ${tableName} after ${rows.length} rows: ${error.message}`);
-      if (!data?.length) break;
-
-      const nextKey = data.at(-1)?.[primaryKey];
-      if (typeof nextKey !== 'string' || nextKey === lastKey) {
-        throw new Error(`Invalid backup pagination key in ${tableName}`);
-      }
+    for(let offset=0;offset<count;offset+=PAGE_SIZE) {
+      let query=supabase.from(tableName).select('*');
+      if('scopeKey' in spec) query=query.order(spec.scopeKey,{ascending:true});
+      const {data,error}=await query.order(primaryKey,{ascending:true}).range(offset,offset+PAGE_SIZE-1);
+      if(error) throw new Error(`Failed to fetch ${tableName}: ${error.message}`);
+      if(!data?.length)break;
       rows.push(...data);
-      lastKey = nextKey;
     }
 
     if (rows.length !== count) {

@@ -21,7 +21,6 @@ import {
 } from "../../services/ledgerService";
 import { formatPaisa, parseInputToPaisa } from "../../lib/money";
 import { AnimatedAmount } from "../common/AnimatedAmount";
-import { PaymentAccountInsights } from "./PaymentAccountInsights";
 import { LedgerAccount } from "../../types/ledger";
 import {
   PAKISTAN_ACCOUNT_PROVIDERS,
@@ -273,6 +272,7 @@ export const AccountsView: React.FC = () => {
       {confirmationDialog}
       <WorkspacePageHeader view="accounts" headingRef={pageHeading} actions={
         <div className="accounts-quick-actions" role="group" aria-label="Account management">
+          <Button variant="ghost" aria-label="Refresh payment-account balances" disabled={isLoading} onClick={()=>{requestedReadRetry.current=true;void loadAccounts();}}><RefreshCw size={16}/>Refresh</Button>
           <button type="button" aria-expanded={activeTool === "add"} aria-controls={activeTool === "add" ? "aq-account-create" : undefined}
             onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "add" ? null : "add"); }}>
             <Plus className="h-4 w-4" aria-hidden="true"/> New account
@@ -321,7 +321,8 @@ export const AccountsView: React.FC = () => {
             <p>{error || "Add an account to start tracking money."}</p>
           </div>
         )}
-        {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy}
+        {accounts.length>0 && <p>{accounts.some(a=>a.balance_source==="cached")?"Cached balances":accounts.some(a=>a.balance_source==="demo")?"Demo balances":"Live balances"}</p>}
+      {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy}
           editing={editingAccountId === account.id} name={editingName} error={nameError}
           deactivateReason={!account.is_active ? '' : activeAccounts.length <= 1 ? 'Keep at least one active account.'
             : account.balance_paisa !== 0 ? "Move this account's balance before deactivating it." : ''}
@@ -330,8 +331,7 @@ export const AccountsView: React.FC = () => {
           onCancel={closeNameEditor} onStatusChange={trigger => { statusTrigger.current = trigger; void handleDeactivate(account); }} />)}
       </div>
 
-      {!error && !isLoading && accounts.length > 0 &&
-        <PaymentAccountInsights accounts={accounts} onRefresh={() => { requestedReadRetry.current = true; void loadAccounts(); }} isRefreshing={isLoading} />}
+
 
       {activeTool && <Modal isOpen isBusy={busy} onClose={() => { if (!busy) setActiveTool(null); }} title={activeTool === "add" ? "Add an account" : "Move money"} maxWidth="lg" returnFocusRef={toolTrigger}>
         {error && <p ref={toolError} tabIndex={-1} role="alert" className="account-form-error">{error}</p>}

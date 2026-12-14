@@ -20,7 +20,7 @@ export function ServiceMaterialFields({ catalog, serviceId, quantity, actual, on
   const preset = catalog.components.filter(component => component.service_id === serviceId);
   if (!stock.length) return null;
 
-  return <div className="inventory-materials">
+  return <details className="inventory-materials"><summary>Materials</summary>
     <div className="inventory-materials-head">
       <h3>Materials used</h3>
       <button type="button" className="inventory-text-button" onClick={() => onChange(actual ? undefined
@@ -56,5 +56,5 @@ export function ServiceMaterialFields({ catalog, serviceId, quantity, actual, on
         </strong></li>;
       })}
     </ul> : <p className="inventory-hint">No materials set for this service.</p>}
-  </div>;
+  </details>;
 }

@@ -13,14 +13,15 @@ import type { Transaction, TransactionDraft } from "../../types/ledger";
 import { inventoryEnabled } from "../../config/inventory";
 import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
-import { InventoryCashActivity } from "../inventory/InventoryCashActivity";
+import { BusinessBillForm } from "../parties/BusinessBillForm";
 import { CashbookRegister } from "./CashbookRegister";
 import { useCashbookDay } from "./useCashbookDay";
 import "./cashbook-entry.css";
 
 const types = [
-  { value: "income", label: "Income", Icon: ArrowDownLeft },
+  { value: "income", label: "Other income", Icon: ArrowDownLeft },
   { value: "expense", label: "Expense", Icon: ArrowUpRight },
+  { value: "withdrawal", label: "Withdrawal", Icon: ArrowUpRight },
   { value: "capital_in", label: "Capital", Icon: CirclePlus },
 ] as const;
 
@@ -29,14 +30,15 @@ type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["t
 
 export function CashbookView() {
   const { user, organization, isDemoMode } = useAuth();
-  const { setCurrentView, newEntryRequestId, newEntryKind, dataVersion, setInventoryEntryRequest } = useApp();
+  const { setCurrentView, newEntryRequestId, newEntryKind, setInventoryEntryRequest } = useApp();
   const today = getKarachiBusinessDate();
+  const [billOpen,setBillOpen]=useState(false);
   const [date, setDate] = useState(today);
   const [typeChoice, setTypeChoice] = useState<{ request: number; type: CashbookEntryType }>();
   const type = typeChoice?.request === newEntryRequestId && typeChoice ? typeChoice.type
     : newEntryRequestId ? newEntryKind || "income" : "income";
   const [amount, setAmount] = useState("");
-  const [accountChoice, setAccountChoice] = useState("");
+  const [accountChoice, setAccountChoice] = useState(()=>localStorage.getItem(`shop-pro:last-account:${organization?.id}`)||"");
   const [categoryChoice, setCategoryChoice] = useState("");
   const [description, setDescription] = useState("");
   const [retained, setRetained] = useState<RetainedDraft>();
@@ -49,8 +51,8 @@ export function CashbookView() {
   const day = useCashbookDay(date);
   const accounts = day.accounts.filter(account => account.is_active);
   const account = accountChoice ? accounts.find(item => item.id === accountChoice)
-    : accounts.find(item => item.is_default) || accounts[0];
-  const categories = day.parserCategories.filter(category => category.kind === type);
+    : accounts.find(item => item.type === "CASH") || accounts.find(item => item.is_default) || accounts[0];
+  const categories = day.parserCategories.filter(category => category.kind === type && !/stock|purchase|printing|lamination|sale|stamp/i.test(category.name));
   const category = categories.find(item => item.id === categoryChoice);
 
   useEffect(() => {
@@ -91,6 +93,7 @@ export function CashbookView() {
           const label = category?.name || ENTRY_TYPE_LABELS[type];
           const note = description.trim();
           const created = await ledgerService.createTransactionDraft({
+            ...(type==="income"?{entryOrigin:"other_income" as const}:{}),
             type, amountPaisa: parsed.minor, businessDate: date,
             categoryId: category?.id || null, categoryName: label,
             note: note || null, rawText: note || label,
@@ -111,7 +114,8 @@ export function CashbookView() {
   }
 
   return <div className="sp-workspace-page cashbook-page">
-    <WorkspacePageHeader view="chat" description={formatDisplayDate(date)} />
+    <WorkspacePageHeader view="chat" description={formatDisplayDate(date)} actions={<button className="button button-secondary" onClick={()=>setBillOpen(true)}>Unpaid / partial bill</button>} />
+    {billOpen && <BusinessBillForm onClose={()=>setBillOpen(false)}/>}
     <div className="cashbook-ledger-grid">
       <section className="cashbook-form-panel" aria-labelledby="cashbook-new-entry">
         <div className="cashbook-section-head">
@@ -127,7 +131,7 @@ export function CashbookView() {
                 <Icon size={16} aria-hidden="true" />{label}
               </button>)}
             </div>
-            {inventoryEnabled && !isDemoMode && canManageInventory(user?.role) && type !== "capital_in" && !retained &&
+            {inventoryEnabled && !isDemoMode && canManageInventory(user?.role) && (type === "income" || type === "expense") && !retained &&
               <button type="button" className="cashbook-stock-link" disabled={busy} onClick={() => {
                 setInventoryEntryRequest({ kind: type === "income" ? "sale" : "purchase", date, accountId: account?.id });
                 setCurrentView("inventory");
@@ -143,14 +147,14 @@ export function CashbookView() {
                     value={amount} onChange={event => setAmount(event.target.value)} />
                 </span>
               </label>
-              <label><span>Account</span><select value={account?.id || ""} onChange={event => setAccountChoice(event.target.value)}>
+              <label><span>Account</span><select value={account?.id || ""} onChange={event => {setAccountChoice(event.target.value);localStorage.setItem(`shop-pro:last-account:${organization?.id}`,event.target.value);}}>
                 {!account && <option value="">{day.metadataLoading ? "Loading accounts…" : accounts.length ? "Choose account" : "No active accounts"}</option>}
                 {accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select></label>
               <label><span>Date</span><input data-cashbook-field type="date" required max={today} value={date} onChange={event => {
                 if (event.target.value) setDate(event.target.value);
               }} /></label>
-              {type !== "capital_in" && <label><span>Category <small>Optional</small></span>
+              {(type === "income"||type === "expense") && <label><span>Category <small>Optional</small></span>
                 <select value={category?.id || ""} onChange={event => setCategoryChoice(event.target.value)}>
                   <option value="">No category</option>
                   {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -196,7 +200,7 @@ export function CashbookView() {
         </form>
       </section>
       <div className="cashbook-read-column">
-      <CashbookRegister transactions={day.transactions} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
+      <CashbookRegister transactions={[]} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
         accounts={accounts} busy={busy} loading={day.loading} error={day.dayLoadError}
         onEntries={() => setCurrentView("sales")} onRetry={() => void day.loadEntries()}
         onPost={(id, accountId) => void run(async () => {
@@ -204,8 +208,7 @@ export function CashbookView() {
           try { await postDraft({ id, accountId }); }
           catch (failure) { setError(failure instanceof Error ? failure.message : "Draft could not be posted."); }
         })} />
-        {inventoryEnabled && !isDemoMode && organization?.id &&
-          <InventoryCashActivity shop={organization.id} date={date} revision={dataVersion} onOpen={() => setCurrentView("inventory")} />}
+
       </div>
     </div>
   </div>;

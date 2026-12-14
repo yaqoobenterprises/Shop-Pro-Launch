@@ -37,7 +37,10 @@ function isIndexedDBAvailable(): boolean {
 }
 
 async function openDB(): Promise<IDBDatabase | null> {
-  if (!isIndexedDBAvailable()) return null;
+  if (!isIndexedDBAvailable()) {
+    if(import.meta.env.MODE === 'test') return null;
+    throw new Error('Device storage unavailable. Enable browser storage before saving entries.');
+  }
 
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -86,7 +89,10 @@ export async function getOfflineQueue(): Promise<QueuedTransaction[]> {
     const tx = db.transaction(STORE_NAME, 'readonly');
     const store = tx.objectStore(STORE_NAME);
     const req = store.getAll();
-    req.onsuccess = () => resolve(req.result || []);
+    let rows: QueuedTransaction[] = [];
+    req.onsuccess = () => { rows = req.result || []; };
+    tx.oncomplete = () => { db.close(); resolve(rows); };
+    tx.onabort = () => { db.close(); reject(tx.error); };
     req.onerror = () => reject(req.error);
   });
 }

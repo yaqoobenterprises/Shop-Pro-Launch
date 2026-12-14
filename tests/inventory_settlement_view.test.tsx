@@ -1,9 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import 'fake-indexeddb/auto';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { beforeEach, expect, it, vi } from 'vitest';
+import {setSecurityPrincipal} from '../src/lib/security';
 import { InventoryView } from '../src/components/inventory/InventoryView';
 import { formatPaisa } from '../src/lib/money';
 import type { InventoryDocument } from '../src/services/inventoryService';
 
+beforeEach(()=>{window.location.hash='';setSecurityPrincipal({id:'test-owner',organizationId:'test-shop',role:'OWNER',fullName:'Owner'});});
 const service = vi.hoisted(() => ({
   loadInventory: vi.fn(), loadInventoryDocuments: vi.fn(), loadInventoryDetail: vi.fn(), recordInventoryPayment: vi.fn(), recordInventoryDocument: vi.fn(),
 }));
@@ -44,6 +47,7 @@ it('keeps the receipt visible after the final payment removes the invoice from R
   fireEvent.change(dialog.getByRole('textbox', { name: 'Amount' }), { target: { value: '9.00' } });
   fireEvent.click(dialog.getByRole('combobox'));
   fireEvent.click(screen.getByRole('option', { name: 'Shop till' }));
+  await waitFor(()=>expect(dialog.getByRole('button', {name:'Record receipt'})).toBeEnabled());
   fireEvent.click(dialog.getByRole('button', { name: 'Record receipt' }));
 
   expect(await dialog.findByRole('heading', { name: 'Receipts' })).toBeInTheDocument();
@@ -66,11 +70,13 @@ it('posts a service sale with actual stock usage in the same inventory document 
   await screen.findByText('A4 paper');
   fireEvent.click(screen.getByRole('button', { name: 'New sale' }));
   const form = within(screen.getByRole('form', { name: 'Sale' }));
+  await waitFor(()=>expect(form.getByRole('button',{name:'Post sale'})).toBeEnabled());
   fireEvent.click(form.getByRole('combobox', { name: 'Item or service' }));
   fireEvent.click(await screen.findByRole('option', { name: 'Photocopy · Service' }));
   fireEvent.change(form.getByRole('textbox', { name: 'Quantity (copy)' }), { target: { value: '10' } });
   fireEvent.change(form.getByRole('textbox', { name: 'Price per unit' }), { target: { value: '5' } });
   expect(form.getByText('10 sheet')).toBeInTheDocument();
+  fireEvent.click(form.getByText('Materials', {selector:'summary'}));
   fireEvent.click(form.getByRole('button', { name: 'Enter actual usage' }));
   const quantity = form.getByRole('textbox', { name: 'Quantity used' });
   expect(quantity).toHaveValue('10');

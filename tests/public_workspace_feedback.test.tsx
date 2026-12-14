@@ -35,8 +35,8 @@ describe('public entry', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign in', exact: true })[0]);
     fireEvent.click(screen.getAllByRole('button', { name: 'Create account', exact: true })[0]);
     expect(open.mock.calls).toEqual([['signIn'], ['signUp']]);
-    expect(screen.getByRole('region', { name: 'Sample accounting workspace' })).toHaveTextContent('Sample data');
-    expect(screen.getByRole('table', { name: /Illustrative monthly/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading',{name:'Shop Pro',exact:true})).toBeInTheDocument();
+    expect(screen.queryByRole('region',{name:'Sample accounting workspace'})).toBeNull();
   });
 
   it('prevents duplicate demo setup while pending, then allows retry after failure', async () => {

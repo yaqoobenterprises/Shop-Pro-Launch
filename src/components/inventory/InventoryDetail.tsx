@@ -5,7 +5,7 @@ import { formatPaisa } from '../../lib/money';
 import { loadInventoryDetail, recordInventoryPayment, type InventoryCatalog, type InventoryDocument } from '../../services/inventoryService';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
-import { documentLabels, PaymentAccountSelect } from './InventoryDocumentForm';
+import { documentLabels, InventoryDocumentForm, PaymentAccountSelect } from './InventoryDocumentForm';
 import { useInventoryPosting } from './useInventoryPosting';
 import { InventoryReversalDialog, type ReversalTarget } from './InventoryReversalDialog';
 
@@ -23,6 +23,7 @@ export function InventoryDetail({ shop, initialRecord, catalog, canWrite, onClos
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(today);
   const [validation, setValidation] = useState('');
+  const [correcting,setCorrecting]=useState(false);
   const [reversal, setReversal] = useState<ReversalTarget | null>(null);
   const reload = () => {
     setDetail(undefined);
@@ -51,6 +52,7 @@ export function InventoryDetail({ shop, initialRecord, catalog, canWrite, onClos
   const earliestPaymentDate = detail?.payments.find(payment => payment.reverses_payment_id)?.business_date || record.business_date;
   const canReverse = detail && canWrite && trade && !record.reversal_id && !paying && !pending;
 
+  if(correcting&&detail)return <InventoryDocumentForm shop={shop} catalog={catalog} kind={record.kind} correction={{document:record,lines:detail.lines.map(line=>({...line,...(catalog.items.find(item=>item.id===line.item_id)?.kind==='service'?{materials_used:detail.movements.filter(m=>m.line_id===line.id&&!m.reverses_movement_id&&m.quantity_change.startsWith('-')).map(m=>({item_id:m.item_id,quantity:m.quantity_change.slice(1)}))}: {})}))}} defaults={{date:getKarachiBusinessDate(),accountId:detail.payments.find(p=>!p.reverses_payment_id)?.account_id}} onClose={()=>setCorrecting(false)} onCatalogChanged={reload} onPosted={()=>{setCorrecting(false);onChanged('Correction saved');onClose();}}/>;
   return <><Modal isOpen isBusy={busy || Boolean(reversal)} onClose={onClose} title={`${documentLabels[record.kind]} #${record.document_number}`} maxWidth="3xl">
     <div className="inventory-form">
       <p className="text-sm text-secondary">{formatDisplayDate(record.business_date)}{contact ? ` · ${contact.name}` : ''}
@@ -133,6 +135,7 @@ export function InventoryDetail({ shop, initialRecord, catalog, canWrite, onClos
         </div>
       </form>}
       {canReverse && <div className="inventory-actions">
+        <Button variant="secondary" onClick={()=>setCorrecting(true)}>Correct {isSale?'sale':'purchase'}</Button>
         <Button variant="ghost" onClick={() => setReversal({ kind: 'document', record })}>
           {isSale ? 'Reverse sale' : 'Reverse purchase bill'}
         </Button>

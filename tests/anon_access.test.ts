@@ -57,15 +57,7 @@ describe('Unauthenticated Security Access Control', () => {
     vi.spyOn(supabaseLib, 'getSupabaseClient').mockReturnValue(mockClient as never);
     vi.spyOn(supabaseLib, 'isSupabaseConfigured').mockReturnValue(true);
 
-    // 1. getDailySummary should not throw and return daily summary
-    const summary = await ledgerService.getDailySummary('2026-10-05');
-    expect(summary).toBeDefined();
-    expect(summary.business_date).toBe('2026-10-05');
-    expect(summary.income_paisa).toBe(0);
-
-    // 2. getReviewQueue should not throw and return array
-    const reviewQueue = await ledgerService.getReviewQueue();
-    expect(Array.isArray(reviewQueue)).toBe(true);
+    await expect(ledgerService.getDailySummary('2026-10-05')).rejects.toThrow(/cloud session/i);
 
     // 3. getTransactionsForDate should not throw and return array
     const transactions = await ledgerService.getTransactionsForDate('2026-10-05');
