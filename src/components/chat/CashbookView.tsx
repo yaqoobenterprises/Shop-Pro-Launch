@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowDownLeft, ArrowUpRight, Check, CirclePlus } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, CirclePlus, Package } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
-import { canVoidExpense } from "../../lib/permissions";
+import { canManageInventory, canVoidExpense } from "../../lib/permissions";
 import { getProfileDisplayName } from "../../lib/profileDisplay";
 import { getModuleRegion } from "../../regional";
 import { parseLocalizedMoneyInput } from "../../regional/moneyInput";
@@ -29,7 +29,7 @@ type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["t
 
 export function CashbookView() {
   const { user, organization, isDemoMode } = useAuth();
-  const { setCurrentView, newEntryRequestId, newEntryKind, dataVersion } = useApp();
+  const { setCurrentView, newEntryRequestId, newEntryKind, dataVersion, setInventoryEntryRequest } = useApp();
   const today = getKarachiBusinessDate();
   const [date, setDate] = useState(today);
   const [typeChoice, setTypeChoice] = useState<{ request: number; type: CashbookEntryType }>();
@@ -127,6 +127,15 @@ export function CashbookView() {
                 <Icon size={16} aria-hidden="true" />{label}
               </button>)}
             </div>
+            {inventoryEnabled && !isDemoMode && canManageInventory(user?.role) && type !== "capital_in" && !retained &&
+              <button type="button" className="cashbook-stock-link" disabled={busy} onClick={() => {
+                setInventoryEntryRequest({ kind: type === "income" ? "sale" : "purchase", date, accountId: account?.id });
+                setCurrentView("inventory");
+              }}>
+                <Package size={16} aria-hidden="true" />
+                <span>{type === "income" ? "Record item or service sale" : "Record stock purchase"}</span>
+                <ChevronRight size={15} aria-hidden="true" />
+              </button>}
             <div className="cashbook-entry-fields">
               <label className="cashbook-amount-field"><span>Amount</span>
                 <span className="cashbook-amount-input"><span aria-hidden="true">{getModuleRegion().currency}</span>

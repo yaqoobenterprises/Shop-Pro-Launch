@@ -6,10 +6,10 @@ import { inventoryQuantity } from '../../lib/inventoryAmounts';
 import { saveInventoryItem, saveInventoryParty, type InventoryCatalog, type InventoryItem, type InventoryParty } from '../../services/inventoryService';
 import { useInventoryPosting } from './useInventoryPosting';
 
-type FormActions = { shop: string; onClose: () => void; onSaved: () => void };
+type FormActions = { shop: string; onClose: () => void; onSaved: (id: string) => void };
 
-export function InventoryItemForm({ shop, catalog, item, onClose, onSaved }: FormActions & {
-  catalog: InventoryCatalog; item?: InventoryItem;
+export function InventoryItemForm({ shop, catalog, item, onClose, onSaved, inline = false, stockOnly = false }: FormActions & {
+  catalog: InventoryCatalog; item?: InventoryItem; inline?: boolean; stockOnly?: boolean;
 }) {
   const [kind, setKind] = useState<InventoryItem['kind']>(item?.kind || 'stock');
   const [name, setName] = useState(item?.name || '');
@@ -35,20 +35,19 @@ export function InventoryItemForm({ shop, catalog, item, onClose, onSaved }: For
   };
   const updateMaterial = (key: string, change: Partial<(typeof recipe)[number]>) =>
     setRecipe(rows => rows.map(row => row.key === key ? { ...row, ...change } : row));
-  return <Modal isOpen isBusy={busy} onClose={onClose} title={item ? 'Edit item' : 'New item'}>
-    <form className="inventory-form" onSubmit={submitForm}>
+  const form = <form className="inventory-form" onSubmit={submitForm}>
       {pending ? <p>Retry saving {pending.input.name} using the original reference.</p> : <fieldset disabled={busy} className="inventory-form">
         <label className="settings-field">Item name<input autoComplete="off" value={name} onChange={e => setName(e.target.value)} maxLength={150} required /></label>
         <div className="inventory-fields">
-          <label className="settings-field">Item type
+          {!stockOnly && <label className="settings-field">Item type
             <Select value={kind} disabled={Boolean(item)} onChange={e => setKind(e.target.value as InventoryItem['kind'])}>
               <option value="stock">Stock item</option><option value="service">Service</option>
             </Select>
-          </label>
+          </label>}
           <label className="settings-field">Unit<input value={unit} onChange={e => setUnit(e.target.value)} placeholder={kind === 'stock' ? 'e.g. piece, sheet, metre' : 'e.g. job, printed page'} maxLength={40} required /></label>
         </div>
         {kind === 'service' && <section className="inventory-form" aria-label="Materials per service">
-          <div><h3>Materials per service</h3><p className="text-sm text-secondary">Posting a sale deducts these quantities for each service unit sold.</p></div>
+          <div><h3>Materials per service</h3><p className="text-sm text-secondary">For one service unit. For example, one sheet per single-sided copy.</p></div>
           {recipe.map(row => <div className="inventory-line" key={row.key}>
             <label className="settings-field">Material
               <Select value={row.item_id} onChange={e => updateMaterial(row.key, { item_id: e.target.value })}>
@@ -66,17 +65,16 @@ export function InventoryItemForm({ shop, catalog, item, onClose, onSaved }: For
       {(invalid || error) && <p role="alert" className="inventory-error">{error || invalid}</p>}
       <div className="inventory-actions"><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>Close</Button>
         <Button type="submit" isLoading={busy}>{pending ? 'Retry save' : 'Save item'}</Button></div>
-    </form>
-  </Modal>;
+    </form>;
+  return inline ? form : <Modal isOpen isBusy={busy} onClose={onClose} title={item ? 'Edit item' : 'New item'}>{form}</Modal>;
 }
 
-export function InventoryPartyForm({ shop, kind, onClose, onSaved }: FormActions & { kind: InventoryParty['kind'] }) {
+export function InventoryPartyForm({ shop, kind, onClose, onSaved, inline = false }: FormActions & { kind: InventoryParty['kind']; inline?: boolean }) {
   const [name, setName] = useState('');
   const { pending, busy, error, submit } = useInventoryPosting<string>(
     `inventory:${shop}:party:${kind}`, (key, input) => saveInventoryParty(shop, key, kind, input), onSaved,
   );
-  return <Modal isOpen isBusy={busy} onClose={onClose} title={`Add ${kind}`}>
-    <form className="inventory-form" onSubmit={event => { event.preventDefault(); if (pending || name.trim()) void submit(name.trim()); }}>
+  const form = <form className="inventory-form" onSubmit={event => { event.preventDefault(); if (pending || name.trim()) void submit(name.trim()); }}>
       {pending ? <p>Retry saving {pending.input} using the original reference.</p>
         : <label className="settings-field">Name<input value={name} onChange={e => setName(e.target.value)} maxLength={150} required /></label>}
       {error && <p role="alert" className="inventory-error">{error}</p>}
@@ -84,6 +82,9 @@ export function InventoryPartyForm({ shop, kind, onClose, onSaved }: FormActions
         <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>Close</Button>
         <Button type="submit" isLoading={busy}>{pending ? 'Retry save' : `Save ${kind}`}</Button>
       </div>
-    </form>
-  </Modal>;
+    </form>;
+  return inline ? <section className="inventory-form" aria-label={`Add ${kind}`}>
+    <h3>Add {kind}</h3>
+    {form}
+  </section> : <Modal isOpen isBusy={busy} onClose={onClose} title={`Add ${kind}`}>{form}</Modal>;
 }

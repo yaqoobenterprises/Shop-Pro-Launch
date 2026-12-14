@@ -4,7 +4,7 @@ import { InventoryWriteError } from '../../services/inventoryService';
 
 interface Attempt<T> { id: string; input: T }
 
-export function useInventoryPosting<T>(storageKey: string, post: (id: string, input: T) => Promise<void>, onPosted: () => void) {
+export function useInventoryPosting<T>(storageKey: string, post: (id: string, input: T) => Promise<void>, onPosted: (id: string) => void) {
   const [pending, setPending] = useState<Attempt<T> | null>(() => {
     try {
       return JSON.parse(sessionStorage.getItem(storageKey) || 'null') as Attempt<T> | null;
@@ -39,7 +39,7 @@ export function useInventoryPosting<T>(storageKey: string, post: (id: string, in
     }
     sessionStorage.removeItem(storageKey);
     setPending(null);
-    onPosted();
+    onPosted(attempt.id);
   });
   return { pending, error, busy, submit };
 }
