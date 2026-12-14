@@ -581,7 +581,7 @@ export const LedgerSettingsView: React.FC = () => {
           <button
             type="button"
             onClick={() => { if (categoryTab !== "archived") setNewCategoryKind(categoryTab); setIsAddingCategory(open => !open); }}
-            disabled={isDemo || categoriesReadOnly}
+            disabled={isDemo || categoriesReadOnly || isLoading}
             className="inline-flex min-h-9 self-start items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white transition-colors hover:bg-primary-hover sm:self-auto"
           >
             <Plus className="h-3.5 w-3.5" /> Add category
@@ -685,7 +685,7 @@ export const LedgerSettingsView: React.FC = () => {
                     <>
                       <button
                         onClick={() => handleSaveCategory(cat.id)}
-                        disabled={isDemo || categoriesReadOnly}
+                        disabled={isDemo || categoriesReadOnly || isLoading}
                         className="flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-semibold text-white hover:bg-primary-hover"
                         title="Save"
                       >
@@ -700,7 +700,7 @@ export const LedgerSettingsView: React.FC = () => {
                       </button>
                     </>
                   : <DropdownMenu>
-                      <DropdownMenuTrigger asChild><button type="button" className="settings-icon-action" disabled={isDemo || categoriesReadOnly} aria-label={`Actions for ${cat.name}`}><Ellipsis size={18} aria-hidden="true" /></button></DropdownMenuTrigger>
+                      <DropdownMenuTrigger asChild><button type="button" className="settings-icon-action" disabled={isDemo || categoriesReadOnly || isLoading} aria-label={`Actions for ${cat.name}`}><Ellipsis size={18} aria-hidden="true" /></button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => { setEditingCatId(cat.id); setEditName(cat.name); }}><Edit2 />Rename</DropdownMenuItem>
                         {cat.is_active ? <DropdownMenuItem onSelect={() => void handleRemoveCategory(cat)}><Trash2 />Remove</DropdownMenuItem>

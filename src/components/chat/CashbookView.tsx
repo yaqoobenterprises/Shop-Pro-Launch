@@ -190,7 +190,7 @@ export function CashbookView() {
             })}>Undo</button>}
           </div>}
           <div className="cashbook-submit">
-            <button type="submit" className="button button-primary" disabled={busy || (!retained && !account)}>
+            <button type="submit" className="button button-primary" disabled={busy || (!retained && (day.metadataLoading || !account))}>
               <Check size={17} aria-hidden="true" />{busy ? "Working…" : retained ? "Retry posting" : "Post entry"}
             </button>
             {retained && !busy && <button type="button" className="cashbook-link" onClick={() => {

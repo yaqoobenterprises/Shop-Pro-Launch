@@ -1,3 +1,4 @@
+import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceReadCache";
 import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
@@ -28,12 +29,14 @@ import { TransactionDetailModal } from "../common/TransactionDetailModal";
 
 export const TransactionsExplorerView: React.FC = () => {
   const { user } = useAuth();
+  const cache = useWorkspaceReadCache();
   const drilldown = useDrilldown()?.request;
   const initial = drilldown?.view === "sales" ? drilldown : null;
   const canManage = hasPermission(user?.role, "VOID_EXPENSE");
   const { region } = useRegion();
   const { t } = useI18n();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [resultKey, setResultKey] = useState("");
   const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -87,6 +90,7 @@ export const TransactionsExplorerView: React.FC = () => {
     status: selectedStatus,
   }), [debouncedSearch, startDate, endDate, selectedType, selectedCategory, selectedStatus, selectedAccount]);
 
+  const filterKey = JSON.stringify([getCurrentFilter(), page]);
   useEffect(() => {
     let active = true;
     setCategoriesLoading(true);
@@ -107,19 +111,22 @@ export const TransactionsExplorerView: React.FC = () => {
 
   const loadData = useCallback(async (requestedPage = page) => {
     const request = ++requestId.current;
+    const key = JSON.stringify([getCurrentFilter(), requestedPage]);
+    const cached = cache?.get<{ transactions: Transaction[]; count: number }>(`transactions:${key}`);
+    if (cached) { setTransactions(cached.transactions); setTotalCount(cached.count); setResultKey(key); }
     setIsLoading(true);
     setLoadError("");
     try {
-      const res = await ledgerService.getFilteredTransactions({
+      const res = await readWorkspace(cache, `transactions:${key}`, () => ledgerService.getFilteredTransactions({
         ...getCurrentFilter(),
         limit: pageSize,
         offset: requestedPage * pageSize,
-      });
+      }));
 
       if (request !== requestId.current) return;
       const lastPage = Math.max(0, Math.ceil(res.count / pageSize) - 1);
       if (requestedPage > lastPage) { setPage(lastPage); return; }
-      setTransactions(res.transactions);
+      setTransactions(res.transactions); setResultKey(key);
       setTotalCount(res.count);
     } catch (err) {
       if (request !== requestId.current) return;
@@ -134,7 +141,7 @@ export const TransactionsExplorerView: React.FC = () => {
     } finally {
       if (request === requestId.current) setIsLoading(false);
     }
-  }, [page, getCurrentFilter]);
+  }, [page, getCurrentFilter, cache]);
 
   useEffect(() => {
     void loadData();
@@ -320,8 +327,9 @@ export const TransactionsExplorerView: React.FC = () => {
         </div>
       </section>
 
+      {isLoading && resultKey === filterKey && <span className="sr-only" role="status">Updating previously loaded transactions.</span>}
       <TransactionRegister transactions={transactions} total={totalCount} page={page} pageSize={pageSize}
-        loading={isLoading} error={loadError} onView={viewEntry} onRetry={() => void loadData()}
+        loading={!loadError && resultKey !== filterKey} error={loadError} onView={viewEntry} onRetry={() => void loadData()}
         onPageChange={setPage} />
 
       {/* Real modals preserved */}

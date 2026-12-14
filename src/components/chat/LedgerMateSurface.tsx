@@ -1,3 +1,4 @@
+import { LoadingShape } from "../common/LoadingShape";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import React, { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { ArrowUp, ArrowUpRight, BookOpenText, ChartNoAxesCombined, PieChart, ReceiptText, Wallet, Check, ChevronDown, Copy, History, LoaderCircle, MessageSquarePlus, RefreshCw, Trash2, X } from "lucide-react";
@@ -63,7 +64,7 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
   </aside>}
   <div className="lm-main">
     <div className="lm-messages" onScroll={onConversationScroll} aria-label="Conversation" aria-busy={syncStatus === "loading"}>
-      {syncStatus === "loading" && <div className="lm-history-loading" role="status"><LoaderCircle className="lm-spin" size={18} />Opening conversation…</div>}
+      {syncStatus === "loading" && !messages.length && <LoadingShape kind="chat" label="Opening conversation…" />}
       {historyError && <div className="lm-history-error" role="alert"><p>This conversation could not be fully loaded. {historyError}</p><button type="button" onClick={onRetryHistory}>Retry conversation</button><button type="button" onClick={onCreateThread}>Start new chat</button></div>}
       {!messages.length && syncStatus !== "loading" && !historyError && <div className="lm-empty-state">
         <span className="lm-bookmark" aria-hidden="true"><BookOpenText size={32} /></span><h2>Ask about your Cash Book</h2>

@@ -1,3 +1,5 @@
+import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceReadCache";
+import { LoadingShape } from "../common/LoadingShape";
 import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { TransferPreview } from "./TransferPreview";
@@ -34,7 +36,8 @@ export const AccountsView: React.FC = () => {
   const drilldown = useDrilldown();
   const { confirm, confirmationDialog } = useConfirmation();
   const { busy, run } = useSubmissionGuard();
-  const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
+  const cache = useWorkspaceReadCache();
+  const [accounts, setAccounts] = useState<LedgerAccount[]>(() => cache?.get<LedgerAccount[]>("accounts:all") || []);
   const [isLoading, setIsLoading] = useState(true);
   const [editingAccountId, setEditingAccountId] = useState("");
   const [editingName, setEditingName] = useState("");
@@ -99,7 +102,7 @@ export const AccountsView: React.FC = () => {
     setLoadError(false);
     setError("");
     try {
-      const result = await ledgerService.getPaymentAccounts({ includeInactive: true });
+      const result = await readWorkspace(cache, "accounts:all", () => ledgerService.getPaymentAccounts({ includeInactive: true }));
       setAccounts(result);
       const activeResult = result.filter((account) => account.is_active);
       const nextSourceId = activeResult.some((account) => account.id === sourceRef.current)
@@ -120,7 +123,7 @@ export const AccountsView: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [cache]);
 
   useEffect(() => {
     void loadAccounts();
@@ -310,13 +313,10 @@ export const AccountsView: React.FC = () => {
       </section>
       {/* Account Grid */}
       {loadError && accounts.length > 0 && <p className="account-refresh-note">Previously loaded accounts may be out of date.</p>}
-      {isLoading && accounts.length > 0 && <p className="account-refresh-note" role="status">Refreshing accounts…</p>}
+      {isLoading && accounts.length > 0 && <span className="sr-only" role="status">Refreshing accounts…</span>}
       <div className="account-grid" aria-busy={isLoading}>
         {isLoading && accounts.length === 0 && (
-          <div className="empty-state" role="status">
-            <RefreshCw className="h-6 w-6 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            <p>Loading accounts...</p>
-          </div>
+          <LoadingShape kind="accounts" label="Loading accounts..." />
         )}
         {!isLoading && accounts.length === 0 && (
           <div className="empty-state">
@@ -324,7 +324,7 @@ export const AccountsView: React.FC = () => {
             <p>{error || "Add an account to start tracking money."}</p>
           </div>
         )}
-        {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy} colorIndex={accountColorSlots(accounts.map(item => item.id)).get(account.id)}
+        {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy || isLoading || loadError} colorIndex={accountColorSlots(accounts.map(item => item.id)).get(account.id)}
           onHistory={drilldown ? () => drilldown.open({ view: "sales", accountId: account.id }) : undefined} editing={editingAccountId === account.id} name={editingName} error={nameError}
           deactivateReason={!account.is_active ? '' : activeAccounts.length <= 1 ? 'Keep at least one active account.'
             : account.balance_paisa !== 0 ? "Move this account's balance before deactivating it." : ''}
