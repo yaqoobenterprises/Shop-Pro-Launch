@@ -126,3 +126,7 @@
 .account-history-link:hover{text-decoration:underline}
 .app-shell :is(.overview-monthly-card,.account-card,.transaction-register) .num{font-variant-numeric:tabular-nums}
 @media(max-width:767px){.sp-mobile-nav button{min-height:48px}.sp-account-trigger{min-height:48px}.app-shell .sp-workspace-page{padding-bottom:calc(16px + env(safe-area-inset-bottom))}}
+
+.settings-category-search{width:100%;min-height:44px}
+.settings-category-list>div{border:0;border-radius:var(--sp-radius-control)}
+.settings-category-list>div:hover{background:var(--sp-surface-subtle)}

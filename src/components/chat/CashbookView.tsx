@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, Check, CirclePlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
-import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
+import { useBusinessDate } from "../../hooks/useBusinessDate";
+import { formatDisplayDate } from "../../lib/dates";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { canVoidExpense } from "../../lib/permissions";
 import { getProfileDisplayName } from "../../lib/profileDisplay";
@@ -31,8 +32,10 @@ type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["t
 export function CashbookView() {
   const { user } = useAuth();
   const { setCurrentView, newEntryRequestId, newEntryKind } = useApp();
-  const today = getKarachiBusinessDate();
+  const today = useBusinessDate();
   const [date, setDate] = useState(today);
+  const previousToday = useRef(today);
+  useEffect(() => { const old = previousToday.current; previousToday.current = today; setDate(value => value === old ? today : value); }, [today]);
   const [typeChoice, setTypeChoice] = useState<{ request: number; type: CashbookEntryType }>();
   const type = typeChoice?.request === newEntryRequestId && typeChoice ? typeChoice.type
     : newEntryRequestId ? newEntryKind || "income" : "income";

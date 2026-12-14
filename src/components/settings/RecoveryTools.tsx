@@ -17,6 +17,7 @@ export function RecoveryTools({
   return (
     <section className="workspace-panel settings-section recovery-tools" aria-labelledby="recovery-title">
       <h2 id="recovery-title">Data & recovery</h2>
+      <p className="text-sm text-text-muted">Device recovery, transaction exports and cloud database backups are different. Keep private copies and verify recovery before relying on a backup.</p>
       <article className="recovery-tool">
         <span className="recovery-tool__icon"><HardDrive size={23} aria-hidden="true" /></span>
         <div>
