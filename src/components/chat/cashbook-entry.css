@@ -38,3 +38,8 @@
 .cashbook-pending-action select{width:auto;max-width:100%}
 @media(max-width:1000px){.cashbook-ledger-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.cashbook-entry-types button{gap:4px;font-size:.81rem}.cashbook-entry-types svg{width:15px}.cashbook-submit .button{flex:1}.cashbook-entry-fields{gap:10px}.cashbook-entry-fields input:not([type=date]),.cashbook-entry-fields select{font-size:1rem}}
+
+.cashbook-stock-link{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--sp-border);border-radius:var(--sp-radius-control);font-size:.84rem;font-weight:650;text-align:start;color:var(--sp-primary)}
+.cashbook-stock-link span{flex:1}
+.cashbook-stock-link svg{flex:none}
+.cashbook-stock-link:hover:not(:disabled){background:var(--sp-surface-subtle)}

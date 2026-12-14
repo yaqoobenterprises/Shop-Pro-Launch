@@ -5,20 +5,22 @@ import { formatPaisa } from '../src/lib/money';
 import type { InventoryDocument } from '../src/services/inventoryService';
 
 const service = vi.hoisted(() => ({
-  loadInventory: vi.fn(), loadInventoryDocuments: vi.fn(), loadInventoryDetail: vi.fn(), recordInventoryPayment: vi.fn(),
+  loadInventory: vi.fn(), loadInventoryDocuments: vi.fn(), loadInventoryDetail: vi.fn(), recordInventoryPayment: vi.fn(), recordInventoryDocument: vi.fn(),
 }));
 vi.mock('../src/services/inventoryService', async importOriginal => ({ ...await importOriginal<object>(), ...service }));
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ organization: { id: 'test-shop' }, user: { role: 'OWNER' } }) }));
 vi.mock('../src/context/AppContext', () => ({ useApp: () => ({ refreshData: vi.fn(), showToast: vi.fn() }) }));
 
-it('directs an empty inventory to item setup before opening stock or recording a purchase', async () => {
+it('offers inline stock item setup from a first purchase', async () => {
   service.loadInventory.mockResolvedValue({ items: [], parties: [], components: [], accounts: [] });
   render(<InventoryView />);
   expect(await screen.findByText('No items yet')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Add item' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Opening stock' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'New purchase' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'New sale' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'New purchase' }));
+  expect(screen.getByText('Add the stock item you bought.')).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Item name' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 it('keeps the receipt visible after the final payment removes the invoice from Receivable', async () => {
@@ -48,4 +50,35 @@ it('keeps the receipt visible after the final payment removes the invoice from R
   expect(dialog.getByText('Outstanding')).toHaveTextContent(`Outstanding ${formatPaisa(0)}`);
   expect(dialog.queryByRole('button', { name: 'Record receipt' })).toBeNull();
   expect(await screen.findByText('No outstanding documents.')).toBeInTheDocument();
+});
+
+it('posts a service sale with actual stock usage in the same inventory document as the payment', async () => {
+  service.loadInventory.mockResolvedValue({
+    items: [
+      { id: 'paper', kind: 'stock', name: 'A4 paper', unit: 'sheet', quantity: '100', value_paisa: 5000 },
+      { id: 'copy', kind: 'service', name: 'Photocopy', unit: 'copy', quantity: '0', value_paisa: 0 },
+    ],
+    components: [{ service_id: 'copy', item_id: 'paper', quantity: '1' }],
+    accounts: [{ id: 'till', name: 'Shop till' }], parties: [],
+  });
+  service.recordInventoryDocument.mockResolvedValue(undefined);
+  render(<InventoryView />);
+  await screen.findByText('A4 paper');
+  fireEvent.click(screen.getByRole('button', { name: 'New sale' }));
+  const form = within(screen.getByRole('form', { name: 'Sale' }));
+  fireEvent.click(form.getByRole('combobox', { name: 'Item or service' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Photocopy · Service' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Quantity (copy)' }), { target: { value: '10' } });
+  fireEvent.change(form.getByRole('textbox', { name: 'Price per unit' }), { target: { value: '5' } });
+  expect(form.getByText('10 sheet')).toBeInTheDocument();
+  fireEvent.click(form.getByRole('button', { name: 'Enter actual usage' }));
+  const quantity = form.getByRole('textbox', { name: 'Quantity used' });
+  expect(quantity).toHaveValue('10');
+  fireEvent.change(quantity, { target: { value: '8' } });
+  fireEvent.click(form.getByRole('button', { name: 'Post sale' }));
+  await screen.findByText('A4 paper');
+  expect(service.recordInventoryDocument).toHaveBeenCalledExactlyOnceWith('test-shop', expect.any(String), expect.objectContaining({
+    kind: 'sale', paid_paisa: 5000, account_id: 'till', party_id: null,
+    lines: [{ item_id: 'copy', quantity: '10', unit_price_paisa: 500, materials_used: [{ item_id: 'paper', quantity: '8' }] }],
+  }));
 });

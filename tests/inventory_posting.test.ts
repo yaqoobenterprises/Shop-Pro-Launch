@@ -297,6 +297,36 @@ describe('correcting posted inventory records', () => {
     expect((await balance()).rows).toEqual([{ balance_paisa: -50 }]);
   });
 
+  it('posts actual service materials instead of the preset and reverses the recorded quantities', async () => {
+    const id = randomUUID();
+    const payload = {
+      kind: 'sale', business_date: await today(), paid_paisa: 1200, account_id: account,
+      lines: [{ ...line(printing, '3', 400), materials_used: [{ item_id: paper, quantity: '2.5' }] }],
+    };
+    const post = (key: string, next: unknown = payload) =>
+      db.query('SELECT public.record_inventory_sale_with_materials($1,$2,$3)', [shop, key, JSON.stringify(next)]);
+    await post(id);
+    await post(id);
+    expect((await stock()).rows).toEqual([{ quantity: '7.5000', value_paisa: 750 }]);
+    expect((await outstanding(id)).rows).toEqual([{ paid_paisa: 1200, due_paisa: 0, cogs_paisa: 250 }]);
+    expect((await balance()).rows).toEqual([{ balance_paisa: 1150 }]);
+
+    const withMaterials = (materials_used: unknown) => ({
+      ...payload, lines: [{ ...line(paper, '1', 100) }, { ...line(printing, '3', 400), materials_used }],
+    });
+    await expect(post(randomUUID(), withMaterials([{ item_id: paper, quantity: '1000' }]))).rejects.toThrow('Insufficient stock');
+    await expect(post(randomUUID(), withMaterials([{ item_id: paper, quantity: '0.00001' }]))).rejects.toThrow('up to four decimals');
+    await expect(post(randomUUID(), withMaterials([
+      { item_id: paper, quantity: '1' }, { item_id: paper, quantity: '2' },
+    ]))).rejects.toThrow('Choose each actual material once');
+    await expect(post(randomUUID(), withMaterials([{ item_id: printing, quantity: '1' }]))).rejects.toThrow('Choose a stock item');
+    expect((await stock()).rows).toEqual([{ quantity: '7.5000', value_paisa: 750 }]);
+    expect((await balance()).rows).toEqual([{ balance_paisa: 1150 }]);
+    await reverseDocument(randomUUID(), id, 1);
+    expect((await stock()).rows).toEqual([{ quantity: '10.0000', value_paisa: 1000 }]);
+    expect((await balance()).rows).toEqual([{ balance_paisa: -50 }]);
+  });
+
   it('requires the same active roles and MFA for reversals', async () => {
     await identity(otherOwner);
     expect((await db.query('SELECT id FROM public.inventory_document_reversals WHERE organization_id = $1', [shop])).rows).toEqual([]);

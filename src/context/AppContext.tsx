@@ -8,7 +8,6 @@ import React, {
 import { useAuth } from "./AuthContext";
 import { EntryMode, getUserPreferences } from "../services/userPreferencesService";
 import { isFeatureEnabled } from "../config/features";
-import type { InventoryKind } from "../services/inventoryService";
 import { LOCAL_LEDGER_CHANGE_EVENT } from "../lib/ledgerRefresh";
 
 export type AppView =
@@ -27,6 +26,8 @@ export interface ToastMessage {
   title: string;
   message?: string;
 }
+
+export type InventoryEntryRequest = { kind: "purchase" | "sale"; date: string; accountId?: string };
 
 interface AppContextType {
   currentView: AppView;
@@ -52,8 +53,8 @@ interface AppContextType {
   startNewEntry: () => void;
   startExpenseEntry: () => void;
   newEntryKind: "expense" | "income";
-  inventoryEntryKind: InventoryKind | null;
-  setInventoryEntryKind: (kind: InventoryKind | null) => void;
+  inventoryEntryRequest: InventoryEntryRequest | null;
+  setInventoryEntryRequest: (request: InventoryEntryRequest | null) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -74,7 +75,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     useState<boolean>(false);
   const [newEntryRequestId, setNewEntryRequestId] = useState(0);
   const [newEntryKind, setNewEntryKind] = useState<"expense" | "income">("income");
-  const [inventoryEntryKind, setInventoryEntryKind] = useState<InventoryKind | null>(null);
+  const [inventoryEntryRequest, setInventoryEntryRequest] = useState<InventoryEntryRequest | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -199,7 +200,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsCommandPaletteOpen,
         isShortcutsHelpOpen,
         setIsShortcutsHelpOpen,
-        newEntryRequestId, newEntryKind, startNewEntry, startExpenseEntry, inventoryEntryKind, setInventoryEntryKind,
+        newEntryRequestId, newEntryKind, startNewEntry, startExpenseEntry, inventoryEntryRequest, setInventoryEntryRequest,
       }}
     >
       {children}

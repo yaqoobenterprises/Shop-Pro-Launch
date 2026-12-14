@@ -43,6 +43,8 @@ export type InventoryMovement = {
   reverses_movement_id: string | null;
 };
 
+export type InventoryMaterialUsage = { item_id: string; quantity: string };
+
 export type InventoryDocumentInput = {
   kind: InventoryKind;
   business_date: string;
@@ -52,7 +54,7 @@ export type InventoryDocumentInput = {
   note: string;
   paid_paisa: number;
   account_id: string | null;
-  lines: { item_id: string; quantity: string; unit_price_paisa: number }[];
+  lines: { item_id: string; quantity: string; unit_price_paisa: number; materials_used?: InventoryMaterialUsage[] }[];
 };
 
 export class InventoryWriteError extends Error {
@@ -168,7 +170,9 @@ export function saveInventoryParty(shop: string, key: string, kind: InventoryPar
 }
 
 export function recordInventoryDocument(shop: string, key: string, payload: InventoryDocumentInput) {
-  return writeInventory(shop, 'record_inventory_document', { document_key: key, payload }, key);
+  const rpc = payload.lines.some(line => line.materials_used !== undefined)
+    ? 'record_inventory_sale_with_materials' : 'record_inventory_document';
+  return writeInventory(shop, rpc, { document_key: key, payload }, key);
 }
 
 export function recordInventoryPayment(shop: string, key: string, document: string, account: string, date: string, amount: number) {
