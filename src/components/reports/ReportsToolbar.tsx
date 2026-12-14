@@ -8,7 +8,7 @@ import type { Category,LedgerAccount } from "../../types/ledger";
 const periods:ReportPeriod[]=["day","week","month","quarter","year","custom","all"];
 const months=["January","February","March","April","May","June","July","August","September","October","November","December"];
 export function ReportsToolbar({scope,period,today,accounts,categories,grouping,compare,onScope,onPeriod,onGrouping,onCompare}:{scope:ReportScope;period:ReportPeriod;today:string;accounts:LedgerAccount[];categories:Category[];grouping:ReportGrouping;compare:boolean;onScope:(s:ReportScope)=>void;onPeriod:(p:ReportPeriod)=>void;onGrouping:(g:ReportGrouping)=>void;onCompare:(v:boolean)=>void}) {
-  const [anchor,setAnchor]=useState(scope.fromDate||today);
+  const [anchor,setAnchor]=useState(scope.toDate||today);
   const [custom,setCustom]=useState({fromDate:scope.fromDate||today,toDate:scope.toDate});
   const [open,setOpen]=useState(false);
   const [error,setError]=useState("");
@@ -17,7 +17,7 @@ export function ReportsToolbar({scope,period,today,accounts,categories,grouping,
     const next=periodRange(p,a>today?today:a,today);
     onPeriod(p);setError("");
     if(p==="all"){onCompare(false);onScope({...scope,...next});}
-    else if(p==="custom"){setCustom({fromDate:scope.fromDate||today,toDate:scope.toDate});}
+    else if(p==="custom"){const r={fromDate:scope.fromDate||today,toDate:scope.toDate};setCustom(r);if(!scope.fromDate)onScope({...scope,...r});}
     else {setAnchor(a>today?today:a);onScope({...scope,...next});}
   };
   const changeYear=(y:number)=>choose(period,`${y}-${String(month).padStart(2,"0")}-01`);
@@ -44,6 +44,6 @@ export function ReportsToolbar({scope,period,today,accounts,categories,grouping,
       <button className="button button-secondary" type="button" onClick={()=>onScope({...scope,type:"all",categoryId:"all",accountId:"all"})}>Reset filters</button>
     </div>}
     {error&&<p role="alert">{error}</p>}
-    <div className="r2-range"><span>{scope.fromDate?scope.fromDate+" – "+scope.toDate:"All time through "+scope.toDate}</span><Select aria-label="Chart grouping" value={grouping} onChange={e=>onGrouping(e.target.value as ReportGrouping)}>{[["auto","Auto grouping"],["day","Daily"],["week","Weekly"],["month","Monthly"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</Select></div>
+    <div className="r2-range"><span>{scope.fromDate?scope.fromDate+" – "+scope.toDate:"All time through "+scope.toDate}{scope.accountId!=="all"?" · "+(accounts.find(a=>a.id===scope.accountId)?.name||"Selected account"):""}{scope.categoryId!=="all"?" · "+(categories.find(c=>c.id===scope.categoryId)?.name||"Selected category"):""}{scope.type!=="all"?" · "+scope.type.replaceAll("_"," "):""}</span><Select aria-label="Chart grouping" value={grouping} onChange={e=>onGrouping(e.target.value as ReportGrouping)}>{[["auto","Auto grouping"],["day","Daily"],["week","Weekly"],["month","Monthly"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</Select></div>
   </section>;
 }

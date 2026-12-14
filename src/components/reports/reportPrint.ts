@@ -12,7 +12,7 @@ export function printReport(target:Window,input:ReportsWorkbookInput) {
   const workbook=buildReportsWorkbook(input);
   for(const sheet of workbook.sheets){
     const section=doc.createElement("section");const h=doc.createElement("h2");h.textContent=sheet.name;section.append(h);
-    const p=doc.createElement("p");p.textContent=sheet.subtitle+" · "+sheet.metadata;section.append(p);
+    const p=doc.createElement("p");p.textContent=[sheet.subtitle,sheet.metadata].filter(Boolean).join(" · ");section.append(p);
     const table=doc.createElement("table"),head=table.createTHead().insertRow(),body=table.createTBody();
     // Keep the print register compact; the Excel workbook retains all audit columns.
     const indices=sheet.name==="Transactions"?[0,1,2,3,4,5,6]:sheet.columns.map((_,i)=>i);

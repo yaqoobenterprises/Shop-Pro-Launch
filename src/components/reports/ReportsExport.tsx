@@ -20,14 +20,15 @@ export function ReportsExport({scope,grouping,records,disabled,categories,accoun
     if((format==="pdf"||format==="print")&&!printTarget){setError("Allow pop-ups to open the printable report.");return;}
     if(printTarget){printTarget.opener=null;printTarget.document.body.textContent="Preparing verified report…";}
     const principal=getSecurityPrincipal(),identity=JSON.stringify([principal?.id,principal?.organizationId]);
+    const canDownload=()=>active.current&&latest.current===scopeKey&&identity===JSON.stringify([getSecurityPrincipal()?.id,getSecurityPrincipal()?.organizationId]);
     setBusy(true);setError("");
     try{
       const fresh=await loadReportRecords(scope);
-      if(!active.current||latest.current!==scopeKey||identity!==JSON.stringify([getSecurityPrincipal()?.id,getSecurityPrincipal()?.organizationId]))throw new Error("Report scope or session changed. Please retry.");
+      if(!canDownload())throw new Error("Report scope or session changed. Please retry.");
       assertSameRecords(records,fresh);
       const report=summarizeReport(fresh,scope,grouping);
       const input={transactions:fresh,categories,...report.range,type:scope.type,categoryId:scope.categoryId,trend:report.trend,grouping:report.grouping,summaryOnly:detail==="summary"&&format!=="csv",accountLabel:scope.accountId==="all"?"All accounts":accounts.find(a=>a.id===scope.accountId)?.name||"Selected account"};
-      if(format==="xlsx")await exportReportsWorkbook(input);
+      if(format==="xlsx")await exportReportsWorkbook(input,canDownload);
       else if(format==="csv")exportToCSV("Shop-Pro-Transactions-"+report.range.fromDate+"-to",["Date","Time","Type","Category","Account","Amount (PKR)","Description","Notes","Transaction ID"],fresh.map(r=>[r.business_date,formatKarachiTime(r.device_entry_time),r.type,r.category_name||"Uncategorised",r.account_name||"Unspecified account",r.amount_paisa/100,r.raw_text||"",r.note||"",r.id]),report.range.toDate);
       else if(printTarget)printReport(printTarget,input);
       if(active.current)setOpen(false);

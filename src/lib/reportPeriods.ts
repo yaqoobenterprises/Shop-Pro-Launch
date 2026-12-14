@@ -26,6 +26,8 @@ export function previousRange(period:ReportPeriod,r:DateRange):DateRange|null {
     const d=date(r.fromDate), months=period==="month"?1:period==="quarter"?3:12;
     const start=make(d.getUTCFullYear(),d.getUTCMonth()-months,1);
     const end=shiftDays(r.fromDate,-1);
+    const fullCurrentEnd=make(d.getUTCFullYear(),d.getUTCMonth()+months,0);
+    if(r.toDate===fullCurrentEnd)return {fromDate:start,toDate:end};
     const elapsedEnd=shiftDays(start,days-1);
     return {fromDate:start,toDate:elapsedEnd<end?elapsedEnd:end};
   }
