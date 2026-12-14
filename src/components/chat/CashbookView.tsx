@@ -13,6 +13,8 @@ import type { Transaction, TransactionDraft } from "../../types/ledger";
 import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { CashbookRegister } from "./CashbookRegister";
+import { Select } from "../common/Select";
+import { DatePicker } from "../common/DatePicker";
 import { useCashbookDay } from "./useCashbookDay";
 import "./cashbook-entry.css";
 
@@ -127,23 +129,21 @@ export function CashbookView() {
             <div className="cashbook-entry-fields">
               <label className="cashbook-amount-field"><span>Amount</span>
                 <span className="cashbook-amount-input"><span aria-hidden="true">{getModuleRegion().currency}</span>
-                  <input ref={amountInput} data-cashbook-field aria-label="Amount" inputMode="decimal" autoComplete="off" placeholder="0.00"
+                  <input ref={amountInput} data-cashbook-field aria-label="Amount" inputMode="decimal" autoComplete="off"
                     value={amount} onChange={event => setAmount(event.target.value)} />
                 </span>
               </label>
-              <label><span>Account</span><select value={account?.id || ""} onChange={event => setAccountChoice(event.target.value)}>
+              <div className="cashbook-field"><span>Account</span><Select aria-label="Account" className="cashbook-custom-control" disabled={busy || Boolean(retained) || !accounts.length} value={account?.id || ""} onChange={event => setAccountChoice(event.target.value)}>
                 {!account && <option value="">{day.metadataLoading ? "Loading accounts…" : accounts.length ? "Choose account" : "No active accounts"}</option>}
                 {accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select></label>
-              <label><span>Date</span><input data-cashbook-field type="date" required max={today} value={date} onChange={event => {
-                if (event.target.value) setDate(event.target.value);
-              }} /></label>
-              {type !== "capital_in" && <label><span>Category <small>Optional</small></span>
-                <select value={category?.id || ""} onChange={event => setCategoryChoice(event.target.value)}>
+              </Select></div>
+              <div className="cashbook-field"><span>Date</span><DatePicker ariaLabel="Date" className="cashbook-custom-control" disabled={busy || Boolean(retained)} required max={today} value={date} onChange={setDate} /></div>
+              {type !== "capital_in" && <div className="cashbook-field"><span>Category <small>Optional</small></span>
+                <Select aria-label="Category" className="cashbook-custom-control" disabled={busy || Boolean(retained)} searchable={categories.length > 7} searchPlaceholder="Search categories…" value={category?.id || ""} onChange={event => setCategoryChoice(event.target.value)}>
                   <option value="">No category</option>
                   {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select>
-              </label>}
+                </Select>
+              </div>}
               <label className={type === "capital_in" ? "cashbook-capital-description" : ""}>
                 <span>Description <small>Optional</small></span><input data-cashbook-field value={description} maxLength={500}
                   placeholder={type === "capital_in" ? "Owner contribution" : "Add a note"}

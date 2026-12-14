@@ -64,9 +64,8 @@
 .overview-category-rows li>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:.86rem;overflow-wrap:anywhere}
 .overview-category-share{display:flex;align-items:center;gap:8px;margin-top:5px}
 .overview-category-share small{min-width:45px;text-align:end;color:var(--ov-muted);font-size:.75rem;font-variant-numeric:tabular-nums}
-.overview-track{flex:1;height:5px;background:var(--sp-surface-subtle);border-radius:3px;overflow:hidden}
-.overview-track i{display:block;height:100%;background:var(--sp-chart-income)}
-.overview-category-rows li[data-kind=expense] .overview-track i{background:var(--sp-chart-expense)}
+.overview-track{flex:1;height:9px;background:var(--sp-surface-subtle);border-radius:999px;overflow:hidden}
+.overview-track i{display:block;height:100%;border-radius:inherit}
 .overview-inventory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:8px 0 0}
 .overview-inventory-grid dt{font-size:.82rem;color:var(--ov-muted)}.overview-inventory-grid dd{margin:4px 0 0}
 @media(max-width:950px){.overview-analysis{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
@@ -83,3 +82,40 @@
   .overview-link{min-height:36px}
   .overview-activity-header .overview-period-picker:not([data-period=custom]){width:min(57vw,205px);flex:0 1 auto}
 }
+
+/* Compact dashboard: chart cards share their top and bottom edges. */
+.overview-workspace .overview-analysis{align-items:stretch}
+.overview-expense-donut{display:flex;flex-direction:column;min-width:0}
+.overview-expense-donut .clarity-donut-legend{margin-top:4px}
+.overview-expense-donut .clarity-donut-legend button{min-height:42px;padding:5px 4px;gap:8px}
+.overview-expense-donut .clarity-donut-legend li+li{border:0}
+.overview-expense-donut .clarity-donut-legend strong{text-align:end}
+.overview-workspace .overview-kpis,.overview-workspace .overview-panel{border:0}
+.overview-workspace .overview-kpi{border:0}
+
+/* Overview uses the same chart modes as Reports, with no visible detail footer. */
+.overview-workspace .overview-analysis{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.overview-workspace .overview-analysis>.overview-panel{min-width:0;display:flex;flex-direction:column;gap:12px}
+.overview-trend .clarity-chart--minimal{display:flex;flex-direction:column;flex:1;min-height:0}
+.overview-trend .clarity-chart--minimal .clarity-chart-toolbar{margin-bottom:8px;gap:8px}
+.overview-trend .clarity-chart--minimal .clarity-segment{border:0}
+.overview-trend .clarity-chart--minimal .sp-echart{flex:1;min-height:280px}
+.overview-trend .clarity-chart--minimal .clarity-chart-empty{flex:1}
+@media(max-width:900px){.overview-workspace .overview-analysis{grid-template-columns:minmax(0,1fr)}}
+
+/* Four month-to-date cards replace the former cash position and duplicate daily KPI row. */
+.overview-monthly-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-workspace-gap)}
+.overview-monthly-card{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;min-height:138px;background:var(--sp-surface);border:0;border-radius:var(--sp-radius-panel);padding:var(--ov-pad)}
+.overview-monthly-label{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--ov-muted);font-size:.875rem;font-weight:550}
+.overview-monthly-label svg{flex:none}
+.overview-monthly-card>.overview-value{font-size:clamp(1.25rem,2.1vw,2rem);font-weight:700}
+.overview-monthly-card small{font-size:.75rem;color:var(--ov-muted)}
+.overview-monthly-card[data-kind=income] .overview-value{color:var(--sp-income)}
+.overview-monthly-card[data-kind=expense] .overview-value{color:var(--sp-expense)}
+.overview-monthly-card[data-kind=net]{background:var(--sp-balance-surface);color:var(--sp-balance-text)}
+.overview-monthly-card[data-kind=net] :is(.overview-monthly-label,small){color:var(--sp-balance-muted)}
+.overview-monthly-card[data-kind=net] .overview-value{color:var(--sp-balance-text);font-size:clamp(1.45rem,2.5vw,2.35rem);font-weight:800}
+.overview-monthly-card[data-kind=net][data-negative=true]{background:var(--sp-expense-subtle)}
+.overview-monthly-card[data-kind=net][data-negative=true] :is(.overview-value,.overview-monthly-label,small){color:var(--sp-expense)}
+@media(max-width:1050px){.overview-monthly-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.overview-monthly-grid{gap:8px}.overview-monthly-card{min-height:112px;padding:12px;gap:8px}.overview-monthly-label{font-size:.8rem}.overview-monthly-label svg{width:15px}}

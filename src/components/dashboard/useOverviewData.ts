@@ -30,11 +30,11 @@ function verifySummary(summary: Summary) {
 }
 
 /** Independent sources stay usable when a supporting read fails. Never mix date ranges. */
-export function useOverviewData(day: boolean, start: string, end: string) {
+export function useOverviewData(day: boolean, start: string, end: string, includeAccounts = true) {
   const key = `${day}:${start}:${end}`;
   const [period, setPeriod] = useState<PeriodState>(() => emptyPeriod(key));
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
-  const [accountsLoading, setAccountsLoading] = useState(true);
+  const [accountsLoading, setAccountsLoading] = useState(includeAccounts);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const [comparisonVersion, setComparisonVersion] = useState(0);
   const accountRequest = useRef(0), periodRequest = useRef(0), categoryRequest = useRef(0);
@@ -112,13 +112,13 @@ export function useOverviewData(day: boolean, start: string, end: string) {
   }, [key, start, end, day, loadCategories]);
 
   const invalidatePeriod = useCallback(() => { ++periodRequest.current; ++categoryRequest.current; }, []);
-  useEffect(() => { void loadAccounts(); }, [loadAccounts]);
+  useEffect(() => { if (includeAccounts) void loadAccounts(); }, [loadAccounts, includeAccounts]);
   useEffect(() => {
     void loadPeriod();
     return invalidatePeriod;
   }, [loadPeriod, invalidatePeriod]);
   useEffect(() => () => { ++accountRequest.current; }, []);
-  const refresh = useCallback(async () => { await Promise.all([loadAccounts(), loadPeriod()]); }, [loadAccounts, loadPeriod]);
+  const refresh = useCallback(async () => { await Promise.all([includeAccounts ? loadAccounts() : Promise.resolve(), loadPeriod()]); }, [includeAccounts, loadAccounts, loadPeriod]);
   useLedgerRefresh(refresh);
 
   return { ...(period.key === key ? period : emptyPeriod(key)), accounts, accountsLoading, accountsError,

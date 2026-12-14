@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { LedgerDashboardView } from '../src/components/dashboard/LedgerDashboardView';
 import { ledgerService } from '../src/services/ledgerService';
 import type { Transaction } from '../src/types/ledger';
@@ -21,7 +21,7 @@ const makeTransaction = (id: string, type: Transaction['type'], amountPaisa: num
   created_at: `${date}T12:00:00.000Z`, updated_at: `${date}T12:00:00.000Z`,
 });
 describe('real-data dashboard charts', () => {
-  it('shows expense categories and current configured account balances, not income categories', async () => {
+  it('shows expense categories, not income categories', async () => {
     vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([{
       id: 'account-cash',
       organization_id: 'shop-1',
@@ -64,6 +64,7 @@ describe('real-data dashboard charts', () => {
       },
     ]);
 
+    vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([]);
     render(<LedgerDashboardView />);
 
     const expenses = await screen.findByRole('list', {
@@ -71,9 +72,9 @@ describe('real-data dashboard charts', () => {
     });
     expect(expenses.textContent).toContain('Store Supplies');
     expect(expenses.textContent).not.toContain('Service Income');
-    expect(screen.getByRole('list', { name: 'Current balances by account' }).textContent)
-      .toContain('Till Cash');
+    expect(screen.queryByRole('region', { name: 'Current account balance' })).toBeNull();
     expect(expenses.querySelectorAll('li')).toHaveLength(1);
+    expect(screen.getByRole('list', { name: 'Expense breakdown by category' })).toHaveTextContent('Store Supplies');
   });
 
   it('shows an explicit empty state instead of drawing a zero-filled expense chart', async () => {
@@ -91,16 +92,17 @@ describe('real-data dashboard charts', () => {
     });
     vi.spyOn(ledgerService, 'getCategoryBreakdown').mockResolvedValue([]);
 
+    vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([]);
     render(<LedgerDashboardView />);
 
     await waitFor(() => expect(
-      screen.getByText(/No expenses for this period/),
+      screen.getAllByText(/No expenses for this period/)[0],
     ).toBeTruthy());
     expect(screen.queryByRole('list', { name: 'Expense totals by category' })).toBeNull();
-    expect(screen.getByText(/No active accounts/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Current account balance' })).toBeNull();
   });
 
-  it('plots daily cash flow for the selected month and exposes the date range modes', async () => {
+  it('plots the last seven days and removes the overview period toolbar', async () => {
     const today = getKarachiBusinessDate();
     vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([]);
     const allTransactions = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([
@@ -109,14 +111,21 @@ describe('real-data dashboard charts', () => {
     ]);
 
     render(<LedgerDashboardView />);
-    expect(screen.getByRole('button', { name: 'Week' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Custom' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    expect(screen.queryByRole('button', { name: 'Week' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Custom' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Cash Book movement' })).toBeNull();
+    expect(screen.getAllByRole('heading', { name: 'Expenses by category' })).toHaveLength(2);
+    expect(screen.queryByText('Chart data')).toBeNull();
+    const start = new Date(`${today}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - 6);
 
     await waitFor(() => expect(screen.getByTitle('Income: Rs 300')).toBeTruthy());
+    expect(screen.getByRole('button', { name: 'Bars' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Lines' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next chart date' })).toBeNull();
     expect(screen.getByTitle('Expenses: Rs 100')).toBeTruthy();
     expect(allTransactions).toHaveBeenCalledWith({
-      startDate: `${today.slice(0, 7)}-01`,
+      startDate: start.toISOString().slice(0, 10),
       endDate: today,
       status: 'active',
     }, { requireCloudSource: true });

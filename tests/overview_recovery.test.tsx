@@ -2,6 +2,9 @@ import React from 'react';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LedgerDashboardView } from '../src/components/dashboard/LedgerDashboardView';
+import { OverviewCashPosition, OverviewExpenseDonut, OverviewValue } from '../src/components/dashboard/OverviewPanels';
+import { MonthlyOverviewMetrics } from '../src/components/dashboard/MonthlyOverviewMetrics';
+import { within } from '@testing-library/react';
 import { useOverviewData } from '../src/components/dashboard/useOverviewData';
 import { useOverviewComparison } from '../src/components/dashboard/useOverviewComparison';
 import { ledgerService } from '../src/services/ledgerService';
@@ -41,12 +44,29 @@ beforeEach(() => {
   vi.mocked(loadPeriodAnalytics).mockResolvedValue(analytics);
 });
 
+
+// Retain independent account/period recovery coverage for the existing data and account components,
+// although the dashboard no longer displays the account-position card.
+function AccountRecoveryHarness() {
+  const data = useOverviewData(true, '2026-12-03', '2026-12-03');
+  const heading = React.useRef<HTMLHeadingElement>(null);
+  const summary = data.error || data.loading ? null : data.summary;
+  return <><h1 ref={heading} tabIndex={-1}>Overview</h1>
+    <OverviewCashPosition accounts={data.accounts} loading={data.accountsLoading} error={data.accountsError}
+      onOpen={() => setCurrentView('accounts')} onRetry={() => { void data.loadAccounts().then(() => heading.current?.focus()); }} />
+    {data.error && <button onClick={() => void data.loadPeriod()}>Retry totals</button>}
+    <OverviewValue amount={summary?.income_paisa} />
+    <OverviewExpenseDonut rows={data.categories} total={summary?.expense_paisa} loading={data.categoriesLoading}
+      error={data.categoriesError} onRetry={() => void data.loadCategories()} />
+  </>;
+}
+
 describe('Overview source recovery', () => {
   it('lists overdrafts as signed account balances and includes them in the combined balance', async () => {
     vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([
       { ...account, balance_paisa: 20000 }, { ...account, id: 'bank', name: 'Overdrawn bank', type: 'BANK', balance_paisa: -10001 },
     ]);
-    render(<LedgerDashboardView />);
+    render(<AccountRecoveryHarness />);
     const positive = await screen.findByRole('list', { name: 'Current balances by account' });
     expect(positive).toHaveTextContent('Till');
     expect(positive).toHaveTextContent('Overdrawn bank');
@@ -56,7 +76,7 @@ describe('Overview source recovery', () => {
   it('loads period totals without waiting for accounts and lets the user open Accounts', async () => {
     const pending = deferred<LedgerAccount[]>();
     vi.mocked(ledgerService.getPaymentAccounts).mockReturnValue(pending.promise);
-    render(<LedgerDashboardView />);
+    render(<AccountRecoveryHarness />);
     await waitFor(() => expect(screen.getByText('Rs 300.01')).toBeTruthy());
     expect(screen.getByText('Loading accounts…')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'View accounts' }));
@@ -66,7 +86,7 @@ describe('Overview source recovery', () => {
 
   it('keeps totals and categories usable after an account failure, then retries only accounts', async () => {
     vi.mocked(ledgerService.getPaymentAccounts).mockRejectedValueOnce(new Error('Connection lost.'));
-    render(<LedgerDashboardView />);
+    render(<AccountRecoveryHarness />);
     const retry = await screen.findByRole('button', { name: 'Retry accounts' });
     expect(screen.getByText('Rs 300.01')).toBeTruthy();
     expect(screen.getByRole('list', { name: 'Expense totals by category' })).toBeTruthy();
@@ -80,7 +100,7 @@ describe('Overview source recovery', () => {
 
   it('retries categories without replacing a valid period total or claiming no expenses', async () => {
     vi.mocked(ledgerService.getCategoryBreakdown).mockRejectedValueOnce(new Error('Category read failed.'));
-    render(<LedgerDashboardView />);
+    render(<AccountRecoveryHarness />);
     fireEvent.click(await screen.findByRole('button', { name: 'Retry categories' }));
     await screen.findByRole('list', { name: 'Expense totals by category' });
     expect(screen.queryByText('No expenses for this period.')).toBeNull();
@@ -91,7 +111,7 @@ describe('Overview source recovery', () => {
 
   it('keeps accounts and categories available when totals fail; retry recovers totals', async () => {
     vi.mocked(ledgerService.getDailySummary).mockRejectedValueOnce(new Error('Totals could not be verified.'));
-    render(<LedgerDashboardView />);
+    render(<AccountRecoveryHarness />);
     const retry = await screen.findByRole('button', { name: 'Retry totals' });
     expect(screen.getByRole('list', { name: 'Current balances by account' })).toHaveTextContent('Till');
     expect(screen.getByRole('list', { name: 'Expense totals by category' })).toBeTruthy();
@@ -105,7 +125,7 @@ describe('Overview source recovery', () => {
     vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([
       { ...account, balance_paisa: Number.MAX_SAFE_INTEGER }, { ...account, id: 'bank', balance_paisa: 1 },
     ]);
-    render(<LedgerDashboardView />);
+    render(<AccountRecoveryHarness />);
     await screen.findByText(/combined balance exceeds/);
     expect(screen.getByText('Rs 300.01')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'View accounts' })).toBeTruthy();
@@ -170,5 +190,30 @@ describe('Overview comparison recovery', () => {
     expect(result.current.totals).toBe(summary);
     rerender({ date: '2026-12-03', enabled: false });
     expect(result.current.totals).toBeUndefined();
+  });
+});
+
+describe('Month-to-date Overview cards', () => {
+  it('uses the first day of the current month through today and highlights the net result', async () => {
+    render(<MonthlyOverviewMetrics today="2026-12-14" version={1} />);
+    const region = screen.getByRole('region', { name: 'Current month Cash Book totals' });
+    await within(region).findByText('Rs 300.01');
+    expect(loadPeriodAnalytics).toHaveBeenCalledExactlyOnceWith({ startDate: '2026-12-01', endDate: '2026-12-14' });
+    expect(within(region).getByText('Net Result').closest('[data-kind]')).toHaveTextContent('Rs 199.99');
+    expect(within(region).getAllByText('This month')).toHaveLength(4);
+  });
+  it('replaces the account position and duplicate daily metrics in the actual dashboard', async () => {
+    render(<LedgerDashboardView />);
+    const region = screen.getByRole('region', { name: 'Current month Cash Book totals' });
+    await within(region).findByText('Rs 300.01');
+    expect(screen.queryByRole('region', { name: 'Current account balance' })).toBeNull();
+    expect(within(region).getByText('Transactions')).toBeInTheDocument();
+    expect(ledgerService.getPaymentAccounts).not.toHaveBeenCalled();
+  });
+  it('retries failed monthly totals without showing fake zero amounts', async () => {
+    vi.mocked(loadPeriodAnalytics).mockRejectedValueOnce(new Error('Unavailable'));
+    render(<MonthlyOverviewMetrics today="2026-12-14" version={1} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry monthly totals' }));
+    await screen.findByText('Rs 300.01');
   });
 });
