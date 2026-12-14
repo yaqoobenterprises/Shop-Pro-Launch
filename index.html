@@ -33,7 +33,7 @@
     <script>
       try {
         const saved = localStorage.getItem("yaqoob-theme");
-        if (saved === "dark") {
+        if (saved === "dark" || (saved === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
           document.documentElement.classList.add("dark");
           document.documentElement.setAttribute("data-theme", "dark");
         } else {

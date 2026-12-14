@@ -8,6 +8,28 @@ trap '"${supabase[@]}" stop --no-backup >/dev/null 2>&1 || true; rm -r -- "$stac
 
 mkdir -p "$stack_dir/supabase/migrations"
 "${supabase[@]}" init
+
+# Each disposable stack uses its own available host ports. This keeps concurrent
+# CI runs isolated without stopping an unrelated local database.
+python3 - "$stack_dir/supabase/config.toml" <<'PY'
+import pathlib, re, socket, sys
+path = pathlib.Path(sys.argv[1])
+config = path.read_text()
+ports = set(re.findall(r"(?m)^\s*(?:port|shadow_port|inspector_port|smtp_port|pop3_port)\s*=\s*(\d+)\s*(?:#.*)?$", config))
+sockets = []
+try:
+    mapping = {}
+    for port in sorted(ports):
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        sockets.append(sock)
+        mapping[port] = str(sock.getsockname()[1])
+    config = re.sub(r"(?<!\d)(?:" + "|".join(sorted(ports)) + r")(?!\d)", lambda m: mapping[m.group()], config) if ports else config
+    path.write_text(config)
+finally:
+    for sock in sockets:
+        sock.close()
+PY
 for migration in supabase/migrations/*.sql; do
   case "$(basename "$migration")" in
     # These migrations are absent from the Shop Pro Launch database history.

@@ -29,7 +29,7 @@ export function MonthlyOverviewMetrics({ today, version, onOpen }: { today: stri
   return <section className="overview-monthly" aria-label="Current month Cash Book totals" aria-busy={!current}>
     <div className="overview-monthly-grid">
       {metrics.map(({ label, amount, icon: Icon, kind }) => <Card key={kind} {...(onOpen ? { type: "button" as const, onClick: () => onOpen(kind), "aria-label": `Open ${label} for this month` } : {})} className="overview-monthly-card" data-kind={kind} data-negative={kind === "net" && typeof amount === "number" && amount < 0}>
-        <div className="overview-monthly-label"><span title={kind === "income" ? "Recorded Cash Book income" : undefined}>{label}</span><Icon size={18} aria-hidden="true" /></div>
+        <span className="overview-monthly-label"><span title={kind === "income" ? "Recorded Cash Book income" : undefined}>{label}</span><Icon size={18} aria-hidden="true" /></span>
         <strong className="overview-value">{amount === undefined ? "—" : kind === "count" ? amount.toLocaleString() : formatPaisa(amount)}</strong>
         <small>This month</small>
       </Card>)}

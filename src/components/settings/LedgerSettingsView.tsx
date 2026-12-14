@@ -82,7 +82,7 @@ export const LedgerSettingsView: React.FC = () => {
   const [isExportingLocalData, setIsExportingLocalData] = useState(false);
   const [isRestoringLocalData, setIsRestoringLocalData] = useState(false);
   const localRecoveryInputRef = useRef<HTMLInputElement>(null);
-  const [appearance, setAppearance] = useTheme();
+  const [, setAppearance, appearance] = useTheme();
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryKind, setNewCategoryKind] =
@@ -350,7 +350,7 @@ export const LedgerSettingsView: React.FC = () => {
     }
   };
 
-  const handleToggleAppearance = (theme: "light" | "dark") => {
+  const handleToggleAppearance = (theme: "light" | "dark" | "system") => {
     setAppearance(theme);
     try {
       localStorage.setItem("yaqoob-theme", theme);

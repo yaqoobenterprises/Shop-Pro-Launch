@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyTheme, getSavedTheme } from '../src/lib/theme';
+import { applyTheme, getSavedTheme, getThemePreference, resolveTheme } from '../src/lib/theme';
 
 describe('persisted application theme', () => {
   afterEach(() => {
     localStorage.clear();
     document.documentElement.classList.remove('dark');
+    delete document.documentElement.dataset.themePreference;
   });
 
   it('restores the saved preference after reinitialization', () => {
@@ -31,6 +32,13 @@ describe('persisted application theme', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(changed).toHaveBeenCalledTimes(1);
     window.removeEventListener('shop-pro:theme-change', changed);
+  });
+
+  it('stores the system preference separately from the resolved appearance', () => {
+    applyTheme('system');
+    expect(getThemePreference()).toBe('system');
+    expect(localStorage.getItem('yaqoob-theme')).toBe('system');
+    expect(document.documentElement.dataset.theme).toBe(resolveTheme('system'));
   });
 
   it('falls back safely when browser storage is unavailable', () => {

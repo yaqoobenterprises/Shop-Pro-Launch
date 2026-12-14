@@ -98,7 +98,7 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
             const title = activityTitle(entry);
             const Row = onView ? "button" : "div";
             return <li key={entry.id}><Row {...(onView ? { type: "button" as const, onClick: () => onView(entry), "aria-label": `View receipt for ${title}` } : {})} className="cashbook-record cashbook-record--posted" data-voided={entry.status === "voided"}>
-              <div className="cashbook-record-icon" data-kind={entry.type} role="img" aria-label={ENTRY_TYPE_LABELS[entry.type]}><Icon size={19} aria-hidden="true" /></div>
+              <span className="cashbook-record-icon" data-kind={entry.type} role="img" aria-label={ENTRY_TYPE_LABELS[entry.type]}><Icon size={19} aria-hidden="true" /></span>
               <span><strong title={title}>{title}</strong><small>{entry.created_at ? formatKarachiTime(entry.created_at) : "—"}{entry.status === "voided" && <span className="sr-only"> · Voided</span>}</small></span>
               <strong className="cashbook-record-amount" data-outflow={outflow}>{outflow ? "−" : "+"}{formatPaisa(entry.amount_paisa)}</strong>
             </Row></li>;
