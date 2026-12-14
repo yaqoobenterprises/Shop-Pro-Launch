@@ -9,7 +9,7 @@ import { AppearancePicker } from "./AppearancePicker";
 import { RecoveryTools } from "./RecoveryTools";
 import { prepareSettingsExport } from "../../services/settingsExportService";
 import { useConfirmation } from "../common/useConfirmation";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Select } from "../common/Select";
 import {
   getSupabaseClient,
@@ -136,7 +136,7 @@ export const LedgerSettingsView: React.FC = () => {
   const [editName, setEditName] = useState("");
   const visibleCategories = filterSettingsCategories(categories, categoryTab, categoryQuery, editingCatId);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     setCategoriesLoadError(false);
     setCategoriesLoadMessage("");
@@ -195,11 +195,11 @@ export const LedgerSettingsView: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [cache]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData();
+  }, [loadData]);
 
   const handleSaveCategory = async (id: string) => {
     if (categoriesReadOnly || isLoading) return;
