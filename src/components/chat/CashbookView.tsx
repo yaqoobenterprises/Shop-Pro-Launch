@@ -7,7 +7,6 @@ import { formatDisplayDate } from "../../lib/dates";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { canVoidExpense } from "../../lib/permissions";
 import { getProfileDisplayName } from "../../lib/profileDisplay";
-import { getModuleRegion } from "../../regional";
 import { parseLocalizedMoneyInput } from "../../regional/moneyInput";
 import { ledgerService } from "../../services/ledgerService";
 import type { Transaction, TransactionDraft } from "../../types/ledger";
@@ -139,7 +138,7 @@ export function CashbookView() {
             </div>
             <div className="cashbook-entry-fields">
               <label className="cashbook-amount-field"><span>Amount</span>
-                <span className="cashbook-amount-input"><span aria-hidden="true">{getModuleRegion().currency}</span>
+                <span className="cashbook-amount-input">
                   <input ref={amountInput} data-cashbook-field aria-label="Amount" inputMode="decimal" autoComplete="off"
                     value={amount} onChange={event => setAmount(event.target.value)} />
                 </span>

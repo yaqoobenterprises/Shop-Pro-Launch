@@ -135,7 +135,7 @@ input[aria-invalid=true],textarea[aria-invalid=true] { border-color:var(--sp-exp
 .reports-modern__active-range strong { color:var(--sp-text);font-weight:600; }
 .reports-modern__active-range span { padding:4px 8px;border-radius:4px;background:var(--sp-surface-subtle); }
 .ledger-composer__textarea:focus,.ledger-composer__textarea:focus-visible { outline:none;box-shadow:none; }
-.ledger-composer__input:focus-within { box-shadow:inset 0 -2px 0 var(--sp-focus); }
+.ledger-composer__input:focus-within { box-shadow:none;background:var(--sp-surface-selected); }
 @media(max-width:767px) {
   .entries-page .filter-panel { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .entries-page .search-field { grid-column:1/-1; }
@@ -156,7 +156,7 @@ input[aria-invalid=true],textarea[aria-invalid=true] { border-color:var(--sp-exp
 
 .sp-workspace-search { flex:1;min-width:0;max-width:760px; }
 .sp-search-field { display:flex;align-items:center;gap:12px;max-width:440px;min-height:46px;padding:0 14px;border-radius:10px;background:var(--sp-surface);color:var(--sp-text-secondary);transition:box-shadow .18s; }
-.sp-search-field:focus-within { box-shadow:inset 0 -2px 0 var(--sp-focus); }
+.sp-search-field:focus-within { box-shadow:none;background:var(--sp-surface-selected); }
 .app-shell .sp-search-field input { width:100%;min-height:46px;padding:0;border:0;background:transparent;box-shadow:none;outline:none;font-size:.875rem; }
 .sp-search-field input::-webkit-search-cancel-button { display:none; }
 .sp-search-results { margin-top:12px;background:var(--sp-surface);padding:12px;border-radius:12px;max-height:300px;overflow:auto;animation:sp-pop-in .18s ease-out; }
@@ -167,9 +167,9 @@ input[aria-invalid=true],textarea[aria-invalid=true] { border-color:var(--sp-exp
 :is(.sp-dialog,.sp-dialog-content,.sp-review-dialog,.sp-popover,.sp-menu,.sp-sheet,.sp-confirm-dialog,.sp-tooltip) { border:0; }
 :is(.app-shell,.sp-dialog,.sp-review-dialog) :where(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea,.workspace-control) { border:0;background:var(--sp-surface-subtle);border-radius:9px; }
 :is(.app-shell,.sp-dialog,.sp-review-dialog) :where(input,select,textarea)[aria-invalid=true] { box-shadow:0 0 0 2px var(--sp-expense); }
-/* Fields use one inset focus indicator; keyboard links/buttons keep their outline. */
-:where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea,button.workspace-control):is(:focus,:focus-visible) { outline:none;box-shadow:inset 0 -2px 0 var(--sp-focus); }
-:is(.app-shell,.sp-dialog,.sp-review-dialog) :where(input,select,textarea)[aria-invalid=true]:focus { box-shadow:inset 0 -2px 0 var(--sp-expense); }
+/* Fields use a filled focus surface; keyboard links and other buttons keep their outline. */
+:where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea,button.workspace-control):is(:focus,:focus-visible) { outline:none;box-shadow:none;background:var(--sp-surface-selected); }
+:is(.app-shell,.sp-dialog,.sp-review-dialog) :where(input,select,textarea)[aria-invalid=true]:focus { box-shadow:none;background:var(--sp-expense-subtle); }
 .sp-date-input { --sp-field-end-padding:44px; }
 
 .panel,.workspace-panel,.account-card,.reports-modern__chart-panel,.reports-modern__table-panel,.reports-modern__filters,.metric,.reports-modern__kpi { border:0;box-shadow:none;border-radius:14px; }
@@ -226,3 +226,8 @@ button:not(:disabled):active { transform:translateY(1px); }
 
 .app-shell .settings-field input { background:var(--sp-surface-subtle);width:100%; }
 .sp-profile-photo button { white-space:nowrap; }.sp-profile-photo>div { justify-content:center; }
+
+/* Composite searches use the wrapper as the only focus surface. */
+.app-shell :is(.sp-search-field,.ledger-composer__input) :is(input,textarea):is(:focus,:focus-visible){background:transparent;box-shadow:none;outline:none}
+.custom-select-popover .sp-select-search:focus-within{background:var(--sp-surface-selected);box-shadow:none;border-color:transparent}
+.custom-select-popover .sp-select-search input:is(:focus,:focus-visible){background:transparent;box-shadow:none;outline:none}

@@ -224,7 +224,7 @@ export const Select: React.FC<SelectProps> = ({
         >
           {searchable && (
             <div className="border-b border-border-standard p-2">
-              <label className="flex min-h-9 items-center gap-2 rounded-lg border border-border-standard bg-surface-container-low px-2.5">
+              <label className="sp-select-search flex min-h-9 items-center gap-2 rounded-lg border border-border-standard bg-surface-container-low px-2.5">
                 <Search className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
                 <input
                   ref={searchRef}

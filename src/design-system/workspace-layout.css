@@ -147,7 +147,7 @@
 .ledgermate .lm-suggestions{gap:8px}
 .ledgermate .lm-suggestions button{min-height:48px;padding:10px 14px}
 .ledgermate .lm-composer{border:0;box-shadow:none}
-.ledgermate .lm-composer:focus-within{box-shadow:inset 0 -2px var(--sp-focus)}
+.ledgermate .lm-composer:focus-within{box-shadow:none;background:var(--sp-surface-selected)}
 .sp-settings-screen .sp-profile-photo{padding:12px;background:var(--sp-surface-subtle)}
 .sp-settings-screen .sp-profile-fields{min-width:0}
 .sp-settings-screen .settings-nav-item{min-height:44px}
