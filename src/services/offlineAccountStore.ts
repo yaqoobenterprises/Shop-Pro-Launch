@@ -174,6 +174,21 @@ export async function getOfflineAccountOperations(
   });
 }
 
+// Preserve the order of successive edits to the same account even when the
+// clock returns an identical millisecond. UUIDs do not represent write order.
+// Compute this inside the IndexedDB write transaction, including across tabs.
+function orderedAccountOperation(operation: OfflineAccountOperation, pending: Iterable<OfflineAccountOperation>): OfflineAccountOperation {
+  if (operation.kind !== 'UPDATE') return operation;
+  let timestamp = Date.parse(operation.createdAt);
+  for (const previous of pending) {
+    if (previous.id !== operation.id && previous.organizationId === operation.organizationId &&
+        previous.kind === 'UPDATE' && previous.accountId === operation.accountId) {
+      timestamp = Math.max(timestamp, Date.parse(previous.createdAt) + 1);
+    }
+  }
+  return timestamp === Date.parse(operation.createdAt) ? operation : { ...operation, createdAt: new Date(timestamp).toISOString() };
+}
+
 export async function enqueueOfflineAccountOperation(
   operation: OfflineAccountOperation,
   accountToCache?: LedgerAccount,
@@ -181,7 +196,7 @@ export async function enqueueOfflineAccountOperation(
   const db = await openDB();
   if (!db) {
     if (accountToCache) memoryAccounts.set(accountToCache.id, accountToCache);
-    memoryOperations.set(operation.id, operation);
+    memoryOperations.set(operation.id, orderedAccountOperation(operation, memoryOperations.values()));
     return;
   }
 
@@ -191,7 +206,9 @@ export async function enqueueOfflineAccountOperation(
       'readwrite',
     );
     if (accountToCache) transaction.objectStore(ACCOUNT_STORE).put(accountToCache);
-    transaction.objectStore(OPERATION_STORE).put(operation);
+    const operationStore = transaction.objectStore(OPERATION_STORE);
+    const pending = operationStore.getAll();
+    pending.onsuccess = () => operationStore.put(orderedAccountOperation(operation, pending.result));
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error);

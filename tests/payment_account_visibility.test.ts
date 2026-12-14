@@ -53,6 +53,19 @@ describe('account management visibility contract', () => {
     expect((await ledgerService.getPaymentAccounts({ includeInactive: true })).find(account => account.id === 'visibility-inactive')?.is_active).toBe(false);
     expect((await ledgerService.getPaymentAccounts({ includeInactive: true })).find(account => account.id === 'visibility-inactive')?.name).toBe('Old reserve');
   });
+  it('preserves successive account edits with identical timestamps and reversed UUID order', async () => {
+    vi.spyOn(supabase, 'hasConfiguredCloudSession').mockResolvedValue(false);
+    await cacheAccounts(accounts);
+    const common = { kind: 'UPDATE' as const, organizationId: shop, createdBy: 'visibility-owner',
+      createdAt: '2026-12-14T12:00:00.000Z', attempts: 0, accountId: accounts[1].id };
+    await enqueueOfflineAccountOperation({ ...common, id: 'z-first-update', changes: { is_active: true } });
+    await enqueueOfflineAccountOperation({ ...common, id: 'a-second-update', changes: { is_active: false } });
+    const pending = await getOfflineAccountOperations(shop);
+    expect(pending.map(operation => operation.id)).toEqual(['z-first-update', 'a-second-update']);
+    expect(pending[1].createdAt > pending[0].createdAt).toBe(true);
+    expect((await ledgerService.getPaymentAccounts()).map(account => account.id)).not.toContain(accounts[1].id);
+    expect((await ledgerService.getPaymentAccounts({ includeInactive: true })).find(account => account.id === accounts[1].id)?.name).toBe('Old reserve');
+  });
   it('shares a scoped cloud snapshot without losing inactive cached records on active-only reads', async () => {
     vi.spyOn(supabase, 'hasConfiguredCloudSession').mockResolvedValue(true);
     const query = {

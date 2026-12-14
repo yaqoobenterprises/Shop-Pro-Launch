@@ -4,12 +4,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LedgerReportsView } from "../src/components/reports/LedgerReportsView";
 import { ledgerService } from "../src/services/ledgerService";
 import { getKarachiBusinessDate } from "../src/lib/dates";
+import { exportReportsWorkbook } from "../src/services/reportExportService";
 import type { Transaction } from "../src/types/ledger";
 
-afterEach(() => vi.restoreAllMocks());
+vi.mock("../src/services/reportExportService", () => ({ exportReportsWorkbook: vi.fn().mockResolvedValue(undefined) }));
+afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe("AQVORA report register usability", () => {
-  it("paginates loaded records while keeping the full filtered set for export", async () => {
+  it("removes the duplicate register but exports all filtered records", async () => {
     const date = getKarachiBusinessDate();
     const transactions: Transaction[] = Array.from({ length: 17 }, (_, i) => ({
       id: `tx-${i}`, type: "income", amount_paisa: 10000,
@@ -23,18 +25,13 @@ describe("AQVORA report register usability", () => {
     }));
     vi.spyOn(ledgerService, "getCategories").mockResolvedValue([]);
     vi.spyOn(ledgerService, "getAllFilteredTransactions").mockResolvedValue(transactions);
+    vi.spyOn(ledgerService, "getPaymentAccounts").mockResolvedValue([]);
     render(<LedgerReportsView />);
-    await waitFor(() => expect(screen.getByText("17 matching entries")).toBeTruthy());
-    expect(screen.queryByText(/Showing 1–15 of 17 records/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "View entries" }));
-    await waitFor(() => expect(screen.getByText(/Showing 1–15 of 17 records/)).toBeTruthy());
-    const register = screen.getByRole("heading", { name: "Report entries" }).closest("section");
-    expect(register?.querySelectorAll("tbody tr")).toHaveLength(15);
-    fireEvent.click(screen.getByRole("button", { name: "Next transaction page" }));
-    expect(register?.querySelectorAll("tbody tr")).toHaveLength(2);
-    expect(screen.getByText(/Showing 16–17 of 17 records/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Next transaction page" }).hasAttribute("disabled")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Previous transaction page" }));
-    expect(register?.querySelectorAll("tbody tr")).toHaveLength(15);
+    await waitFor(() => expect(screen.getByText("17 entries")).toBeTruthy());
+    expect(screen.queryByRole("heading", { name: "Report entries" })).toBeNull();
+    expect(screen.queryByText("Other cash movements")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Export", exact:true }));
+    fireEvent.click(screen.getByRole("button", { name: "Download", exact:true }));
+    await waitFor(() => expect(exportReportsWorkbook).toHaveBeenCalledWith(expect.objectContaining({ transactions, summaryOnly:false }),expect.any(Function)));
   });
 });

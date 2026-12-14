@@ -1,0 +1,31 @@
+import { ledgerService } from "./ledgerService";
+import { getSecurityPrincipal } from "../lib/security";
+import { isDemoOrganization } from "./ledgerReadPolicy";
+import { buildReportCategoryBreakdown, buildReportTrend, calculateReportTotals, getTrendGrouping, type TrendGrouping } from "../lib/reportAnalytics";
+import { daysInRange, type DateRange } from "../lib/reportPeriods";
+import type { Transaction } from "../types/ledger";
+export type ReportScope = DateRange & { type: Transaction["type"] | "all"; categoryId: string; accountId: string };
+export type ReportGrouping = TrendGrouping | "auto";
+export async function loadReportRecords(scope:ReportScope) {
+  const principal=getSecurityPrincipal();
+  const records=await ledgerService.getAllFilteredTransactions({startDate:scope.fromDate||undefined,endDate:scope.toDate,type:scope.type,categoryId:scope.categoryId,accountId:scope.accountId,status:"active"},isDemoOrganization(principal?.organizationId)?{}:{requireCloudSource:true});
+  if(records.some(r=>r.status!=="active" || (scope.fromDate && r.business_date<scope.fromDate) || r.business_date>scope.toDate || (scope.type!=="all"&&r.type!==scope.type) || (scope.categoryId!=="all"&&r.category_id!==scope.categoryId) || (scope.accountId!=="all"&&r.account_id!==scope.accountId) || !Number.isSafeInteger(r.amount_paisa))) throw new Error("Report returned inconsistent records. Please retry.");
+  if(new Set(records.map(r=>r.id)).size!==records.length) throw new Error("Report records changed during loading. Please retry.");
+  return records;
+}
+export function summarizeReport(records:Transaction[],scope:ReportScope,requested:ReportGrouping) {
+  const fromDate=scope.fromDate||records.reduce((earliest,r)=>r.business_date<earliest?r.business_date:earliest,scope.toDate);
+  const range={fromDate,toDate:scope.toDate};
+  const days=daysInRange(range);
+  const grouping=requested==="auto" || (requested==="day"&&days>366) || (requested==="week"&&days>1461) ? getTrendGrouping(fromDate,scope.toDate):requested;
+  const totals=calculateReportTotals(records);
+  const categories=buildReportCategoryBreakdown(records);
+  const trend=buildReportTrend(records,fromDate,scope.toDate,grouping);
+  for(const row of [totals,...categories,...trend]) for(const [key,value] of Object.entries(row)) if((key.endsWith("_paisa")||key.endsWith("_count"))&&!Number.isSafeInteger(value)) throw new Error("Report exceeds supported amount precision.");
+  return {range,grouping,totals,categories,trend};
+}
+export function assertSameRecords(previous:Transaction[],fresh:Transaction[]) {
+  const signature=(r:Transaction)=>JSON.stringify([r.id,r.updated_at,r.business_date,r.device_entry_time,r.type,r.amount_paisa,r.category_id,r.category_name,r.account_id,r.account_name,r.adjustment_dir,r.raw_text,r.note]);
+  const old=new Map(previous.map(r=>[r.id,signature(r)]));
+  if(previous.length!==fresh.length||fresh.some(r=>old.get(r.id)!==signature(r))) throw new Error("Report changed during export. Refresh and try again.");
+}
