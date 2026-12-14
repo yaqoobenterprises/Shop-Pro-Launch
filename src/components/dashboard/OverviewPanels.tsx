@@ -63,10 +63,22 @@ function AccountBalances({ items, label }: { items: LedgerAccount[]; label: stri
   })}</ul>;
 }
 
+const roomyCategoryViewport = "(min-width: 1200px) and (min-height: 900px)";
+function categoryCapacity() {
+  return typeof window !== "undefined" && window.matchMedia?.(roomyCategoryViewport)?.matches ? 5 : 4;
+}
+function subscribeCategoryCapacity(notify: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const media = window.matchMedia?.(roomyCategoryViewport);
+  media?.addEventListener?.("change", notify);
+  return () => media?.removeEventListener?.("change", notify);
+}
+
 export function OverviewCategories({ type, rows, total, loading, error, onRetry }: {
   type: "income" | "expense"; rows: CategoryBreakdown[]; total?: number;
   loading: boolean; error: string | null; onRetry: () => void;
 }) {
+  const limit = useSyncExternalStore(subscribeCategoryCapacity, categoryCapacity, () => 4);
   const income = type === "income";
   const name = income ? "Income" : "Expense";
   const relevant = rows.filter(row => row.type === type);
@@ -81,7 +93,7 @@ export function OverviewCategories({ type, rows, total, loading, error, onRetry 
       : error || !correct ? <p className="overview-state" role="alert">Categories unavailable. <button className="overview-link" type="button" onClick={onRetry}>Retry categories</button></p>
       : !ordered.length ? <p className="overview-state">{complete ? `No ${income ? "income" : "expenses"} for this period.` : "Category breakdown unavailable."}</p>
       : <>
-        <CategoryRows rows={ordered} total={complete ? sum : undefined} type={type} label={income ? "Income totals by category" : "Expense breakdown by category"} />
+        <CategoryRows rows={ordered.slice(0, limit)} total={complete ? sum : undefined} type={type} label={income ? "Income totals by category" : "Expense breakdown by category"} />
         {!complete && <p className="overview-state" role="status">Category totals are incomplete. <button type="button" className="overview-link" onClick={onRetry}>Retry categories</button></p>}
       </>}
   </section>;

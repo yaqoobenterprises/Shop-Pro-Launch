@@ -10,7 +10,7 @@ vi.mock('../src/context/AppContext', () => ({
   useApp: () => ({ startNewEntry: vi.fn(), setCurrentView: vi.fn() }),
 }));
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const makeTransaction = (id: string, type: Transaction['type'], amountPaisa: number, date: string): Transaction => ({
   id, type, amount_paisa: amountPaisa, category_id: type === 'income' ? 'category-print' : 'category-paper',
@@ -109,26 +109,41 @@ describe('real-data dashboard charts', () => {
 });
 
 describe('One month-to-date source for all Overview financial cards', () => {
-  it('includes earlier month entries and all categories, with consistent totals and percentages', async () => {
+  it.each([4, 5])('shows the top %i categories per viewport while keeping full monthly totals', async limit => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      media, matches: media === '(min-width: 1200px) and (min-height: 900px)' && limit === 5,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(), onchange: null,
+    }));
     const today = getKarachiBusinessDate();
     const start = `${today.slice(0, 7)}-01`;
     const income = Array.from({ length: 6 }, (_, i) => ({
-      ...makeTransaction('in-' + i, 'income', 10000, i === 0 ? start : today),
-      category_id: 'category-' + i, category_name: 'Income category ' + i,
+      ...makeTransaction('in-' + i, 'income', 10000 * (i + 1), i === 0 ? start : today),
+      category_id: 'income-' + i, category_name: 'Income category ' + i,
     }));
-    const records = [...income, makeTransaction('out', 'expense', 15000, start)];
+    const expenses = Array.from({ length: 6 }, (_, i) => ({
+      ...makeTransaction('out-' + i, 'expense', 1000 * (i + 1), i === 0 ? start : today),
+      category_id: 'expense-' + i, category_name: 'Expense category ' + i,
+    }));
     vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([]);
-    const read = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue(records);
+    const read = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([...income, ...expenses]);
     render(<LedgerDashboardView />);
     const kpis = within(screen.getByRole('region', { name: 'Current month Cash Book totals' }));
-    expect(await kpis.findByText('Rs 600')).toBeInTheDocument();
-    expect(kpis.getByText('Rs 150')).toBeInTheDocument();
-    expect(kpis.getByText('Rs 450')).toBeInTheDocument();
-    const categories = await screen.findByRole('list', { name: 'Income totals by category' });
-    expect(within(categories).getAllByRole('listitem')).toHaveLength(6);
-    expect(within(categories).getAllByText('16.7%')).toHaveLength(6);
+    expect(await kpis.findByText('Rs 2,100')).toBeInTheDocument();
+    expect(kpis.getByText('Rs 210')).toBeInTheDocument();
+    expect(kpis.getByText('Rs 1,890')).toBeInTheDocument();
+    for (const [listName, prefix] of [['Income totals by category', 'Income'], ['Expense breakdown by category', 'Expense']]) {
+      const list = within(await screen.findByRole('list', { name: listName }));
+      const items = list.getAllByRole('listitem');
+      expect(items).toHaveLength(limit);
+      expect(items[0]).toHaveTextContent(prefix + ' category 5');
+      expect(items[0]).toHaveTextContent('28.6%');
+      expect(items[1]).toHaveTextContent('23.8%');
+      expect(list.queryByText(prefix + ' category 0')).toBeNull();
+      if (limit === 4) expect(list.queryByText(prefix + ' category 1')).toBeNull();
+      else expect(list.getByText(prefix + ' category 1')).toBeInTheDocument();
+    }
     expect(screen.queryByText(/more categories/i)).toBeNull();
-    expect(screen.getByTitle('Expenses: Rs 150')).toBeInTheDocument();
     expect(read).toHaveBeenCalledTimes(1);
     expect(read).toHaveBeenCalledWith(expect.objectContaining({ startDate: start, endDate: today, status: 'active' }), { requireCloudSource: true });
   });
