@@ -1,0 +1,47 @@
+/* Native scrolling, consistent 4px rails in Chromium/WebKit and thin fallback
+   elsewhere. Only the thumb color changes on idle, never scrollbar width. */
+@property --sp-scroll-thumb {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sp-border-strong) transparent;
+}
+:where(#main-content,#settings-main-content,.lm-messages,.lm-history-panel,.reports-modern__table-scroll,.sp-table-scroll) {
+  --sp-scroll-thumb: transparent;
+  transition: --sp-scroll-thumb 180ms ease;
+  scrollbar-color: var(--sp-scroll-thumb) transparent;
+}
+:where(#main-content,#settings-main-content,.lm-messages,.lm-history-panel) {
+  scrollbar-gutter: stable;
+}
+:where(#main-content,#settings-main-content,.lm-messages,.lm-history-panel,.reports-modern__table-scroll,.sp-table-scroll):is([data-scrollbar-active],[data-scrollbar-edge]) {
+  --sp-scroll-thumb: color-mix(in srgb, var(--sp-border-strong) 80%, transparent);
+}
+/* Modern Chromium gives standard scrollbar properties precedence over its
+   pseudo-elements. Reset to auto only here, not in Firefox. */
+@supports selector(::-webkit-scrollbar) {
+  * { scrollbar-width: auto; scrollbar-color: auto; }
+  :where(#main-content,#settings-main-content,.lm-messages,.lm-history-panel,.reports-modern__table-scroll,.sp-table-scroll) { scrollbar-color: auto; }
+  ::-webkit-scrollbar { width: 4px; height: 4px; background: transparent; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--sp-border-strong); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:vertical { min-height: 36px; }
+  ::-webkit-scrollbar-thumb:horizontal { min-width: 36px; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  :where(#main-content,#settings-main-content,.lm-messages,.lm-history-panel,.reports-modern__table-scroll,.sp-table-scroll)::-webkit-scrollbar-thumb { background: var(--sp-scroll-thumb); }
+  :where(#main-content,#settings-main-content,.lm-messages,.lm-history-panel,.reports-modern__table-scroll,.sp-table-scroll)::-webkit-scrollbar-thumb:is(:hover,:active) { background: var(--sp-border-strong); }
+}
+@media(prefers-reduced-motion:reduce) {
+  :where(#main-content,#settings-main-content,.lm-messages,.lm-history-panel,.reports-modern__table-scroll,.sp-table-scroll) { transition: none; }
+}
+@media(forced-colors:active) {
+  :where(#main-content,#settings-main-content,.lm-messages,.lm-history-panel,.reports-modern__table-scroll,.sp-table-scroll) {
+    --sp-scroll-thumb: CanvasText;
+    scrollbar-color: auto;
+  }
+  ::-webkit-scrollbar-thumb { background: CanvasText; }
+}

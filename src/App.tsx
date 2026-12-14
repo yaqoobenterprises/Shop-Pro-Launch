@@ -10,6 +10,7 @@ import { WorkspaceOpening } from "./components/common/WorkspaceOpening";
 import { WorkspaceSkeleton } from "./components/common/WorkspaceSkeleton";
 import { MobileNav } from "./components/layout/MobileNav";
 import { Header } from "./components/layout/Header";
+import { useWorkspaceScrollbars } from "./hooks/useWorkspaceScrollbars";
 import { workspaceViews } from "./components/layout/navigation";
 import { useConfirmation } from "./components/common/useConfirmation";
 import { ToastContainer } from "./components/common/ToastContainer";
@@ -74,6 +75,7 @@ const I18nPreferenceSync: React.FC = () => {
 };
 
 const MainShell: React.FC = () => {
+  useWorkspaceScrollbars();
   const { currentView, settingsOpen, closeSettings, isShortcutsHelpOpen } = useApp();
   const { confirm: confirmSettingsExit, confirmationDialog: settingsExitDialog } = useConfirmation();
   const leaveSettings = async () => {

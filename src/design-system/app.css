@@ -11,8 +11,6 @@ svg.lucide { flex-shrink:0; stroke-width:1.75; }
 .num { unicode-bidi:isolate; direction:ltr; }
 :focus-visible { outline:2px solid var(--sp-focus); outline-offset:3px; }
 ::selection { color:var(--sp-on-primary); background:var(--sp-primary); }
-* { scrollbar-width:thin; scrollbar-color:var(--sp-border-strong) transparent; }
-::-webkit-scrollbar { width:6px;height:6px; } ::-webkit-scrollbar-thumb { background:var(--sp-border-strong);border-radius:8px; }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important; } }
 
 .title-actions { display:flex;align-items:center;gap:12px;flex-wrap:wrap; }
