@@ -149,3 +149,13 @@
 .overview-monthly-card>.overview-value{font-variant-numeric:tabular-nums}
 .overview-account-legend strong{font-weight:700}
 @media(max-width:767px){.overview-trend .clarity-chart-toolbar .clarity-segment button{min-height:44px}}
+
+/* Entrance motion changes only the visual scale, never the calculated width. */
+.overview-category-rows[data-motion=pending] .overview-track i{transform:scaleX(0);transform-origin:left center}
+.overview-category-rows[data-motion=enter] .overview-track i{transform-origin:left center;animation:sp-overview-category-grow 850ms cubic-bezier(.16,1,.3,1) both}
+.overview-category-rows[data-motion=enter] li:nth-child(2) .overview-track i{animation-delay:65ms}
+.overview-category-rows[data-motion=enter] li:nth-child(3) .overview-track i{animation-delay:130ms}
+.overview-category-rows[data-motion=enter] li:nth-child(4) .overview-track i{animation-delay:195ms}
+.overview-category-rows[data-motion=enter] li:nth-child(5) .overview-track i{animation-delay:260ms}
+@keyframes sp-overview-category-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.overview-category-rows[data-motion] .overview-track i{animation:none;transform:none}}

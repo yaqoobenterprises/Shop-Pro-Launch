@@ -22,16 +22,16 @@ export function useDailyOverviewTrend(date: string | null, version: number) {
   return { ...(state?.key === key ? state : {}), retry: () => setRequest(value => value + 1) };
 }
 
-export function OverviewTrend({ rows, loading, unavailable, onRetry, range }: {
+export function OverviewTrend({ rows, loading, unavailable, onRetry, range, animateEntrance = true }: {
   rows: ReportTrendBucket[]; loading: boolean; unavailable: boolean;
-  onRetry: () => void; range: string;
+  onRetry: () => void; range: string; animateEntrance?: boolean;
 }) {
   return <section className="overview-panel overview-trend" aria-label="Income & expenses">
     <div className="overview-panel-head"><h2>Income &amp; expenses</h2></div>
     {loading ? <div className="overview-chart-placeholder" role="status">Loading trend…</div>
       : unavailable ? <div className="overview-chart-placeholder" role="status">
         <span>Trend unavailable.</span><button className="overview-link" type="button" onClick={onRetry}>Retry trend</button>
-      </div> : <CashFlowChart rows={rows} range={range} minimal />}
+      </div> : <CashFlowChart rows={rows} range={range} minimal animateEntrance={animateEntrance} />}
   </section>;
 }
 

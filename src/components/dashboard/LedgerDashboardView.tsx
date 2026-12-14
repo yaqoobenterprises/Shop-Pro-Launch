@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { useDrilldown } from "../../context/DrilldownContext";
 import { useApp } from "../../context/AppContext";
@@ -18,6 +18,8 @@ export function LedgerDashboardView() {
   const monthStart = `${today.slice(0, 7)}-01`;
   const heading = useRef<HTMLHeadingElement>(null);
   const data = useOverviewData(false, monthStart, today);
+  const [periodEntered, setPeriodEntered] = useState(false);
+  useEffect(() => { if (!data.loading && !data.error && data.summary) setPeriodEntered(true); }, [data.loading, data.error, data.summary]);
   const summary = data.loading || data.error ? null : data.summary;
   const retry = async (read: () => Promise<unknown>) => {
     await read();
@@ -30,7 +32,7 @@ export function LedgerDashboardView() {
     <MonthlyOverviewMetrics totals={summary} loading={data.loading} error={data.error} onRetry={() => void retry(data.loadPeriod)} onOpen={drilldown ? kind => drilldown.open({ view: kind === "count" ? "sales" : "reports", type: kind === "income" || kind === "expense" ? kind : "all", fromDate: monthStart, toDate: today }) : undefined} />
 
     <div className="overview-analysis">
-      <OverviewTrend rows={data.trend} loading={data.loading}
+      <OverviewTrend animateEntrance={!periodEntered} rows={data.trend} loading={data.loading}
         unavailable={Boolean(data.error || data.trendError)}
         range="This month"
         onRetry={() => void retry(data.loadPeriod)} />
@@ -38,9 +40,9 @@ export function LedgerDashboardView() {
         onRetry={() => void retry(data.loadAccounts)} onOpen={() => setCurrentView("accounts")} onAccount={drilldown ? accountId => drilldown.open({ view: "sales", accountId }) : undefined} />
     </div>
     {data.categoriesError ? <section className="overview-panel"><div className="overview-panel-head"><h2>Category breakdown</h2></div><p className="overview-state" role="alert">Categories unavailable. <button type="button" className="overview-link" onClick={() => void retry(data.loadCategories)}>Retry categories</button></p></section> : <div className="overview-breakdowns">
-      <OverviewCategories type="income" rows={data.categories} total={summary?.income_paisa}
+      <OverviewCategories animateEntrance={!periodEntered} type="income" rows={data.categories} total={summary?.income_paisa}
         loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />
-      <OverviewCategories type="expense" rows={data.categories} total={summary?.expense_paisa}
+      <OverviewCategories animateEntrance={!periodEntered} type="expense" rows={data.categories} total={summary?.expense_paisa}
         loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />
     </div>}
   </div>;
