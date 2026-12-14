@@ -15,10 +15,11 @@ interface PeriodState {
   categoriesLoading: boolean;
   error: string | null;
   categoriesError: string | null;
+  trendError: string | null;
 }
 const emptyPeriod = (key: string): PeriodState => ({
   key, summary: null, trend: [], categories: [], loading: true,
-  categoriesLoading: true, error: null, categoriesError: null,
+  categoriesLoading: true, error: null, categoriesError: null, trendError: null,
 });
 const message = (error: unknown) => error instanceof Error ? error.message : "Please try again.";
 function verifySummary(summary: Summary) {
@@ -99,12 +100,27 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
     try {
       const result = await loadPeriodAnalytics({ startDate: start, endDate: end });
       verifySummary(result.totals);
+      const { totals, trend, categories } = result;
+      if (![totals.income_paisa, totals.expense_paisa, totals.net_profit_paisa, totals.transaction_count].every(Number.isSafeInteger)
+        || BigInt(totals.income_paisa) - BigInt(totals.expense_paisa) !== BigInt(totals.net_profit_paisa)) {
+        throw new Error("Period totals could not be reconciled.");
+      }
+      const sameSum = (values: number[], expected: number) =>
+        Number.isSafeInteger(expected) && values.every(Number.isSafeInteger)
+        && values.reduce((sum, value) => sum + BigInt(value), 0n) === BigInt(expected);
+      const trendValid = sameSum(trend.map(row => row.income_paisa), totals.income_paisa)
+        && sameSum(trend.map(row => row.expense_paisa), totals.expense_paisa)
+        && sameSum(trend.map(row => row.net_profit_paisa), totals.net_profit_paisa);
+      const categoriesValid = categories.every(row => Number.isSafeInteger(row.total_paisa) && row.total_paisa >= 0)
+        && sameSum(categories.filter(row => row.type === "income").map(row => row.total_paisa), totals.income_paisa)
+        && sameSum(categories.filter(row => row.type === "expense").map(row => row.total_paisa), totals.expense_paisa);
       if (request !== periodRequest.current) return;
       setPeriod({ ...emptyPeriod(key), loading: false, categoriesLoading: false,
-        summary: result.totals, trend: result.trend, categories: result.categories.map(item => ({
+        summary: totals, trend: trendValid ? trend : [], trendError: trendValid ? null : "Trend totals could not be reconciled.",
+        categoriesError: categoriesValid ? null : "Category totals could not be reconciled.", categories: categoriesValid ? categories.map(item => ({
           business_date: start, type: item.type, category_id: item.category_id || "uncategorized",
           category_name: item.category_id ? item.category_name : "Uncategorized", total_paisa: item.total_paisa, entry_count: item.entry_count,
-        })) });
+        })) : [] });
     } catch (error) {
       if (request === periodRequest.current) setPeriod({ ...emptyPeriod(key), loading: false,
         categoriesLoading: false, error: message(error), categoriesError: message(error) });

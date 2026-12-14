@@ -1,4 +1,4 @@
-import { accountColorIndex } from "../../lib/accountColors";
+import { accountColorIndex, accountColorSlots } from "../../lib/accountColors";
 import { useSyncExternalStore } from "react";
 import { ArrowUpRight, WalletCards } from "lucide-react";
 import type { LedgerAccount } from "../../types/ledger";
@@ -24,6 +24,8 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
 }) {
   const limit = useSyncExternalStore(subscribe, capacity, () => 3);
   const theme = useChartTheme();
+  const slots = accountColorSlots(accounts.map(account => account.id));
+  const colorIndex = (id: string) => slots.get(id) ?? accountColorIndex(id);
   const active = accounts.filter(account => account.is_active);
   const valid = active.every(account => Number.isSafeInteger(account.balance_paisa));
   const ordered = [...active].sort((a, b) => b.balance_paisa - a.balance_paisa || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -36,7 +38,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
   const hasChart = safe && positive > 0n && positive <= BigInt(Number.MAX_SAFE_INTEGER);
   const hasNegative = active.some(account => account.balance_paisa < 0);
   const slices = visible.flatMap((account) => account.balance_paisa > 0 ? [{
-    id: account.id, name: account.name, value: account.balance_paisa, itemStyle: { color: theme.palette[accountColorIndex(account.id)] },
+    id: account.id, name: account.name, value: account.balance_paisa, itemStyle: { color: theme.palette[colorIndex(account.id)] },
   }] : []);
   if (hasChart && other > 0n) slices.push({ id: "other-positive-balances", name: "Other accounts", value: Number(other), itemStyle: { color: theme.palette[5] } });
   const amount = safe ? formatPaisa(Number(net)) : "—";
@@ -61,7 +63,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
         {hasChart && amount.length > 18 && <strong className="overview-value overview-account-total">{amount}</strong>}
         {hasChart && hasNegative && <p className="overview-account-note">Chart shows positive balances only.</p>}
         <ul className="overview-account-legend" aria-label="Current balances by account">{visible.map((account) => <li key={account.id}>
-          <i aria-hidden="true" style={{ background: `var(--sp-chart-${accountColorIndex(account.id) + 1})` }} />{onAccount ? <button type="button" className="overview-account-history" onClick={() => onAccount(account.id)} title={account.name}>{account.name}</button> : <span title={account.name}>{account.name}</span>}
+          <i aria-hidden="true" style={{ background: `var(--sp-chart-${colorIndex(account.id) + 1})` }} />{onAccount ? <button type="button" className="overview-account-history" onClick={() => onAccount(account.id)} title={account.name}>{account.name}</button> : <span title={account.name}>{account.name}</span>}
           <strong data-negative={account.balance_paisa < 0}>{formatPaisa(account.balance_paisa)}</strong>
         </li>)}</ul>
         {remaining.length > 0 && <button type="button" className="overview-link overview-account-more" onClick={onOpen}>View {remaining.length} more {remaining.length === 1 ? "account" : "accounts"}</button>}

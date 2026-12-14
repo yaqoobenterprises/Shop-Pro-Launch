@@ -143,3 +143,9 @@
 .overview-account-history{text-align:start;min-width:0;overflow-wrap:anywhere;min-height:36px}
 .overview-account-history:hover{text-decoration:underline}
 @media(prefers-reduced-motion:reduce){.overview-monthly-card:is(button){transition:none;transform:none}}
+
+.overview-account-figure .sp-echart{height:clamp(165px,26vh,260px)!important}
+.overview-trend .clarity-chart-toolbar .clarity-segment button{min-height:36px}
+.overview-monthly-card>.overview-value{font-variant-numeric:tabular-nums}
+.overview-account-legend strong{font-weight:700}
+@media(max-width:767px){.overview-trend .clarity-chart-toolbar .clarity-segment button{min-height:44px}}

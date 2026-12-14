@@ -44,3 +44,9 @@
 
 .transaction-date-group{padding:12px 8px 4px;font-size:.75rem;font-weight:650;color:var(--sp-text-secondary)}
 .transactions-filter-options .button{min-height:44px}
+
+.app-shell .transactions-toolbar .transactions-search input:is(:focus,:focus-visible,input){background:transparent;border:0;outline:none;box-shadow:none}
+.transaction-register-row{min-height:62px;grid-template-columns:40px minmax(0,1fr) minmax(85px,13%) minmax(100px,auto) 18px}
+.transaction-register-footer{position:sticky;bottom:0;background:var(--sp-surface);padding-block:10px;z-index:1}
+.transaction-register-footer button{min-height:44px;min-width:44px}
+@media(max-width:767px){.transaction-register-row{grid-template-columns:36px minmax(0,1fr) auto 14px;min-height:68px}.transaction-register-footer{position:static}}

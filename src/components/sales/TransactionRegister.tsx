@@ -20,7 +20,7 @@ function TransactionRow({ tx, onView }: { tx: Transaction; onView: (transaction:
   return <li>
     <button type="button" className="transaction-register-row" data-voided={voided}
       data-direction={incoming ? "in" : outgoing ? "out" : "unknown"}
-      aria-label={`View receipt for ${title}, ${formatPaisa(tx.amount_paisa)}, ${receiptTypeLabel(tx)}${voided ? ", Voided" : ""}`}
+      aria-label={`View receipt for ${title}, ${formatPaisa(tx.amount_paisa)}, ${receiptTypeLabel(tx)}, ${formatDisplayDate(tx.business_date)}${voided ? ", Voided" : ""}`}
       onClick={event => { event.currentTarget.focus(); onView(tx); }}>
       <span className="transaction-register-icon" data-kind={tx.type}><Icon size={20} aria-hidden="true" /></span>
       <span className="transaction-register-description">
@@ -29,7 +29,7 @@ function TransactionRow({ tx, onView }: { tx: Transaction; onView: (transaction:
         {voided && <small className="transaction-register-voided">Voided</small>}
       </span>
       <span className="transaction-register-date">
-        <span>{formatDisplayDate(tx.business_date)}</span><small>{tx.created_at ? formatKarachiTime(tx.created_at) : "—"}</small>
+        <small>{tx.created_at ? formatKarachiTime(tx.created_at) : "—"}</small>
       </span>
       <strong className="transaction-register-amount num">{amount}</strong>
       <ChevronRight className="transaction-register-arrow" size={16} aria-hidden="true" />

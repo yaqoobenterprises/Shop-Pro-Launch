@@ -167,7 +167,7 @@ export const LedgerReportsView: React.FC = () => {
           <div><h2>Cash Book income &amp; expenses</h2></div>
           <div className="reports-modern__legend"><span><i className="is-income" />Income</span><span><i className="is-expense" />Expenses</span></div>
         </div>
-        {isLoading ? <p role="status">Loading chart…</p> : loadError ? <p>Chart unavailable.</p> : <CashFlowChart rows={trend} range={`${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} />}
+        {isLoading ? <p role="status">Loading chart…</p> : loadError ? <p>Chart unavailable.</p> : <CashFlowChart minimal rows={trend} range={`${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} />}
 
       </section>
 
@@ -175,12 +175,17 @@ export const LedgerReportsView: React.FC = () => {
       </div>
 
       <div className="reports-modern__analysis-grid">
-        <section className="reports-modern__table-panel report-category-card">
-          <div className="reports-modern__section-heading"><div><h2>Categories</h2></div></div>
-          {isLoading ? <div role="status" className="reports-modern__empty">Loading categories…</div> : loadError ? <div className="reports-modern__empty">Categories unavailable.</div> : categoryBreakdown.length === 0 ? <div className="reports-modern__empty">No entries in this period.</div> : <div className="reports-modern__table-scroll"><table className="report-category-table"><thead><tr><th>Category</th><th>Type</th><th>Entries</th><th>Total</th></tr></thead><tbody>
-            {[...categoryBreakdown].sort((a,b) => b.total_paisa - a.total_paisa || a.category_name.localeCompare(b.category_name)).map((item) => <tr key={item.key}><td><strong>{item.category_name}</strong><small className="report-category-type">{ENTRY_TYPE_LABELS[item.type]}</small></td><td><span className={`reports-modern__type-badge type-${item.type}`}>{ENTRY_TYPE_LABELS[item.type]}</span></td><td>{item.entry_count}</td><td className={item.type === "expense" ? "amount-expense" : item.type === "income" ? "amount-income" : ""}>{formatPaisa(item.total_paisa)}</td></tr>)}
+        {(["income", "expense", "other"] as const).map(group => {
+          const items = categoryBreakdown.filter(item => group === "other" ? item.type !== "income" && item.type !== "expense" : item.type === group);
+          if (group === "other" && items.length === 0) return null;
+          return <section key={group} className="reports-modern__table-panel report-category-card">
+          <div className="reports-modern__section-heading"><div><h2>{group === "income" ? "Income categories" : group === "expense" ? "Expense categories" : "Other categories"}</h2></div></div>
+          {isLoading ? <div role="status" className="reports-modern__empty">Loading categories…</div> : loadError ? <div className="reports-modern__empty">Categories unavailable.</div> : items.length === 0 ? <div className="reports-modern__empty">No entries in this period.</div> : <div className="reports-modern__table-scroll"><table className="report-category-table"><thead><tr><th>Category</th><th>Type</th><th>Entries</th><th>Total</th></tr></thead><tbody>
+            {[...items].sort((a,b) => b.total_paisa - a.total_paisa || a.category_name.localeCompare(b.category_name)).map((item) => <tr key={item.key}><td><strong>{item.category_name}</strong><small className="report-category-type">{ENTRY_TYPE_LABELS[item.type]}</small></td><td><span className={`reports-modern__type-badge type-${item.type}`}>{ENTRY_TYPE_LABELS[item.type]}</span></td><td>{item.entry_count}</td><td className={item.type === "expense" ? "amount-expense" : item.type === "income" ? "amount-income" : ""}>{formatPaisa(item.total_paisa)}</td></tr>)}
           </tbody></table></div>}
-        </section>
+        </section>;
+        })}
+      </div>
 
         <details className="reports-modern__table-panel report-movement-card">
           <summary className="report-movement-summary">Other cash movements</summary>
@@ -191,7 +196,6 @@ export const LedgerReportsView: React.FC = () => {
             <div><span>Balance decreases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_out_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
           </div>
         </details>
-      </div>
 
       <section className="reports-modern__table-panel reports-modern__transactions" data-expanded={showRecords}>
         <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{isLoading ? "Loading entries…" : loadError ? "Entry count unavailable" : `${totals.transaction_count.toLocaleString()} matching entries`}</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} disabled={isLoading || Boolean(loadError)} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>

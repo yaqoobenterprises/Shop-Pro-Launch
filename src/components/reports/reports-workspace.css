@@ -47,3 +47,12 @@
 
 .report-movement-summary{font-size:1rem;font-weight:650;cursor:pointer;min-height:44px;padding-block:8px}
 .report-movement-card[open] .report-movement-summary{margin-bottom:8px}
+
+.reports-page.reports-modern{gap:var(--sp-workspace-gap)}
+.reports-page .reports-modern__analysis-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:var(--sp-workspace-gap)}
+.reports-page .sp-financial-grid .sp-financial-metric:nth-child(3){background:var(--sp-balance-surface);color:var(--sp-balance-text)}
+.reports-page .sp-financial-grid .sp-financial-metric:nth-child(3) :is(.sp-financial-metric__label,.sp-financial-metric__amount){color:var(--sp-balance-text)}
+.reports-page .sp-financial-grid .sp-financial-metric:nth-child(3)[data-tone=expense]{background:var(--sp-expense-subtle);color:var(--sp-expense)}
+.reports-page .sp-financial-grid .sp-financial-metric:nth-child(3)[data-tone=expense] :is(.sp-financial-metric__label,.sp-financial-metric__amount){color:var(--sp-expense)}
+.reports-page .report-trend-card .clarity-segment button{min-height:36px}
+@media(max-width:999px){.reports-page .reports-modern__analysis-grid{grid-template-columns:minmax(0,1fr)}}
