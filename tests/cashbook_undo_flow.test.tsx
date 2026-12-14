@@ -1,65 +1,87 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChatView } from '../src/components/chat/ChatView';
+import { CashbookView } from '../src/components/chat/CashbookView';
 import { ledgerService } from '../src/services/ledgerService';
 import { SEED_CATEGORIES } from '../src/parser';
 
-const showToast = vi.fn(), setCurrentView = vi.fn();
+const setCurrentView = vi.fn();
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner', role: 'OWNER' } }) }));
-vi.mock('../src/context/AppContext', () => ({ useApp: () => ({ showToast, setCurrentView, entryMode: 'chat', newEntryRequestId: 0 }) }));
-vi.mock('../src/components/chat/ChatComposer', () => ({ ChatComposer: ({ onSend }: { onSend: (value: string) => Promise<void> }) =>
-  <><textarea id="ledger-entry" aria-label="Entry input" /><button onClick={() => void onSend('PRINT 300')}>Review parsed input</button></> }));
-vi.mock('../src/components/chat/ConfirmationModal', () => ({ ConfirmationModal: ({ result, onConfirmSingle }: {
-  result: unknown; onConfirmSingle: (entry: unknown, account: string) => Promise<void>;
-}) => <button onClick={() => void onConfirmSingle(result, 'cash')}>Post reviewed entry</button> }));
-vi.mock('../src/components/chat/ChatFeed', () => ({ ChatFeed: () => null }));
+vi.mock('../src/context/AppContext', () => ({ useApp: () => ({ setCurrentView, newEntryRequestId: 0 }) }));
 vi.mock('../src/services/ledgerService', () => ({ OFFLINE_SYNC_COMPLETE_EVENT: 'offline-sync-complete', ledgerService: {
-  getTransactionsForDate: vi.fn(), getDailySummary: vi.fn(), getTransactionDrafts: vi.fn(),
-  getPaymentAccounts: vi.fn(), getParserCategories: vi.fn(), getSuggestedParserCategories: vi.fn(),
+  getTransactionsForDate: vi.fn(), getTransactionDrafts: vi.fn(),
+  getPaymentAccounts: vi.fn(), getParserCategories: vi.fn(),
   createTransactionDraft: vi.fn(), postTransactionDraft: vi.fn(), voidTransaction: vi.fn(),
   subscribeToLiveTransactions: vi.fn(() => () => {}),
 } }));
+
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+  vi.mocked(ledgerService.subscribeToLiveTransactions).mockReturnValue(() => {});
   vi.mocked(ledgerService.getTransactionsForDate).mockResolvedValue([]);
-  vi.mocked(ledgerService.getDailySummary).mockResolvedValue({ business_date: '2026-12-03', income_paisa: 30000,
-    expense_paisa: 0, net_profit_paisa: 30000, capital_in_paisa: 0, withdrawal_paisa: 0,
-    adjustment_in_paisa: 0, adjustment_out_paisa: 0, transaction_count: 1 });
   vi.mocked(ledgerService.getTransactionDrafts).mockResolvedValue([]);
-  vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([{ id: 'cash', is_active: true, is_default: true }] as never);
+  vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([{ id: 'cash', name: 'Till', is_active: true, is_default: true }] as never);
   vi.mocked(ledgerService.getParserCategories).mockResolvedValue(SEED_CATEGORIES);
-  vi.mocked(ledgerService.getSuggestedParserCategories).mockResolvedValue(SEED_CATEGORIES);
   vi.mocked(ledgerService.createTransactionDraft).mockResolvedValue({ id: 'draft' } as never);
   vi.mocked(ledgerService.postTransactionDraft).mockResolvedValue({ isQueuedOffline: false,
     transaction: { id: 'posted', updated_at: 'ack-version' } } as never);
 });
-async function post() {
-  render(<ChatView />);
-  fireEvent.click(screen.getByRole('button', { name: 'Review parsed input' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Post reviewed entry' }));
-  return screen.findByRole('button', { name: 'Undo', exact: true });
+
+async function fill(type = 'Income') {
+  render(<CashbookView />);
+  const form = within(screen.getByRole('form', { name: 'New Cash Book entry' }));
+  await form.findByRole('option', { name: 'Till' });
+  fireEvent.click(form.getByRole('button', { name: type, exact: true }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Amount' }), { target: { value: '300.50' } });
+  const post = form.getByRole('button', { name: 'Post entry' });
+  return { form, post };
 }
-describe('Cashbook Undo service boundary', () => {
-  it('passes the acknowledged version once and completes even if follow-up reads remain pending', async () => {
+
+describe('Inline Cash Book posting', () => {
+  it('posts capital as a contribution without opening a review dialog', async () => {
+    const { form, post } = await fill('Capital');
+    expect(form.queryByLabelText(/Category/)).toBeNull();
+    fireEvent.click(post);
+    await screen.findByText('Entry posted.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(ledgerService.createTransactionDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      type: 'capital_in', amountPaisa: 30050, categoryId: null,
+    }), 'owner');
+    expect(ledgerService.postTransactionDraft).toHaveBeenCalledExactlyOnceWith('draft', 'cash');
+  });
+
+  it('retries the same draft and account if posting fails after creating a draft', async () => {
+    vi.mocked(ledgerService.postTransactionDraft).mockRejectedValueOnce(new Error('Could not confirm posting.'));
+    const { post } = await fill();
+    fireEvent.click(post);
+    await screen.findByText('Could not confirm posting.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry posting' }));
+    await screen.findByText('Entry posted.');
+    expect(ledgerService.createTransactionDraft).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(ledgerService.postTransactionDraft).mock.calls).toEqual([['draft', 'cash'], ['draft', 'cash']]);
+  });
+
+  it('passes the acknowledged version to Undo once and leaves the register available', async () => {
     let finish!: () => void;
     vi.mocked(ledgerService.voidTransaction).mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
-    const undo = await post();
+    const { post } = await fill();
+    fireEvent.click(post);
+    const undo = await screen.findByRole('button', { name: 'Undo' });
     fireEvent.click(undo); fireEvent.click(undo);
     expect(ledgerService.voidTransaction).toHaveBeenCalledExactlyOnceWith('posted', 'Immediate undo from Cashbook', 'ack-version');
-    vi.mocked(ledgerService.getDailySummary).mockReturnValue(new Promise(() => {}));
+    vi.mocked(ledgerService.getTransactionsForDate).mockReturnValue(new Promise(() => {}));
     await act(async () => finish());
-    await waitFor(() => expect(screen.queryByText('Undoing entry…')).toBeNull());
-    expect(showToast).toHaveBeenCalledWith('success', 'Entry undone', 'The entry was voided. Its history is retained.');
+    await waitFor(() => expect(screen.getByText('Entry undone.')).toBeTruthy());
     expect(screen.getByText('Loading entries…')).toBeTruthy();
   });
 
-  it('routes an uncertain failure to Entries without automatically resubmitting it', async () => {
+  it('surfaces an uncertain Undo with an Entries route and no automatic retry', async () => {
     vi.mocked(ledgerService.voidTransaction).mockRejectedValue(new Error('Connection lost.'));
-    const undo = await post();
-    fireEvent.click(undo);
-    await screen.findByRole('alert');
-    fireEvent.click(screen.getByRole('button', { name: 'Review entries' }));
+    const { post } = await fill();
+    fireEvent.click(post);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Undo could not be verified.');
+    fireEvent.click(screen.getByRole('button', { name: 'All entries' }));
     expect(setCurrentView).toHaveBeenCalledWith('sales');
     expect(ledgerService.voidTransaction).toHaveBeenCalledTimes(1);
   });

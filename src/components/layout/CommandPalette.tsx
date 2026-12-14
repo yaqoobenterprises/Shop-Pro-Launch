@@ -12,7 +12,7 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 export const CommandPalette: React.FC = () => {
   const navigation = useWorkspaceNavigation();
   const { t } = useI18n();
-  const { isCommandPaletteOpen, setIsCommandPaletteOpen, setCurrentView, setIsQuickExpenseOpen, setIsShortcutsHelpOpen, startNewEntry } = useApp();
+  const { isCommandPaletteOpen, setIsCommandPaletteOpen, setCurrentView, startExpenseEntry, setIsShortcutsHelpOpen, startNewEntry } = useApp();
   const [query, setQuery] = useState("");
   const [detail, setDetail] = useState<Transaction | null>(null);
   const search = useWorkspaceSearch(query, isCommandPaletteOpen);
@@ -20,7 +20,7 @@ export const CommandPalette: React.FC = () => {
   const run = (action: () => void) => { setQuery(""); setIsCommandPaletteOpen(false); action(); };
   return <><CommandDialog open={isCommandPaletteOpen} onOpenChange={open => { setIsCommandPaletteOpen(open); if (!open) setQuery(""); }}>
     <CommandInput value={query} onValueChange={setQuery} placeholder="Search screens, actions or entries…" aria-label="Search workspace" /><CommandList><CommandEmpty>No matching actions or screens.</CommandEmpty>
-      <CommandGroup heading="Quick actions"><CommandItem onSelect={() => run(startNewEntry)}><Plus />New entry<CommandShortcut>Ctrl N</CommandShortcut></CommandItem><CommandItem onSelect={() => run(() => setIsQuickExpenseOpen(true))}><Receipt />{t("command.recordExpense")}<CommandShortcut>Ctrl ⇧ E</CommandShortcut></CommandItem><CommandItem onSelect={() => run(() => setIsShortcutsHelpOpen(true))}><Keyboard />{t("command.shortcuts")}</CommandItem></CommandGroup>
+      <CommandGroup heading="Quick actions"><CommandItem onSelect={() => run(startNewEntry)}><Plus />New entry<CommandShortcut>Ctrl N</CommandShortcut></CommandItem><CommandItem onSelect={() => run(startExpenseEntry)}><Receipt />{t("command.recordExpense")}<CommandShortcut>Ctrl ⇧ E</CommandShortcut></CommandItem><CommandItem onSelect={() => run(() => setIsShortcutsHelpOpen(true))}><Keyboard />{t("command.shortcuts")}</CommandItem></CommandGroup>
       <CommandSeparator /><CommandGroup heading="Go to">{navigation.map(({ id, label, icon: Icon }) => <CommandItem key={id} onSelect={() => run(() => setCurrentView(id))}><Icon />{label}</CommandItem>)}</CommandGroup>
       {query.trim().length >= 2 && <><CommandSeparator /><CommandGroup heading="Matching entries">
         {search.loading && <p className="px-3 py-3 text-xs text-muted-foreground" role="status">Searching entries…</p>}

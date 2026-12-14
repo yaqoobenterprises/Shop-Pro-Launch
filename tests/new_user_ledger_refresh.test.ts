@@ -30,8 +30,8 @@ describe("New User & Unseeded Shop Ledger Refresh Resilience", () => {
     expect(Array.isArray(accounts)).toBe(true);
   });
 
-  it("ChatView does not show a setup banner while the ledger opens with no accounts", async () => {
-    const chatViewSource = await import("../src/components/chat/ChatView?raw");
+  it("CashbookView does not show a setup banner while the ledger opens with no accounts", async () => {
+    const chatViewSource = await import("../src/components/chat/CashbookView?raw");
     expect(chatViewSource.default).not.toContain("Set up your shop's cash drawer or bank account");
     expect(chatViewSource.default).not.toContain("Configure Accounts");
   });

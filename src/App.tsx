@@ -12,7 +12,6 @@ import { Header } from "./components/layout/Header";
 import { workspaceViews } from "./components/layout/navigation";
 import { ToastContainer } from "./components/common/ToastContainer";
 const ShortcutsHelpModal = lazy(() => import("./components/layout/ShortcutsHelpModal").then(module => ({ default: module.ShortcutsHelpModal })));
-const QuickExpenseModal = lazy(() => import("./components/expenses/QuickExpenseModal").then(module => ({ default: module.QuickExpenseModal })));
 import { AuthScreen, LockScreen } from "./components/auth/LockScreen";
 import { MfaChallengeScreen } from "./components/auth/MfaChallengeScreen";
 import { RegionProvider } from "./regional/region";
@@ -30,8 +29,8 @@ import { inventoryEnabled } from "./config/inventory";
 import { APP_NAME } from "./config/app";
 import { getUserPreferences } from "./services/userPreferencesService";
 
-const ChatView = lazy(() =>
-  import("./components/chat/ChatView").then((module) => ({ default: module.ChatView })),
+const CashbookView = lazy(() =>
+  import("./components/chat/CashbookView").then((module) => ({ default: module.CashbookView })),
 );
 const LedgerMateView = lazy(() =>
   import("./components/chat/LedgerMateView").then((module) => ({ default: module.LedgerMateView })),
@@ -74,7 +73,7 @@ const I18nPreferenceSync: React.FC = () => {
 };
 
 const MainShell: React.FC = () => {
-  const { currentView, isQuickExpenseOpen, isShortcutsHelpOpen } = useApp();
+  const { currentView, isShortcutsHelpOpen } = useApp();
   const { organization, user } = useAuth();
   const { t } = useI18n();
   const activeView = currentView === "inventory" && !inventoryEnabled ? "chat" : currentView;
@@ -127,7 +126,7 @@ const MainShell: React.FC = () => {
   const renderActiveView = () => {
     switch (activeView) {
       case "chat":
-        return <ChatView />;
+        return <CashbookView />;
       case "ai":
         return <LedgerMateView />;
       case "dashboard":
@@ -143,7 +142,7 @@ const MainShell: React.FC = () => {
       case "settings":
         return <LedgerSettingsView />;
       default:
-        return <ChatView />;
+        return <CashbookView />;
     }
   };
 
@@ -183,7 +182,7 @@ const MainShell: React.FC = () => {
       </div>
 
       {/* Global Modals & Overlays */}
-      <Suspense fallback={null}>{isQuickExpenseOpen && <QuickExpenseModal />}{isShortcutsHelpOpen && <ShortcutsHelpModal />}</Suspense>
+      <Suspense fallback={null}>{isShortcutsHelpOpen && <ShortcutsHelpModal />}</Suspense>
       <ToastContainer />
       {showRegionalSetup && <Suspense fallback={null}><FirstRunRegionalModal
         isOpen={showRegionalSetup}

@@ -1,178 +1,99 @@
-import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
-import { useOverviewData } from "./useOverviewData";
+import { useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { useApp } from "../../context/AppContext";
 import { inventoryEnabled } from "../../config/inventory";
-import React, { useState, useRef, useMemo } from "react";
 import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
 import { formatPaisa } from "../../lib/money";
-import { OverviewIncomeSources } from "./OverviewIncomeSources";
-import { OverviewMovement } from "./OverviewMovement";
+import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { OverviewPeriodControls, type OverviewPeriod } from "./OverviewPeriodControls";
-import { OverviewMetricCard } from "./OverviewMetricCard";
-import { OverviewBalanceCard } from "./OverviewBalanceCard";
-import { OverviewAreaChart } from "./OverviewAreaChart";
-import { type ReportTrendBucket } from "../../lib/reportAnalytics";
-import { getWeekRangeForDate } from "../../lib/reportDateRanges";
-import {
-  TrendingUp,
-  ArrowUpRight,
-  ArrowDownLeft,
-  Landmark,
-  Banknote,
-  WalletCards,
-} from "lucide-react";
+import { OverviewCashMovement, OverviewCashPosition, OverviewCategories, OverviewValue } from "./OverviewPanels";
+import { OverviewTrend, overviewTrendRange, useDailyOverviewTrend } from "./OverviewTrend";
+import { OverviewInventory } from "./OverviewInventory";
+import { overviewRange, previousRange, useOverviewComparison } from "./useOverviewComparison";
+import { useOverviewData } from "./useOverviewData";
+import "./overview-workspace.css";
 
-import { overviewRange, useOverviewComparison } from "./useOverviewComparison";
-import { CategoryDonut } from "../charts/CategoryDonut";
+const metricLabels = [
+  { key: "income_paisa", label: "Income", kind: "income" },
+  { key: "expense_paisa", label: "Expenses", kind: "expense" },
+  { key: "net_profit_paisa", label: "Net result", kind: "net" },
+] as const;
 
-export const LedgerDashboardView: React.FC = () => {
-  const [compare, setCompare] = useState(false);
+const dateRange = (start: string, end: string) => start === end ? formatDisplayDate(start)
+  : `${formatDisplayDate(start)} – ${formatDisplayDate(end)}`;
+
+function comparisonAmount(amount: number | undefined, prior: number | undefined) {
+  if (amount === undefined || prior === undefined || !Number.isSafeInteger(amount) || !Number.isSafeInteger(prior)) return null;
+  const delta = Number(BigInt(amount) - BigInt(prior));
+  return Number.isSafeInteger(delta) ? `${delta > 0 ? "+" : ""}${formatPaisa(delta)} vs prior` : null;
+}
+
+export function LedgerDashboardView() {
+  const { startNewEntry, setCurrentView } = useApp();
+  const today = getKarachiBusinessDate();
   const [period, setPeriod] = useState<OverviewPeriod>("day");
-  const [currentDate, setCurrentDate] = useState(getKarachiBusinessDate());
-  const [rangeStart, setRangeStart] = useState(getKarachiBusinessDate());
-  const [rangeEnd, setRangeEnd] = useState(getKarachiBusinessDate());
+  const [date, setDate] = useState(today);
+  const [start, setStart] = useState(today);
+  const [end, setEnd] = useState(today);
+  const [compare, setCompare] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [fromDate, toDate] = overviewRange(period, currentDate, rangeStart, rangeEnd);
-  const data = useOverviewData(period === "day", fromDate, toDate);
-  const { summary: activeSummary, trend: rangeTrend, categories: breakdowns,
-    loading: isLoading, error: loadError, accounts, accountsLoading, accountsError,
-    categoriesLoading, categoriesError } = data;
+  const [fromDate, toDate] = overviewRange(period, date, start, end);
+  const day = period === "day";
+  const data = useOverviewData(day, fromDate, toDate);
+  const rolling = useDailyOverviewTrend(day ? fromDate : null, data.comparisonVersion);
   const comparison = useOverviewComparison(compare, fromDate, toDate, data.comparisonVersion);
-  const retry = async (load: () => Promise<unknown>) => {
-    await load();
+  const summary = data.loading || data.error ? null : data.summary;
+  const partial = summary && "is_partial" in summary && summary.is_partial;
+  const comparisonRange = compare && fromDate <= toDate ? previousRange(fromDate, toDate) : null;
+  const range = dateRange(fromDate, toDate);
+  const retry = async (read: () => Promise<unknown>) => {
+    await read();
     if (document.activeElement === document.body) heading.current?.focus();
   };
-  const dailyData = period === "day" ? activeSummary : null;
-  const activeIncome = activeSummary?.income_paisa || 0;
-  const activeExpense = activeSummary?.expense_paisa || 0;
-  const activeProfit = activeSummary?.net_profit_paisa || 0;
 
-  const activeAccounts = accounts.filter((account) => account.is_active);
-  const positiveAccounts = activeAccounts.filter(account => account.balance_paisa > 0);
-  const listedAccounts = positiveAccounts.length ? activeAccounts.filter(account => account.balance_paisa <= 0) : activeAccounts;
-  const totalBalancePaisa = Number(activeAccounts.reduce(
-    (sum, account) => sum + BigInt(account.balance_paisa), 0n,
-  ));
+  return <div className="sp-workspace-page overview-workspace">
+    <WorkspacePageHeader view="dashboard" headingRef={heading}
+      actions={<button type="button" className="button button-primary overview-mobile-entry" onClick={startNewEntry}><Plus size={16} />New entry</button>} />
+    <OverviewCashPosition accounts={data.accounts} loading={data.accountsLoading} error={data.accountsError}
+      onRetry={() => void retry(data.loadAccounts)} onOpen={() => setCurrentView("accounts")} />
 
-  const expenseBreakdowns = useMemo(
-    () => breakdowns.filter((b) => b.type === "expense" && b.total_paisa > 0),
-    [breakdowns],
-  );
-  const expenseBreakdownTotal = expenseBreakdowns.reduce((sum, item) => sum + item.total_paisa, 0);
-  const trendRows: ReportTrendBucket[] = period === "day" && dailyData ? [{ key: currentDate, label: formatDisplayDate(currentDate), title: formatDisplayDate(currentDate), income_paisa: activeIncome, expense_paisa: activeExpense, net_profit_paisa: activeProfit, transaction_count: dailyData.transaction_count }] : rangeTrend;
-  const selectedRangeLabel = period === "day"
-    ? formatDisplayDate(currentDate)
-    : period === "week"
-      ? getWeekRangeForDate(currentDate).map(formatDisplayDate).join(" – ")
-      : period === "month"
-        ? new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${currentDate.slice(0, 7)}-01T00:00:00.000Z`))
-        : `${formatDisplayDate(rangeStart)} – ${formatDisplayDate(rangeEnd)}`;
-  const periodState = isLoading ? "loading" : !activeSummary || loadError ? "unavailable" : "ready";
-  return (
-    <div className="sp-workspace-page overview-page aq-overview">
-      <WorkspacePageHeader view="dashboard" headingRef={heading} description={selectedRangeLabel} actions={
-        <OverviewPeriodControls
-          period={period}
-          setPeriod={setPeriod}
-          currentDate={currentDate}
-          setCurrentDate={setCurrentDate}
-          rangeStart={rangeStart}
-          setRangeStart={setRangeStart}
-          rangeEnd={rangeEnd}
-          setRangeEnd={setRangeEnd}
-          comparison={compare} onComparisonChange={setCompare}
-          today={getKarachiBusinessDate()}
-        />
-      } />
-
-      {compare && <p className="sp-comparison-note" role="status">{comparison.error || (comparison.totals ? "Compared with the previous period of the same length" : "Loading comparison…")} {comparison.error && <button className="sp-chart-link" type="button" onClick={() => void retry(comparison.retry)}>Retry comparison</button>}</p>}
-      {dailyData && "is_partial" in dailyData && dailyData.is_partial && <p role="status" className="sp-comparison-note">Device totals · Daily figures include pending entries on this device only.</p>}
-      {loadError && (
-        <div role="alert" className="aq-overview__error">
-          <strong>Period totals unavailable</strong>
-          <span>{loadError}</span>
-          <button type="button" className="button button-secondary" onClick={() => void retry(data.loadPeriod)}>Retry totals</button>
-        </div>
-      )}
-
-      <div className="cashbook-overview-summary" aria-label="Business overview">
-        <OverviewBalanceCard amountPaisa={totalBalancePaisa} loading={accountsLoading}
-          unavailable={Boolean(accountsError) || !activeAccounts.length} accountCount={activeAccounts.length} />
-        <section className="sp-financial-summary" aria-label="Cash Book totals for the selected period">
-          <h2 className="sp-financial-summary__heading">Cash Book totals</h2>
-          <div className="sp-financial-grid">
-            <OverviewMetricCard label="Income" icon={ArrowDownLeft} tone="positive"
-              previous={comparison.totals?.income_paisa} trend={trendRows.map(r => r.income_paisa)} amountPaisa={activeIncome} state={periodState} />
-            <OverviewMetricCard label="Expenses" icon={ArrowUpRight} tone="negative"
-              previous={comparison.totals?.expense_paisa} trend={trendRows.map(r => r.expense_paisa)} amountPaisa={activeExpense} state={periodState} />
-            <OverviewMetricCard label="Net result" scope="Income minus expenses" icon={TrendingUp}
-              previous={comparison.totals?.net_profit_paisa} trend={trendRows.map(r => r.net_profit_paisa)} amountPaisa={activeProfit}
-              tone={activeProfit < 0 ? "negative" : "default"} state={periodState} />
-          </div>
-        </section>
+    <section className="overview-activity" aria-labelledby="overview-period-heading">
+      <div className="overview-activity-header">
+        <div><h2 id="overview-period-heading">Cash Book activity</h2><p>{range}</p></div>
+        <OverviewPeriodControls period={period} setPeriod={setPeriod} currentDate={date}
+          setCurrentDate={value => { if (value.slice(0, 7) <= today.slice(0, 7)) setDate(value); }}
+          rangeStart={start} setRangeStart={setStart} rangeEnd={end} setRangeEnd={setEnd}
+          today={today} comparison={compare} onComparisonChange={setCompare} />
       </div>
-      {inventoryEnabled && <p className="sp-comparison-note">Account balances include inventory receipts and payments.</p>}
-
-      <div className="aq-overview__visuals">
-        <section className={`panel cash-panel ${period === "day" ? "cash-panel--day" : ""} ${period === "day" && !isLoading && !loadError && dailyData && !activeIncome && !activeExpense ? "cash-panel--empty" : ""}`}>
-          <div className="panel-heading">
-            <div>
-              <h2>Income & expenses</h2>
-              <p className="overview-chart-range">{selectedRangeLabel}</p>
-            </div>
-          </div>
-          {isLoading ? <div className="clarity-chart-empty" role="status">Loading income and expenses…</div>
-            : loadError ? <div className="clarity-chart-empty">Chart unavailable.</div>
-            : <OverviewAreaChart rows={trendRows} range={selectedRangeLabel} />}
-          {period === "day" && <button className="sp-chart-link" type="button" onClick={() => setPeriod("week")}>Explore weekly trend</button>}
-
-        </section>
-
-        <section className={`panel aq-overview__distribution ${!categoriesLoading && !categoriesError && expenseBreakdowns.length === 0 ? "aq-overview__distribution--empty" : ""}`}>
-          <div className="panel-heading">
-            <div>
-              <h2>Expenses by category</h2>
-              <p className="overview-chart-range">{selectedRangeLabel}</p>
-            </div>
-          </div>
-          {categoriesLoading ? <p className="aq-overview__empty" role="status">Loading categories…</p>
-            : categoriesError ? <div role="alert" className="aq-overview__error"><strong>Categories unavailable</strong><span>{categoriesError}</span><button className="button button-secondary" type="button" onClick={() => void retry(data.loadCategories)}>Retry categories</button></div>
-              : expenseBreakdowns.length === 0 ? (
-                <p className="aq-overview__empty">No expenses for this period.</p>
-              ) : (
-                <>
-                  <CategoryDonut compact items={expenseBreakdowns.map(b => ({ key: b.category_id || b.category_name, label: b.category_name, amountPaisa: b.total_paisa }))} />
-                  {!isLoading && !loadError && activeSummary && activeExpense !== expenseBreakdownTotal && (
-                    <p className="aq-overview__coverage">Category totals do not match the period expense total. Review the source entries.</p>
-                  )}
-                </>
-              )}
-        </section>
+      {data.error && <p className="overview-state" role="alert">Totals unavailable. <button className="overview-link" type="button" onClick={() => void retry(data.loadPeriod)}>Retry totals</button></p>}
+      {partial && <p className="overview-state" role="status">Device totals · May include pending entries</p>}
+      {comparisonRange && <p className="overview-state" role="status">{comparison.error
+        ? <>{comparison.error} <button className="overview-link" type="button" onClick={() => void retry(comparison.retry)}>Retry comparison</button></>
+        : comparison.totals ? `Prior period · ${dateRange(...comparisonRange)}` : "Loading comparison…"}</p>}
+      <div className="overview-kpis" aria-busy={data.loading}>
+        {metricLabels.map(({ key, label, kind }) => <div className="overview-kpi" data-kind={kind} key={key}>
+          <span>{label}</span><OverviewValue amount={summary?.[key]} />
+          {compare && !partial && <small>{comparisonAmount(summary?.[key], comparison.totals?.[key])}</small>}
+        </div>)}
+        <div className="overview-kpi"><span>Entries</span><strong className="overview-value">{summary?.transaction_count.toLocaleString() ?? "—"}</strong></div>
       </div>
+    </section>
 
-      <div className="aq-overview__details">
-        <OverviewIncomeSources breakdowns={breakdowns} loading={categoriesLoading} error={categoriesError}
-          incomePaisa={!isLoading && !loadError && activeSummary ? activeIncome : undefined}
-          range={selectedRangeLabel} onRetry={() => void retry(data.loadCategories)} />
-        <section className="panel transactions-panel">
-          <div className="panel-heading"><h2>Cash & bank accounts</h2><span className="aq-overview__basis">Current balances</span></div>
-          {accountsLoading ? <p role="status" className="aq-overview__empty">Loading accounts…</p>
-            : accountsError ? <div role="alert" className="aq-overview__error"><strong>Accounts unavailable</strong><span>{accountsError}</span><button className="button button-secondary" type="button" onClick={() => void retry(data.loadAccounts)}>Retry accounts</button></div>
-              : activeAccounts.length === 0 ? <p className="aq-overview__empty">No active accounts.</p>
-                : <>
-                  {positiveAccounts.length > 0 && <CategoryDonut compact label="Positive balances" itemKind="account" listLabel="Current balances by account" items={positiveAccounts.map(account => ({ key: account.id, label: `${account.name} · ${account.type === "CASH" ? "Cash" : account.type === "BANK" ? "Bank" : "Wallet"}${account.is_default ? " · Primary" : ""}`, amountPaisa: account.balance_paisa }))} />}
-                  {positiveAccounts.length > 0 && listedAccounts.length > 0 && <h3 className="overview-account-subheading">Zero & negative balances</h3>}
-                  {listedAccounts.length > 0 && <ul aria-label={positiveAccounts.length ? "Zero and negative account balances" : "Current balances by account"} className="aq-overview__accounts">
-                    {listedAccounts.map((acc) => (
-                      <li className="transaction" key={acc.id}>
-                        <span className="transaction-icon">{acc.type === "CASH" ? <Banknote size={18} aria-hidden="true" /> : acc.type === "BANK" ? <Landmark size={18} aria-hidden="true" /> : <WalletCards size={18} aria-hidden="true" />}</span>
-                        <div><strong>{acc.name}</strong><small>{acc.type === "CASH" ? "Cash" : acc.type === "BANK" ? "Bank" : "Wallet"}{acc.is_default ? " · Primary" : ""}</small></div>
-                        <strong className="num">{formatPaisa(acc.balance_paisa)}</strong>
-                      </li>
-                    ))}
-                  </ul>}</>}
-        </section>
-      </div>
-      <OverviewMovement totals={activeSummary} loading={isLoading} unavailable={Boolean(loadError)} range={selectedRangeLabel} />
+    <div className="overview-analysis">
+      <OverviewTrend rows={day ? rolling.rows || [] : data.trend} loading={day ? !rolling.rows && !rolling.error : data.loading}
+        unavailable={day ? Boolean(rolling.error) : Boolean(data.error)}
+        range={day ? overviewTrendRange(rolling.rows || [], "Last 7 days") : range}
+        onRetry={day ? rolling.retry : () => void retry(data.loadPeriod)} />
+      <OverviewCashMovement totals={summary} />
     </div>
-  );
-};
+    {data.categoriesError ? <section className="overview-panel" aria-label="Category breakdown">
+      <div className="overview-panel-head"><h2>Category breakdown</h2></div>
+      <p className="overview-state" role="alert">Categories unavailable. <button type="button" className="overview-link" onClick={() => void retry(data.loadCategories)}>Retry categories</button></p>
+    </section> : <div className="overview-breakdowns">
+      {(["income", "expense"] as const).map(type => <OverviewCategories key={type} type={type}
+        rows={data.categories} total={type === "income" ? summary?.income_paisa : summary?.expense_paisa}
+        loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />)}
+    </div>}
+    {inventoryEnabled && <OverviewInventory onOpen={() => setCurrentView("inventory")} />}
+  </div>;
+}

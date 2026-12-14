@@ -1,0 +1,85 @@
+.overview-workspace{--ov-muted:var(--sp-text-secondary);--ov-rule:var(--sp-border);--ov-pad:clamp(14px,1.8vw,24px);gap:clamp(16px,2vw,24px)}
+.overview-workspace .overview-mobile-entry{display:none}
+.overview-cash-position{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);border:1px solid var(--ov-rule);border-radius:var(--sp-radius-panel);background:var(--sp-surface);overflow:hidden}
+.overview-cash-lead{min-width:0;display:grid;align-content:center;gap:7px;padding:var(--ov-pad);background:var(--sp-balance-surface);color:var(--sp-balance-text)}
+[data-theme=dark] .overview-cash-lead{background:var(--sp-surface-selected);color:var(--sp-text);--sp-balance-muted:var(--sp-text-secondary)}
+.overview-cash-label,.overview-cash-caption{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;color:var(--sp-balance-muted)}
+.overview-value{display:block;color:var(--sp-text);font-variant-numeric:tabular-nums;letter-spacing:-.025em;font-weight:700;overflow-wrap:anywhere;line-height:1.16}
+.overview-cash-lead>.overview-value{font-size:clamp(1.95rem,4.4vw,3rem);color:inherit}
+.overview-cash-accounts,.overview-panel{min-width:0;padding:var(--ov-pad)}
+.overview-cash-disclosure summary{min-height:44px;padding:10px var(--ov-pad);cursor:pointer;font-size:.875rem;font-weight:700}
+.overview-cash-disclosure[open] summary{border-bottom:1px solid var(--ov-rule)}
+.overview-panel{border:1px solid var(--ov-rule);background:var(--sp-surface);border-radius:var(--sp-radius-panel)}
+.overview-panel-head,.overview-activity-header{display:flex;align-items:start;justify-content:space-between;gap:12px;min-width:0}
+.overview-panel-head h2,.overview-activity-header h2{font-size:1.125rem;font-weight:700;line-height:1.25;letter-spacing:-.025em}
+.overview-panel-head p,.overview-activity-header p,.overview-scope,.overview-state,.overview-currency{color:var(--ov-muted);font-size:.81rem}
+.overview-panel-head p,.overview-activity-header p{margin-top:3px}
+.overview-link{display:inline-flex;align-items:center;gap:4px;color:var(--sp-primary);font-size:.82rem;font-weight:700;min-height:26px;flex-shrink:0}
+.overview-link:hover,.overview-more summary:hover,.overview-data-table summary:hover{text-decoration:underline}
+.overview-account-rows,.overview-category-rows{list-style:none;padding:0;margin:8px 0 0}
+.overview-account-rows li{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,45%);gap:9px;align-items:center;border-top:1px solid var(--ov-rule);min-height:38px;padding:6px 0;font-size:.86rem}
+.overview-account-rows li:first-child{border-top:0}
+.overview-account-rows li svg{color:var(--ov-muted)}
+.overview-account-rows li span{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;overflow-wrap:anywhere;font-weight:650}
+.overview-account-rows small,.overview-kpi small{color:var(--ov-muted);font-size:.74rem;font-weight:400}
+.overview-account-rows .overview-value{text-align:end}
+.overview-activity{display:grid;gap:10px}
+.overview-activity-header{align-items:center;flex-wrap:wrap}
+.overview-activity-header .overview-filter-controls{gap:6px;align-items:center}
+.overview-activity-header .overview-period-picker{max-width:min(100%,270px)}
+.overview-activity-header .overview-compare{min-height:44px}
+.overview-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--sp-surface);border:1px solid var(--ov-rule);border-radius:var(--sp-radius-panel)}
+.overview-kpi{display:grid;align-content:start;gap:5px;min-width:0;padding:clamp(12px,1.5vw,19px);border-inline-start:1px solid var(--ov-rule)}
+.overview-kpi:first-child{border-inline-start:0}.overview-kpi>span{color:var(--ov-muted);font-size:.85rem}
+.overview-kpi .overview-value,.overview-movement-total .overview-value{font-size:clamp(1.13rem,2.15vw,1.72rem)}
+.overview-kpi[data-kind=income] .overview-value{color:var(--sp-income)}
+.overview-kpi[data-kind=expense] .overview-value{color:var(--sp-expense)}
+.overview-analysis{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:var(--sp-workspace-gap);align-items:start}
+.overview-breakdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-workspace-gap)}
+.overview-chart-key{display:flex;gap:12px;flex-wrap:wrap;margin-top:13px;font-size:.78rem;color:var(--ov-muted)}
+.overview-chart-key span{display:flex;align-items:center;gap:5px}
+.overview-chart-key i{width:9px;height:9px;border-radius:2px;background:var(--sp-chart-income)}
+.overview-chart-key span:nth-child(2) i{background:var(--sp-chart-expense)}
+.overview-chart-key span:nth-child(3) i{width:13px;height:0;border-top:2px dashed var(--sp-text);background:none}
+.overview-currency{font-variant-numeric:tabular-nums}
+.overview-chart-placeholder{display:flex;align-items:center;gap:10px;min-height:96px;color:var(--ov-muted);font-size:.875rem}
+.overview-chart-reading{min-height:42px;display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--ov-rule);font-size:.79rem}
+.overview-chart-reading>div:first-child{display:flex;gap:4px 10px;flex-wrap:wrap}.overview-chart-reading span{color:var(--ov-muted)}
+.overview-chart-arrows{display:flex;flex-shrink:0;gap:4px}
+.overview-chart-arrows button{min-width:38px;min-height:40px;display:grid;place-items:center;border-radius:6px;color:var(--sp-primary)}
+.overview-chart-arrows button:disabled{color:var(--ov-muted);opacity:.55}
+.overview-more,.overview-data-table{margin-top:7px;font-size:.8rem;color:var(--ov-muted)}
+.overview-more summary,.overview-data-table summary{cursor:pointer;color:var(--sp-primary);padding:4px 0;font-weight:650}
+.overview-data-table>div{overflow:auto;max-height:210px}
+.overview-data-table table{width:100%;font-size:.78rem;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.overview-data-table th,.overview-data-table td{text-align:start;padding:7px;border-bottom:1px solid var(--ov-rule);white-space:nowrap}
+.overview-data-table td{text-align:end}
+.overview-movement-total{display:grid;gap:5px;padding:14px 0}.overview-movement-total span{color:var(--ov-muted);font-size:.8rem}
+.overview-movement-rows{margin:0}
+.overview-movement-rows>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,45%);gap:8px;align-items:baseline;padding:8px 0;border-top:1px solid var(--ov-rule);font-size:.85rem}
+.overview-movement-rows dd,.overview-category-rows strong{margin:0;text-align:end;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.overview-scope,.overview-state{margin-top:9px}.overview-state button{margin-inline-start:4px}
+.overview-category-rows li{padding:8px 0;border-top:1px solid var(--ov-rule)}
+.overview-category-rows li:first-child{border-top:0}
+.overview-category-rows li>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:.86rem;overflow-wrap:anywhere}
+.overview-category-share{display:flex;align-items:center;gap:8px;margin-top:5px}
+.overview-category-share small{min-width:45px;text-align:end;color:var(--ov-muted);font-size:.75rem;font-variant-numeric:tabular-nums}
+.overview-track{flex:1;height:5px;background:var(--sp-surface-subtle);border-radius:3px;overflow:hidden}
+.overview-track i{display:block;height:100%;background:var(--sp-chart-income)}
+.overview-category-rows li[data-kind=expense] .overview-track i{background:var(--sp-chart-expense)}
+.overview-inventory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:8px 0 0}
+.overview-inventory-grid dt{font-size:.82rem;color:var(--ov-muted)}.overview-inventory-grid dd{margin:4px 0 0}
+@media(max-width:950px){.overview-analysis{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+@media(max-width:767px){
+  .overview-workspace .overview-mobile-entry{display:inline-flex;min-height:44px}
+  .overview-cash-position,.overview-analysis,.overview-breakdowns{grid-template-columns:minmax(0,1fr)}
+  .overview-cash-lead{padding:15px var(--ov-pad)}
+  .overview-cash-accounts{padding-block:10px}
+  .overview-account-rows{margin-top:2px}
+  .overview-account-rows li{min-height:34px}
+  .overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .overview-kpi:nth-child(3){border-inline-start:0}.overview-kpi:nth-child(n+3){border-top:1px solid var(--ov-rule)}
+  .overview-chart-arrows button{min-width:44px;min-height:44px}
+  .overview-link{min-height:36px}
+  .overview-activity-header .overview-period-picker:not([data-period=custom]){width:min(57vw,205px);flex:0 1 auto}
+}
