@@ -52,7 +52,6 @@ const AccountsView = lazy(() =>
   import("./components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
 
-const InventoryView = lazy(() => import("./components/inventory/InventoryView").then(module => ({ default: module.InventoryView })));
 
 const I18nPreferenceSync: React.FC = () => {
   const { user, isCloudAccount } = useAuth();
@@ -145,8 +144,6 @@ const MainShell: React.FC = () => {
         return <LedgerReportsView />;
       case "accounts":
         return <AccountsView />;
-      case "inventory":
-        return <InventoryView />;
       default:
         return <CashbookView />;
     }
@@ -154,7 +151,7 @@ const MainShell: React.FC = () => {
 
   return (
     <TooltipProvider delayDuration={350}><div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface">
-      <div className="flex flex-1 min-h-0 w-full overflow-hidden" hidden={settingsOpen} inert={settingsOpen}>
+      <div className="sp-main-workspace flex flex-1 min-h-0 w-full overflow-hidden" hidden={settingsOpen} inert={settingsOpen}>
         <a
           href="#main-content"
           className="sr-only z-50 rounded-md bg-white px-4 py-2 text-sm font-semibold text-primary shadow-level-2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4"

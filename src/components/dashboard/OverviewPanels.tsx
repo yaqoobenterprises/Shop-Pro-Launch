@@ -111,6 +111,6 @@ export function OverviewCashMovement({ totals }: { totals: OverviewMovementTotal
     {movement && <dl className="overview-movement-rows">{movement.rows.map(row => <div key={row.key}>
       <dt>{row.label}</dt><dd>{formatPaisa(row.amount)}</dd>
     </div>)}</dl>}
-    <p className="overview-scope">Inventory payments are included in account balances.</p>
+    <p className="overview-scope">Account balances include all recorded payments.</p>
   </section>;
 }
