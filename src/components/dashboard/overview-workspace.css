@@ -135,3 +135,5 @@
 .overview-account-total span,.overview-account-note{font-size:.75rem;color:var(--ov-muted)}
 .overview-account-more{align-self:flex-start;margin-top:auto}
 @media(max-width:1050px){.overview-workspace .overview-analysis{grid-template-columns:minmax(0,1fr)}}
+
+.overview-account-legend li>span{font-weight:600}

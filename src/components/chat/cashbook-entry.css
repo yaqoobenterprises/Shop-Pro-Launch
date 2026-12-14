@@ -152,3 +152,10 @@
 @media(max-width:1000px),(max-height:619px){
   .cashbook-form-panel .cashbook-submit{margin-top:0}
 }
+
+.cashbook-record--posted{width:100%;text-align:start;border-radius:var(--sp-radius-control)}
+button.cashbook-record--posted:hover{background:var(--sp-surface-subtle)}
+.cashbook-category-shortcuts{display:flex;flex-wrap:wrap;gap:6px}
+.cashbook-category-shortcuts button{min-height:36px;padding:6px 10px;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle);font-size:.75rem}
+.cashbook-category-shortcuts button[aria-pressed=true]{background:var(--sp-surface-selected);color:var(--sp-primary)}
+@media(max-width:767px){.cashbook-category-shortcuts button{min-height:44px}}

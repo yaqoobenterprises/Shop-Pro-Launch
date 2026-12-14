@@ -47,10 +47,10 @@ function activityPages(transactions: Transaction[], drafts: TransactionDraft[], 
   return pages.length ? pages : [{ drafts: [], entries: [] }];
 }
 
-export function CashbookRegister({ transactions, drafts, accounts, busy, loading, error, onPost, onRetry, onEntries, inventoryActivity }: {
+export function CashbookRegister({ transactions, drafts, accounts, busy, loading, error, onPost, onRetry, onEntries, onView, inventoryActivity }: {
   transactions: Transaction[]; drafts: TransactionDraft[]; accounts: LedgerAccount[];
   busy: boolean; loading: boolean; error: string | null;
-  onPost: (draftId: string, accountId: string) => void; onRetry: () => void; onEntries: () => void;
+  onPost: (draftId: string, accountId: string) => void; onRetry: () => void; onEntries: () => void; onView?: (entry: Transaction) => void;
   inventoryActivity?: ReactNode;
 }) {
   const body = useRef<HTMLDivElement>(null);
@@ -96,11 +96,12 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
             const outflow = entry.type === "expense" || entry.type === "withdrawal" || entry.adjustment_dir === "out";
             const Icon = activityIcons[entry.type];
             const title = activityTitle(entry);
-            return <li className="cashbook-record cashbook-record--posted" key={entry.id} data-voided={entry.status === "voided"}>
+            const Row = onView ? "button" : "div";
+            return <li key={entry.id}><Row {...(onView ? { type: "button" as const, onClick: () => onView(entry), "aria-label": `View receipt for ${title}` } : {})} className="cashbook-record cashbook-record--posted" data-voided={entry.status === "voided"}>
               <div className="cashbook-record-icon" data-kind={entry.type} role="img" aria-label={ENTRY_TYPE_LABELS[entry.type]}><Icon size={19} aria-hidden="true" /></div>
               <span><strong title={title}>{title}</strong><small>{entry.created_at ? formatKarachiTime(entry.created_at) : "—"}{entry.status === "voided" && <span className="sr-only"> · Voided</span>}</small></span>
               <strong className="cashbook-record-amount" data-outflow={outflow}>{outflow ? "−" : "+"}{formatPaisa(entry.amount_paisa)}</strong>
-            </li>;
+            </Row></li>;
           })}
         </ul>}
       </>}
