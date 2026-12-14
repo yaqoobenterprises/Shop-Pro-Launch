@@ -165,10 +165,7 @@ button.cashbook-record--posted:hover{background:var(--sp-surface-subtle)}
 .cashbook-category-shortcuts::-webkit-scrollbar{display:none}
 .cashbook-category-track{display:flex;flex:0 0 auto;align-items:center;width:max-content;gap:6px;padding-inline-end:6px}
 .cashbook-category-track button{flex:none;white-space:nowrap}
-.cashbook-category-motion{flex:none;display:grid;place-items:center;width:34px;min-height:34px;border:0;border-radius:var(--sp-radius-control);color:var(--sp-text-secondary);background:var(--sp-surface-subtle)}
-.cashbook-category-motion:hover{color:var(--sp-primary)}
 .cashbook-category-track button:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--sp-focus)}
-@media(max-width:767px){.cashbook-category-motion{width:44px;min-height:44px}}
 .cashbook-category-shortcuts button{min-height:34px;padding:6px 10px;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle);font-size:.75rem}
 .cashbook-category-shortcuts button[aria-pressed=true]{background:var(--sp-surface-selected);color:var(--sp-primary)}
 @media(min-width:1001px) and (min-height:620px){

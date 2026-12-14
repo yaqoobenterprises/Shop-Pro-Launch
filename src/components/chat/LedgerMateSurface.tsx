@@ -62,7 +62,6 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
     </div>
   </aside>}
   <div className="lm-main">
-    <div className={`lm-workspace-status${!checking && online && syncStatus === "synced" ? " sr-only" : ""}`} aria-label="Assistant status"><span className="lm-connection" data-ready={online} role="status"><i aria-hidden="true" />{checking ? "Connecting…" : online ? "Ready" : "Unavailable"}</span><span>{syncStatus === "loading" ? "Opening chat…" : syncStatus === "synced" ? "Chat synced" : syncStatus === "error" ? "Chat sync pending" : "Chat on this device"}</span></div>
     <div className="lm-messages" onScroll={onConversationScroll} aria-label="Conversation" aria-busy={syncStatus === "loading"}>
       {syncStatus === "loading" && <div className="lm-history-loading" role="status"><LoaderCircle className="lm-spin" size={18} />Opening conversation…</div>}
       {historyError && <div className="lm-history-error" role="alert"><p>This conversation could not be fully loaded. {historyError}</p><button type="button" onClick={onRetryHistory}>Retry conversation</button><button type="button" onClick={onCreateThread}>Start new chat</button></div>}
@@ -100,7 +99,7 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
         <div className="lm-composer"><textarea ref={textareaRef} value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask LedgerMate…" rows={1} maxLength={12000} disabled={sending || syncStatus === "loading" || Boolean(pendingAction) || Boolean(historyError)} aria-label="Message LedgerMate AI" />
           <button className="lm-send-button" type="submit" aria-label="Send message" disabled={!input.trim() || !online || checking || sending || syncStatus === "loading" || Boolean(pendingAction) || Boolean(historyError)}>{sending ? <LoaderCircle className="lm-spin" size={19} /> : <ArrowUp size={20} />}</button>
         </div>
-        {(checking || syncStatus === "error") && <div className="lm-composer-hint" role="status"><span>{checking ? "Connecting to assistant…" : "Chat sync needs attention"}</span></div>}
+        {syncStatus === "error" && <div className="lm-composer-hint" role="status">Chat sync needs attention</div>}
       </form>
     </div>
   </div>

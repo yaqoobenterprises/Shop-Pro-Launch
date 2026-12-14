@@ -33,10 +33,8 @@ function useSweep(key: string, enabled: boolean) {
     const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     if (media?.matches) { setProgress(1); return; }
     let frame = 0;
-    let observer: IntersectionObserver | undefined;
-    const finish = () => { cancelAnimationFrame(frame); observer?.disconnect(); setProgress(1); };
     setProgress(0);
-    observer = new IntersectionObserver(entries => {
+    const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer?.disconnect();
       let start: number | undefined;
@@ -48,6 +46,7 @@ function useSweep(key: string, enabled: boolean) {
       };
       frame = requestAnimationFrame(tick);
     }, { threshold: .4 });
+    const finish = () => { cancelAnimationFrame(frame); observer.disconnect(); setProgress(1); };
     observer.observe(target);
     const preferenceChanged = () => { if (media?.matches) finish(); };
     media?.addEventListener?.("change", preferenceChanged);

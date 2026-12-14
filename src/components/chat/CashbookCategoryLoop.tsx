@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
 
 interface Item { id: string; name: string }
 interface Props {
@@ -76,19 +75,14 @@ export function CashbookCategoryLoop({ items, selected, label, disabled = false,
   return <div className="cashbook-category-loop" role="group" aria-label={label}>
     <div ref={viewport} className="cashbook-category-shortcuts"
       onPointerEnter={event => { if (event.pointerType === "mouse" || event.pointerType === "pen") setHovered(true); }}
-      onPointerLeave={() => setHovered(false)}
+      onPointerLeave={() => { setHovered(false); setManualPause(false); }}
       onPointerDown={event => { if (event.pointerType === "touch") setManualPause(true); }}
       onWheel={() => setManualPause(true)}
+      onKeyDown={event => { if (event.key === "Escape") setManualPause(value => !value); }}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
       <div ref={original} className="cashbook-category-track">{items.map(item => chip(item))}</div>
       {overflow && !reduced && <div className="cashbook-category-track" aria-hidden="true">{items.map(item => chip(item, true))}</div>}
     </div>
-    {overflow && !reduced && <button type="button" className="cashbook-category-motion"
-      aria-label={manualPause ? "Resume category animation" : "Pause category animation"}
-      title={manualPause ? "Resume" : "Pause"} disabled={disabled}
-      onClick={() => setManualPause(value => !value)}>
-      {manualPause ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-    </button>}
   </div>;
 }
