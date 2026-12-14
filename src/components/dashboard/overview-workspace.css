@@ -64,9 +64,8 @@
 .overview-category-rows li>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:.86rem;overflow-wrap:anywhere}
 .overview-category-share{display:flex;align-items:center;gap:8px;margin-top:5px}
 .overview-category-share small{min-width:45px;text-align:end;color:var(--ov-muted);font-size:.75rem;font-variant-numeric:tabular-nums}
-.overview-track{flex:1;height:5px;background:var(--sp-surface-subtle);border-radius:3px;overflow:hidden}
-.overview-track i{display:block;height:100%;background:var(--sp-chart-income)}
-.overview-category-rows li[data-kind=expense] .overview-track i{background:var(--sp-chart-expense)}
+.overview-track{flex:1;height:9px;background:var(--sp-surface-subtle);border-radius:999px;overflow:hidden}
+.overview-track i{display:block;height:100%;border-radius:inherit}
 .overview-inventory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:8px 0 0}
 .overview-inventory-grid dt{font-size:.82rem;color:var(--ov-muted)}.overview-inventory-grid dd{margin:4px 0 0}
 @media(max-width:950px){.overview-analysis{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
@@ -91,7 +90,6 @@
 .overview-expense-donut .clarity-donut-legend button{min-height:42px;padding:5px 4px;gap:8px}
 .overview-expense-donut .clarity-donut-legend li+li{border:0}
 .overview-expense-donut .clarity-donut-legend strong{text-align:end}
-.overview-workspace .overview-income-only{grid-template-columns:minmax(0,1fr)}
 .overview-workspace .overview-kpis,.overview-workspace .overview-panel{border:0}
 .overview-workspace .overview-kpi{border:0}
 

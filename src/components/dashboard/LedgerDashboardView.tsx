@@ -51,8 +51,10 @@ export function LedgerDashboardView() {
         onRetry={rolling.retry} />
       <OverviewExpenseDonut rows={data.categories} total={summary?.expense_paisa} loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />
     </div>
-    {!data.categoriesError && <div className="overview-breakdowns overview-income-only">
+    {!data.categoriesError && <div className="overview-breakdowns">
       <OverviewCategories type="income" rows={data.categories} total={summary?.income_paisa}
+        loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />
+      <OverviewCategories type="expense" rows={data.categories} total={summary?.expense_paisa}
         loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />
     </div>}
   </div>;

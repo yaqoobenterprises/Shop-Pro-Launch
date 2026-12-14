@@ -80,24 +80,24 @@ export function OverviewCategories({ type, rows, total, loading, error, onRetry 
       : error || !correct ? <p className="overview-state" role="alert">Categories unavailable. <button className="overview-link" type="button" onClick={onRetry}>Retry categories</button></p>
       : !ordered.length ? <p className="overview-state">{complete ? `No ${income ? "income" : "expenses"} for this period.` : "Category breakdown unavailable."}</p>
       : <>
-        <CategoryRows rows={ordered.slice(0, 4)} total={complete ? sum : undefined} type={type} label={`${name} totals by category`} />
+        <CategoryRows rows={ordered.slice(0, 4)} total={complete ? sum : undefined} type={type} label={income ? "Income totals by category" : "Expense breakdown by category"} />
         {ordered.length > 4 && <details className="overview-more"><summary>{ordered.length - 4} more categories</summary>
-          <CategoryRows rows={ordered.slice(4)} total={complete ? sum : undefined} type={type} label={`More ${name.toLowerCase()} categories`} />
+          <CategoryRows rows={ordered.slice(4)} total={complete ? sum : undefined} type={type} label={`More ${name.toLowerCase()} categories`} offset={4} />
         </details>}
         {!complete && <p className="overview-state">Category totals are incomplete.</p>}
       </>}
   </section>;
 }
 
-function CategoryRows({ rows, total, type, label }: {
-  rows: CategoryBreakdown[]; total?: number; type: "income" | "expense"; label: string;
+function CategoryRows({ rows, total, type, label, offset = 0 }: {
+  rows: CategoryBreakdown[]; total?: number; type: "income" | "expense"; label: string; offset?: number;
 }) {
-  return <ul className="overview-category-rows" aria-label={label}>{rows.map(row => {
+  return <ul className="overview-category-rows" aria-label={label}>{rows.map((row, index) => {
     const share = total ? row.total_paisa / total * 100 : undefined;
     return <li key={`${row.category_id}:${row.category_name}`} data-kind={type}>
       <div><span>{row.category_name}</span><strong>{formatPaisa(row.total_paisa)}</strong></div>
       {share !== undefined && <div className="overview-category-share">
-        <span className="overview-track" aria-hidden="true"><i style={{ width: `${share}%` }} /></span>
+        <span className="overview-track" aria-hidden="true"><i style={{ width: `${share}%`, background: `var(--sp-chart-${(index + offset) % 6 + 1})` }} /></span>
         <small>{share > 0 && share < .1 ? "<0.1" : share.toFixed(1)}%</small>
       </div>}
     </li>;
