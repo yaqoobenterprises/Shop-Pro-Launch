@@ -21,6 +21,7 @@ describe("Reports 2.0 date ranges",()=>{
   it("compares equivalent elapsed periods and complete prior calendar months",()=>{
     expect(previousRange("month",scope)).toEqual({fromDate:"2026-11-01",toDate:"2026-11-14"});
     expect(previousRange("month",{fromDate:"2026-02-01",toDate:"2026-02-28"})).toEqual({fromDate:"2026-01-01",toDate:"2026-01-31"});
+    expect(previousRange("week",{fromDate:"2026-12-14",toDate:"2026-12-14"})).toEqual({fromDate:"2026-12-07",toDate:"2026-12-07"});
     expect(previousRange("all",scope)).toBeNull();
   });
 });

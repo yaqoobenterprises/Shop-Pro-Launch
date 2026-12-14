@@ -22,6 +22,7 @@ export function periodRange(period:ReportPeriod,anchor:string,today:string):Date
 export function previousRange(period:ReportPeriod,r:DateRange):DateRange|null {
   if(period==="all" || !r.fromDate) return null;
   const days=daysInRange(r);
+  if(period==="week")return {fromDate:shiftDays(r.fromDate,-7),toDate:shiftDays(r.toDate,-7)};
   if(period==="month"||period==="quarter"||period==="year"){
     const d=date(r.fromDate), months=period==="month"?1:period==="quarter"?3:12;
     const start=make(d.getUTCFullYear(),d.getUTCMonth()-months,1);
