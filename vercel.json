@@ -40,7 +40,8 @@
       "ui/shop-pro-polish-batch": false,
       "ui/cashbook-daily-compact": false,
       "ui/overview-compact-batch": false,
-      "ui/overview-entrance-motion": false
+      "ui/overview-entrance-motion": false,
+      "ui/reports-2": false
     }
   }
 }

@@ -58,9 +58,10 @@ export const buildReportTrend = (
   transactions: Transaction[],
   startDate: string,
   endDate: string,
+  requestedGrouping?: TrendGrouping,
 ): ReportTrendBucket[] => {
   if (!startDate || !endDate || startDate > endDate) return [];
-  const grouping = getTrendGrouping(startDate, endDate);
+  const grouping = requestedGrouping || getTrendGrouping(startDate, endDate);
   const buckets = new Map<string, ReportTrendBucket>();
   const start = parseIsoDate(startDate);
   const end = parseIsoDate(endDate);
