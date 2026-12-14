@@ -273,18 +273,7 @@ export const AccountsView: React.FC = () => {
   return (
     <div className="sp-workspace-page accounts-page">
       {confirmationDialog}
-      <WorkspacePageHeader view="accounts" headingRef={pageHeading} actions={
-        <div className="accounts-quick-actions" role="group" aria-label="Account management">
-          <button type="button" aria-expanded={activeTool === "add"} aria-controls={activeTool === "add" ? "aq-account-create" : undefined}
-            onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "add" ? null : "add"); }}>
-            <Plus className="h-4 w-4" aria-hidden="true"/> New account
-          </button>
-          <button type="button" aria-expanded={activeTool === "transfer"} aria-controls={activeTool === "transfer" ? "aq-account-transfer" : undefined}
-            disabled={isLoading || activeAccounts.length < 2} onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "transfer" ? null : "transfer"); }}>
-            <ArrowLeftRight className="h-4 w-4" aria-hidden="true"/> Move money
-          </button>
-        </div>
-      } />
+      <WorkspacePageHeader view="accounts" headingRef={pageHeading} />
 
       {message && (
         <div className={`toast-note ${messageQueued ? "account-message--pending" : ""}`} role="status">
@@ -301,12 +290,24 @@ export const AccountsView: React.FC = () => {
         </div>
       )}
 
-      <div className="balance-total">
-        <small>Active account total</small>
-        <strong data-long={Number.isSafeInteger(totalBalancePaisa) && formatPaisa(totalBalancePaisa).length > 18}>
-          <AnimatedAmount amountPaisa={totalBalancePaisa} loading={isLoading && accounts.length === 0} error={loadError} />
-        </strong>
-      </div>
+      <section className="accounts-summary-row" aria-label="Account summary">
+        <div className="balance-total">
+          <small>Active account total</small>
+          <strong data-long={Number.isSafeInteger(totalBalancePaisa) && formatPaisa(totalBalancePaisa).length > 18}>
+            <AnimatedAmount amountPaisa={totalBalancePaisa} loading={isLoading && accounts.length === 0} error={loadError} />
+          </strong>
+        </div>
+        <div className="accounts-quick-actions" role="group" aria-label="Account management">
+        <button type="button" aria-expanded={activeTool === "add"} aria-controls={activeTool === "add" ? "aq-account-create" : undefined}
+        onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "add" ? null : "add"); }}>
+        <Plus className="h-4 w-4" aria-hidden="true"/> New account
+        </button>
+        <button type="button" aria-expanded={activeTool === "transfer"} aria-controls={activeTool === "transfer" ? "aq-account-transfer" : undefined}
+        disabled={isLoading || activeAccounts.length < 2} onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "transfer" ? null : "transfer"); }}>
+        <ArrowLeftRight className="h-4 w-4" aria-hidden="true"/> Move money
+        </button>
+        </div>
+      </section>
       {/* Account Grid */}
       {loadError && accounts.length > 0 && <p className="account-refresh-note">Previously loaded accounts may be out of date.</p>}
       {isLoading && accounts.length > 0 && <p className="account-refresh-note" role="status">Refreshing accounts…</p>}

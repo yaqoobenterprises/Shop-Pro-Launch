@@ -52,7 +52,7 @@
 .app-shell .sp-topbar .sp-search-field input { min-height: 42px; }
 
 .sp-page-actions .accounts-quick-actions { margin-top: 0; flex-wrap: wrap; }
-.accounts-page > .balance-total { text-align: start; }
+
 
 .ledgermate { flex: 1; min-height: 0; overflow: hidden; }
 .lm-workspace {
@@ -155,3 +155,56 @@
 @media(min-width:768px) and (max-width:1199px){.workspace{--sp-workspace-gutter:20px}}
 @media(max-width:767px){.workspace{--sp-workspace-gutter:16px}.accounts-page .account-card{min-height:160px;padding:16px}.ledgermate .lm-suggestions button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.app-shell :is(.account-card,.transaction-register-row,.cashbook-record--posted,.lm-suggestions button){transition:none}}
+
+/* Accounts: a compact total and management actions share the same row.
+   Flex wrapping follows available workspace width, including the sidebar. */
+.accounts-page .accounts-summary-row {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px var(--sp-workspace-gap,20px);
+  min-width:0;
+}
+.accounts-page .accounts-summary-row .balance-total {
+  flex:0 1 320px;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  text-align:start;
+  padding:14px 20px;
+  border-radius:var(--sp-radius-panel);
+}
+.accounts-page .accounts-summary-row .balance-total small {
+  display:block;
+  font-size:.75rem;
+  line-height:1.35;
+}
+.accounts-page .accounts-summary-row .balance-total strong {
+  margin-top:4px;
+  font-size:clamp(1.5rem,2.2vw,1.875rem);
+  font-weight:750;
+  line-height:1.2;
+  font-variant-numeric:tabular-nums;
+}
+.accounts-page .accounts-summary-row .balance-total strong[data-long=true] {
+  font-size:clamp(1rem,1.6vw,1.25rem);
+}
+.accounts-page .accounts-summary-row .accounts-quick-actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  margin:0;
+  min-width:0;
+  max-width:100%;
+}
+.accounts-page .accounts-summary-row .accounts-quick-actions>button {
+  min-height:44px;
+  white-space:nowrap;
+}
+@media(max-width:600px) {
+  .accounts-page .accounts-summary-row .balance-total {flex:1 1 100%;padding:14px 16px}
+  .accounts-page .accounts-summary-row .accounts-quick-actions {flex:1 1 100%}
+  .accounts-page .accounts-summary-row .accounts-quick-actions>button {flex:1 1 130px;padding-inline:12px}
+}

@@ -24,6 +24,25 @@ async function ready() {
   return screen.findByRole('article', { name: 'Counter cash' });
 }
 describe('account recovery and keyboard editing', () => {
+  it('groups a compact active balance and both account actions below the heading', async () => {
+    const records = sampleAccounts();
+    records.push({ ...records[0], id: 'old', name: 'Archived cash', balance_paisa: 99900, is_active: false, is_default: false });
+    vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue(records);
+    await ready();
+    const summary = screen.getByRole('region', { name: 'Account summary' });
+    expect(within(summary).getByText('Active account total')).toBeInTheDocument();
+    expect(within(summary).getByText('Rs 1,250.50')).toBeInTheDocument();
+    const actions = within(summary).getByRole('group', { name: 'Account management' });
+    const add = within(actions).getByRole('button', { name: 'New account' });
+    const transfer = within(actions).getByRole('button', { name: 'Move money' });
+    const heading = screen.getByRole('heading', { name: 'Accounts', exact: true });
+    expect(heading.closest('header')).not.toContainElement(add);
+    expect(transfer).toBeEnabled();
+    fireEvent.click(transfer);
+    expect(screen.getByRole('dialog', { name: 'Move money' })).toBeInTheDocument();
+    expect(ledgerService.createPaymentAccount).not.toHaveBeenCalled();
+    expect(ledgerService.updatePaymentAccount).not.toHaveBeenCalled();
+  });
   it('keeps an older missing-name record readable and lets the user repair its name', async () => {
     vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([{ ...sampleAccounts()[0], name: undefined }] as unknown as LedgerAccount[]);
     render(<AccountsView />);
