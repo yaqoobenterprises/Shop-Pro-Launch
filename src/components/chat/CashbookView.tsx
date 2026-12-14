@@ -16,6 +16,7 @@ import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { TransactionDetailModal } from "../common/TransactionDetailModal";
 import { CashbookRegister } from "./CashbookRegister";
 import { CashbookDailyMetrics } from "./CashbookDailyMetrics";
+import { CashbookCategoryLoop } from "./CashbookCategoryLoop";
 import { Select } from "../common/Select";
 import { DatePicker } from "../common/DatePicker";
 import { useCashbookDay } from "./useCashbookDay";
@@ -60,7 +61,7 @@ export function CashbookView() {
   const category = categories.find(item => item.id === categoryChoice);
   const frequency = new Map<string, number>();
   for (const tx of day.transactions) if (tx.status === "active" && tx.type === type && tx.category_id) frequency.set(tx.category_id, (frequency.get(tx.category_id) || 0) + 1);
-  const frequent = categories.filter(item => frequency.has(item.id)).sort((a,b) => (frequency.get(b.id) || 0) - (frequency.get(a.id) || 0)).slice(0, 4);
+  const shortcuts = [...categories].sort((a,b) => (frequency.get(b.id) || 0) - (frequency.get(a.id) || 0));
 
   useEffect(() => {
     if (newEntryRequestId) amountInput.current?.focus();
@@ -160,7 +161,12 @@ export function CashbookView() {
                   onChange={event => setDescription(event.target.value)} />
               </label>
             </div>
-            {frequent.length > 0 && <div className="cashbook-category-shortcuts" aria-label="Frequently used today">{frequent.map(item => <button type="button" key={item.id} aria-pressed={categoryChoice === item.id} onClick={() => setCategoryChoice(item.id)}>{item.name}</button>)}</div>}
+            {type === "capital_in" ? <CashbookCategoryLoop key={type} label="Capital shortcuts"
+              items={[{ id: "owner-contribution", name: "Owner contribution" }]}
+              selected={description === "Owner contribution" ? "owner-contribution" : ""}
+              disabled={busy || Boolean(retained)} onSelect={() => setDescription("Owner contribution")} />
+              : shortcuts.length > 0 && <CashbookCategoryLoop key={type} label={type === "income" ? "Income category shortcuts" : "Expense category shortcuts"}
+                items={shortcuts} selected={category?.id || ""} disabled={busy || Boolean(retained)} onSelect={setCategoryChoice} />}
           </fieldset>
           {day.metadataError && !accounts.length && <div className="cashbook-inline-error" role="alert">
             <span>Accounts could not load.</span><button type="button" onClick={() => void day.loadMetadata()}>Retry</button>

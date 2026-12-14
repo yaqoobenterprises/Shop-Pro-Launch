@@ -129,3 +129,31 @@ describe('Compact daily Cash Book metrics', () => {
     expect(await daily.findByText('Rs 800')).toBeInTheDocument();
   });
 });
+
+describe('Cash Book category shortcuts', () => {
+  it('includes all categories for the active type and posts the selected category', async () => {
+    const extra = Array.from({ length: 6 }, (_, i) => ({ ...SEED_CATEGORIES[0], id: 'extra-' + i, name: 'Extra income ' + i }));
+    vi.mocked(ledgerService.getParserCategories).mockResolvedValue([...SEED_CATEGORIES, ...extra]);
+    const { form, post } = await fill();
+    const shortcuts = within(await form.findByRole('group', { name: 'Income category shortcuts' }));
+    expect(shortcuts.getAllByRole('button')).toHaveLength(SEED_CATEGORIES.filter(c => c.kind === 'income').length + 6);
+    fireEvent.click(shortcuts.getByRole('button', { name: 'Extra income 5' }));
+    expect(form.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Extra income 5');
+    fireEvent.click(post);
+    await screen.findByText('Entry posted.');
+    expect(ledgerService.createTransactionDraft).toHaveBeenCalledWith(expect.objectContaining({ categoryId: 'extra-5', type: 'income' }), 'owner');
+  });
+  it('switches to expense shortcuts and preserves uncategorized capital accounting', async () => {
+    const { form, post } = await fill('Expense');
+    const expenses = within(await form.findByRole('group', { name: 'Expense category shortcuts' }));
+    expect(expenses.getByRole('button', { name: 'Paper Stock' })).toBeInTheDocument();
+    expect(form.queryByRole('group', { name: 'Income category shortcuts' })).toBeNull();
+    fireEvent.click(expenses.getByRole('button', { name: 'Paper Stock' }));
+    fireEvent.click(form.getByRole('button', { name: 'Capital', exact: true }));
+    fireEvent.click(within(form.getByRole('group', { name: 'Capital shortcuts' })).getByRole('button', { name: 'Owner contribution' }));
+    expect(form.queryByRole('combobox', { name: 'Category' })).toBeNull();
+    fireEvent.click(post);
+    await screen.findByText('Entry posted.');
+    expect(ledgerService.createTransactionDraft).toHaveBeenCalledWith(expect.objectContaining({ type: 'capital_in', categoryId: null, note: 'Owner contribution' }), 'owner');
+  });
+});
