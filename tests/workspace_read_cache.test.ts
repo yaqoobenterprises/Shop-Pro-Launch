@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { WorkspaceReadCache } from "../src/context/WorkspaceReadCache";
+import { READ_CACHE_TTL, WorkspaceReadCache } from "../src/context/WorkspaceReadCache";
 describe("scoped workspace cache", () => {
   it("deduplicates simultaneous reads and revalidates settled snapshots", async () => {
     const cache = new WorkspaceReadCache();
@@ -39,5 +39,17 @@ describe("workspace snapshot eviction", () => {
     await cache.fetch("accounts", async () => 100);
     await expect(cache.fetch("accounts", async () => { throw Error("Access denied"); })).rejects.toThrow("Access denied");
     expect(cache.get("accounts")).toBeUndefined();
+  });
+});
+
+describe("workspace snapshot expiration", () => {
+  it("does not serve a snapshot beyond its bounded lifetime", async () => {
+    vi.useFakeTimers();
+    try {
+      const cache = new WorkspaceReadCache();
+      await cache.fetch("accounts", async () => 1);
+      vi.advanceTimersByTime(READ_CACHE_TTL);
+      expect(cache.get("accounts")).toBeUndefined();
+    } finally { vi.useRealTimers(); }
   });
 });

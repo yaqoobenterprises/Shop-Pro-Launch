@@ -35,9 +35,6 @@ export const TransactionsExplorerView: React.FC = () => {
   const canManage = hasPermission(user?.role, "VOID_EXPENSE");
   const { region } = useRegion();
   const { t } = useI18n();
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [resultKey, setResultKey] = useState("");
-  const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -91,6 +88,10 @@ export const TransactionsExplorerView: React.FC = () => {
   }), [debouncedSearch, startDate, endDate, selectedType, selectedCategory, selectedStatus, selectedAccount]);
 
   const filterKey = JSON.stringify([getCurrentFilter(), page]);
+  const [seed] = useState(() => cache?.get<{ transactions: Transaction[]; count: number }>(`transactions:${filterKey}`));
+  const [transactions, setTransactions] = useState<Transaction[]>(() => seed?.transactions || []);
+  const [resultKey, setResultKey] = useState(() => seed ? filterKey : "");
+  const [totalCount, setTotalCount] = useState(() => seed?.count || 0);
   useEffect(() => {
     let active = true;
     setCategoriesLoading(true);

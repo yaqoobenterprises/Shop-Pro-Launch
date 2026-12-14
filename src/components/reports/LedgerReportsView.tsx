@@ -52,6 +52,9 @@ export const LedgerReportsView: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const columns = useMemo(() => transactionColumns(), []);
   const requestId = useRef(0);
+  const activeReportKey = useRef(reportKey);
+  const showRecordsRef = useRef(showRecords);
+  showRecordsRef.current = showRecords;
 
   useEffect(() => {
     let cancelled = false;
@@ -67,6 +70,9 @@ export const LedgerReportsView: React.FC = () => {
     const id = ++requestId.current;
     setIsLoading(true);
     setLoadError(null); setLoadingRecords(false);
+    const keepRegister = activeReportKey.current === reportKey && showRecordsRef.current;
+    activeReportKey.current = reportKey;
+    if (!keepRegister) { setShowRecords(false); setTransactions([]); setRecordsLoaded(false); }
     const cached = cache?.get<PeriodAnalytics>(reportKey);
     if (cached) { setAnalytics(cached); setAnalyticsKey(reportKey); }
     try {
@@ -78,8 +84,17 @@ export const LedgerReportsView: React.FC = () => {
       }));
       if (id !== requestId.current) return;
       setAnalytics(report); setAnalyticsKey(reportKey);
-      setTransactions(report.records || []); setRecordsLoaded(Boolean(report.records));
-      setShowRecords(false); setRegisterError(undefined);
+      setRegisterError(undefined);
+      if (report.records) { setTransactions(report.records); setRecordsLoaded(true); }
+      else if (keepRegister) {
+        setRecordsLoaded(false); setLoadingRecords(true);
+        try {
+          const rows = await ledgerService.getAllFilteredTransactions({ startDate: filters.fromDate, endDate: filters.toDate, type: filters.type, categoryId: filters.categoryId, status: "active" });
+          if (id === requestId.current) { setTransactions(rows); setRecordsLoaded(true); }
+        } catch (error) {
+          if (id === requestId.current) { setTransactions([]); setRegisterError(error instanceof Error ? error.message : "Entries could not load."); }
+        } finally { if (id === requestId.current) setLoadingRecords(false); }
+      } else { setTransactions([]); setRecordsLoaded(false); }
 
     } catch (error) {
       if (id !== requestId.current) return;
@@ -210,8 +225,8 @@ export const LedgerReportsView: React.FC = () => {
 
       <section className="reports-modern__table-panel reports-modern__transactions" data-expanded={showRecords}>
         <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{initialLoading ? "Loading entries…" : loadError ? "Entry count unavailable" : `${totals.transaction_count.toLocaleString()} matching entries`}</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} disabled={isLoading || Boolean(loadError)} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
-        {showRecords && <>
-        <DataTable data={transactions} columns={columns} label="Report entries" loading={initialLoading || loadingRecords} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
+        {showRecords && analyticsKey === reportKey && <>
+        <DataTable data={transactions} columns={columns} label="Report entries" loading={initialLoading || (loadingRecords && !transactions.length)} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
           onExportSelected={rows => exportToCSV("shop_pro_selected_entries", ["Date", "Type", "Category", "Description", "Account", "Amount"], rows.map(tx => [tx.business_date, tx.type, tx.category_name || "", tx.raw_text, tx.account_name || "", (tx.amount_paisa / 100).toFixed(2)]), today)} />
         </>}
       </section>
