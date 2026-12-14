@@ -1,3 +1,6 @@
+import { SettingsNavigation, SettingsMobileBack } from "./SettingsNavigation";
+import { filterSettingsCategories, type CategoryTab } from "./categoryFilter";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../ui/dropdown-menu";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { AppearancePicker } from "./AppearancePicker";
 import { RecoveryTools } from "./RecoveryTools";
@@ -41,7 +44,7 @@ import {
   ShieldCheck,
   Languages,
   Globe,
-  Database,
+  Database, Download, FileInput, Ellipsis,
 } from "lucide-react";
 import { PaperRegisterImportModal } from "./PaperRegisterImportModal";
 import { useAuth } from "../../context/AuthContext";
@@ -70,6 +73,8 @@ export const LedgerSettingsView: React.FC = () => {
   const isDemo = getSecurityPrincipal()?.organizationId === DEMO_ORGANIZATION_ID;
   const preferencesEnabled = isFeatureEnabled("languageUr") || isFeatureEnabled("entryModes");
   const [activeSettingsSection, setActiveSettingsSection] = useState("profile");
+  const [mobileDetail, setMobileDetail] = useState(false);
+  const [categoryTab, setCategoryTab] = useState<CategoryTab>("income");
   const [categoryQuery, setCategoryQuery] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -90,7 +95,7 @@ export const LedgerSettingsView: React.FC = () => {
 
   const settingsNavigationGroups = [
     {
-      label: "Account",
+      label: "Personal",
       items: [
         { id: "profile", label: "Profile", Icon: UserRound },
         { id: "security", label: "Security", Icon: ShieldCheck },
@@ -103,19 +108,21 @@ export const LedgerSettingsView: React.FC = () => {
           ? [{ id: "user-preferences", label: t("settings.language"), Icon: Languages }]
           : []),
         { id: "appearance", label: t("settings.appearance"), Icon: Sun },
+        { id: "region", label: "Regional", Icon: Globe },
       ],
     },
     {
-      label: "Shop setup",
+      label: "Workspace",
       items: [
-        { id: "region", label: "Currency", Icon: Globe },
         { id: "categories", label: t("settings.categories"), Icon: Layers },
       ],
     },
     {
       label: "Data",
       items: [
-        { id: "data-tools", label: "Data & recovery", Icon: Database },
+        { id: "exports", label: "Exports", Icon: Download },
+        { id: "data-tools", label: "Backup & recovery", Icon: Database },
+        { id: "import", label: "Import", Icon: FileInput },
       ],
     },
   ];
@@ -123,6 +130,7 @@ export const LedgerSettingsView: React.FC = () => {
   // Category Edit State
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const visibleCategories = filterSettingsCategories(categories, categoryTab, categoryQuery, editingCatId);
 
   const loadData = async () => {
     setIsLoading(true);
@@ -326,6 +334,7 @@ export const LedgerSettingsView: React.FC = () => {
   };
 
   const handleRestoreCategory = async (category: Category) => {
+    if (categoriesReadOnly) return;
     if (getSecurityPrincipal()?.organizationId === DEMO_ORGANIZATION_ID) {
       showToast("info", "Demo settings are read-only");
       return;
@@ -520,7 +529,7 @@ export const LedgerSettingsView: React.FC = () => {
   };
 
   return (
-    <div className="sp-workspace-page settings-page">
+    <div className={`sp-workspace-page settings-page settings-v2${mobileDetail ? " settings-v2--detail" : ""}`}>
       {confirmationDialog}
       <WorkspacePageHeader view="settings" />
 
@@ -534,64 +543,32 @@ export const LedgerSettingsView: React.FC = () => {
         />
       )}
 
-      <label className="settings-mobile-nav">
-        <span>Section</span>
-        <select className="workspace-control" value={activeSettingsSection}
-          onChange={event => setActiveSettingsSection(event.target.value)} aria-label="Settings section">
-          {settingsNavigationGroups.map(group => (
-            <optgroup key={group.label} label={group.label}>
-              {group.items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </optgroup>
-          ))}
-        </select>
-      </label>
       <div className="settings-layout">
-        <nav aria-label="Settings sections" className="settings-nav">
-          {settingsNavigationGroups.map((group) => (
-            <div className="settings-nav-group" key={group.label}>
-              <h2 className="settings-nav-label">{group.label}</h2>
-              {group.items.map(({ id, label, Icon }) => {
-                const isActive = activeSettingsSection === id;
-                return (
-                  <button
-                    key={id}
-                    id={`settings-nav-${id}`}
-                    type="button"
-                    aria-current={isActive ? "page" : undefined}
-                    aria-controls={`settings-panel-${id}`}
-                    onClick={() => setActiveSettingsSection(id)}
-                    className={`settings-nav-item${isActive ? " is-active" : ""}`}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-
+        <SettingsNavigation groups={settingsNavigationGroups} active={activeSettingsSection} onNavigate={id => {
+          setActiveSettingsSection(id); setMobileDetail(true);
+        }} />
         <div className="settings-content">
-          <div id="settings-panel-profile" role="region" aria-labelledby="settings-nav-profile" hidden={activeSettingsSection !== "profile"}>
+          <SettingsMobileBack onBack={() => setMobileDetail(false)} />
+          <div id="settings-panel-profile" role="region" aria-label={settingsNavigationGroups.flatMap(group => group.items).find(item => item.id === "profile")?.label || "profile"} hidden={activeSettingsSection !== "profile"}>
             <ProfileSettingsSection />
           </div>
-          <div id="settings-panel-security" role="region" aria-labelledby="settings-nav-security" hidden={activeSettingsSection !== "security"}>
+          <div id="settings-panel-security" role="region" aria-label={settingsNavigationGroups.flatMap(group => group.items).find(item => item.id === "security")?.label || "security"} hidden={activeSettingsSection !== "security"}>
             <SecuritySettingsSection />
           </div>
-          <div id="settings-panel-region" role="region" aria-labelledby="settings-nav-region" hidden={activeSettingsSection !== "region"}>
+          <div id="settings-panel-region" role="region" aria-label={settingsNavigationGroups.flatMap(group => group.items).find(item => item.id === "region")?.label || "region"} hidden={activeSettingsSection !== "region"}>
             <RegionSettingsSection />
           </div>
           {preferencesEnabled && (
-            <div id="settings-panel-user-preferences" role="region" aria-labelledby="settings-nav-user-preferences" hidden={activeSettingsSection !== "user-preferences"}>
+            <div id="settings-panel-user-preferences" role="region" aria-label={settingsNavigationGroups.flatMap(group => group.items).find(item => item.id === "user-preferences")?.label || "user-preferences"} hidden={activeSettingsSection !== "user-preferences"}>
               <UserPreferencesSection />
             </div>
           )}
 
-      <div id="settings-panel-appearance" role="region" aria-labelledby="settings-nav-appearance" hidden={activeSettingsSection !== "appearance"}>
+      <div id="settings-panel-appearance" role="region" aria-label={settingsNavigationGroups.flatMap(group => group.items).find(item => item.id === "appearance")?.label || "appearance"} hidden={activeSettingsSection !== "appearance"}>
       <AppearancePicker appearance={appearance} onChange={handleToggleAppearance} />
       </div>
 
-      <div id="settings-panel-categories" role="region" aria-labelledby="settings-nav-categories" hidden={activeSettingsSection !== "categories"}>
+      <div id="settings-panel-categories" role="region" aria-label={settingsNavigationGroups.flatMap(group => group.items).find(item => item.id === "categories")?.label || "categories"} hidden={activeSettingsSection !== "categories"}>
       <section id="categories" className="workspace-panel settings-section space-y-4 p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
@@ -603,7 +580,7 @@ export const LedgerSettingsView: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => setIsAddingCategory((open) => !open)}
+            onClick={() => { if (categoryTab !== "archived") setNewCategoryKind(categoryTab); setIsAddingCategory(open => !open); }}
             disabled={isDemo || categoriesReadOnly}
             className="inline-flex min-h-9 self-start items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white transition-colors hover:bg-primary-hover sm:self-auto"
           >
@@ -652,11 +629,14 @@ export const LedgerSettingsView: React.FC = () => {
           </div>
         )}
 
+        <div className="settings-category-tabs" role="group" aria-label="Category group">
+          {(["income", "expense", "archived"] as const).map(tab => <button type="button" key={tab} aria-pressed={categoryTab === tab} onClick={() => { setCategoryTab(tab); setEditingCatId(null); }}>{tab === "income" ? "Income" : tab === "expense" ? "Expense" : "Archived"}</button>)}
+        </div>
         <input className="workspace-control settings-category-search" aria-label="Search categories" placeholder="Search categories…" value={categoryQuery} onChange={event => setCategoryQuery(event.target.value)} />
         <div className="settings-category-list overflow-hidden rounded-xl">
           {isLoading ?
             <p className="p-6 text-center text-sm text-text-muted">{t("settings.loadingCategories")}</p>
-          : [...categories].filter(cat => cat.id === editingCatId || cat.name.toLowerCase().includes(categoryQuery.trim().toLowerCase())).sort((a,b) => a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "income" ? -1 : 1).map((cat) => {
+          : visibleCategories.map((cat) => {
             const isEditing = editingCatId === cat.id;
 
             return (
@@ -676,8 +656,8 @@ export const LedgerSettingsView: React.FC = () => {
                   </div>
                 : <div>
                     <div className="flex items-center gap-2 font-semibold text-on-surface">
-                      <span>{cat.name}</span>
-                      <span
+                      <span className="settings-category-dot" data-kind={cat.kind} aria-hidden="true" /><span>{cat.name}</span>
+                      {categoryTab === "archived" && <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
                           cat.kind === "income" ?
                             "bg-success-bg text-success"
@@ -685,7 +665,7 @@ export const LedgerSettingsView: React.FC = () => {
                         }`}
                       >
                         {cat.kind}
-                      </span>
+                      </span>}
                       {!cat.is_active && (
                         <span className="rounded bg-surface-container-low px-1.5 py-0.5 text-[10px] text-text-muted">
                           Archived
@@ -719,54 +699,32 @@ export const LedgerSettingsView: React.FC = () => {
                         <X className="h-3.5 w-3.5" /> Cancel
                       </button>
                     </>
-                  : <>
-                      <button
-                        onClick={() => {
-                          setEditingCatId(cat.id);
-                          setEditName(cat.name);
-                        }}
-                        disabled={isDemo || categoriesReadOnly}
-                        className="flex min-h-9 items-center gap-1.5 rounded-lg border border-border-standard px-2.5 text-xs font-semibold text-secondary hover:bg-surface-container-low"
-                        title="Edit name"
-                      >
-                        <Edit2 className="h-3.5 w-3.5" /> Edit
-                      </button>
-                      {cat.is_active ?
-                        <button
-                          onClick={() => handleRemoveCategory(cat)}
-                          disabled={isDemo || categoriesReadOnly}
-                          className="flex min-h-9 items-center gap-1.5 rounded-lg border border-danger-border px-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger-bg"
-                          title="Remove category"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" /> Remove
-                        </button>
-                      : <button
-                          onClick={() => handleRestoreCategory(cat)}
-                          disabled={isDemo || categoriesReadOnly}
-                          className="flex min-h-9 items-center gap-1.5 rounded-lg border border-border-standard px-2.5 text-xs font-semibold text-secondary hover:bg-surface-container-low"
-                        >
-                          Restore
-                        </button>
-                      }
-                    </>
+                  : <DropdownMenu>
+                      <DropdownMenuTrigger asChild><button type="button" className="settings-icon-action" disabled={isDemo || categoriesReadOnly} aria-label={`Actions for ${cat.name}`}><Ellipsis size={18} aria-hidden="true" /></button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => { setEditingCatId(cat.id); setEditName(cat.name); }}><Edit2 />Rename</DropdownMenuItem>
+                        {cat.is_active ? <DropdownMenuItem onSelect={() => void handleRemoveCategory(cat)}><Trash2 />Remove</DropdownMenuItem>
+                          : <DropdownMenuItem onSelect={() => void handleRestoreCategory(cat)}>Restore</DropdownMenuItem>}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   }
                 </div>
               </div>
             );
           })}
-          {!isLoading && !categories.some(cat => cat.id === editingCatId || cat.name.toLowerCase().includes(categoryQuery.trim().toLowerCase())) && (
+          {!isLoading && visibleCategories.length === 0 && (
             <p className="p-6 text-center text-sm text-text-muted">{t("settings.noCategories")}</p>
           )}
         </div>
       </section>
       </div>
 
-      <div id="settings-panel-data-tools" role="region" aria-labelledby="settings-nav-data-tools" hidden={activeSettingsSection !== "data-tools"}>
       <input ref={localRecoveryInputRef} type="file" accept="application/json,.json" className="hidden" aria-label="Select a Shop Pro device recovery file" onChange={importLocalRecoveryBundle} />
-      <RecoveryTools exportingDevice={isExportingLocalData} restoringDevice={isRestoringLocalData} exportingRecords={isExportingRecords}
-        onExportDevice={() => { void exportLocalRecoveryBundle(); }} onRestoreDevice={() => localRecoveryInputRef.current?.click()}
-        onImport={() => setShowPaperImport(true)} onExportRecords={format => { void exportEverything(format); }} />
-      </div>
+      {(["exports", "data-tools", "import"] as const).map(id => <div key={id} id={`settings-panel-${id}`} role="region" aria-label={id === "exports" ? "Exports" : id === "import" ? "Import" : "Backup & recovery"} hidden={activeSettingsSection !== id}>
+        <RecoveryTools section={id} exportingDevice={isExportingLocalData} restoringDevice={isRestoringLocalData} exportingRecords={isExportingRecords}
+          onExportDevice={() => { void exportLocalRecoveryBundle(); }} onRestoreDevice={() => localRecoveryInputRef.current?.click()}
+          onImport={() => setShowPaperImport(true)} onExportRecords={format => { void exportEverything(format); }} />
+      </div>)}
         </div>
       </div>
     </div>

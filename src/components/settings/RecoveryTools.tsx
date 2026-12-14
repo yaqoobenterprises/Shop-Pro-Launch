@@ -1,6 +1,7 @@
 import { Archive, Download, FileInput, HardDrive, Upload } from "lucide-react";
 
 interface RecoveryToolsProps {
+  section?: "exports" | "data-tools" | "import";
   exportingDevice: boolean;
   restoringDevice: boolean;
   exportingRecords: boolean;
@@ -11,14 +12,14 @@ interface RecoveryToolsProps {
 }
 
 export function RecoveryTools({
-  exportingDevice, restoringDevice, exportingRecords,
+  section, exportingDevice, restoringDevice, exportingRecords,
   onExportDevice, onRestoreDevice, onImport, onExportRecords,
 }: RecoveryToolsProps) {
   return (
-    <section className="workspace-panel settings-section recovery-tools" aria-labelledby="recovery-title">
-      <h2 id="recovery-title">Data & recovery</h2>
-      <p className="text-sm text-text-muted">Device recovery, transaction exports and cloud database backups are different. Keep private copies and verify recovery before relying on a backup.</p>
-      <article className="recovery-tool">
+    <section className="workspace-panel settings-section recovery-tools" aria-label={section === "exports" ? "Transaction exports" : section === "import" ? "Import register" : "Data & recovery tools"}>
+      <h2>{section === "exports" ? "Exports" : section === "import" ? "Import" : section === "data-tools" ? "Backup & recovery" : "Data & recovery"}</h2>
+      {(!section || section === "data-tools") && <p className="settings-note">Device recovery is not a cloud database backup. Keep recovery files private.</p>}
+      {(!section || section === "data-tools") && <article className="recovery-tool">
         <span className="recovery-tool__icon"><HardDrive size={23} aria-hidden="true" /></span>
         <div>
           <h3>On this device</h3>
@@ -37,8 +38,9 @@ export function RecoveryTools({
             <p>Queued transactions and offline drafts from this shop on this device. Desktop app files may also include the local shop database. Cloud records need a separate backup. Keep recovery files private.</p>
           </details>
         </div>
-      </article>
-      <article className="recovery-tool">
+      </article>}
+      {section === "data-tools" && <div className="settings-subsection"><h3>Cloud backup</h3><p className="settings-note">Full database recovery status is not verified here.</p></div>}
+      {(!section || section === "exports") && <article className="recovery-tool">
         <span className="recovery-tool__icon"><Archive size={23} aria-hidden="true" /></span>
         <div>
           <h3>Transaction exports</h3>
@@ -53,8 +55,8 @@ export function RecoveryTools({
           </div>
           <details><summary>Export details</summary><p>Cloud records, including voided entries. Record exports are not a complete database backup.</p></details>
         </div>
-      </article>
-      <article className="recovery-tool">
+      </article>}
+      {(!section || section === "import") && <article className="recovery-tool">
         <span className="recovery-tool__icon"><FileInput size={23} aria-hidden="true" /></span>
         <div>
           <h3>Paper register</h3>
@@ -62,7 +64,7 @@ export function RecoveryTools({
             <Upload size={16} aria-hidden="true" />Import register
           </button>
         </div>
-      </article>
+      </article>}
     </section>
   );
 }

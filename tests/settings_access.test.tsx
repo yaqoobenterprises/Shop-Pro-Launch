@@ -3,6 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthScreen } from '../src/components/auth/LockScreen';
 import { AppearancePicker } from '../src/components/settings/AppearancePicker';
+import { SettingsNavigation } from '../src/components/settings/SettingsNavigation';
+import { filterSettingsCategories } from '../src/components/settings/categoryFilter';
+import { UserRound, ShieldCheck } from 'lucide-react';
+import type { Category } from '../src/types/ledger';
 import { RecoveryTools } from '../src/components/settings/RecoveryTools';
 
 const auth = vi.hoisted(() => ({
@@ -117,5 +121,32 @@ describe('settings choices', () => {
     }
     expect(action).not.toHaveBeenCalled();
     expect(screen.getByRole('status')).toHaveTextContent('Preparing export');
+  });
+});
+
+describe('Settings 2.0', () => {
+  it('finds settings and navigates only to the chosen section', () => {
+    const navigate = vi.fn();
+    render(<SettingsNavigation active="profile" onNavigate={navigate} groups={[{ label: 'Personal', items: [{ id: 'profile', label: 'Profile', Icon: UserRound }, { id: 'security', label: 'Security', Icon: ShieldCheck }] }]} />);
+    expect(screen.getByRole('button', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find a setting' }), { target: { value: 'security' } });
+    expect(screen.queryByRole('button', { name: 'Profile' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Security' }));
+    expect(navigate).toHaveBeenCalledWith('security');
+  });
+  it('separates income, expense and archived categories without modifying the source', () => {
+    const rows = [{ id: '1', name: 'Print', kind: 'income', is_active: true }, { id: '2', name: 'Paper', kind: 'expense', is_active: true }, { id: '3', name: 'Old print', kind: 'income', is_active: false }] as Category[];
+    expect(filterSettingsCategories(rows, 'income', '', null).map(row => row.id)).toEqual(['1']);
+    expect(filterSettingsCategories(rows, 'expense', 'PAP', null).map(row => row.id)).toEqual(['2']);
+    expect(filterSettingsCategories(rows, 'archived', '', null).map(row => row.id)).toEqual(['3']);
+    expect(rows).toHaveLength(3);
+  });
+  it('shows only the chosen data tool without misrepresenting cloud recovery', () => {
+    const action = vi.fn();
+    render(<RecoveryTools section="exports" exportingDevice={false} restoringDevice={false} exportingRecords={false} onExportDevice={action} onRestoreDevice={action} onExportRecords={action} onImport={action} />);
+    expect(screen.queryByRole('button', { name: 'Restore from file' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import register' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    expect(action).toHaveBeenCalledWith('csv');
   });
 });
