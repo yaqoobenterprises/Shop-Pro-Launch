@@ -82,6 +82,7 @@ export function CashbookView() {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!retained && (day.metadataLoading || day.metadataError)) return;
     void run(async () => {
       setFeedback("");
       setError("");
@@ -190,7 +191,7 @@ export function CashbookView() {
             })}>Undo</button>}
           </div>}
           <div className="cashbook-submit">
-            <button type="submit" className="button button-primary" disabled={busy || (!retained && (day.metadataLoading || !account))}>
+            <button type="submit" className="button button-primary" disabled={busy || (!retained && (day.metadataLoading || Boolean(day.metadataError) || !account))}>
               <Check size={17} aria-hidden="true" />{busy ? "Working…" : retained ? "Retry posting" : "Post entry"}
             </button>
             {retained && !busy && <button type="button" className="cashbook-link" onClick={() => {
@@ -200,7 +201,7 @@ export function CashbookView() {
         </form>
       </section>
       <CashbookRegister key={today} transactions={day.transactions} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
-        accounts={accounts} busy={busy} loading={day.loading} error={day.dayLoadError}
+        accounts={accounts} busy={busy || day.loading || day.metadataLoading || Boolean(day.metadataError)} loading={day.loading} error={day.dayLoadError}
         onView={setReceipt} onEntries={() => setCurrentView("sales")} onRetry={() => void day.loadEntries()}
         onPost={(id, accountId) => void run(async () => {
           setError(""); setFeedback("");

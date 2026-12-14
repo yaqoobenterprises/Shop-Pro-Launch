@@ -23,14 +23,16 @@ const RADIUS = 84;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const OTHER_ID = "other-positive-balances";
 
-function useSweep(key: string, enabled: boolean) {
+function useSweep(enabled: boolean) {
   const chart = useRef<HTMLDivElement>(null);
   const [progress, setProgress] = useState(1);
+  const entered = useRef(false);
   useEffect(() => {
     const target = chart.current;
     if (!enabled || !target || typeof IntersectionObserver === "undefined" || typeof requestAnimationFrame === "undefined") {
       setProgress(1); return;
     }
+    if (entered.current) { setProgress(1); return; }
     const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     if (media?.matches) { setProgress(1); return; }
     let frame = 0;
@@ -44,15 +46,16 @@ function useSweep(key: string, enabled: boolean) {
         const t = Math.min(1, (now - start) / 1300);
         setProgress(1 - Math.pow(1 - t, 3));
         if (t < 1) frame = requestAnimationFrame(tick);
+        else entered.current = true;
       };
       frame = requestAnimationFrame(tick);
     }, { threshold: .4 });
-    const finish = () => { cancelAnimationFrame(frame); observer.disconnect(); setProgress(1); };
+    const finish = () => { cancelAnimationFrame(frame); observer.disconnect(); entered.current = true; setProgress(1); };
     observer.observe(target);
     const preferenceChanged = () => { if (media?.matches) finish(); };
     media?.addEventListener?.("change", preferenceChanged);
     return () => { cancelAnimationFrame(frame); observer?.disconnect(); media?.removeEventListener?.("change", preferenceChanged); };
-  }, [key, enabled]);
+  }, [enabled]);
   return { chart, progress };
 }
 
@@ -77,8 +80,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
   const hasNegative = active.some(a => a.balance_paisa < 0);
   const slices = visible.filter(a => a.balance_paisa > 0).map(a => ({ id:a.id, name:a.name, value:a.balance_paisa, color:color(a.id) }));
   if (hasChart && other > 0n) slices.push({id:OTHER_ID,name:"Other accounts",value:Number(other),color:"var(--ab-seg-other)"});
-  const sweepKey = JSON.stringify(slices.map(s => [s.id,s.value]));
-  const { chart, progress } = useSweep(sweepKey, !loading && !error && hasChart);
+  const { chart, progress } = useSweep( !loading && !error && hasChart);
   const selectedId = hovered ?? focused;
   const selected = visible.find(a => a.id === selectedId);
   const otherSelected = selectedId === OTHER_ID && other > 0n && hasChart;

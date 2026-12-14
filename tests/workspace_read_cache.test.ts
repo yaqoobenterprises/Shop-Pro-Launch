@@ -32,3 +32,12 @@ describe("scoped workspace cache", () => {
     expect(cache.get("x")).toBeUndefined();
   });
 });
+
+describe("workspace snapshot eviction", () => {
+  it("removes an older snapshot when a new read is denied", async () => {
+    const cache = new WorkspaceReadCache();
+    await cache.fetch("accounts", async () => 100);
+    await expect(cache.fetch("accounts", async () => { throw Error("Access denied"); })).rejects.toThrow("Access denied");
+    expect(cache.get("accounts")).toBeUndefined();
+  });
+});

@@ -217,7 +217,7 @@ export const TransactionsExplorerView: React.FC = () => {
             type="button"
             className="button button-secondary"
             onClick={handleExportCSV}
-            disabled={isExporting || isLoading || Boolean(loadError) || searchQuery !== debouncedSearch || totalCount === 0}
+            disabled={isExporting || isLoading || resultKey !== filterKey || Boolean(loadError) || searchQuery !== debouncedSearch || totalCount === 0}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             {isExporting ? "Preparing CSV…" : "Export CSV"}

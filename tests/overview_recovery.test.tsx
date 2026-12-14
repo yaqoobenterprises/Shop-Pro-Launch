@@ -297,3 +297,20 @@ describe('Account balance count-up formatting', () => {
     }
   });
 });
+
+describe("Stable monthly Overview revalidation", () => {
+  it("keeps the last complete result visible while the same month refreshes, then updates it", async () => {
+    const pending = deferred<typeof analytics>();
+    const { result } = renderHook(() => useOverviewData(false, "2026-12-01", "2026-12-14"));
+    await waitFor(() => expect(result.current.summary).toBe(summary));
+    vi.mocked(loadPeriodAnalytics).mockReturnValueOnce(pending.promise);
+    act(() => { void result.current.loadPeriod(); });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.refreshing).toBe(true);
+    expect(result.current.summary).toBe(summary);
+    const next = { ...summary, income_paisa: 31001, net_profit_paisa: 20999 };
+    await act(async () => { pending.resolve({ ...analytics, totals: next }); });
+    expect(result.current.summary).toBe(next);
+    expect(result.current.refreshing).toBe(false);
+  });
+});

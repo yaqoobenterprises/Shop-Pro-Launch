@@ -103,7 +103,7 @@ export const LedgerReportsView: React.FC = () => {
   );
   const categoryBreakdown = useMemo(
     () => currentAnalytics?.categories || buildReportCategoryBreakdown(transactions),
-    [analytics, transactions],
+    [currentAnalytics, transactions],
   );
   const grouping = getTrendGrouping(filters.fromDate, filters.toDate);
 
@@ -126,6 +126,7 @@ export const LedgerReportsView: React.FC = () => {
   };
 
   const handleExport = async () => {
+    if (isLoading || analyticsKey !== reportKey || loadError) return;
     setIsExporting(true); setExportError(null);
     try {
       const records = recordsLoaded ? transactions : await getRecords();
@@ -151,7 +152,7 @@ export const LedgerReportsView: React.FC = () => {
   return (
     <div className="sp-workspace-page reports-page reports-modern">
       <WorkspacePageHeader view="reports" actions={
-        <button type="button" className="button button-secondary" onClick={handleExport} disabled={isExporting || isLoading || Boolean(loadError)}>
+        <button type="button" className="button button-secondary" onClick={handleExport} disabled={isExporting || isLoading || analyticsKey !== reportKey || Boolean(loadError)}>
           <FileSpreadsheet size={17} aria-hidden="true" />
           {isExporting ? "Preparing Excel…" : "Export Excel"}
         </button>
@@ -208,9 +209,9 @@ export const LedgerReportsView: React.FC = () => {
         </details>
 
       <section className="reports-modern__table-panel reports-modern__transactions" data-expanded={showRecords}>
-        <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{isLoading ? "Loading entries…" : loadError ? "Entry count unavailable" : `${totals.transaction_count.toLocaleString()} matching entries`}</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} disabled={isLoading || Boolean(loadError)} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
+        <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{initialLoading ? "Loading entries…" : loadError ? "Entry count unavailable" : `${totals.transaction_count.toLocaleString()} matching entries`}</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} disabled={isLoading || Boolean(loadError)} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
         {showRecords && <>
-        <DataTable data={transactions} columns={columns} label="Report entries" loading={isLoading || loadingRecords} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
+        <DataTable data={transactions} columns={columns} label="Report entries" loading={initialLoading || loadingRecords} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
           onExportSelected={rows => exportToCSV("shop_pro_selected_entries", ["Date", "Type", "Category", "Description", "Account", "Amount"], rows.map(tx => [tx.business_date, tx.type, tx.category_name || "", tx.raw_text, tx.account_name || "", (tx.amount_paisa / 100).toFixed(2)]), today)} />
         </>}
       </section>

@@ -23,6 +23,9 @@ export class WorkspaceReadCache {
         if (this.snapshots.size > 32) this.snapshots.delete(this.snapshots.keys().next().value!);
       }
       return value;
+    }).catch(error => {
+      if (generation === this.generation) this.snapshots.delete(key);
+      throw error;
     }).finally(() => { if (this.pending.get(key) === request) this.pending.delete(key); });
     this.pending.set(key, request);
     return request;

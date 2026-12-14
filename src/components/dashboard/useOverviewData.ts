@@ -64,7 +64,7 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
       });
       if (request === accountRequest.current) { setAccounts(result); setAccountsReady(true); }
     } catch (error) {
-      if (request === accountRequest.current) setAccountsError(message(error));
+      if (request === accountRequest.current) { setAccountsError(message(error)); setAccounts([]); setAccountsReady(false); }
     } finally {
       if (request === accountRequest.current) setAccountsLoading(false);
     }
@@ -84,7 +84,7 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
   const loadPeriod = useCallback(async () => {
     const request = ++periodRequest.current;
     ++categoryRequest.current;
-    setPeriod(state => !day && state.key === key ? { ...state, loading: true, categoriesLoading: true, error: null, categoriesError: null } : emptyPeriod(key));
+    setPeriod(state => !day && state.key === key ? { ...state, loading: true, categoriesLoading: true, error: null } : emptyPeriod(key));
     setComparisonVersion(version => version + 1);
     if (start > end) {
       setPeriod({ ...emptyPeriod(key), loading: false, categoriesLoading: false,
