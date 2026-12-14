@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CashbookView } from '../src/components/chat/CashbookView';
 import { ledgerService } from '../src/services/ledgerService';
 import { SEED_CATEGORIES } from '../src/parser';
+import { getKarachiBusinessDate } from '../src/lib/dates';
 
 const setCurrentView = vi.fn();
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner', role: 'OWNER' } }) }));
 vi.mock('../src/context/AppContext', () => ({ useApp: () => ({ setCurrentView, newEntryRequestId: 0 }) }));
 vi.mock('../src/services/ledgerService', () => ({ OFFLINE_SYNC_COMPLETE_EVENT: 'offline-sync-complete', ledgerService: {
-  getTransactionsForDate: vi.fn(), getTransactionDrafts: vi.fn(),
+  getTransactionsForDate: vi.fn(), getTransactionDrafts: vi.fn(), getDailySummary: vi.fn(),
   getPaymentAccounts: vi.fn(), getParserCategories: vi.fn(),
   createTransactionDraft: vi.fn(), postTransactionDraft: vi.fn(), voidTransaction: vi.fn(),
   subscribeToLiveTransactions: vi.fn(() => () => {}),
@@ -19,6 +20,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(ledgerService.subscribeToLiveTransactions).mockReturnValue(() => {});
   vi.mocked(ledgerService.getTransactionsForDate).mockResolvedValue([]);
+  vi.mocked(ledgerService.getDailySummary).mockImplementation(async date => ({ business_date: date || getKarachiBusinessDate(), income_paisa: 80000, expense_paisa: 35000, net_profit_paisa: 45000, capital_in_paisa: 0, withdrawal_paisa: 0, adjustment_in_paisa: 0, adjustment_out_paisa: 0, transaction_count: 12 }));
   vi.mocked(ledgerService.getTransactionDrafts).mockResolvedValue([]);
   vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([{ id: 'cash', name: 'Till', is_active: true, is_default: true }] as never);
   vi.mocked(ledgerService.getParserCategories).mockResolvedValue(SEED_CATEGORIES);
@@ -104,5 +106,26 @@ describe('Cash Book custom controls', () => {
     fireEvent.click(form.getByRole('combobox', { name: 'Date', exact: true }));
     expect(await screen.findByRole('dialog', { name: 'Date calendar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeInTheDocument();
+  });
+});
+
+describe('Compact daily Cash Book metrics', () => {
+  it('shows verified current-day totals above New entry, not month totals', async () => {
+    render(<CashbookView />);
+    const section = screen.getByRole('region', { name: "Today's Cash Book totals" });
+    const daily = within(section);
+    expect(await daily.findByText('Rs 800')).toBeInTheDocument();
+    expect(daily.getByText('Rs 350')).toBeInTheDocument();
+    expect(daily.getByText('Rs 450').closest('[data-kind]')).toHaveAttribute('data-kind', 'net');
+    expect(daily.getAllByText('Today')).toHaveLength(3);
+    expect(ledgerService.getDailySummary).toHaveBeenCalledWith(getKarachiBusinessDate());
+    expect(section.compareDocumentPosition(screen.getByRole('heading', { name: 'New entry' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it('does not present a partial offline total as the complete day', async () => {
+    vi.mocked(ledgerService.getDailySummary).mockResolvedValueOnce({ business_date: getKarachiBusinessDate(), is_partial: true, income_paisa: 0, expense_paisa: 0, net_profit_paisa: 0, capital_in_paisa: 0, withdrawal_paisa: 0, adjustment_in_paisa: 0, adjustment_out_paisa: 0, transaction_count: 0 });
+    render(<CashbookView />);
+    const daily = within(screen.getByRole('region', { name: "Today's Cash Book totals" }));
+    fireEvent.click(await daily.findByRole('button', { name: 'Retry totals' }));
+    expect(await daily.findByText('Rs 800')).toBeInTheDocument();
   });
 });

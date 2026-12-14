@@ -1,0 +1,42 @@
+import { useEffect, useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, TrendingUp } from "lucide-react";
+import { ledgerService } from "../../services/ledgerService";
+import { formatPaisa } from "../../lib/money";
+import type { DailySummary, Transaction } from "../../types/ledger";
+
+export function CashbookDailyMetrics({ today, revision, refreshing }: {
+  today: string; revision: readonly Transaction[]; refreshing: boolean;
+}) {
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState<{ date: string; revision: readonly Transaction[]; retry: number; totals?: DailySummary; error?: boolean }>();
+  useEffect(() => {
+    if (refreshing) return;
+    let active = true;
+    void Promise.resolve().then(() => ledgerService.getDailySummary(today)).then(totals => {
+      if (totals.business_date !== today || totals.is_partial || ![totals.income_paisa, totals.expense_paisa, totals.net_profit_paisa].every(Number.isSafeInteger)) {
+        throw new Error("Daily totals unavailable");
+      }
+      if (active) setResult({ date: today, revision, retry, totals });
+    }).catch(() => {
+      if (active) setResult({ date: today, revision, retry, error: true });
+    });
+    return () => { active = false; };
+  }, [today, revision, refreshing, retry]);
+  const current = !refreshing && result?.date === today && result.revision === revision && result.retry === retry ? result : undefined;
+  const totals = current?.totals;
+  const cards = [
+    { label: "Income", amount: totals?.income_paisa, kind: "income", Icon: ArrowDownLeft },
+    { label: "Expenses", amount: totals?.expense_paisa, kind: "expense", Icon: ArrowUpRight },
+    { label: "Net Result", amount: totals?.net_profit_paisa, kind: "net", Icon: TrendingUp },
+  ];
+  return <section className="cashbook-daily" aria-label="Today's Cash Book totals" aria-busy={!current}>
+    <div className="cashbook-daily-grid">
+      {cards.map(({ label, amount, kind, Icon }) => <div key={kind} className="cashbook-daily-card" data-kind={kind} data-negative={kind === "net" && typeof amount === "number" && amount < 0}>
+        <span className="cashbook-daily-label">{label}<Icon size={15} aria-hidden="true" /></span>
+        <strong>{amount === undefined ? "—" : formatPaisa(amount)}</strong>
+        <small>Today</small>
+      </div>)}
+    </div>
+    {current?.error && <p className="cashbook-daily-error">Daily totals unavailable. <button type="button" className="cashbook-link" onClick={() => setRetry(value => value + 1)}>Retry totals</button></p>}
+  </section>;
+}

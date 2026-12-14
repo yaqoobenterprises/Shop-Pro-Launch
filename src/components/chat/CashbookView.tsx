@@ -15,6 +15,7 @@ import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { TransactionDetailModal } from "../common/TransactionDetailModal";
 import { CashbookRegister } from "./CashbookRegister";
+import { CashbookDailyMetrics } from "./CashbookDailyMetrics";
 import { Select } from "../common/Select";
 import { DatePicker } from "../common/DatePicker";
 import { useCashbookDay } from "./useCashbookDay";
@@ -122,6 +123,7 @@ export function CashbookView() {
     <WorkspacePageHeader view="chat" description={formatDisplayDate(today)} />
     <div className="cashbook-ledger-grid">
       <section className="cashbook-form-panel" aria-labelledby="cashbook-new-entry">
+        <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />
         <div className="cashbook-section-head">
           <h2 id="cashbook-new-entry">New entry</h2>
         </div>
