@@ -21,7 +21,6 @@ import { AuthScreen, LockScreen } from "./components/auth/LockScreen";
 import { MfaChallengeScreen } from "./components/auth/MfaChallengeScreen";
 import { RegionProvider } from "./regional/region";
 
-// Modern Shop Ledger Views
 import {
   ledgerService,
   OFFLINE_SYNC_COMPLETE_EVENT,
@@ -170,7 +169,6 @@ const MainShell: React.FC = () => {
         </a>
         <AppSidebar />
 
-        {/* Main Content Area */}
         <div className="workspace flex flex-1 flex-col overflow-hidden min-w-0">
           <Header />
 
@@ -202,7 +200,6 @@ const MainShell: React.FC = () => {
         {settingsExitDialog}
       </main>}
 
-      {/* Global Modals & Overlays */}
       <Suspense fallback={null}>{isShortcutsHelpOpen && <ShortcutsHelpModal />}</Suspense>
       <ToastContainer />
       {showRegionalSetup && <Suspense fallback={null}><FirstRunRegionalModal
