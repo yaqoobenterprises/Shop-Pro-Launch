@@ -15,8 +15,10 @@ const summary = { business_date: '2026-12-03', income_paisa: 0, expense_paisa: 0
 const props = { summary, userId: 'owner', organizationId: 'test-shop', isCloudAccount: false };
 const input = () => screen.getByRole('textbox', { name: 'Message LedgerMate AI' });
 async function send() {
-  await waitFor(() => expect(screen.getByText('Ready')).toBeTruthy());
+  await waitFor(() => expect(input()).toBeEnabled());
   fireEvent.change(input(), { target: { value: 'Explain today’s expenses' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled());
+  expect(screen.queryByText('Ready', { exact: true })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 }
 beforeEach(() => {
