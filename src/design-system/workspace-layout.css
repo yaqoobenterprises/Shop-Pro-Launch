@@ -44,11 +44,11 @@
 .cashbook-entry-count { color: var(--sp-text-secondary); font-size: .8125rem; }
 .cashbook-summary .sp-page-actions { align-self: center; }
 
-.sp-topbar { flex: none; background: var(--sp-surface); border-bottom: 1px solid var(--sp-border); }
+.sp-topbar { flex: none; background: var(--sp-canvas); border: 0; }
 .sp-topbar-inner { display: flex; gap: 16px; align-items: flex-start; padding-block: 10px; }
 .sp-topbar-brand { display: none; }
 .sp-topbar-actions { display: flex; flex: none; align-items: center; min-height: 44px; margin-inline-start: auto; gap: 8px; }
-.sp-topbar .sp-search-field { min-height: 44px; border: 1px solid var(--sp-border); background: var(--sp-surface-subtle); }
+.sp-topbar .sp-search-field { min-height: 44px; border: 0; background: var(--sp-surface-subtle); }
 .app-shell .sp-topbar .sp-search-field input { min-height: 42px; }
 
 .sp-page-actions .accounts-quick-actions { margin-top: 0; flex-wrap: wrap; }
@@ -78,4 +78,18 @@
   .sp-page-actions, .sp-page-actions .overview-filter-controls { justify-content: flex-start; }
   .sp-workspace-page.ledgermate { padding-bottom: 12px; }
   .lm-workspace[data-history-open=true] .lm-main { display: none; }
+}
+
+/* Unified workspace canvas, in both themes. Keep functional focus and error states. */
+.app-shell.clarity-app {
+  --sp-border: transparent;
+  background: var(--sp-canvas);
+}
+.app-shell :is(.sp-sidebar, .sp-topbar, .sp-mobile-nav, .workspace, #main-content, .sp-workspace-page) {
+  background: var(--sp-canvas);
+  border: 0;
+  box-shadow: none;
+}
+.app-shell .sp-topbar .sp-search-field {
+  border: 0;
 }
