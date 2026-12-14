@@ -34,7 +34,8 @@
   "git": {
     "deploymentEnabled": {
       "ui/batch-refinements": false,
-      "ui/reports-alignment": false
+      "ui/reports-alignment": false,
+      "ui/cashbook-control-polish": false
     }
   }
 }

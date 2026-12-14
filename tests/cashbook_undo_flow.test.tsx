@@ -30,7 +30,7 @@ beforeEach(() => {
 async function fill(type = 'Income') {
   render(<CashbookView />);
   const form = within(screen.getByRole('form', { name: 'New Cash Book entry' }));
-  await form.findByRole('option', { name: 'Till' });
+  await waitFor(() => expect(form.getByRole('combobox', { name: 'Account' })).toHaveTextContent('Till'));
   fireEvent.click(form.getByRole('button', { name: type, exact: true }));
   fireEvent.change(form.getByRole('textbox', { name: 'Amount' }), { target: { value: '300.50' } });
   const post = form.getByRole('button', { name: 'Post entry' });
@@ -84,5 +84,25 @@ describe('Inline Cash Book posting', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All transactions' }));
     expect(setCurrentView).toHaveBeenCalledWith('sales');
     expect(ledgerService.voidTransaction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Cash Book custom controls', () => {
+  it('uses blank amount, accessible account and category menus and a custom calendar', async () => {
+    render(<CashbookView />);
+    const form = within(screen.getByRole('form', { name: 'New Cash Book entry' }));
+    const amount = form.getByRole('textbox', { name: 'Amount' });
+    expect(amount).toHaveValue('');
+    expect(amount).not.toHaveAttribute('placeholder');
+    const account = form.getByRole('combobox', { name: 'Account' });
+    await waitFor(() => expect(account).toHaveTextContent('Till'));
+    fireEvent.click(account);
+    fireEvent.click(await screen.findByRole('option', { name: 'Till' }));
+    expect(account).toHaveTextContent('Till');
+    fireEvent.click(form.getByRole('combobox', { name: 'Category' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'No category' }));
+    fireEvent.click(form.getByRole('combobox', { name: 'Date', exact: true }));
+    expect(await screen.findByRole('dialog', { name: 'Date calendar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous month' })).toBeInTheDocument();
   });
 });
