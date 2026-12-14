@@ -92,3 +92,27 @@ describe('Cashbook activity recovery', () => {
     expect(result.current.transactions).toEqual([]);
   });
 });
+
+describe('Cashbook activity pagination', () => {
+  it('shows newest entries first and reaches every record without expanding the list', async () => {
+    const entries = Array.from({ length: 14 }, (_, index) => ({ ...transaction, id: String(index), note: 'Entry ' + index }));
+    render(<CashbookRegister transactions={entries} drafts={[]} accounts={[account]}
+      busy={false} loading={false} error={null} onPost={vi.fn()} onRetry={vi.fn()} onEntries={vi.fn()} />);
+    expect(screen.getByText('Entry 13')).toBeInTheDocument();
+    expect(screen.queryByText('Entry 0')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next activity page' }));
+    expect(screen.getByText('Entry 7')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next activity page' }));
+    expect(screen.getByText('Entry 0')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next activity page' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous activity page' }));
+    expect(screen.getByText('Entry 7')).toBeInTheDocument();
+  });
+  it('reads today transactions even when the form uses an older date', async () => {
+    const { result } = renderHook(() => useCashbookDay('2026-12-01', '2026-12-03'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(ledgerService.getTransactionsForDate).toHaveBeenCalledExactlyOnceWith('2026-12-03');
+    expect(ledgerService.getTransactionDrafts).toHaveBeenCalledWith('2026-12-01');
+    expect(ledgerService.getTransactionDrafts).toHaveBeenCalledWith('2026-12-03');
+  });
+});

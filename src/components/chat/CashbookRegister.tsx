@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { formatPaisa } from "../../lib/money";
 import type { LedgerAccount, Transaction, TransactionDraft } from "../../types/ledger";
@@ -12,8 +13,8 @@ function PendingEntry({ draft, accounts, busy, onPost }: {
 }) {
   const [choice, setChoice] = useState("");
   const account = draft.pending_account_id || choice;
-  return <li className="cashbook-record">
-    <span><strong>{description(draft)}</strong><small>{draft.pending_account_id ? "Pending" : "Draft"}</small></span>
+  return <li className="cashbook-record cashbook-record--draft">
+    <span><strong title={description(draft)}>{description(draft)}</strong><small>{draft.pending_account_id ? "Pending" : "Draft"}{draft.business_date && ` · ${draft.business_date}`}</small></span>
     <strong className="cashbook-record-amount">{formatPaisa(draft.amount_paisa)}</strong>
     <div className="cashbook-pending-action">
       {draft.pending_account_id ? <small>{accounts.find(item => item.id === account)?.name || "Original account"}</small> :
@@ -28,30 +29,78 @@ function PendingEntry({ draft, accounts, busy, onPost }: {
   </li>;
 }
 
-export function CashbookRegister({ transactions, drafts, accounts, busy, loading, error, onPost, onRetry, onEntries }: {
+// Draft controls occupy their own page so they never squeeze posted records.
+type ActivityPage = { drafts: TransactionDraft[]; entries: Transaction[] };
+function activityPages(transactions: Transaction[], drafts: TransactionDraft[], size: number): ActivityPage[] {
+  const pages: ActivityPage[] = drafts.map(draft => ({ drafts: [draft], entries: [] }));
+  const entries = [...transactions].reverse();
+  for (let offset = 0; offset < entries.length; offset += size) {
+    pages.push({ drafts: [], entries: entries.slice(offset, offset + size) });
+  }
+  return pages.length ? pages : [{ drafts: [], entries: [] }];
+}
+
+export function CashbookRegister({ transactions, drafts, accounts, busy, loading, error, onPost, onRetry, onEntries, inventoryActivity }: {
   transactions: Transaction[]; drafts: TransactionDraft[]; accounts: LedgerAccount[];
   busy: boolean; loading: boolean; error: string | null;
   onPost: (draftId: string, accountId: string) => void; onRetry: () => void; onEntries: () => void;
+  inventoryActivity?: ReactNode;
 }) {
+  const body = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(6);
+  const [page, setPage] = useState(0);
+  const [showInventory, setShowInventory] = useState(false);
+
+  useEffect(() => {
+    const element = body.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const fitted = window.matchMedia("(min-width: 1001px) and (min-height: 620px)").matches;
+      setSize(fitted ? Math.max(1, Math.floor(element.clientHeight / 56)) : 6);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  const pages = activityPages(transactions, drafts, size);
+  const current = Math.min(page, pages.length - 1);
+  const visible = pages[current];
+  const inventoryOpen = showInventory && Boolean(inventoryActivity);
   return <section className="cashbook-register" aria-labelledby="cashbook-activity">
     <div className="cashbook-section-head">
       <h2 id="cashbook-activity">Activity</h2>
-      <button type="button" className="cashbook-link" onClick={onEntries}>All entries</button>
+      <div className="cashbook-activity-actions">
+        {inventoryActivity && <button type="button" className="cashbook-link" aria-pressed={inventoryOpen} onClick={() => setShowInventory(value => !value)}>{inventoryOpen ? "Cash Book" : "Inventory payments"}</button>}
+        <button type="button" className="cashbook-link" onClick={onEntries}>All entries</button>
+      </div>
     </div>
-    {error && <div className="cashbook-inline-error" role="alert"><span>{transactions.length || drafts.length ? "Showing last loaded entries." : "Activity could not load."}</span><button type="button" onClick={onRetry}>Retry activity</button></div>}
-    {loading && <p className="cashbook-muted" role="status">Loading entries…</p>}
-    {!loading && !error && !transactions.length && !drafts.length && <p className="cashbook-muted">No entries on this date.</p>}
-    {drafts.length > 0 && <ul className="cashbook-records" aria-label="Pending entries">
-      {drafts.map(draft => <PendingEntry key={draft.id} draft={draft} accounts={accounts} busy={busy} onPost={onPost} />)}
-    </ul>}
-    {transactions.length > 0 && <ul className="cashbook-records" aria-label="Cash Book entries">
-      {[...transactions].reverse().map(entry => {
-        const outflow = entry.type === "expense" || entry.type === "withdrawal" || entry.adjustment_dir === "out";
-        return <li className="cashbook-record" key={entry.id} data-voided={entry.status === "voided"}>
-          <span><strong>{description(entry)}</strong><small>{ENTRY_TYPE_LABELS[entry.type]}{entry.account_name && ` · ${entry.account_name}`}{entry.status === "voided" && " · Voided"}</small></span>
-          <strong className="cashbook-record-amount" data-outflow={outflow}>{outflow ? "−" : "+"}{formatPaisa(entry.amount_paisa)}</strong>
-        </li>;
-      })}
-    </ul>}
+    {!inventoryOpen && error && <div className="cashbook-inline-error" role="alert"><span>{transactions.length || drafts.length ? "Showing last loaded entries." : "Activity could not load."}</span><button type="button" onClick={onRetry}>Retry activity</button></div>}
+    {!inventoryOpen && loading && <p className="cashbook-muted" role="status">Loading entries…</p>}
+    <div className="cashbook-activity-body" ref={body}>
+      {inventoryOpen ? inventoryActivity : <>
+        {!loading && !error && !transactions.length && !drafts.length && <p className="cashbook-muted">No entries on this date.</p>}
+        {visible.drafts.length > 0 && <ul className="cashbook-records" aria-label="Pending entries">
+          {visible.drafts.map(draft => <PendingEntry key={draft.id} draft={draft} accounts={accounts} busy={busy} onPost={onPost} />)}
+        </ul>}
+        {visible.entries.length > 0 && <ul className="cashbook-records" aria-label="Cash Book entries">
+          {visible.entries.map(entry => {
+            const outflow = entry.type === "expense" || entry.type === "withdrawal" || entry.adjustment_dir === "out";
+            return <li className="cashbook-record" key={entry.id} data-voided={entry.status === "voided"}>
+              <span><strong title={description(entry)}>{description(entry)}</strong><small>{ENTRY_TYPE_LABELS[entry.type]}{entry.account_name && ` · ${entry.account_name}`}{entry.status === "voided" && " · Voided"}</small></span>
+              <strong className="cashbook-record-amount" data-outflow={outflow}>{outflow ? "−" : "+"}{formatPaisa(entry.amount_paisa)}</strong>
+            </li>;
+          })}
+        </ul>}
+      </>}
+    </div>
+    {!inventoryOpen && <nav className="cashbook-pagination" aria-label="Activity pages">
+      <span aria-live="polite">{transactions.length + drafts.length} entries</span>
+      <div>
+        <button type="button" aria-label="Previous activity page" disabled={current === 0} onClick={() => setPage(current - 1)}><ChevronLeft size={18} aria-hidden="true" /></button>
+        <span aria-live="polite">{current + 1} / {pages.length}</span>
+        <button type="button" aria-label="Next activity page" disabled={current >= pages.length - 1} onClick={() => setPage(current + 1)}><ChevronRight size={18} aria-hidden="true" /></button>
+      </div>
+    </nav>}
   </section>;
 }

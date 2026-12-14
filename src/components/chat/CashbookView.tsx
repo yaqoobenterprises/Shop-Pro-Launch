@@ -46,7 +46,7 @@ export function CashbookView() {
   const [error, setError] = useState("");
   const amountInput = useRef<HTMLInputElement>(null);
   const { busy, run } = useSubmissionGuard();
-  const day = useCashbookDay(date);
+  const day = useCashbookDay(date, today);
   const accounts = day.accounts.filter(account => account.is_active);
   const account = accountChoice ? accounts.find(item => item.id === accountChoice)
     : accounts.find(item => item.is_default) || accounts[0];
@@ -111,7 +111,7 @@ export function CashbookView() {
   }
 
   return <div className="sp-workspace-page cashbook-page">
-    <WorkspacePageHeader view="chat" description={formatDisplayDate(date)} />
+    <WorkspacePageHeader view="chat" description={formatDisplayDate(today)} />
     <div className="cashbook-ledger-grid">
       <section className="cashbook-form-panel" aria-labelledby="cashbook-new-entry">
         <div className="cashbook-section-head">
@@ -194,18 +194,16 @@ export function CashbookView() {
           </div>
         </form>
       </section>
-      <div className="cashbook-read-column">
-      <CashbookRegister transactions={day.transactions} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
+      <CashbookRegister key={today} transactions={day.transactions} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
         accounts={accounts} busy={busy} loading={day.loading} error={day.dayLoadError}
+        inventoryActivity={inventoryEnabled && !isDemoMode && organization?.id ?
+          <InventoryCashActivity shop={organization.id} date={today} revision={dataVersion} onOpen={() => setCurrentView("inventory")} showEmpty /> : undefined}
         onEntries={() => setCurrentView("sales")} onRetry={() => void day.loadEntries()}
         onPost={(id, accountId) => void run(async () => {
           setError(""); setFeedback("");
           try { await postDraft({ id, accountId }); }
           catch (failure) { setError(failure instanceof Error ? failure.message : "Draft could not be posted."); }
         })} />
-        {inventoryEnabled && !isDemoMode && organization?.id &&
-          <InventoryCashActivity shop={organization.id} date={date} revision={dataVersion} onOpen={() => setCurrentView("inventory")} />}
-      </div>
     </div>
   </div>;
 }

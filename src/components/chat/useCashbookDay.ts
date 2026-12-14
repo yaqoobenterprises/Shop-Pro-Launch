@@ -13,7 +13,7 @@ interface Day {
 const emptyDay = (date: string): Day => ({ date, transactions: [], drafts: [] });
 const message = (error: unknown) => error instanceof Error && error.message.trim() ? error.message : "Check your connection and try again.";
 
-export function useCashbookDay(selectedDate = getKarachiBusinessDate()) {
+export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activityDate = selectedDate) {
   const [day, setDay] = useState<Day>(() => emptyDay(selectedDate));
   const [loading, setLoading] = useState(true);
   const [dayLoadError, setDayLoadError] = useState<string | null>(null);
@@ -30,16 +30,17 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate()) {
     setDayLoadError(null);
     setDay(current => current.date === selectedDate ? current : emptyDay(selectedDate));
     try {
-      const [transactions, drafts] = await Promise.all([
-        ledgerService.getTransactionsForDate(selectedDate), ledgerService.getTransactionDrafts(selectedDate),
+      const [transactions, drafts, selectedDrafts] = await Promise.all([
+        ledgerService.getTransactionsForDate(activityDate), ledgerService.getTransactionDrafts(activityDate),
+        selectedDate !== activityDate ? ledgerService.getTransactionDrafts(selectedDate) : Promise.resolve(undefined),
       ]);
-      if (request === dayRequest.current) setDay({ date: selectedDate, transactions, drafts });
+      if (request === dayRequest.current) setDay({ date: selectedDate, transactions, drafts: selectedDrafts ? [...drafts, ...selectedDrafts.filter(draft => !drafts.some(item => item.id === draft.id))] : drafts });
     } catch (error) {
       if (request === dayRequest.current) setDayLoadError(message(error));
     } finally {
       if (request === dayRequest.current) setLoading(false);
     }
-  }, [selectedDate]);
+  }, [selectedDate, activityDate]);
 
   const loadMetadata = useCallback(async () => {
     const request = ++metadataRequest.current;
