@@ -20,6 +20,7 @@ import { exportToCSV } from "../../lib/utils";
 import { ReportExpenseChart } from "./ReportExpenseChart";
 import { ReportSummary } from "./ReportSummary";
 import { AnimatedAmount } from "../common/AnimatedAmount";
+import "./reports-workspace.css";
 
 export const LedgerReportsView: React.FC = () => {
   const today = getKarachiBusinessDate();
@@ -156,7 +157,7 @@ export const LedgerReportsView: React.FC = () => {
       <ReportSummary totals={totals} loading={isLoading} unavailable={Boolean(loadError)} />
 
       <div className="report-visual-grid">
-      <section className="reports-modern__chart-panel">
+      <section className="reports-modern__chart-panel report-trend-card">
         <div className="reports-modern__section-heading">
           <div><h2>Cash Book income &amp; expenses</h2></div>
           <div className="reports-modern__legend"><span><i className="is-income" />Income</span><span><i className="is-expense" />Expenses</span></div>
@@ -165,18 +166,18 @@ export const LedgerReportsView: React.FC = () => {
 
       </section>
 
-      {!isLoading && !loadError && <ReportExpenseChart categories={expenseCategories} />}
+      {isLoading || loadError ? <section className="reports-modern__table-panel report-expense-card"><div className="reports-modern__section-heading"><h2>Expenses by category</h2></div><div className="clarity-chart-empty" role="status">{isLoading ? "Loading expenses…" : "Expense distribution unavailable."}</div></section> : <ReportExpenseChart categories={expenseCategories} />}
       </div>
 
       <div className="reports-modern__analysis-grid">
-        <section className="reports-modern__table-panel">
+        <section className="reports-modern__table-panel report-category-card">
           <div className="reports-modern__section-heading"><div><h2>Categories</h2></div></div>
           {isLoading ? <div role="status" className="reports-modern__empty">Loading categories…</div> : loadError ? <div className="reports-modern__empty">Categories unavailable.</div> : categoryBreakdown.length === 0 ? <div className="reports-modern__empty">No entries in this period.</div> : <div className="reports-modern__table-scroll"><table className="report-category-table"><thead><tr><th>Category</th><th>Type</th><th>Entries</th><th>Total</th></tr></thead><tbody>
             {categoryBreakdown.map((item) => <tr key={item.key}><td><strong>{item.category_name}</strong><small className="report-category-type">{ENTRY_TYPE_LABELS[item.type]}</small></td><td><span className={`reports-modern__type-badge type-${item.type}`}>{ENTRY_TYPE_LABELS[item.type]}</span></td><td>{item.entry_count}</td><td className={item.type === "expense" ? "amount-expense" : item.type === "income" ? "amount-income" : ""}>{formatPaisa(item.total_paisa)}</td></tr>)}
           </tbody></table></div>}
         </section>
 
-        <section className="reports-modern__table-panel">
+        <section className="reports-modern__table-panel report-movement-card">
           <div className="reports-modern__section-heading"><div><h2>Other cash movements</h2></div></div>
           <div className="reports-modern__movement-list">
             <div><span>Capital added</span><strong><AnimatedAmount amountPaisa={totals.capital_in_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
@@ -187,8 +188,8 @@ export const LedgerReportsView: React.FC = () => {
         </section>
       </div>
 
-      <section className="reports-modern__table-panel reports-modern__transactions">
-        <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{totals.transaction_count.toLocaleString()} matching entries</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
+      <section className="reports-modern__table-panel reports-modern__transactions" data-expanded={showRecords}>
+        <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{isLoading ? "Loading entries…" : loadError ? "Entry count unavailable" : `${totals.transaction_count.toLocaleString()} matching entries`}</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} disabled={isLoading || Boolean(loadError)} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
         {showRecords && <>
         <DataTable data={transactions} columns={columns} label="Report entries" loading={isLoading || loadingRecords} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
           onExportSelected={rows => exportToCSV("shop_pro_selected_entries", ["Date", "Type", "Category", "Description", "Account", "Amount"], rows.map(tx => [tx.business_date, tx.type, tx.category_name || "", tx.raw_text, tx.account_name || "", (tx.amount_paisa / 100).toFixed(2)]), today)} />

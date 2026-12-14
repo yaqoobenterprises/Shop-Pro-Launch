@@ -15,8 +15,8 @@ export function ReportSummary({ totals, loading, unavailable }: Props) {
     <div className="sp-financial-grid">
       <FinancialMetric label="Income" amountPaisa={totals.income_paisa} icon={ArrowDownLeft} tone="income" state={state} />
       <FinancialMetric label="Expenses" amountPaisa={totals.expense_paisa} icon={ArrowUpRight} tone="expense" state={state} />
-      <FinancialMetric label="Net result" amountPaisa={totals.net_profit_paisa} icon={TrendingUp} detail="Income minus expenses"
-        tone={totals.net_profit_paisa < 0 ? "expense" : "default"} state={state} />
+      <FinancialMetric label="Net result" amountPaisa={totals.net_profit_paisa} icon={TrendingUp}
+        tone={totals.net_profit_paisa < 0 ? "expense" : totals.net_profit_paisa > 0 ? "income" : "default"} state={state} />
     </div>
   </section>;
 }

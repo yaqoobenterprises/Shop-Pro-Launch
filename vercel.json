@@ -33,7 +33,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "ui/batch-refinements": false
+      "ui/batch-refinements": false,
+      "ui/reports-alignment": false
     }
   }
 }
