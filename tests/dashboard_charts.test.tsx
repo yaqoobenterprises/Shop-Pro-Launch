@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { LedgerDashboardView } from '../src/components/dashboard/LedgerDashboardView';
 import { ledgerService } from '../src/services/ledgerService';
 import type { Transaction } from '../src/types/ledger';
@@ -34,37 +34,11 @@ describe('real-data dashboard charts', () => {
       is_default: true,
       created_at: '',
     }]);
-    vi.spyOn(ledgerService, 'getDailySummary').mockResolvedValue({
-      business_date: '2026-10-11',
-      income_paisa: 0,
-      expense_paisa: 10_000,
-      net_profit_paisa: -10_000,
-      capital_in_paisa: 0,
-      withdrawal_paisa: 0,
-      adjustment_in_paisa: 0,
-      adjustment_out_paisa: 0,
-      transaction_count: 1,
-    });
-    vi.spyOn(ledgerService, 'getCategoryBreakdown').mockResolvedValue([
-      {
-        business_date: '2026-10-11',
-        type: 'expense',
-        category_id: 'category-supplies',
-        category_name: 'Store Supplies',
-        total_paisa: 10_000,
-        entry_count: 1,
-      },
-      {
-        business_date: '2026-10-11',
-        type: 'income',
-        category_id: 'category-services',
-        category_name: 'Service Income',
-        total_paisa: 20_000,
-        entry_count: 2,
-      },
+    const today = getKarachiBusinessDate();
+    const read = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([
+      { ...makeTransaction('expense', 'expense', 10000, today), category_name: 'Store Supplies' },
+      { ...makeTransaction('income', 'income', 20000, today), category_name: 'Service Income' },
     ]);
-
-    vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([]);
     render(<LedgerDashboardView />);
 
     const expenses = await screen.findByRole('list', {
@@ -74,6 +48,7 @@ describe('real-data dashboard charts', () => {
     expect(expenses.textContent).not.toContain('Service Income');
     expect(screen.getByRole('region', { name: 'Account balances' })).toBeInTheDocument();
     expect(expenses.querySelectorAll('li')).toHaveLength(1);
+    expect(read).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('list', { name: 'Current balances by account' })).toHaveTextContent('Till Cash');
   });
 
@@ -102,7 +77,7 @@ describe('real-data dashboard charts', () => {
     expect(screen.queryByRole('region', { name: 'Current account balance' })).toBeNull();
   });
 
-  it('plots the last seven days and removes the overview period toolbar', async () => {
+  it('plots the current month and removes the overview period toolbar', async () => {
     const today = getKarachiBusinessDate();
     vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([]);
     const allTransactions = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([
@@ -117,18 +92,44 @@ describe('real-data dashboard charts', () => {
     expect(screen.getAllByRole('heading', { name: 'Expenses by category' })).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Account balances' })).toBeInTheDocument();
     expect(screen.queryByText('Chart data')).toBeNull();
-    const start = new Date(`${today}T00:00:00Z`);
-    start.setUTCDate(start.getUTCDate() - 6);
+    const start = `${today.slice(0, 7)}-01`;
 
     await waitFor(() => expect(screen.getByTitle('Income: Rs 300')).toBeTruthy());
     expect(screen.getByRole('button', { name: 'Bars' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Lines' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Next chart date' })).toBeNull();
     expect(screen.getByTitle('Expenses: Rs 100')).toBeTruthy();
+    expect(allTransactions).toHaveBeenCalledTimes(1);
     expect(allTransactions).toHaveBeenCalledWith({
-      startDate: start.toISOString().slice(0, 10),
+      startDate: start,
       endDate: today,
       status: 'active',
     }, { requireCloudSource: true });
+  });
+});
+
+describe('One month-to-date source for all Overview financial cards', () => {
+  it('includes earlier month entries and all categories, with consistent totals and percentages', async () => {
+    const today = getKarachiBusinessDate();
+    const start = `${today.slice(0, 7)}-01`;
+    const income = Array.from({ length: 6 }, (_, i) => ({
+      ...makeTransaction('in-' + i, 'income', 10000, i === 0 ? start : today),
+      category_id: 'category-' + i, category_name: 'Income category ' + i,
+    }));
+    const records = [...income, makeTransaction('out', 'expense', 15000, start)];
+    vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([]);
+    const read = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue(records);
+    render(<LedgerDashboardView />);
+    const kpis = within(screen.getByRole('region', { name: 'Current month Cash Book totals' }));
+    expect(await kpis.findByText('Rs 600')).toBeInTheDocument();
+    expect(kpis.getByText('Rs 150')).toBeInTheDocument();
+    expect(kpis.getByText('Rs 450')).toBeInTheDocument();
+    const categories = await screen.findByRole('list', { name: 'Income totals by category' });
+    expect(within(categories).getAllByRole('listitem')).toHaveLength(6);
+    expect(within(categories).getAllByText('16.7%')).toHaveLength(6);
+    expect(screen.queryByText(/more categories/i)).toBeNull();
+    expect(screen.getByTitle('Expenses: Rs 150')).toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledWith(expect.objectContaining({ startDate: start, endDate: today, status: 'active' }), { requireCloudSource: true });
   });
 });

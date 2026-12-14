@@ -69,10 +69,11 @@ export function OverviewCategories({ type, rows, total, loading, error, onRetry 
 }) {
   const income = type === "income";
   const name = income ? "Income" : "Expense";
-  const ordered = rows.filter(row => row.type === type && row.total_paisa > 0)
+  const relevant = rows.filter(row => row.type === type);
+  const ordered = relevant.filter(row => row.total_paisa > 0)
     .sort((a, b) => b.total_paisa - a.total_paisa || a.category_name.localeCompare(b.category_name));
   const sum = Number(ordered.reduce((result, row) => Number.isSafeInteger(row.total_paisa) ? result + BigInt(row.total_paisa) : result, 0n));
-  const correct = Number.isSafeInteger(sum) && ordered.every(row => Number.isSafeInteger(row.total_paisa));
+  const correct = Number.isSafeInteger(sum) && relevant.every(row => Number.isSafeInteger(row.total_paisa) && row.total_paisa >= 0);
   const complete = total === undefined || total === sum;
   return <section className="overview-panel" aria-label={`${name} categories`}>
     <div className="overview-panel-head"><h2>{income ? "Income sources" : "Expenses by category"}</h2></div>
@@ -80,11 +81,8 @@ export function OverviewCategories({ type, rows, total, loading, error, onRetry 
       : error || !correct ? <p className="overview-state" role="alert">Categories unavailable. <button className="overview-link" type="button" onClick={onRetry}>Retry categories</button></p>
       : !ordered.length ? <p className="overview-state">{complete ? `No ${income ? "income" : "expenses"} for this period.` : "Category breakdown unavailable."}</p>
       : <>
-        <CategoryRows rows={ordered.slice(0, 4)} total={complete ? sum : undefined} type={type} label={income ? "Income totals by category" : "Expense breakdown by category"} />
-        {ordered.length > 4 && <details className="overview-more"><summary>{ordered.length - 4} more categories</summary>
-          <CategoryRows rows={ordered.slice(4)} total={complete ? sum : undefined} type={type} label={`More ${name.toLowerCase()} categories`} offset={4} />
-        </details>}
-        {!complete && <p className="overview-state">Category totals are incomplete.</p>}
+        <CategoryRows rows={ordered} total={complete ? sum : undefined} type={type} label={income ? "Income totals by category" : "Expense breakdown by category"} />
+        {!complete && <p className="overview-state" role="status">Category totals are incomplete. <button type="button" className="overview-link" onClick={onRetry}>Retry categories</button></p>}
       </>}
   </section>;
 }

@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LedgerDashboardView } from '../src/components/dashboard/LedgerDashboardView';
 import { OverviewCashPosition, OverviewExpenseDonut, OverviewValue } from '../src/components/dashboard/OverviewPanels';
 import { OverviewAccountChart } from '../src/components/dashboard/OverviewAccountChart';
-import { MonthlyOverviewMetrics } from '../src/components/dashboard/MonthlyOverviewMetrics';
 import { within } from '@testing-library/react';
 import { useOverviewData } from '../src/components/dashboard/useOverviewData';
 import { useOverviewComparison } from '../src/components/dashboard/useOverviewComparison';
 import { ledgerService } from '../src/services/ledgerService';
 import { loadPeriodAnalytics } from '../src/services/periodAnalyticsService';
+import { getKarachiBusinessDate } from '../src/lib/dates';
 import { LOCAL_LEDGER_CHANGE_EVENT } from '../src/lib/ledgerRefresh';
 import type { DailySummary, LedgerAccount } from '../src/types/ledger';
 
@@ -196,10 +196,11 @@ describe('Overview comparison recovery', () => {
 
 describe('Month-to-date Overview cards', () => {
   it('uses the first day of the current month through today and highlights the net result', async () => {
-    render(<MonthlyOverviewMetrics today="2026-12-14" version={1} />);
+    render(<LedgerDashboardView />);
     const region = screen.getByRole('region', { name: 'Current month Cash Book totals' });
     await within(region).findByText('Rs 300.01');
-    expect(loadPeriodAnalytics).toHaveBeenCalledExactlyOnceWith({ startDate: '2026-12-01', endDate: '2026-12-14' });
+    const today = getKarachiBusinessDate();
+    expect(loadPeriodAnalytics).toHaveBeenCalledExactlyOnceWith({ startDate: `${today.slice(0, 7)}-01`, endDate: today });
     expect(within(region).getByText('Net Result').closest('[data-kind]')).toHaveTextContent('Rs 199.99');
     expect(within(region).getAllByText('This month')).toHaveLength(4);
   });
@@ -214,7 +215,7 @@ describe('Month-to-date Overview cards', () => {
   });
   it('retries failed monthly totals without showing fake zero amounts', async () => {
     vi.mocked(loadPeriodAnalytics).mockRejectedValueOnce(new Error('Unavailable'));
-    render(<MonthlyOverviewMetrics today="2026-12-14" version={1} />);
+    render(<LedgerDashboardView />);
     fireEvent.click(await screen.findByRole('button', { name: 'Retry monthly totals' }));
     await screen.findByText('Rs 300.01');
   });
@@ -236,5 +237,16 @@ describe('Overview account distribution', () => {
     expect(within(screen.getByRole('list', { name: 'Current balances by account' })).getAllByRole('listitem')).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'View 3 more accounts' }));
     expect(open).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Monthly Overview reconciliation', () => {
+  it('keeps verified KPIs but refuses inconsistent chart or category breakdowns', async () => {
+    render(<LedgerDashboardView />);
+    const kpis = within(screen.getByRole('region', { name: 'Current month Cash Book totals' }));
+    await kpis.findByText('Rs 300.01');
+    expect(screen.getByText('Trend unavailable.')).toBeInTheDocument();
+    expect(screen.getByText('Categories unavailable.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Income totals by category' })).toBeNull();
   });
 });
