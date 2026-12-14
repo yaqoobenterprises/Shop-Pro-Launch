@@ -1,0 +1,46 @@
+/* Reports-only layout: shared theme, consistent panel edges, readable financial hierarchy. */
+.reports-page.reports-modern{gap:clamp(14px,1.7vw,22px)}
+.reports-page .report-period__toolbar{gap:10px}
+.reports-page .report-period__range{min-height:44px;border:0}
+.reports-page .report-period__presets{background:var(--sp-surface-subtle);border-radius:var(--sp-radius-control);padding:3px;gap:2px}
+.reports-page .report-period__presets button{min-height:38px}
+.reports-page .sp-financial-summary{padding:0;background:transparent;border:0}
+.reports-page .sp-financial-summary__header{padding-inline:2px}
+.reports-page .sp-financial-grid{gap:clamp(10px,1.4vw,18px);margin-top:10px}
+.reports-page .sp-financial-summary .sp-financial-metric{background:var(--sp-surface);border:0;padding:clamp(14px,1.7vw,22px);gap:10px}
+.reports-page .sp-financial-metric__amount{font-variant-numeric:tabular-nums;font-size:clamp(1.25rem,2.35vw,1.85rem)}
+.reports-page .report-visual-grid,.reports-page .reports-modern__analysis-grid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(14px,1.7vw,22px);align-items:stretch}
+.reports-page :is(.reports-modern__chart-panel,.reports-modern__table-panel){padding:clamp(14px,1.7vw,22px);border:0;box-shadow:none}
+.reports-page .reports-modern__section-heading{margin-bottom:14px;min-height:26px;flex-wrap:wrap}
+.reports-page .reports-modern__section-heading h2{font-size:1rem;line-height:1.4;font-weight:650}
+.reports-page .report-trend-card,.reports-page .report-expense-card{display:flex;flex-direction:column;min-width:0}
+.reports-page .report-trend-card .clarity-chart{display:flex;flex-direction:column;flex:1}
+.reports-page .report-trend-card .clarity-chart-toolbar{gap:8px;margin-bottom:8px}
+.reports-page .report-trend-card .clarity-chart-navigation{margin-top:4px;min-height:40px}
+.reports-page .report-trend-card .clarity-chart-data{margin-top:2px}
+.reports-page .report-trend-card .clarity-chart-data summary{min-height:32px;display:list-item;padding-block:6px}
+.reports-page .report-trend-card .clarity-chart-data>div{max-height:250px}
+.reports-page .report-trend-card .clarity-segment{border:0}
+.reports-page .report-trend-card .clarity-chart-navigation button{border:0;width:36px;min-height:40px}
+.reports-page .report-expense-card .clarity-donut{min-width:0}
+.reports-page .report-expense-card .clarity-donut-legend{margin-top:4px;display:grid;gap:2px}
+.reports-page .report-expense-card .clarity-donut-legend li+li{border:0}
+.reports-page .report-expense-card .clarity-donut-legend button{min-height:40px;padding:5px 4px;gap:8px;font-size:.8rem}
+.reports-page .report-expense-card .clarity-donut-legend small{font-size:.72rem}
+.reports-page .report-expense-card .clarity-donut-legend strong{font-size:.78rem;text-align:end}
+.reports-page .report-category-table{width:100%;min-width:0;table-layout:auto}
+.reports-page .report-category-table :is(th,td){padding:10px 8px;font-size:.8rem}
+.reports-page .report-category-table th{font-size:.72rem}
+.reports-page .report-category-table :is(th,td):last-child{text-align:end;font-variant-numeric:tabular-nums}
+.reports-page .report-category-table td:first-child{overflow-wrap:anywhere}
+.reports-page .report-category-table tbody tr:hover{background:var(--sp-surface-subtle)}
+.reports-page .reports-modern__analysis-grid{align-items:start}
+.reports-page .reports-modern__movement-list{display:grid;gap:6px}
+.reports-page .reports-modern__movement-list>div{padding:12px;border:0;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle);align-items:center}
+.reports-page .reports-modern__movement-list strong{font-variant-numeric:tabular-nums;text-align:end;overflow-wrap:anywhere}
+.reports-page .reports-modern__transactions[data-expanded=false]{padding-block:12px}
+.reports-page .reports-modern__transactions[data-expanded=false] .reports-modern__section-heading{margin:0}
+@media(min-width:1000px){.reports-page .report-trend-card .sp-echart{flex:1;min-height:280px}}
+@media(max-width:999px){.reports-page .report-visual-grid,.reports-page .reports-modern__analysis-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.reports-page .report-period__presets{flex-wrap:wrap}.reports-page .report-period__presets button{min-height:44px}.reports-page .report-category-table :is(th,td):nth-child(2){display:none}.reports-page .report-category-table td:last-child{white-space:normal;overflow-wrap:anywhere}}
+@media(max-width:479px){.reports-page .report-expense-card .clarity-donut-legend button{grid-template-columns:8px minmax(0,1fr) minmax(0,auto)}.reports-page .report-expense-card .clarity-donut-legend strong{grid-column:auto}}
