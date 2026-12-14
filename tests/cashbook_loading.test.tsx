@@ -2,144 +2,93 @@ import React from 'react';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCashbookDay } from '../src/components/chat/useCashbookDay';
-import { TodayStrip } from '../src/components/chat/TodayStrip';
-import { ChatFeed } from '../src/components/chat/ChatFeed';
+import { CashbookRegister } from '../src/components/chat/CashbookRegister';
 import { ledgerService } from '../src/services/ledgerService';
-import * as dates from '../src/lib/dates';
-import type { DailySummary, LedgerAccount, Transaction } from '../src/types/ledger';
+import type { LedgerAccount, Transaction } from '../src/types/ledger';
 import { SEED_CATEGORIES } from '../src/parser';
 
-vi.mock('../src/components/common/TransactionDetailModal', () => ({ TransactionDetailModal: () => null }));
 vi.mock('../src/services/ledgerService', () => ({
   OFFLINE_SYNC_COMPLETE_EVENT: 'offline-sync-complete', ledgerService: {
-    getTransactionsForDate: vi.fn(), getDailySummary: vi.fn(), getTransactionDrafts: vi.fn(),
-    getPaymentAccounts: vi.fn(), getParserCategories: vi.fn(), getSuggestedParserCategories: vi.fn(),
+    getTransactionsForDate: vi.fn(), getTransactionDrafts: vi.fn(),
+    getPaymentAccounts: vi.fn(), getParserCategories: vi.fn(),
     subscribeToLiveTransactions: vi.fn(() => () => {}),
   },
 }));
-const summary: DailySummary = { business_date: '2026-12-03', income_paisa: 30091, expense_paisa: 2091,
-  net_profit_paisa: 28000, capital_in_paisa: 0, withdrawal_paisa: 0, adjustment_in_paisa: 0,
-  adjustment_out_paisa: 0, transaction_count: 1 };
-const transaction = { id: 'sample', amount_paisa: 30091, type: 'income', raw_text: 'Printing order',
-  status: 'active', business_date: '2026-12-03', device_entry_time: '2026-12-03T10:00:00Z' } as Transaction;
+
+const transaction = { id: 'sample', amount_paisa: 30091, type: 'income', note: 'Printing order',
+  status: 'active', business_date: '2026-12-03' } as Transaction;
 const account = { id: 'cash', name: 'Till', type: 'CASH', is_active: true, balance_paisa: 30091 } as LedgerAccount;
-function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; }
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
 function View() {
-  const data = useCashbookDay();
-  return <><TodayStrip summary={data.summary} loading={data.loading} unavailable={Boolean(data.dayLoadError)} />
-    {data.dayLoadError && <p role="alert">{data.dayLoadError}</p>}
-    <button onClick={() => void data.loadEntries()}>Retry activity</button>
-    <ChatFeed {...data} unavailable={Boolean(data.dayLoadError)} canManageTransactions={false}
-      onEdit={vi.fn()} onVoid={vi.fn()} onRestore={vi.fn()} onAssignDraft={vi.fn()} /></>;
+  const data = useCashbookDay('2026-12-03');
+  return <CashbookRegister transactions={data.transactions} drafts={data.drafts} accounts={data.accounts}
+    loading={data.loading} error={data.dayLoadError} busy={false} onPost={vi.fn()}
+    onRetry={() => void data.loadEntries()} onEntries={vi.fn()} />;
 }
 beforeEach(() => {
-  vi.restoreAllMocks();
-  vi.clearAllMocks();
-  vi.spyOn(dates, 'getKarachiBusinessDate').mockReturnValue('2026-12-03');
+  vi.resetAllMocks();
+  vi.mocked(ledgerService.subscribeToLiveTransactions).mockReturnValue(() => {});
   vi.mocked(ledgerService.getTransactionsForDate).mockResolvedValue([transaction]);
-  vi.mocked(ledgerService.getDailySummary).mockResolvedValue(summary);
   vi.mocked(ledgerService.getTransactionDrafts).mockResolvedValue([]);
   vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([account]);
   vi.mocked(ledgerService.getParserCategories).mockResolvedValue(SEED_CATEGORIES);
-  vi.mocked(ledgerService.getSuggestedParserCategories).mockResolvedValue(SEED_CATEGORIES);
 });
 
-describe('Cashbook daily loading and recovery', () => {
-  it('shows genuine zero totals and empty activity after a successful empty read', async () => {
-    vi.mocked(ledgerService.getTransactionsForDate).mockResolvedValue([]);
-    vi.mocked(ledgerService.getDailySummary).mockResolvedValue({ ...summary,
-      income_paisa: 0, expense_paisa: 0, net_profit_paisa: 0, transaction_count: 0 });
-    render(<View />);
-    await screen.findByText('No entries today');
-    expect(screen.getAllByText('Rs 0')).toHaveLength(3);
-  });
-  it('does not claim zero amounts, counts or empty activity while the first read is pending', async () => {
-    const pending = deferred<DailySummary>();
-    vi.mocked(ledgerService.getDailySummary).mockReturnValue(pending.promise);
+describe('Cashbook activity recovery', () => {
+  it('distinguishes loading from a successful empty result', async () => {
+    const pending = deferred<Transaction[]>();
+    vi.mocked(ledgerService.getTransactionsForDate).mockReturnValue(pending.promise);
     render(<View />);
     expect(screen.getByText('Loading entries…')).toBeTruthy();
-    expect(screen.getByText('Loading today’s activity…')).toBeTruthy();
-    expect(screen.queryByText('No entries today')).toBeNull();
-    expect(screen.queryByText('Rs 0')).toBeNull();
-    expect(screen.queryByText('0 entries')).toBeNull();
-    await act(async () => pending.resolve(summary));
-    await screen.findByText('Rs 280');
+    expect(screen.queryByText('No entries on this date.')).toBeNull();
+    await act(async () => pending.resolve([]));
+    expect(screen.getByText('No entries on this date.')).toBeTruthy();
   });
 
-  it('keeps daily activity usable while supporting account reads are blocked', async () => {
-    const pending = deferred<LedgerAccount[]>();
-    vi.mocked(ledgerService.getPaymentAccounts).mockReturnValue(pending.promise);
-    const { result } = renderHook(() => useCashbookDay());
-    await waitFor(() => expect(result.current.summary).toBe(summary));
-    expect(result.current.loading).toBe(false);
-    expect(result.current.metadataLoading).toBe(true);
-    await act(async () => pending.resolve([account]));
-  });
-
-  it('retries supporting choices without replacing a valid daily snapshot', async () => {
+  it('keeps activity usable even if accounts or categories fail', async () => {
     vi.mocked(ledgerService.getParserCategories).mockRejectedValueOnce(new Error('Categories unavailable.'));
-    const { result } = renderHook(() => useCashbookDay());
-    await waitFor(() => expect(result.current.metadataError).toBe('Categories unavailable.'));
-    expect(result.current.summary).toBe(summary);
+    const { result } = renderHook(() => useCashbookDay('2026-12-03'));
+    await waitFor(() => expect(result.current.categoryError).toBe('Categories unavailable.'));
+    expect(result.current.transactions).toEqual([transaction]);
+    expect(result.current.accounts).toEqual([account]);
     await act(async () => { await result.current.loadMetadata(); });
-    expect(result.current.metadataError).toBeNull();
-    expect(result.current.accounts).toEqual([account]);
-    expect(ledgerService.getDailySummary).toHaveBeenCalledTimes(1);
+    expect(result.current.categoryError).toBeNull();
+    expect(result.current.parserCategories).toBe(SEED_CATEGORIES);
+    expect(ledgerService.getTransactionsForDate).toHaveBeenCalledTimes(1);
   });
 
-  it('retains base categories/accounts when recent suggestions fail', async () => {
-    vi.mocked(ledgerService.getSuggestedParserCategories).mockRejectedValue(new Error('No recent history.'));
-    const { result } = renderHook(() => useCashbookDay());
-    await waitFor(() => expect(result.current.metadataLoading).toBe(false));
-    expect(result.current.metadataError).toMatch(/Categories and accounts are ready/);
-    expect(result.current.suggestedCategories).toBe(SEED_CATEGORIES);
-    expect(result.current.accounts).toEqual([account]);
-    expect(result.current.dayLoadError).toBeNull();
-  });
-
-  it('keeps failed first reads distinct from an empty cashbook and recovers them', async () => {
-    vi.mocked(ledgerService.getDailySummary).mockRejectedValueOnce(new Error('Daily figures could not be verified.'));
+  it('labels a failed read, then retries and shows the actual activity', async () => {
+    vi.mocked(ledgerService.getTransactionsForDate).mockRejectedValueOnce(new Error('Connection lost.'));
     render(<View />);
     await screen.findByRole('alert');
-    expect(screen.queryByText('No entries today')).toBeNull();
-    expect(screen.queryByText('Rs 0')).toBeNull();
-    expect(screen.getByText('Activity unavailable. Retry the daily read.')).toBeTruthy();
+    expect(screen.getByText('Activity could not load.')).toBeTruthy();
+    expect(screen.queryByText('No entries on this date.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry activity' }));
-    await screen.findByText('Rs 280');
+    await screen.findByText('Printing order');
     expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(1);
   });
 
-  it('labels previously loaded activity after refresh failure without presenting stale totals as current', async () => {
+  it('keeps previously loaded records labeled after a refresh error', async () => {
     render(<View />);
-    await screen.findByText('Rs 280');
-    vi.mocked(ledgerService.getDailySummary).mockRejectedValueOnce(new Error('Connection lost.'));
-    fireEvent.click(screen.getByRole('button', { name: 'Retry activity' }));
-    await screen.findByRole('alert');
-    expect(screen.getByText(/Previously loaded entries/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Open receipt for Printing order/ })).toBeTruthy();
-    expect(screen.queryByText('Rs 280')).toBeNull();
+    await screen.findByText('Printing order');
+    vi.mocked(ledgerService.getTransactionsForDate).mockRejectedValueOnce(new Error('Connection lost.'));
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Showing last loaded entries.');
+    expect(screen.getByText('Printing order')).toBeTruthy();
   });
 
-  it('discards late daily results instead of replacing the latest retry', async () => {
-    const old = deferred<DailySummary>();
-    vi.mocked(ledgerService.getDailySummary).mockReturnValueOnce(old.promise);
-    const { result } = renderHook(() => useCashbookDay());
-    await act(async () => { await result.current.loadEntries(); });
-    await act(async () => old.resolve({ ...summary, income_paisa: 99 }));
-    expect(result.current.summary).toBe(summary);
-  });
-
-  it('clears the previous business day when the new day read is pending', async () => {
-    const { result } = renderHook(() => useCashbookDay());
-    await waitFor(() => expect(result.current.summary).toBe(summary));
-    const next = deferred<DailySummary>();
-    vi.mocked(dates.getKarachiBusinessDate).mockReturnValue('2026-12-04');
-    vi.mocked(ledgerService.getDailySummary).mockReturnValueOnce(next.promise);
-    let read!: Promise<void>;
-    act(() => { read = result.current.loadEntries(); });
-    expect(result.current.summary).toBeNull();
-    expect(result.current.transactions).toEqual([]);
-    await act(async () => { next.resolve({ ...summary, business_date: '2026-12-04' }); await read; });
+  it('keeps late previous-date responses out of the selected date register', async () => {
+    const old = deferred<Transaction[]>();
+    vi.mocked(ledgerService.getTransactionsForDate).mockReturnValueOnce(old.promise).mockResolvedValueOnce([]);
+    const { result, rerender } = renderHook(({ date }) => useCashbookDay(date), { initialProps: { date: '2026-12-03' } });
+    rerender({ date: '2026-12-04' });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => old.resolve([transaction]));
     expect(result.current.date).toBe('2026-12-04');
+    expect(result.current.transactions).toEqual([]);
   });
 });

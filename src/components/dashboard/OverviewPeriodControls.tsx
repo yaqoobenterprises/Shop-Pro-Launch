@@ -50,7 +50,7 @@ export const OverviewPeriodControls: React.FC<OverviewPeriodControlsProps> = ({
       ))}
     </div>
 
-    <div className="overview-period-picker">
+    <div className="overview-period-picker" data-period={period}>
       {period === "month" ? (
         <MonthPicker
           value={currentDate.slice(0, 7)}
@@ -79,6 +79,6 @@ export const OverviewPeriodControls: React.FC<OverviewPeriodControlsProps> = ({
         />
       )}
     </div>
-    {onComparisonChange && <button type="button" className="overview-compare" aria-pressed={Boolean(comparison)} onClick={() => onComparisonChange(!comparison)}><ArrowLeftRight size={16} aria-hidden="true" />Compare periods</button>}
+    {onComparisonChange && <button type="button" className="overview-compare" aria-label="Compare periods" aria-pressed={Boolean(comparison)} onClick={() => onComparisonChange(!comparison)}><ArrowLeftRight size={16} aria-hidden="true" />Compare</button>}
   </div>
 );

@@ -50,6 +50,8 @@ interface AppContextType {
   setIsShortcutsHelpOpen: (open: boolean) => void;
   newEntryRequestId: number;
   startNewEntry: () => void;
+  startExpenseEntry: () => void;
+  newEntryKind: "expense" | "income";
   inventoryEntryKind: InventoryKind | null;
   setInventoryEntryKind: (kind: InventoryKind | null) => void;
 }
@@ -61,7 +63,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const { user } = useAuth();
   const entryModesEnabled = isFeatureEnabled("entryModes");
-  const [currentView, setCurrentView] = useState<AppView>("dashboard"); // Default to Modern Shop Ledger Chat
+  const [currentView, setCurrentView] = useState<AppView>("dashboard");
   const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -71,6 +73,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] =
     useState<boolean>(false);
   const [newEntryRequestId, setNewEntryRequestId] = useState(0);
+  const [newEntryKind, setNewEntryKind] = useState<"expense" | "income">("income");
   const [inventoryEntryKind, setInventoryEntryKind] = useState<InventoryKind | null>(null);
 
   useEffect(() => {
@@ -113,6 +116,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const startNewEntry = useCallback(() => {
     setCurrentView("chat");
+    setNewEntryKind("income");
+    setNewEntryRequestId((requestId) => requestId + 1);
+  }, []);
+
+  const startExpenseEntry = useCallback(() => {
+    setCurrentView("chat");
+    setNewEntryKind("expense");
     setNewEntryRequestId((requestId) => requestId + 1);
   }, []);
 
@@ -131,7 +141,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
 
-      // Ctrl+N moves focus to the currently selected entry method.
+      // Ctrl+N moves focus to the entry form.
       if (
         (e.ctrlKey || e.metaKey) &&
         !e.shiftKey &&
@@ -149,7 +159,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         e.key.toLowerCase() === "e"
       ) {
         e.preventDefault();
-        setIsQuickExpenseOpen(true);
+        startExpenseEntry();
         return;
       }
 
@@ -168,6 +178,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     isQuickExpenseOpen,
     isShortcutsHelpOpen,
     startNewEntry,
+    startExpenseEntry,
   ]);
 
   return (
@@ -188,7 +199,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsCommandPaletteOpen,
         isShortcutsHelpOpen,
         setIsShortcutsHelpOpen,
-        newEntryRequestId, startNewEntry, inventoryEntryKind, setInventoryEntryKind,
+        newEntryRequestId, newEntryKind, startNewEntry, startExpenseEntry, inventoryEntryKind, setInventoryEntryKind,
       }}
     >
       {children}

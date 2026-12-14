@@ -21,6 +21,13 @@ const emptyPeriod = (key: string): PeriodState => ({
   categoriesLoading: true, error: null, categoriesError: null,
 });
 const message = (error: unknown) => error instanceof Error ? error.message : "Please try again.";
+function verifySummary(summary: Summary) {
+  const values = Object.entries(summary).filter(([key]) => key.endsWith("_paisa") || key === "transaction_count");
+  if (values.some(([, amount]) => !Number.isSafeInteger(amount))) {
+    throw new Error("Period totals exceed supported precision.");
+  }
+  return summary;
+}
 
 /** Independent sources stay usable when a supporting read fails. Never mix date ranges. */
 export function useOverviewData(day: boolean, start: string, end: string) {
@@ -80,6 +87,7 @@ export function useOverviewData(day: boolean, start: string, end: string) {
     if (day) {
       await Promise.all([
         ledgerService.getDailySummary(start).then(summary => {
+          verifySummary(summary);
           if (request === periodRequest.current) setPeriod(state => ({ ...state, summary, loading: false }));
         }).catch(error => {
           if (request === periodRequest.current) setPeriod(state => ({ ...state, error: message(error), loading: false }));
@@ -90,11 +98,12 @@ export function useOverviewData(day: boolean, start: string, end: string) {
     }
     try {
       const result = await loadPeriodAnalytics({ startDate: start, endDate: end });
+      verifySummary(result.totals);
       if (request !== periodRequest.current) return;
       setPeriod({ ...emptyPeriod(key), loading: false, categoriesLoading: false,
         summary: result.totals, trend: result.trend, categories: result.categories.map(item => ({
           business_date: start, type: item.type, category_id: item.category_id || "uncategorized",
-          category_name: item.category_name, total_paisa: item.total_paisa, entry_count: item.entry_count,
+          category_name: item.category_id ? item.category_name : "Uncategorized", total_paisa: item.total_paisa, entry_count: item.entry_count,
         })) });
     } catch (error) {
       if (request === periodRequest.current) setPeriod({ ...emptyPeriod(key), loading: false,

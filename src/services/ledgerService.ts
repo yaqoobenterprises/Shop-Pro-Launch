@@ -20,6 +20,7 @@ import {
   TransactionDraft,
 } from '../types/ledger';
 import { getKarachiBusinessDate } from '../lib/dates';
+import { buildReportCategoryBreakdown } from '../lib/reportAnalytics';
 import { SeedCategory, SEED_CATEGORIES } from '../parser/matcher';
 import {
   DEMO_ORGANIZATION_ID,
@@ -1268,28 +1269,12 @@ export class LedgerService {
       }
     }
 
-    const txs = await this.getTransactionsForDate(dateStr);
-    const catMap = new Map<string, { category_id: string; category_name: string; type: Transaction['type']; total_paisa: number; entry_count: number }>();
-    for (const tx of txs) {
-      if (tx.status === 'voided') continue;
-      const catId = tx.category_id || 'uncategorized';
-      const catName = tx.category_name || (tx.type === 'income' ? 'General Income' : 'General Expense');
-      const type = tx.type;
-      const existing = catMap.get(catId) || {
-        category_id: catId,
-        category_name: catName,
-        type,
-        total_paisa: 0,
-        entry_count: 0,
-      };
-      existing.total_paisa += tx.amount_paisa;
-      existing.entry_count += 1;
-      catMap.set(catId, existing);
-    }
-    return [...catMap.values()].map((c) => ({
+    const rows = (await this.getTransactionsForDate(dateStr))
+      .filter(tx => tx.status === 'active' && (tx.type === 'income' || tx.type === 'expense'));
+    return buildReportCategoryBreakdown(rows).map(c => ({
       business_date: dateStr,
-      category_id: c.category_id,
-      category_name: c.category_name,
+      category_id: c.category_id || 'uncategorized',
+      category_name: c.category_id ? c.category_name : 'Uncategorized',
       type: c.type,
       total_paisa: c.total_paisa,
       entry_count: c.entry_count,

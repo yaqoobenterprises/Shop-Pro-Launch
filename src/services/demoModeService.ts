@@ -132,7 +132,7 @@ async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
     }
   }
 
-  // 4. Seed realistic sample transactions for today
+  // 4. Seed a week of local sample activity with opening-to-current account reconciliation.
   const demoTransactions = [
     {
       id: "demo-tx-1",
@@ -211,6 +211,28 @@ async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
       createdAt: Date.now() - 1800000,
     },
   ];
+  const previousDays = [[9200, 11400], [18400, 4100], [6150, 12000],
+    [12200, 5600], [10800, 16600], [5400, 12300]];
+  for (const [index, [income, expense]] of previousDays.entries()) {
+    const date = new Date(`${todayStr}T08:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - (previousDays.length - index));
+    const entries: [string, number, string, string, string][] = [
+      ["income", income, "cat-sale", "Sale", DEMO_ACCOUNTS[0].id],
+      ["expense", expense, "cat-util", "Utilities", DEMO_ACCOUNTS[0].id],
+    ];
+    if (index === 1) entries.push(["capital_in", 17500, "", "Capital added", DEMO_ACCOUNTS[1].id]);
+    if (index === 3) entries.push(["income", 8500, "cat-sale", "Sale", DEMO_ACCOUNTS[2].id]);
+    for (const [type, value, categoryId, categoryName, accountId] of entries) {
+      const id = `demo-trend-${index}-${type}-${accountId}`;
+      const description = type === "income" ? "Counter sales" : type === "expense" ? "Shop operating costs" : "Owner contribution";
+      demoTransactions.push({
+        ...demoTransactions[0], id, idempotencyKey: id, type, amountPaisa: value * 100,
+        categoryId, categoryName, accountId,
+        businessDate: date.toISOString().slice(0, 10), deviceEntryTime: date.toISOString(),
+        createdAt: date.getTime(), note: description, rawText: description,
+      });
+    }
+  }
 
   for (const tx of demoTransactions) {
     await enqueueOfflineTransaction(tx);

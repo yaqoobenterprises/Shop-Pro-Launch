@@ -18,17 +18,19 @@ export function InventoryCashActivity({ shop, date, revision, onOpen }: {
   }, [shop, date, revision]);
   if (!activity?.length && !failed) return null;
   return <section className="mx-3 mb-4 rounded-lg border border-border-standard bg-surface-bright p-3 sm:mx-5" aria-label="Inventory cash activity">
-    <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Inventory payments today</h3>
+    <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Inventory payments</h3>
       <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" onClick={onOpen}>Open Inventory</button>
     </div>
     {failed ? <p className="text-sm text-secondary" role="status">Inventory payments are unavailable. Connect to view them.</p>
       : <ul className="grid gap-2">{activity?.slice(0, 5).map(row => {
-        const sale = row.inventory_documents.kind === 'sale';
+        const document = row.inventory_documents;
+        if (!document) return <li key={row.id} className="text-sm text-secondary">Payment details unavailable.</li>;
+        const sale = document.kind === 'sale';
         const reversed = Boolean(row.reverses_payment_id);
         const label = reversed ? (sale ? 'Receipt reversed for sale' : 'Payment reversed for bill')
           : (sale ? 'Receipt for sale' : 'Payment for bill');
         return <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{label} #{row.inventory_documents.document_number}
+          <span>{label} #{document.document_number}
             <small className="ml-2 text-secondary">{row.payment_accounts?.name}</small></span>
           <strong className="num">{formatPaisa(sale !== reversed ? row.amount_paisa : -row.amount_paisa)}</strong>
         </li>;

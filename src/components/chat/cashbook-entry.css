@@ -1,0 +1,40 @@
+.cashbook-ledger-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);gap:var(--sp-workspace-gap);align-items:start}
+.cashbook-read-column{min-width:0;display:grid;gap:12px}
+.cashbook-read-column [aria-label="Inventory cash activity"]{margin:0}
+.cashbook-form-panel,.cashbook-register{background:var(--sp-surface);border:1px solid var(--sp-border);border-radius:var(--sp-radius-panel);padding:clamp(14px,2vw,24px);min-width:0}
+.cashbook-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.cashbook-section-head h2{font-size:1.125rem;font-weight:700;white-space:nowrap}
+.cashbook-shop,.cashbook-muted,.cashbook-direct-form small{color:var(--sp-text-secondary);font-size:.78rem}
+.cashbook-shop{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:end}
+.cashbook-direct-form,.cashbook-direct-form fieldset{display:grid;gap:14px;min-width:0}
+.cashbook-entry-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--sp-surface-subtle);border-radius:9px}
+.cashbook-entry-types button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;font-size:.875rem;border-radius:6px;color:var(--sp-text-secondary)}
+.cashbook-entry-types button[aria-pressed=true]{background:var(--sp-surface-raised);color:var(--sp-text);box-shadow:0 1px 3px #00000014;font-weight:700}
+.cashbook-entry-types button[aria-pressed=true][data-kind=income]{color:var(--sp-income)}
+.cashbook-entry-types button[aria-pressed=true][data-kind=expense]{color:var(--sp-expense)}
+.cashbook-entry-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cashbook-entry-fields label{display:grid;min-width:0;gap:5px;font-size:.84rem;font-weight:650}
+.cashbook-entry-fields label>span:first-child{display:flex;gap:6px;align-items:baseline;justify-content:space-between}
+.cashbook-entry-fields small{font-weight:400}
+.cashbook-amount-field,.cashbook-capital-description{grid-column:1/-1}
+.cashbook-amount-input{min-width:0;display:flex;align-items:center;gap:9px;padding:0 12px;border:1px solid var(--sp-border-strong);border-radius:var(--sp-radius-control);background:var(--sp-surface)}
+.cashbook-entry-fields .cashbook-amount-input input{font-size:1.55rem;font-weight:700;min-height:55px;border:0;background:transparent;padding:0;outline:0;box-shadow:none}
+.cashbook-amount-input:focus-within{outline:2px solid var(--sp-focus);outline-offset:2px}
+.cashbook-entry-fields input,.cashbook-entry-fields select,.cashbook-pending-action select{width:100%;min-width:0;min-height:44px;padding:7px 9px;color:var(--sp-text);background:var(--sp-surface);border:1px solid var(--sp-border-strong);border-radius:var(--sp-radius-control);font-size:.875rem;font-weight:400}
+.app-shell .cashbook-entry-fields input{background:var(--sp-surface);border:1px solid var(--sp-border-strong);padding:7px 9px}
+.app-shell .cashbook-entry-fields .cashbook-amount-input input{background:transparent;border:0;padding:0}
+.cashbook-submit{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.cashbook-submit .button{min-height:44px;padding-inline:18px}
+.cashbook-link,.cashbook-inline-error button,.cashbook-inline-status button{font-size:.84rem;color:var(--sp-primary);font-weight:700;min-height:36px;text-align:start}
+.cashbook-inline-error,.cashbook-inline-status{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.875rem}
+.cashbook-inline-error{color:var(--sp-expense)}.cashbook-inline-status{color:var(--sp-income)}
+.cashbook-records{list-style:none;padding:0;margin:0}
+.cashbook-record{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;border-top:1px solid var(--sp-border);padding:12px 0;overflow-wrap:anywhere}
+.cashbook-record>span{display:grid;gap:2px;font-size:.9rem}.cashbook-record small{color:var(--sp-text-secondary);font-size:.75rem}
+.cashbook-record-amount{font-size:.9rem;font-variant-numeric:tabular-nums;color:var(--sp-income);text-align:end}
+.cashbook-record-amount[data-outflow=true]{color:var(--sp-expense)}
+.cashbook-record[data-voided=true] .cashbook-record-amount{color:var(--sp-text-secondary);text-decoration:line-through}
+.cashbook-pending-action{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cashbook-pending-action select{width:auto;max-width:100%}
+@media(max-width:1000px){.cashbook-ledger-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.cashbook-entry-types button{gap:4px;font-size:.81rem}.cashbook-entry-types svg{width:15px}.cashbook-submit .button{flex:1}.cashbook-entry-fields{gap:10px}.cashbook-entry-fields input:not([type=date]),.cashbook-entry-fields select{font-size:1rem}}

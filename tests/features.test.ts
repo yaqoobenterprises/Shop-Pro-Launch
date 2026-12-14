@@ -12,7 +12,7 @@ describe('Feature Flags Configuration', () => {
   const expectedState: Record<keyof FeatureFlags, boolean> = {
     regionSettings: false,
     languageUr: false,
-    entryModes: true,
+    entryModes: false,
     chatQueries: true,
   };
 

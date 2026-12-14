@@ -139,7 +139,7 @@ export async function loadInventoryCashActivity(shop: string, date: string) {
     .order('created_at', { ascending: false }).order('id').limit(6);
   if (error) throw new Error(error.message);
   return data as unknown as (Pick<InventoryPayment, 'id' | 'amount_paisa' | 'reverses_payment_id'> & {
-    inventory_documents: Pick<InventoryDocument, 'kind' | 'document_number'>;
+    inventory_documents: Pick<InventoryDocument, 'kind' | 'document_number'> | null;
     payment_accounts: { name: string } | null;
   })[];
 }

@@ -42,16 +42,16 @@ beforeEach(() => {
 });
 
 describe('Overview source recovery', () => {
-  it('keeps negative balances out of donut shares while including them in the combined balance', async () => {
+  it('lists overdrafts as signed account balances and includes them in the combined balance', async () => {
     vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([
       { ...account, balance_paisa: 20000 }, { ...account, id: 'bank', name: 'Overdrawn bank', type: 'BANK', balance_paisa: -10001 },
     ]);
     render(<LedgerDashboardView />);
     const positive = await screen.findByRole('list', { name: 'Current balances by account' });
-    expect(positive).toHaveTextContent('Till'); expect(positive).not.toHaveTextContent('Overdrawn bank');
-    expect(screen.getByRole('list', { name: 'Zero and negative account balances' })).toHaveTextContent('Overdrawn bank');
+    expect(positive).toHaveTextContent('Till');
+    expect(positive).toHaveTextContent('Overdrawn bank');
+    expect(positive).toHaveTextContent('Rs -100.01');
     expect(screen.getByRole('region', { name: 'Current account balance' })).toHaveTextContent('Rs 99.99');
-    expect(screen.getByRole('heading', { name: 'Zero & negative balances' })).toBeTruthy();
   });
   it('loads period totals without waiting for accounts and lets the user open Accounts', async () => {
     const pending = deferred<LedgerAccount[]>();

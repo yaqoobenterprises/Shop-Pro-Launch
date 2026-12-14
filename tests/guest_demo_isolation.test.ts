@@ -40,7 +40,12 @@ describe("Guest Demo Sandbox Isolation & Workspace Lifecycle", () => {
     expect(accountNames).toContain("JazzCash Merchant");
 
     // Transactions seeded
-    expect(demoData.transactions.length).toBe(4);
+    expect(new Set(demoData.transactions.map(t => t.businessDate)).size).toBe(7);
+    for (const account of demoData.accounts) {
+      const movement = demoData.transactions.filter(t => t.accountId === account.id)
+        .reduce((sum, t) => sum + (t.type === "expense" ? -t.amountPaisa : t.amountPaisa), 0);
+      expect(account.opening_balance * 100 + movement).toBe(account.balance_paisa);
+    }
     const totalIncome = demoData.transactions
       .filter((t) => t.type === "income")
       .reduce((sum, t) => sum + t.amountPaisa, 0);
@@ -53,13 +58,13 @@ describe("Guest Demo Sandbox Isolation & Workspace Lifecycle", () => {
   });
 
   it("serializes overlapping workspace setup without duplicating sample entries", async () => {
-    await Promise.all([setupDemoWorkspace(), setupDemoWorkspace()]);
+    const [demo] = await Promise.all([setupDemoWorkspace(), setupDemoWorkspace()]);
     const queuedDemoTransactions = (await getOfflineQueue()).filter(
       (transaction) => transaction.organizationId === DEMO_ORG.id,
     );
 
-    expect(queuedDemoTransactions).toHaveLength(4);
-    expect(new Set(queuedDemoTransactions.map((transaction) => transaction.id)).size).toBe(4);
+    expect(queuedDemoTransactions).toHaveLength(demo.transactions.length);
+    expect(new Set(queuedDemoTransactions.map((transaction) => transaction.id)).size).toBe(demo.transactions.length);
   });
 
   it("cleanupDemoWorkspace thoroughly purges demo state without residual keys", async () => {
