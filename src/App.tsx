@@ -11,6 +11,7 @@ import { WorkspaceOpening } from "./components/common/WorkspaceOpening";
 import { WorkspaceSkeleton } from "./components/common/WorkspaceSkeleton";
 import { MobileNav } from "./components/layout/MobileNav";
 import { Header } from "./components/layout/Header";
+import { useWorkspacePreload } from "./hooks/useWorkspacePreload";
 import { useWorkspaceScrollbars } from "./hooks/useWorkspaceScrollbars";
 import { workspaceViews } from "./components/layout/navigation";
 import { useConfirmation } from "./components/common/useConfirmation";
@@ -55,7 +56,6 @@ const AccountsView = lazy(() =>
   import("./components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
 
-
 const I18nPreferenceSync: React.FC = () => {
   const { user, isCloudAccount } = useAuth();
   const { setLanguage } = useI18n();
@@ -77,18 +77,7 @@ const I18nPreferenceSync: React.FC = () => {
 
 const MainShell: React.FC = () => {
   useWorkspaceScrollbars();
-  useEffect(() => {
-    // Warm the frequently used page code, not financial requests, after startup.
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || "")) return;
-    const warm = () => { void Promise.allSettled([import("./components/chat/CashbookView"), import("./components/dashboard/LedgerDashboardView"), import("./components/sales/TransactionsExplorerView")]); };
-    if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(warm);
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = window.setTimeout(warm, 1000);
-    return () => window.clearTimeout(id);
-  }, []);
+  useWorkspacePreload();
   const { currentView, settingsOpen, closeSettings, isShortcutsHelpOpen } = useApp();
   const { confirm: confirmSettingsExit, confirmationDialog: settingsExitDialog } = useConfirmation();
   const leaveSettings = async () => {
@@ -180,7 +169,6 @@ const MainShell: React.FC = () => {
           Skip to main content
         </a>
         <AppSidebar />
-
 
         {/* Main Content Area */}
         <div className="workspace flex flex-1 flex-col overflow-hidden min-w-0">
