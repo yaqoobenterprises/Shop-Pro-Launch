@@ -44,11 +44,11 @@
 .cashbook-entry-count { color: var(--sp-text-secondary); font-size: .8125rem; }
 .cashbook-summary .sp-page-actions { align-self: center; }
 
-.sp-topbar { flex: none; background: var(--sp-surface); border-bottom: 1px solid var(--sp-border); }
+.sp-topbar { flex: none; }
 .sp-topbar-inner { display: flex; gap: 16px; align-items: flex-start; padding-block: 10px; }
 .sp-topbar-brand { display: none; }
 .sp-topbar-actions { display: flex; flex: none; align-items: center; min-height: 44px; margin-inline-start: auto; gap: 8px; }
-.sp-topbar .sp-search-field { min-height: 44px; border: 1px solid var(--sp-border); background: var(--sp-surface-subtle); }
+.sp-topbar .sp-search-field { min-height: 44px; }
 .app-shell .sp-topbar .sp-search-field input { min-height: 42px; }
 
 .sp-page-actions .accounts-quick-actions { margin-top: 0; flex-wrap: wrap; }
