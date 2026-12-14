@@ -89,7 +89,8 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
   const sub = selected ? selected.balance_paisa < 0 ? "Negative balance" : hasChart ? `${share(selected.balance_paisa)} of ${hasNegative ? "positive balances" : "total"}` : "No positive balances"
     : otherSelected ? `${share(Number(other))} of ${hasNegative ? "positive balances" : "total"}`
     : `${active.length} ${active.length === 1 ? "account" : "accounts"}`;
-  const smallCurrency = displayValue.startsWith("Rs ");
+  const animatedValue = !highlighted && hasChart && progress < 1 ? formatPaisa(Math.round(Number(net) * progress)) : displayValue;
+  const smallCurrency = animatedValue.startsWith("Rs ");
   let cumulative = 0;
   return <section className="overview-panel overview-account-chart ab-card" aria-label="Account balances" aria-busy={loading} data-active={highlighted ? "" : undefined}>
     <header className="ab-head"><h2 className="ab-title">Account balances</h2><button type="button" className="ab-link" onClick={onOpen} aria-label="View all accounts">Accounts <ArrowUpRight size={13} aria-hidden="true" /></button></header>
@@ -104,8 +105,8 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
               const slot = slice.value / Number(positive) * CIRCUMFERENCE;
               // Round caps require room. Very small balances use a butt cap so
               // their segments do not exaggerate or overlap a neighboring slice.
-              const rounded = slot > 20 || slices.length === 1;
-              const gap = slices.length === 1 ? 0 : Math.min(rounded ? 19 : 2, slot * .3);
+              const rounded = slot > 33 || slices.length === 1;
+              const gap = slices.length === 1 ? 0 : rounded ? 19 : Math.min(2, slot * .3);
               const start = cumulative + gap / 2;
               cumulative += slot;
               const length = Math.max(0,slot - gap);
@@ -119,7 +120,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
           </svg>
           <div className="ab-center">
             <span className="ab-center-label">{selected?.name || (otherSelected ? "Other accounts" : "Total balance")}</span>
-            <strong className="ab-center-value" data-long={displayValue.length > 11 ? "" : undefined} aria-label={displayValue}>{smallCurrency ? <><small>Rs </small>{displayValue.slice(3)}</> : displayValue}</strong>
+            <strong className="ab-center-value" data-long={displayValue.length > 11 ? "" : undefined} aria-label={displayValue}>{smallCurrency ? <><small>Rs </small>{animatedValue.slice(3)}</> : animatedValue}</strong>
             <span className="ab-center-sub">{sub}</span>
           </div>
         </div>
