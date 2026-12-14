@@ -68,13 +68,13 @@ describe('real-data dashboard charts', () => {
     render(<LedgerDashboardView />);
 
     const expenses = await screen.findByRole('list', {
-      name: 'Expense totals by category',
+      name: 'Expense breakdown by category',
     });
     expect(expenses.textContent).toContain('Store Supplies');
     expect(expenses.textContent).not.toContain('Service Income');
-    expect(screen.queryByRole('region', { name: 'Current account balance' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Account balances' })).toBeInTheDocument();
     expect(expenses.querySelectorAll('li')).toHaveLength(1);
-    expect(screen.getByRole('list', { name: 'Expense breakdown by category' })).toHaveTextContent('Store Supplies');
+    expect(await screen.findByRole('list', { name: 'Current balances by account' })).toHaveTextContent('Till Cash');
   });
 
   it('shows an explicit empty state instead of drawing a zero-filled expense chart', async () => {
@@ -114,7 +114,8 @@ describe('real-data dashboard charts', () => {
     expect(screen.queryByRole('button', { name: 'Week' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Custom' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Cash Book movement' })).toBeNull();
-    expect(screen.getAllByRole('heading', { name: 'Expenses by category' })).toHaveLength(2);
+    expect(screen.getAllByRole('heading', { name: 'Expenses by category' })).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Account balances' })).toBeInTheDocument();
     expect(screen.queryByText('Chart data')).toBeNull();
     const start = new Date(`${today}T00:00:00Z`);
     start.setUTCDate(start.getUTCDate() - 6);

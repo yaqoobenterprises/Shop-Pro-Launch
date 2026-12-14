@@ -119,3 +119,19 @@
 .overview-monthly-card[data-kind=net][data-negative=true] :is(.overview-value,.overview-monthly-label,small){color:var(--sp-expense)}
 @media(max-width:1050px){.overview-monthly-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.overview-monthly-grid{gap:8px}.overview-monthly-card{min-height:112px;padding:12px;gap:8px}.overview-monthly-label{font-size:.8rem}.overview-monthly-label svg{width:15px}}
+
+/* 60/40 is relative to the remaining workspace, excluding sidebar and gap. */
+.overview-workspace .overview-analysis{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.overview-account-chart .overview-panel-head{align-items:center}
+.overview-account-figure{flex:none;min-width:0}
+.overview-account-figure .sp-echart{height:clamp(148px,23vh,210px)!important}
+.overview-account-legend{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.overview-account-legend li{display:grid;grid-template-columns:9px minmax(0,1fr) minmax(0,46%);align-items:center;gap:10px;padding:6px 0;min-height:36px;font-size:.86rem}
+.overview-account-legend li>i{width:9px;height:9px;border-radius:3px}
+.overview-account-legend li>span{overflow-wrap:anywhere;min-width:0}
+.overview-account-legend strong{text-align:end;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-weight:650}
+.overview-account-legend strong[data-negative=true]{color:var(--sp-expense)}
+.overview-account-total{display:grid;gap:5px;text-align:center;padding:14px 0}
+.overview-account-total span,.overview-account-note{font-size:.75rem;color:var(--ov-muted)}
+.overview-account-more{align-self:flex-start;margin-top:auto}
+@media(max-width:1050px){.overview-workspace .overview-analysis{grid-template-columns:minmax(0,1fr)}}
