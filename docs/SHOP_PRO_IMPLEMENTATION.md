@@ -1,6 +1,6 @@
 # Shop Pro — implementation report
 
-Jamal, yeh `c1648e9` se new branch `improve/shop-workflows` par incremental changes hain. Production par koi migration, transaction ya data rewrite nahi chalayi. PR merge/deploy nahi kiya.
+Jamal, yeh `c1648e9` se new branch `improve/shop-workflows` par incremental changes hain. Production par koi migration, transaction ya data rewrite nahi chalayi. PR merge ya production deploy nahi kiya.
 
 ## Live safety findings — 14 December 2026
 
@@ -23,7 +23,7 @@ Supabase integration se project `xarbzazjzcaezcpstiga` verify hua. Evidence: [pr
 | Real profit | Revenue minus recorded weighted-average product cost, service materials, stock loss aur incurred expenses. Purchases/withdrawals/ticket money excluded. Unpaid bills included; payments profit ko dobara change nahi karte. | `src/lib/profitEvents.ts`, `reportAnalytics.ts`, `src/services/periodAnalyticsService.ts`, `ledgerSummaryService.ts`, `ledgerService.ts` |
 | Honest historical totals | Purani cash/party sales mein linked COGS missing ho to Profit unavailable aur Historical costs missing dikhata hai. Zero cost invent nahi karta. New Other income explicitly tagged hai aur Sales mein include nahi hota. | `src/components/dashboard/*`, `src/components/reports/*`, first two new migrations |
 | Tickets | Ticket price, Service fee, Received; fee revenue, ticket price supplier payable. Supplier settlement expense nahi banta. Ticket reversal payable ko bhi safely cancels karta hai. | `src/components/inventory/TicketBookingForm.tsx`, `src/services/partyService.ts` |
-| Udhaar | Customers/Suppliers, name/phone search, due/overdue, statements, archive/restore. Total due payment FIFO allocation se, sale repeat kiye baghair. Archived contacts pickers se hidden. | `src/components/parties/PartiesView.tsx`, `BusinessBillForm.tsx`, `src/services/partyService.ts` |
+| Udhaar | Customers/Suppliers, name/phone search, due/overdue, statements, archive/restore. Total due payment FIFO allocation aur safe undo se, sale repeat kiye baghair. Archived contacts pickers se hidden. | `src/components/parties/PartiesView.tsx`, `BusinessBillForm.tsx`, `src/services/partyService.ts` |
 | Stock/services | Sell price, last buy cost, average cost, minimum stock, low-stock alerts, base/pack conversion, inline item creation, stock use/wastage. Service materials preset se; actual usage optional aur collapsed. | `src/components/inventory/*`, `src/services/inventoryService.ts` |
 | Offline | IndexedDB outbox; request/recovery reference atomic save; stable IDs; acknowledgement ke baad removal; reconnect/reopen sync, cross-tab lock, pending count, errors aur retry. Cached catalog se offline forms khulte hain. | `src/services/durableStore.ts`, `postingOutbox.ts`, `src/components/common/PendingEntries.tsx`, `useInventoryPosting.ts` |
 | Navigation/search | Home/Sales/Stock/Udhaar/More, Home quick actions, screen URLs aur Back/refresh support; stock sale/purchase URLs; search pages, items, parties, invoices aur entries. | `src/context/AppContext.tsx`, `src/components/layout/*` |

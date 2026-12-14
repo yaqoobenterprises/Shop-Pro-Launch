@@ -95,7 +95,7 @@ BEGIN
  PERFORM private.lock_inventory(target_shop);
  SELECT * INTO ticket FROM public.ticket_bookings WHERE organization_id=target_shop AND id=target_document;
  IF FOUND AND NOT EXISTS(SELECT 1 FROM public.inventory_document_reversals WHERE organization_id=target_shop AND id=reversal_key) THEN
-   IF EXISTS(SELECT 1 FROM public.party_allocations WHERE organization_id=target_shop AND document_id=ticket.supplier_bill_id AND voided_at IS NULL) THEN
+   IF EXISTS(SELECT 1 FROM public.party_allocations a JOIN public.party_payments p ON p.organization_id=a.organization_id AND p.id=a.payment_id WHERE a.organization_id=target_shop AND a.document_id=ticket.supplier_bill_id AND a.voided_at IS NULL AND p.voided_at IS NULL) THEN
      RAISE EXCEPTION 'Reverse the ticket supplier payments before cancelling this booking';
    END IF;
    UPDATE public.party_documents SET voided_at=now(),void_reason=reason,voided_by=auth.uid() WHERE organization_id=target_shop AND id=ticket.supplier_bill_id AND voided_at IS NULL;

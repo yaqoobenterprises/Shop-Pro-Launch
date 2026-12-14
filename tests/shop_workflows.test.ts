@@ -175,3 +175,23 @@ it('keeps the backup manifest synchronized with every current public table',asyn
  const tables=await db.query<{tablename:string}>("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename");
  expect(BACKUP_TABLES.map(row=>row.name).sort()).toEqual(tables.rows.map(row=>row.tablename));
 });
+
+it('undoes a total-due receipt once without changing sales profit',async()=>{
+ const statement=(await db.query<{data:{payments:{id:string;amountMinor:string;stockDocumentId:string|null;voidedAt:string|null}[]}}>('SELECT public.party_read($1,$2) AS data',[shop,JSON.stringify({partyId:customer})])).rows[0].data;
+ const receipt=statement.payments.find(row=>!row.stockDocumentId&&!row.voidedAt)!;
+ const before=(await balance()).rows[0] as {balance_paisa:number},profit=await totalProfit();
+ const operation=randomUUID(),payload=JSON.stringify({partyId:customer,id:receipt.id,reason:'Incorrect receipt'});
+ await db.query("SELECT public.party_write($1,$2,'VOID_PAYMENT',$3)",[shop,operation,payload]);
+ await db.query("SELECT public.party_write($1,$2,'VOID_PAYMENT',$3)",[shop,operation,payload]);
+ expect((await balance()).rows).toEqual([{balance_paisa:before.balance_paisa-Number(receipt.amountMinor)}]);expect(await totalProfit()).toBe(profit);
+});
+it('allows ticket cancellation after its supplier payment was safely reversed',async()=>{
+ const statement=(await db.query<{data:{payments:{id:string;stockDocumentId:string|null;voidedAt:string|null}[]}}>('SELECT public.party_read($1,$2) AS data',[shop,JSON.stringify({partyId:vendor})])).rows[0].data;
+ const receipt=statement.payments.find(row=>!row.stockDocumentId&&!row.voidedAt)!;
+ await db.query("SELECT public.party_write($1,$2,'VOID_PAYMENT',$3)",[shop,randomUUID(),JSON.stringify({partyId:vendor,id:receipt.id,reason:'Supplier refunded ticket'})]);
+ const ticket=(await db.query<{id:string}>('SELECT id FROM ticket_bookings WHERE organization_id=$1',[shop])).rows[0];
+ const revision=(await db.query<{payment_revision:number}>('SELECT payment_revision FROM inventory_document_balances WHERE id=$1',[ticket.id])).rows[0].payment_revision;
+ const before=await totalProfit();
+ await db.query('SELECT public.reverse_shop_document($1,$2,$3,$4,$5)',[shop,randomUUID(),ticket.id,'Ticket cancelled',revision]);
+ expect(await totalProfit()).toBe(before-10000);
+});

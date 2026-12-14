@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isDemoOrganization } from '../../services/ledgerReadPolicy';
 import { getOfflineQueue } from '../../services/offlineQueue';
 import { getSecurityPrincipal } from '../../lib/security';
 import { flushPostings, retryPosting, OUTBOX_CHANGED, pendingPostings, type Posting } from '../../services/postingOutbox';
@@ -9,6 +10,7 @@ export function PendingEntries() {
     let active = true;
     const refresh = async () => {
       const principal = getSecurityPrincipal();
+      if(isDemoOrganization(principal?.organizationId)){if(active){setRows([]);setCashPending(0);}return;}
       const [postings, cash] = await Promise.all([pendingPostings(), getOfflineQueue()]);
       if (active) { setRows(postings); setCashPending(cash.filter(row => row.organizationId === principal?.organizationId && row.createdBy === principal?.id).length); }
     };

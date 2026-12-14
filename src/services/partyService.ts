@@ -4,7 +4,7 @@ import { postDurably } from './postingOutbox';
 export type Party = { id: string; name: string; phone: string; kind: 'CUSTOMER' | 'SUPPLIER'; active: boolean; version: number; dueMinor: string; advanceMinor: string; overdueMinor: string };
 export type PartyDocument = { id: string; kind: string; date: string; dueDate: string | null; amountMinor: string; remainingMinor: string; reference: string; stockLinked: boolean; voidedAt: string | null };
 export type Cursor = { at?: string; name?: string; id: string };
-export type PartyStatement = { contact: Party; documents: PartyDocument[]; payments: { id: string; amountMinor: string; date: string; accountName: string; voidedAt: string | null }[]; documentsMore: boolean; paymentsMore: boolean; documentsCursor: Cursor; paymentsCursor: Cursor };
+export type PartyStatement = { contact: Party; documents: PartyDocument[]; payments: { id: string; amountMinor: string; date: string; accountName: string; voidedAt: string | null; stockDocumentId?: string | null; opening?:boolean }[]; documentsMore: boolean; paymentsMore: boolean; documentsCursor: Cursor; paymentsCursor: Cursor };
 export async function readParties<T>(shop: string, query: Record<string, unknown>): Promise<T> {
   const principal=requireOrganization(shop);
   if (!navigator.onLine || !(await hasActiveSupabaseSession(principal.id))) throw new Error('Connect to view live udhaar.');
