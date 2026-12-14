@@ -553,7 +553,7 @@ export const LedgerSettingsView: React.FC = () => {
             <ProfileSettingsSection />
           </div>
           <div id="settings-panel-security" role="region" aria-label={settingsNavigationGroups.flatMap(group => group.items).find(item => item.id === "security")?.label || "security"} hidden={activeSettingsSection !== "security"}>
-            <SecuritySettingsSection />
+            <SecuritySettingsSection active={activeSettingsSection === "security"} />
           </div>
           <div id="settings-panel-region" role="region" aria-label={settingsNavigationGroups.flatMap(group => group.items).find(item => item.id === "region")?.label || "region"} hidden={activeSettingsSection !== "region"}>
             <RegionSettingsSection />

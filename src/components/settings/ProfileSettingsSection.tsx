@@ -101,7 +101,7 @@ export const ProfileSettingsSection: React.FC = () => {
       {error && <p role="alert" className="mb-4 rounded-lg border border-danger-border bg-danger-bg p-3 text-xs text-danger">{error}</p>}
       {saved && <p role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-success-border bg-success-bg p-3 text-xs text-success"><Check className="h-4 w-4" />Profile updated.</p>}
 
-      <form onSubmit={handleSave} className="sp-profile-form">
+      <form onSubmit={handleSave} className="sp-profile-form" data-settings-unsaved={dirty ? "true" : undefined}>
         <div className="sp-profile-photo">
           <UserAvatar src={avatarUrl || undefined} name={fullName || "Shop Owner"} size="2xl" />
           <div className="flex flex-wrap gap-2 sm:mt-3">

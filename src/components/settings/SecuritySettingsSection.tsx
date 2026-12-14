@@ -7,9 +7,12 @@ import { getSupabaseClient, isSupabaseConfigured } from "../../lib/supabase";
 type TotpFactor = { id: string; friendly_name?: string | null; status: string };
 type PendingTotp = { id: string; qrCode: string; secret: string; uri: string };
 
-export const SecuritySettingsSection: React.FC = () => {
+export const SecuritySettingsSection: React.FC<{ active?: boolean }> = ({ active = true }) => {
   const { confirm, confirmationDialog } = useConfirmation();
   const { user, hasPasswordAccount, isCloudAccount, changePassword, updatePassword } = useAuth();
+  const [removeCode, setRemoveCode] = useState("");
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [factorsUnavailable, setFactorsUnavailable] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [showPasswords, setShowPasswords] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -29,11 +32,14 @@ export const SecuritySettingsSection: React.FC = () => {
   const refreshFactors = async () => {
     if (!isSupabaseConfigured()) return;
     setIsLoadingFactors(true);
+    setFactorsUnavailable(false);
+    setMfaError(null);
     try {
       const { data, error } = await getSupabaseClient().auth.mfa.listFactors();
       if (error) throw error;
       setFactors(data.all.filter((factor) => factor.factor_type === "totp").map(({ id, friendly_name, status }) => ({ id, friendly_name, status })));
     } catch (err) {
+      setFactorsUnavailable(true);
       setMfaError(err instanceof Error ? err.message : "Could not load authenticator settings.");
     } finally {
       setIsLoadingFactors(false);
@@ -41,8 +47,13 @@ export const SecuritySettingsSection: React.FC = () => {
   };
 
   useEffect(() => {
-    if (user?.id && isCloudAccount) void refreshFactors();
-  }, [user?.id, isCloudAccount]);
+    if (active && user?.id && isCloudAccount) void refreshFactors();
+  }, [active, user?.id, isCloudAccount]);
+  useEffect(() => {
+    if (active) return;
+    setCurrentPassword(""); setNewPassword(""); setConfirmPassword(""); setPasswordOpen(false); setShowPasswords(false);
+    setRemoveCode(""); setRemoveOpen(false); setTotpCode("");
+  }, [active]);
 
   const handlePasswordChange = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -136,13 +147,19 @@ export const SecuritySettingsSection: React.FC = () => {
   };
 
   const removeFactor = async (factorId: string) => {
+    const code = removeCode.replace(/\s/g, "");
+    if (!/^\d{6}$/.test(code) || isWorkingOnMfa) { setMfaError("Enter the current 6-digit authenticator code."); return; }
     if (!await confirm({ title: "Turn off authenticator sign-in?", description: "Future sign-ins will no longer require an authenticator code.", action: "Turn off authenticator" })) return;
     setMfaError(null);
     setMfaMessage(null);
     setIsWorkingOnMfa(true);
     try {
-      const { error } = await getSupabaseClient().auth.mfa.unenroll({ factorId });
+      const client = getSupabaseClient();
+      const { error: verificationError } = await client.auth.mfa.challengeAndVerify({ factorId, code });
+      if (verificationError) throw verificationError;
+      const { error } = await client.auth.mfa.unenroll({ factorId });
       if (error) throw error;
+      setRemoveCode(""); setRemoveOpen(false);
       setMfaMessage("Authenticator app removed.");
       await refreshFactors();
     } catch (err) {
@@ -185,10 +202,14 @@ export const SecuritySettingsSection: React.FC = () => {
         <p className="mb-4 max-w-2xl text-xs text-text-muted">Use an authenticator app for a verification code at sign-in.</p>
         {mfaError && <p role="alert" className="mb-3 rounded-lg border border-danger-border bg-danger-bg p-3 text-xs text-danger">{mfaError}</p>}
         {mfaMessage && <p role="status" className="mb-3 rounded-lg border border-success-border bg-success-bg p-3 text-xs text-success">{mfaMessage}</p>}
-        {!isCloudAccount ? <p className="text-xs text-text-muted">Authenticator sign-in is available after signing in to a cloud account.</p> : isLoadingFactors ? <p role="status" className="settings-note">Checking authenticator status…</p> : verifiedFactor ? (
+        {!isCloudAccount ? <p className="text-xs text-text-muted">Authenticator sign-in is available after signing in to a cloud account.</p> : isLoadingFactors ? <p role="status" className="settings-note">Checking authenticator status…</p> : factorsUnavailable ? <button type="button" className="settings-secondary-action" onClick={() => void refreshFactors()}>Retry authenticator status</button> : verifiedFactor ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success-border bg-success-bg/50 p-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-success"><Check className="h-4 w-4" />Authenticator app is enabled</div>
-            <button type="button" onClick={() => void removeFactor(verifiedFactor.id)} disabled={isWorkingOnMfa} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border-standard bg-surface-bright px-3 text-xs font-semibold text-secondary hover:text-danger disabled:opacity-60"><Trash2 className="h-3.5 w-3.5" />Turn off</button>
+            <button type="button" onClick={() => { setRemoveOpen(true); setMfaError(null); }} disabled={isWorkingOnMfa} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border-standard bg-surface-bright px-3 text-xs font-semibold text-secondary hover:text-danger disabled:opacity-60"><Trash2 className="h-3.5 w-3.5" />Turn off</button>
+            {removeOpen && <form className="w-full grid gap-3" onSubmit={event => { event.preventDefault(); void removeFactor(verifiedFactor.id); }}>
+              <label className="settings-field"><span>Current authenticator code</span><input required type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={removeCode} onChange={event => setRemoveCode(event.target.value.replace(/[^0-9]/g, ""))} /></label>
+              <div className="flex flex-wrap gap-2"><button type="submit" className="settings-secondary-action" disabled={isWorkingOnMfa}>Verify and turn off</button><button type="button" className="settings-secondary-action" disabled={isWorkingOnMfa} onClick={() => { setRemoveOpen(false); setRemoveCode(""); setMfaError(null); }}>Cancel</button></div>
+            </form>}
           </div>
         ) : pendingTotp ? (
           <div className="grid gap-4 rounded-xl border border-border-standard bg-surface-container-low p-4 sm:grid-cols-[180px_1fr]">
