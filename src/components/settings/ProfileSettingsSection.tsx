@@ -49,6 +49,14 @@ export const ProfileSettingsSection: React.FC = () => {
     setAvatarUrl(user?.avatar_url || null);
   }, [user?.id, user?.full_name, user?.avatar_url]);
 
+  const dirty = fullName !== (user?.full_name || "") || avatarUrl !== (user?.avatar_url || null);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
   const handlePhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -93,14 +101,14 @@ export const ProfileSettingsSection: React.FC = () => {
       {error && <p role="alert" className="mb-4 rounded-lg border border-danger-border bg-danger-bg p-3 text-xs text-danger">{error}</p>}
       {saved && <p role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-success-border bg-success-bg p-3 text-xs text-success"><Check className="h-4 w-4" />Profile updated.</p>}
 
-      <form onSubmit={handleSave} className="sp-profile-form">
+      <form onSubmit={handleSave} className="sp-profile-form" data-settings-unsaved={dirty ? "true" : undefined}>
         <div className="sp-profile-photo">
           <UserAvatar src={avatarUrl || undefined} name={fullName || "Shop Owner"} size="2xl" />
           <div className="flex flex-wrap gap-2 sm:mt-3">
             <button type="button" onClick={() => inputRef.current?.click()} disabled={isPreparingPhoto} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border-standard bg-surface-bright px-3 text-xs font-semibold text-on-surface hover:bg-surface-container-low disabled:opacity-60">
               <Camera className="h-3.5 w-3.5" />{isPreparingPhoto ? "Preparing…" : "Change photo"}
             </button>
-            {avatarUrl && <button type="button" onClick={() => setAvatarUrl(null)} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-secondary hover:bg-surface-container-low"><X className="h-3.5 w-3.5" />Remove</button>}
+            {avatarUrl && <button type="button" onClick={() => { setAvatarUrl(null); setSaved(false); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-secondary hover:bg-surface-container-low"><X className="h-3.5 w-3.5" />Remove</button>}
           </div>
           <input ref={inputRef} type="file" accept="image/*" aria-label="Profile photo" className="sr-only" onChange={(event) => void handlePhoto(event)} />
         </div>
@@ -110,9 +118,10 @@ export const ProfileSettingsSection: React.FC = () => {
             <span>Full name</span>
             <input required maxLength={80} autoComplete="name" value={fullName} onChange={(event) => { setFullName(event.target.value); setSaved(false); }} placeholder="Your name" />
           </label>
-          <button type="submit" disabled={isSaving || isPreparingPhoto || !user} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-60">
-            {isSaving ? "Saving…" : "Save profile"}
+          <button type="submit" disabled={isSaving || isPreparingPhoto || !user || !dirty} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-60">
+            {isSaving ? "Saving…" : "Save changes"}
           </button>
+          {dirty && <button type="button" className="settings-secondary-action" disabled={isSaving || isPreparingPhoto} onClick={() => { setFullName(user?.full_name || ""); setAvatarUrl(user?.avatar_url || null); setError(null); setSaved(false); }}>Discard changes</button>}
         </div>
       </form>
     </section>

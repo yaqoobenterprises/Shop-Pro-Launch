@@ -11,6 +11,7 @@ export function AppearancePicker({ appearance, onChange }: AppearancePickerProps
   return (
     <section className="workspace-panel settings-section">
       <h2>Appearance</h2>
+      <p className="settings-note">Choose how Shop Pro looks on this device.</p>
       <div className="theme-choices">
         {(["light", "dark", "system"] as const).map(theme => (
           <button

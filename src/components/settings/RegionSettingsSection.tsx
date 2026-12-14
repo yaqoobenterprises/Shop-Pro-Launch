@@ -5,6 +5,7 @@ import { useRegion } from '../../regional/region';
 import { getCurrencyConfig } from '../../regional/currencies';
 import { getSupabaseClient, hasConfiguredCloudSession, isSupabaseConfigured } from '../../lib/supabase';
 import { useI18n } from '../../i18n';
+import { formatDisplayDate, getKarachiBusinessDate } from '../../lib/dates';
 import { Globe } from 'lucide-react';
 
 const CURRENCY_OPTIONS = [
@@ -131,7 +132,7 @@ export const RegionSettingsSection: React.FC = () => {
       <div className="mb-5 flex items-center gap-3">
         <div className="settings-icon"><Globe className="h-4 w-4" /></div>
         <div>
-          <h2 className="text-sm font-semibold text-on-surface">{t('region.title')}</h2>
+          <h2 className="text-sm font-semibold text-on-surface">Regional</h2>
         </div>
       </div>
       <label htmlFor="settings-currency" className="mb-1 block text-sm font-semibold text-on-surface">
@@ -162,6 +163,7 @@ export const RegionSettingsSection: React.FC = () => {
           ) : null;
         })}
       </Select>
+      <dl className="settings-regional-details"><div><dt>Time zone</dt><dd>{region.timeZone}</dd></div><div><dt>Date format</dt><dd>{formatDisplayDate(getKarachiBusinessDate())}</dd></div></dl>
       {saveError && <p role="alert" className="mt-2 text-xs text-danger">{saveError}</p>}
     </section>
   );

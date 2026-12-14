@@ -11,6 +11,7 @@ import { WorkspaceSkeleton } from "./components/common/WorkspaceSkeleton";
 import { MobileNav } from "./components/layout/MobileNav";
 import { Header } from "./components/layout/Header";
 import { workspaceViews } from "./components/layout/navigation";
+import { useConfirmation } from "./components/common/useConfirmation";
 import { ToastContainer } from "./components/common/ToastContainer";
 const ShortcutsHelpModal = lazy(() => import("./components/layout/ShortcutsHelpModal").then(module => ({ default: module.ShortcutsHelpModal })));
 import { AuthScreen, LockScreen } from "./components/auth/LockScreen";
@@ -74,6 +75,11 @@ const I18nPreferenceSync: React.FC = () => {
 
 const MainShell: React.FC = () => {
   const { currentView, settingsOpen, closeSettings, isShortcutsHelpOpen } = useApp();
+  const { confirm: confirmSettingsExit, confirmationDialog: settingsExitDialog } = useConfirmation();
+  const leaveSettings = async () => {
+    if (document.querySelector('#settings-main-content [data-settings-unsaved="true"]') && !await confirmSettingsExit({ title: "Discard profile changes?", description: "Your unsaved profile edits will be lost.", action: "Discard changes" })) return;
+    closeSettings();
+  };
   const { organization, user, lock, hasPinSetup, isDemoMode } = useAuth();
   const { t } = useI18n();
   const activeView = currentView === "inventory" && !inventoryEnabled ? "chat" : currentView;
@@ -186,10 +192,11 @@ const MainShell: React.FC = () => {
 
       {settingsOpen && <main className="workspace sp-settings-screen" id="settings-main-content">
         <div className="sp-settings-topbar">
-          <button ref={settingsBack} type="button" className="sp-settings-back" onClick={closeSettings}><ArrowLeft size={19} aria-hidden="true" />{t("header.backToWorkspace")}</button>
+          <button ref={settingsBack} type="button" className="sp-settings-back" onClick={() => void leaveSettings()}><ArrowLeft size={19} aria-hidden="true" />{t("header.backToWorkspace")}</button>
           {hasPinSetup && !isDemoMode && <button type="button" className="sp-settings-lock" onClick={lock}><LockKeyhole size={17} aria-hidden="true" />{t("header.lockRegister")}</button>}
         </div>
         <WorkspaceErrorBoundary><Suspense fallback={<WorkspaceSkeleton />}><LedgerSettingsView /></Suspense></WorkspaceErrorBoundary>
+        {settingsExitDialog}
       </main>}
 
       {/* Global Modals & Overlays */}

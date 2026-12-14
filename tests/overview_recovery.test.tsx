@@ -227,7 +227,7 @@ describe('Overview account distribution', () => {
       loading={false} error={null} onRetry={vi.fn()} onOpen={vi.fn()} />);
     const list = screen.getByRole('list', { name: 'Current balances by account' });
     expect(list).toHaveTextContent('Rs -100');
-    expect(screen.getByText('Rs 99.99')).toBeInTheDocument();
+    expect(screen.getByLabelText('Rs 99.99')).toBeInTheDocument();
     expect(screen.getByText('Chart shows positive balances only.')).toBeInTheDocument();
   });
   it('limits the default account list to three and links to all accounts', () => {
@@ -248,5 +248,23 @@ describe('Monthly Overview reconciliation', () => {
     expect(screen.getByText('Trend unavailable.')).toBeInTheDocument();
     expect(screen.getByText('Categories unavailable.')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Income totals by category' })).toBeNull();
+  });
+});
+
+describe('Custom account balance card', () => {
+  it('preserves exact paisa, zero accounts and navigation; hovering highlights the actual balance', () => {
+    const openAccount = vi.fn();
+    render(<OverviewAccountChart accounts={[{ ...account, balance_paisa: 469050 },{ ...account,id:'bank',name:'Bank',balance_paisa:153100 },{ ...account,id:'empty',name:'Empty wallet',balance_paisa:0 }]} loading={false} error={null} onRetry={vi.fn()} onOpen={vi.fn()} onAccount={openAccount} />);
+    const list = within(screen.getByRole('list',{name:'Current balances by account'}));
+    expect(list.getByText('Rs 4,690.50')).toBeInTheDocument();
+    expect(list.getByText('0%')).toBeInTheDocument();
+    expect(screen.getByLabelText('Rs 6,221.50')).toBeInTheDocument();
+    const bank = list.getByRole('button',{name:/Bank/});
+    fireEvent.mouseEnter(bank);
+    expect(screen.getByLabelText('Rs 1,531')).toBeInTheDocument();
+    fireEvent.mouseLeave(bank);
+    expect(screen.getByLabelText('Rs 6,221.50')).toBeInTheDocument();
+    fireEvent.click(bank);
+    expect(openAccount).toHaveBeenCalledWith('bank');
   });
 });

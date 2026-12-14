@@ -58,16 +58,18 @@ describe('account recovery and keyboard editing', () => {
     expect(edit).toHaveFocus();
     expect(ledgerService.updatePaymentAccount).not.toHaveBeenCalled();
   });
-  it('keeps old cards visibly stale and offers focused retry after an explicit refresh fails', async () => {
+  it('keeps old cards visibly stale and offers retry after automatic refresh fails', async () => {
     await ready();
     vi.mocked(ledgerService.getPaymentAccounts).mockRejectedValueOnce(new Error('sample refresh failure'));
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh payment-account balances' }));
+    expect(screen.queryByRole('button', { name: 'Refresh payment-account balances' })).toBeNull();
+    act(() => { window.dispatchEvent(new Event('online')); });
     const retry = await screen.findByRole('button', { name: 'Retry loading' });
     expect(screen.getByRole('article', { name: 'Counter cash' })).toHaveTextContent('Rs 1,250.50');
     expect(screen.getByText('Previously loaded accounts may be out of date.')).toBeInTheDocument();
     expect(screen.getByLabelText('Amount unavailable')).toHaveTextContent('—');
-    await waitFor(() => expect(retry.closest('[role="alert"]')).toHaveFocus());
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByText('Previously loaded accounts may be out of date.')).not.toBeInTheDocument());
     log.mockRestore();
   });
   it('keeps an unsuccessful rename editable, linked to its error, and safely retries', async () => {

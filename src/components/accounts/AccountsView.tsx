@@ -83,14 +83,13 @@ export const AccountsView: React.FC = () => {
   const toolError = useRef<HTMLParagraphElement>(null);
   const pageHeading = useRef<HTMLHeadingElement>(null);
   const readRetry = useRef<HTMLButtonElement>(null);
-  const refreshTrigger = useRef<HTMLButtonElement>(null);
   const readFeedback = useRef<HTMLDivElement>(null);
   const requestedReadRetry = useRef(false);
   useEffect(() => { if (error && activeTool && !busy) toolError.current?.focus(); }, [error, activeTool, busy]);
   useEffect(() => {
     if (isLoading || !requestedReadRetry.current) return;
     requestedReadRetry.current = false;
-    if (document.activeElement === document.body || document.activeElement === readRetry.current || document.activeElement === refreshTrigger.current) {
+    if (document.activeElement === document.body || document.activeElement === readRetry.current) {
       (loadError ? readFeedback.current : pageHeading.current)?.focus();
     }
   }, [isLoading, loadError]);
@@ -283,10 +282,6 @@ export const AccountsView: React.FC = () => {
           <button type="button" aria-expanded={activeTool === "transfer"} aria-controls={activeTool === "transfer" ? "aq-account-transfer" : undefined}
             disabled={isLoading || activeAccounts.length < 2} onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "transfer" ? null : "transfer"); }}>
             <ArrowLeftRight className="h-4 w-4" aria-hidden="true"/> Move money
-          </button>
-          <button ref={refreshTrigger} type="button" aria-label="Refresh payment-account balances" title="Refresh balances"
-            disabled={isLoading || busy} onClick={() => { requestedReadRetry.current = true; void loadAccounts(); }}>
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       } />
