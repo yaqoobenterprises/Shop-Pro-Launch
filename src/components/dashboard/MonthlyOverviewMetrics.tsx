@@ -8,7 +8,7 @@ export function MonthlyOverviewMetrics({ totals, loading, error, onRetry, onOpen
 }) {
   const Card = onOpen ? "button" : "div";
   const metrics = [
-    { label: "Revenue", amount: totals?.income_paisa, icon: ArrowDownLeft, kind: "income" },
+    { label: "Income", amount: totals?.income_paisa, icon: ArrowDownLeft, kind: "income" },
     { label: "Expenses", amount: totals?.expense_paisa, icon: ArrowUpRight, kind: "expense" },
     { label: "Net Result", amount: totals?.net_profit_paisa, icon: TrendingUp, kind: "net" },
     { label: "Transactions", amount: totals?.transaction_count, icon: ReceiptText, kind: "count" },

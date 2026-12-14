@@ -10,6 +10,7 @@ import { Button } from '../common/Button';
 
 interface Props {
   account: LedgerAccount;
+  colorIndex?: number;
   busy: boolean;
   editing: boolean;
   name: string;
@@ -24,7 +25,7 @@ interface Props {
 }
 
 /** Presentation and keyboard editing; account writes remain in AccountsView. */
-export function PaymentAccountCard({ account, busy, editing, name, error, deactivateReason,
+export function PaymentAccountCard({ account, colorIndex, busy, editing, name, error, deactivateReason,
   onHistory, onEdit, onNameChange, onSave, onCancel, onStatusChange }: Props) {
   const nameInput = useRef<HTMLInputElement>(null);
   const helpId = useId();
@@ -36,7 +37,7 @@ export function PaymentAccountCard({ account, busy, editing, name, error, deacti
   const kind = account.type === 'CASH' ? 'Cash' : account.type === 'BANK' ? 'Bank' : account.type === 'DIGITAL_WALLET' ? 'Wallet' : 'Other';
   const markClass = brand ? brand.logo ? `account-brand--${brand.key}` : 'account-brand--provider'
     : `account-brand--${account.type.toLowerCase().replace('_', '-')}`;
-  return <article className="account-card" data-active={account.is_active} data-kind={account.type} aria-label={accountName} style={{ "--account-accent": `var(--sp-chart-${accountColorIndex(account.id) + 1})` } as React.CSSProperties}>
+  return <article className="account-card" data-active={account.is_active} data-kind={account.type} aria-label={accountName} style={{ "--account-accent": `var(--sp-chart-${(colorIndex ?? accountColorIndex(account.id)) + 1})` } as React.CSSProperties}>
     <div className="account-top">
       <div className={`account-brand ${markClass}`} role="img"
         aria-label={brand ? `${brand.name} ${brand.logo ? 'logo' : 'brand mark'}` : `${kind} account`}

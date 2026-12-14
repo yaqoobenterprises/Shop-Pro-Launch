@@ -62,7 +62,7 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
     </div>
   </aside>}
   <div className="lm-main">
-    <div className="lm-workspace-status" aria-label="Assistant status"><span className="lm-connection" data-ready={online} role="status"><i aria-hidden="true" />{checking ? "Connecting…" : online ? "Ready" : "Unavailable"}</span><span>{syncStatus === "loading" ? "Opening chat…" : syncStatus === "synced" ? "Chat synced" : syncStatus === "error" ? "Chat sync pending" : "Chat on this device"}</span></div>
+    <div className={`lm-workspace-status${!checking && online && syncStatus === "synced" ? " sr-only" : ""}`} aria-label="Assistant status"><span className="lm-connection" data-ready={online} role="status"><i aria-hidden="true" />{checking ? "Connecting…" : online ? "Ready" : "Unavailable"}</span><span>{syncStatus === "loading" ? "Opening chat…" : syncStatus === "synced" ? "Chat synced" : syncStatus === "error" ? "Chat sync pending" : "Chat on this device"}</span></div>
     <div className="lm-messages" onScroll={onConversationScroll} aria-label="Conversation" aria-busy={syncStatus === "loading"}>
       {syncStatus === "loading" && <div className="lm-history-loading" role="status"><LoaderCircle className="lm-spin" size={18} />Opening conversation…</div>}
       {historyError && <div className="lm-history-error" role="alert"><p>This conversation could not be fully loaded. {historyError}</p><button type="button" onClick={onRetryHistory}>Retry conversation</button><button type="button" onClick={onCreateThread}>Start new chat</button></div>}

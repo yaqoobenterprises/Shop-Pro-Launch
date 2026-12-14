@@ -1,6 +1,7 @@
 import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { TransferPreview } from "./TransferPreview";
+import { accountColorSlots } from "../../lib/accountColors";
 import { PaymentAccountCard } from "./PaymentAccountCard";
 import { Button } from "../common/Button";
 import { LOCAL_LEDGER_CHANGE_EVENT } from "../../lib/ledgerRefresh";
@@ -327,7 +328,7 @@ export const AccountsView: React.FC = () => {
             <p>{error || "Add an account to start tracking money."}</p>
           </div>
         )}
-        {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy}
+        {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy} colorIndex={accountColorSlots(accounts.map(item => item.id)).get(account.id)}
           onHistory={drilldown ? () => drilldown.open({ view: "sales", accountId: account.id }) : undefined} editing={editingAccountId === account.id} name={editingName} error={nameError}
           deactivateReason={!account.is_active ? '' : activeAccounts.length <= 1 ? 'Keep at least one active account.'
             : account.balance_paisa !== 0 ? "Move this account's balance before deactivating it." : ''}

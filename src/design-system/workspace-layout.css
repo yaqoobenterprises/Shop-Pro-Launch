@@ -1,12 +1,12 @@
 .workspace {
-  --sp-workspace-width: 1360px;
+  --sp-workspace-width: 100%;
   --sp-workspace-gutter: clamp(16px, 3vw, 32px);
   --sp-workspace-gap: clamp(16px, 2vw, 24px);
 }
 
 .sp-workspace-page, .sp-topbar-inner {
   width: 100%;
-  max-width: var(--sp-workspace-width, 1360px);
+  max-width: var(--sp-workspace-width, 100%);
   min-width: 0;
   margin-inline: auto;
   padding-inline: var(--sp-workspace-gutter, 16px);
@@ -107,7 +107,7 @@
 .sp-mobile-account-actions button{display:flex;align-items:center;gap:10px;min-height:44px;padding-inline:10px;border-radius:var(--sp-radius-control);text-align:start}
 .sp-mobile-account-actions button:hover{background:var(--sp-surface-subtle)}
 .sp-settings-screen{flex:1;min-height:0;overflow-y:auto;background:var(--sp-canvas)}
-.sp-settings-topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;max-width:var(--sp-workspace-width);margin-inline:auto;padding:16px var(--sp-workspace-gutter) 0}
+.sp-settings-topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;max-width:1360px;margin-inline:auto;padding:16px var(--sp-workspace-gutter, 24px) 0}
 .sp-settings-back,.sp-settings-lock{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:0;border-radius:var(--sp-radius-control);font-size:.875rem;font-weight:600;color:var(--sp-text-secondary)}
 .sp-settings-back:hover,.sp-settings-lock:hover{background:var(--sp-surface-subtle);color:var(--sp-text)}
 .sp-settings-screen .settings-page{padding-top:12px}
@@ -130,3 +130,28 @@
 .settings-category-search{width:100%;min-height:44px}
 .settings-category-list>div{border:0;border-radius:var(--sp-radius-control)}
 .settings-category-list>div:hover{background:var(--sp-surface-subtle)}
+
+/* Shared workspace rhythm; settings retains a comfortable reading measure. */
+.workspace{--sp-workspace-gutter:clamp(16px,2vw,32px);--sp-workspace-gap:clamp(14px,1.6vw,24px);min-width:0}
+.workspace .sp-workspace-page,.workspace .sp-topbar-inner{max-width:100%;box-sizing:border-box}
+.sp-settings-screen .settings-page{max-width:1360px;margin-inline:auto}
+.accounts-page .account-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:var(--sp-workspace-gap)}
+.accounts-page .account-card{box-shadow:none;border:0;min-height:190px;padding:20px}
+.accounts-page .account-card::before,.accounts-page .account-card::after{display:none}
+.accounts-page .account-card .account-top{margin-bottom:16px}
+.accounts-page .account-brand{background:color-mix(in srgb,var(--account-accent) 16%,var(--sp-surface));color:var(--account-accent)}
+.accounts-page .account-card .metric-amount{font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.accounts-page .account-history-link{min-height:44px}
+.ledgermate .lm-workspace{border:0;background:transparent;box-shadow:none}
+.ledgermate .lm-history-panel{border:0;border-radius:var(--sp-radius-panel)}
+.ledgermate .lm-suggestions{gap:8px}
+.ledgermate .lm-suggestions button{min-height:48px;padding:10px 14px}
+.ledgermate .lm-composer{border:0;box-shadow:none}
+.ledgermate .lm-composer:focus-within{box-shadow:inset 0 -2px var(--sp-focus)}
+.sp-settings-screen .sp-profile-photo{padding:12px;background:var(--sp-surface-subtle)}
+.sp-settings-screen .sp-profile-fields{min-width:0}
+.sp-settings-screen .settings-nav-item{min-height:44px}
+.sp-settings-screen .settings-category-list>div{padding-block:10px}
+@media(min-width:768px) and (max-width:1199px){.workspace{--sp-workspace-gutter:20px}}
+@media(max-width:767px){.workspace{--sp-workspace-gutter:16px}.accounts-page .account-card{min-height:160px;padding:16px}.ledgermate .lm-suggestions button{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.app-shell :is(.account-card,.transaction-register-row,.cashbook-record--posted,.lm-suggestions button){transition:none}}
