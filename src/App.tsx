@@ -77,7 +77,7 @@ const MainShell: React.FC = () => {
   const { currentView, settingsOpen, closeSettings, isShortcutsHelpOpen } = useApp();
   const { confirm: confirmSettingsExit, confirmationDialog: settingsExitDialog } = useConfirmation();
   const leaveSettings = async () => {
-    if (document.querySelector(\'#settings-main-content [data-settings-unsaved="true"]\') && !await confirmSettingsExit({ title: "Discard profile changes?", description: "Your unsaved profile edits will be lost.", action: "Discard changes" })) return;
+    if (document.querySelector('#settings-main-content [data-settings-unsaved="true"]') && !await confirmSettingsExit({ title: "Discard profile changes?", description: "Your unsaved profile edits will be lost.", action: "Discard changes" })) return;
     closeSettings();
   };
   const { organization, user, lock, hasPinSetup, isDemoMode } = useAuth();
