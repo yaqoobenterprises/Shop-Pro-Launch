@@ -81,7 +81,7 @@ describe('Inline Cash Book posting', () => {
     fireEvent.click(post);
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Undo could not be verified.');
-    fireEvent.click(screen.getByRole('button', { name: 'All entries' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All transactions' }));
     expect(setCurrentView).toHaveBeenCalledWith('sales');
     expect(ledgerService.voidTransaction).toHaveBeenCalledTimes(1);
   });

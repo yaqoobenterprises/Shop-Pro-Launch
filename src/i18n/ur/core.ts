@@ -3,7 +3,7 @@ export const urdu = {
   "nav.inventory": "اسٹاک",
   "nav.ledgermate": "LedgerMate",
   "nav.overview": "خلاصہ",
-  "nav.entries": "اندراجات",
+  "nav.entries": "لین دین",
   "nav.reports": "رپورٹس",
   "nav.accounts": "اکاؤنٹس",
   "nav.settings": "سیٹنگز",
