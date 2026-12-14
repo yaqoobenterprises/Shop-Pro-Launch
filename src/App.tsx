@@ -1,3 +1,4 @@
+import { WorkspaceReadProvider } from "./context/WorkspaceReadCache";
 import React, { Suspense, lazy, useEffect, useRef } from "react";
 import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -181,7 +182,7 @@ const MainShell: React.FC = () => {
           >
             <WorkspaceErrorBoundary><Suspense
               fallback={
-                <WorkspaceSkeleton />
+                <WorkspaceSkeleton view={activeView} />
               }
             >
               {renderActiveView()}
@@ -197,7 +198,7 @@ const MainShell: React.FC = () => {
           <button ref={settingsBack} type="button" className="sp-settings-back" onClick={() => void leaveSettings()}><ArrowLeft size={19} aria-hidden="true" />{t("header.backToWorkspace")}</button>
           {hasPinSetup && !isDemoMode && <button type="button" className="sp-settings-lock" onClick={lock}><LockKeyhole size={17} aria-hidden="true" />{t("header.lockRegister")}</button>}
         </div>
-        <WorkspaceErrorBoundary><Suspense fallback={<WorkspaceSkeleton />}><LedgerSettingsView /></Suspense></WorkspaceErrorBoundary>
+        <WorkspaceErrorBoundary><Suspense fallback={<WorkspaceSkeleton view="settings" />}><LedgerSettingsView /></Suspense></WorkspaceErrorBoundary>
         {settingsExitDialog}
       </main>}
 
@@ -214,6 +215,7 @@ const MainShell: React.FC = () => {
 
 const WorkspaceGate: React.FC = () => {
   const {
+    organization,
     isLoading,
     isLocked,
     user,
@@ -265,7 +267,7 @@ const WorkspaceGate: React.FC = () => {
     return <LockScreen />;
   }
 
-  return <MainShell />;
+  return <WorkspaceReadProvider key={JSON.stringify([user?.id, organization.id, user?.role, isDemoMode])}><MainShell /></WorkspaceReadProvider>;
 };
 
 const RegionalWorkspace: React.FC = () => {

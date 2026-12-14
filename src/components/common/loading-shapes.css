@@ -1,0 +1,18 @@
+
+.sp-load-shape{min-width:0;width:100%;padding:8px 0}
+.sp-load-art{display:grid;gap:14px;min-width:0}
+.sp-load-art :is(i,b,em),.sp-load-ring,.sp-load-value{display:block;border-radius:6px;background:var(--sp-surface-selected,var(--sp-surface-subtle,#d7ded8));animation:sp-load-breathe 1.6s ease-in-out infinite}
+.sp-load-bars{height:clamp(190px,34vh,330px);display:flex;align-items:flex-end;justify-content:space-around;gap:5%;padding:12px}.sp-load-bars i{width:8%;min-height:12px}
+.sp-load-ring{width:min(68%,205px);aspect-ratio:1;margin:12px auto;border:18px solid var(--sp-surface-selected,#d7ded8);background:transparent;border-radius:50%}
+.sp-load-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px}.sp-load-row i{width:48%;height:12px}.sp-load-row b{width:19%;height:12px}
+.sp-load-category{display:grid;gap:8px}.sp-load-category .sp-load-row{min-height:20px}.sp-load-category em{height:9px;width:100%}
+.sp-load-accounts{grid-column:1/-1}.sp-load-accounts .sp-load-art{grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
+.sp-load-account{display:grid;gap:18px;padding:22px;background:var(--sp-surface);border-radius:var(--sp-radius-panel);min-height:170px}.sp-load-account i{height:34px;width:34px}.sp-load-account b{height:14px;width:60%}.sp-load-account em{height:26px;width:72%}
+.sp-load-bubble{max-width:75%;width:100%;padding:16px;background:var(--sp-surface-subtle);border-radius:12px;display:grid;gap:10px}.sp-load-bubble:nth-child(even){justify-self:end;width:50%}.sp-load-bubble i{height:12px;width:80%}.sp-load-bubble em{height:12px;width:60%}
+.sp-load-value{display:inline-block!important;width:min(100%,7ch);height:.9em;vertical-align:middle}
+.sp-load-overview-grid{display:grid;grid-template-columns:3fr 2fr;gap:var(--sp-workspace-gap,16px)}
+.sp-load-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-workspace-gap,16px)}
+.sp-load-kpi-grid>div,.sp-load-overview-grid>div{background:var(--sp-surface);padding:16px;border-radius:var(--sp-radius-panel)}
+@keyframes sp-load-breathe{0%,100%{opacity:.65}50%{opacity:1}}
+@media(max-width:767px){.sp-load-overview-grid{grid-template-columns:1fr}.sp-load-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.sp-load-art :is(i,b,em),.sp-load-ring,.sp-load-value{animation:none}}

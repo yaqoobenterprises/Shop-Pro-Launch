@@ -29,6 +29,7 @@ export function LedgerDashboardView() {
   return <div className="sp-workspace-page overview-workspace">
     <WorkspacePageHeader view="dashboard" headingRef={heading}
       actions={<button type="button" className="button button-primary overview-mobile-entry" onClick={startNewEntry}><Plus size={16} />New entry</button>} />
+    {(data.refreshing || data.accountsRefreshing) && <span className="sr-only" role="status">Updating previously loaded balances and totals.</span>}
     <MonthlyOverviewMetrics totals={summary} loading={data.loading} error={data.error} onRetry={() => void retry(data.loadPeriod)} onOpen={drilldown ? kind => drilldown.open({ view: kind === "count" ? "sales" : "reports", type: kind === "income" || kind === "expense" ? kind : "all", fromDate: monthStart, toDate: today }) : undefined} />
 
     <div className="overview-analysis">

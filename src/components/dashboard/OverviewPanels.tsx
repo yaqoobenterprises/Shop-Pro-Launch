@@ -1,3 +1,4 @@
+import { LoadingShape } from "../common/LoadingShape";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Banknote, Landmark, WalletCards } from "lucide-react";
 import type { CategoryBreakdown, LedgerAccount } from "../../types/ledger";
@@ -89,7 +90,7 @@ export function OverviewCategories({ type, rows, total, loading, error, onRetry,
   const complete = total === undefined || total === sum;
   return <section className="overview-panel" aria-label={`${name} categories`}>
     <div className="overview-panel-head"><h2>{income ? "Income sources" : "Expenses by category"}</h2></div>
-    {loading ? <p className="overview-state" role="status">Loading categories…</p>
+    {loading ? <LoadingShape kind="categories" label="Loading categories…" />
       : error || !correct ? <p className="overview-state" role="alert">Categories unavailable. <button className="overview-link" type="button" onClick={onRetry}>Retry categories</button></p>
       : !ordered.length ? <p className="overview-state">{complete ? `No ${income ? "income" : "expenses"} for this period.` : "Category breakdown unavailable."}</p>
       : <>

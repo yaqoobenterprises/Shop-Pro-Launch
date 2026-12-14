@@ -1,3 +1,4 @@
+import { LoadingShape } from "../common/LoadingShape";
 import { accountColorIndex, accountColorSlots } from "../../lib/accountColors";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ArrowUpRight, WalletCards } from "lucide-react";
@@ -96,7 +97,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
   let cumulative = 0;
   return <section className="overview-panel overview-account-chart ab-card" aria-label="Account balances" aria-busy={loading} data-active={highlighted ? "" : undefined}>
     <header className="ab-head"><h2 className="ab-title">Account balances</h2><button type="button" className="ab-link" onClick={onOpen} aria-label="View all accounts">Accounts <ArrowUpRight size={13} aria-hidden="true" /></button></header>
-    {loading ? <p className="overview-state" role="status">Loading accounts…</p>
+    {loading ? <LoadingShape kind="donut" label="Loading accounts…" />
       : error || !safe ? <p className="overview-state" role="alert">{error || "Account balances unavailable."} <button type="button" className="overview-link" onClick={onRetry}>Retry accounts</button></p>
       : !active.length ? <div className="clarity-chart-empty"><WalletCards size={28} aria-hidden="true" /><strong>No active accounts.</strong></div>
       : <>

@@ -1,3 +1,4 @@
+import { LoadingShape } from "../common/LoadingShape";
 import { useEffect, useState } from "react";
 import type { ReportTrendBucket } from "../../lib/reportAnalytics";
 import { CashFlowChart } from "../charts/CashFlowChart";
@@ -28,7 +29,7 @@ export function OverviewTrend({ rows, loading, unavailable, onRetry, range, anim
 }) {
   return <section className="overview-panel overview-trend" aria-label="Income & expenses">
     <div className="overview-panel-head"><h2>Income &amp; expenses</h2></div>
-    {loading ? <div className="overview-chart-placeholder" role="status">Loading trend…</div>
+    {loading ? <LoadingShape kind="chart" label="Loading trend…" />
       : unavailable ? <div className="overview-chart-placeholder" role="status">
         <span>Trend unavailable.</span><button className="overview-link" type="button" onClick={onRetry}>Retry trend</button>
       </div> : <CashFlowChart rows={rows} range={range} minimal animateEntrance={animateEntrance} />}
