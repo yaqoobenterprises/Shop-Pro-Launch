@@ -65,7 +65,9 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activity
     setParserCategories(categories.status === "fulfilled" ? categories.value : []);
     setCategoryError(categories.status === "rejected" ? message(categories.reason) : null);
     setMetadataLoading(false);
-  }, [cache]); = useCallback(async () => {
+  }, [cache]);
+
+  const loadDayData = useCallback(async () => {
     await Promise.all([loadEntries(), loadMetadata()]);
   }, [loadEntries, loadMetadata]);
   const invalidateEntries = useCallback(() => { ++dayRequest.current; }, []);
