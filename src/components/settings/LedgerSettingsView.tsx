@@ -1,3 +1,6 @@
+import { LoadingShape } from "../common/LoadingShape";
+import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceReadCache";
+import { LOCAL_LEDGER_CHANGE_EVENT } from "../../lib/ledgerRefresh";
 import { SettingsNavigation, SettingsMobileBack } from "./SettingsNavigation";
 import { filterSettingsCategories, type CategoryTab } from "./categoryFilter";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../ui/dropdown-menu";
@@ -6,7 +9,7 @@ import { AppearancePicker } from "./AppearancePicker";
 import { RecoveryTools } from "./RecoveryTools";
 import { prepareSettingsExport } from "../../services/settingsExportService";
 import { useConfirmation } from "../common/useConfirmation";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Select } from "../common/Select";
 import {
   getSupabaseClient,
@@ -76,7 +79,8 @@ export const LedgerSettingsView: React.FC = () => {
   const [mobileDetail, setMobileDetail] = useState(false);
   const [categoryTab, setCategoryTab] = useState<CategoryTab>("income");
   const [categoryQuery, setCategoryQuery] = useState("");
-  const [categories, setCategories] = useState<Category[]>([]);
+  const cache = useWorkspaceReadCache();
+  const [categories, setCategories] = useState<Category[]>(() => cache?.get<Category[]>("settings:categories") || []);
   const [isLoading, setIsLoading] = useState(true);
   const [categoriesLoadError, setCategoriesLoadError] = useState(false);
   const [categoriesLoadMessage, setCategoriesLoadMessage] = useState("");
@@ -132,7 +136,7 @@ export const LedgerSettingsView: React.FC = () => {
   const [editName, setEditName] = useState("");
   const visibleCategories = filterSettingsCategories(categories, categoryTab, categoryQuery, editingCatId);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     setCategoriesLoadError(false);
     setCategoriesLoadMessage("");
@@ -160,8 +164,9 @@ export const LedgerSettingsView: React.FC = () => {
       return;
     }
 
-    const cacheKey = `shop-pro:categories:${principal.organizationId}`;
+    const cacheKey = "settings:categories";
     try {
+      const loaded = await readWorkspace(cache, cacheKey, async () => {
       await requireSettingsCloudSession(principal.id);
       const supabase = getSupabaseClient();
       const { data: cats, error: categoriesError } = await supabase
@@ -170,12 +175,9 @@ export const LedgerSettingsView: React.FC = () => {
         .eq("organization_id", principal.organizationId)
         .order("display_order", { ascending: true });
       if (categoriesError) throw categoriesError;
-      setCategories(cats || []);
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify(cats || []));
-      } catch {
-        // Settings still work when browser storage is unavailable.
-      }
+      return (cats || []) as Category[];
+      });
+      setCategories(loaded);
     } catch (err) {
       console.error("Error fetching settings data:", err);
       setCategoriesReadOnly(true);
@@ -187,28 +189,20 @@ export const LedgerSettingsView: React.FC = () => {
             ? "This account cannot access this shop's categories. Check its shop membership or sign in with the correct account."
             : "Categories could not be refreshed. The rest of Settings is available; reconnect and retry to view or edit them.",
       );
-      try {
-        const cached = JSON.parse(
-          localStorage.getItem(cacheKey) || "[]",
-        ) as Category[];
-        setCategories(Array.isArray(cached) ? cached.filter((category) =>
-          category && typeof category.id === "string" && typeof category.name === "string" &&
-          (category.kind === "income" || category.kind === "expense"),
-        ) : []);
-      } catch {
-        setCategories([]);
-      }
+      // A rejected cloud read must not expose an older shop's categories.
+      if (err instanceof SupabaseSessionRequiredError || isPermissionOrAuthError(err)) setCategories([]);
+      // A temporary network failure may leave this session's already-rendered list read-only.
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [cache]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData();
+  }, [loadData]);
 
   const handleSaveCategory = async (id: string) => {
-    if (categoriesReadOnly) return;
+    if (categoriesReadOnly || isLoading) return;
     if (getSecurityPrincipal()?.organizationId === DEMO_ORGANIZATION_ID) {
       showToast("info", "Demo settings are read-only");
       return;
@@ -233,6 +227,7 @@ export const LedgerSettingsView: React.FC = () => {
       if (error) throw error;
 
       setEditingCatId(null);
+      window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT));
       await loadData();
       showToast("success", "Category updated");
     } catch (err) {
@@ -243,7 +238,7 @@ export const LedgerSettingsView: React.FC = () => {
 
   const handleAddCategory = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (categoriesReadOnly) return;
+    if (categoriesReadOnly || isLoading) return;
     if (getSecurityPrincipal()?.organizationId === DEMO_ORGANIZATION_ID) {
       showToast("info", "Demo settings are read-only");
       return;
@@ -270,6 +265,7 @@ export const LedgerSettingsView: React.FC = () => {
       if (error) throw error;
       setNewCategoryName("");
       setIsAddingCategory(false);
+      window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT));
       await loadData();
       showToast("success", "Category added");
     } catch (err) {
@@ -279,7 +275,7 @@ export const LedgerSettingsView: React.FC = () => {
   };
 
   const handleRemoveCategory = async (category: Category) => {
-    if (categoriesReadOnly) return;
+    if (categoriesReadOnly || isLoading) return;
     if (getSecurityPrincipal()?.organizationId === DEMO_ORGANIZATION_ID) {
       showToast("info", "Demo settings are read-only");
       return;
@@ -326,6 +322,7 @@ export const LedgerSettingsView: React.FC = () => {
         if (error) throw error;
         showToast("success", "Category removed");
       }
+      window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT));
       await loadData();
     } catch (err) {
       console.error("Error removing category:", err);
@@ -334,7 +331,7 @@ export const LedgerSettingsView: React.FC = () => {
   };
 
   const handleRestoreCategory = async (category: Category) => {
-    if (categoriesReadOnly) return;
+    if (categoriesReadOnly || isLoading) return;
     if (getSecurityPrincipal()?.organizationId === DEMO_ORGANIZATION_ID) {
       showToast("info", "Demo settings are read-only");
       return;
@@ -351,6 +348,7 @@ export const LedgerSettingsView: React.FC = () => {
         .eq("id", category.id)
         .eq("organization_id", principal.organizationId);
       if (error) throw error;
+      window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT));
       await loadData();
       showToast("success", "Category restored");
     } catch (err) {
@@ -581,7 +579,7 @@ export const LedgerSettingsView: React.FC = () => {
           <button
             type="button"
             onClick={() => { if (categoryTab !== "archived") setNewCategoryKind(categoryTab); setIsAddingCategory(open => !open); }}
-            disabled={isDemo || categoriesReadOnly}
+            disabled={isDemo || categoriesReadOnly || isLoading}
             className="inline-flex min-h-9 self-start items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white transition-colors hover:bg-primary-hover sm:self-auto"
           >
             <Plus className="h-3.5 w-3.5" /> Add category
@@ -634,8 +632,8 @@ export const LedgerSettingsView: React.FC = () => {
         </div>
         <input className="workspace-control settings-category-search" aria-label="Search categories" placeholder="Search categories…" value={categoryQuery} onChange={event => setCategoryQuery(event.target.value)} />
         <div className="settings-category-list overflow-hidden rounded-xl">
-          {isLoading ?
-            <p className="p-6 text-center text-sm text-text-muted">{t("settings.loadingCategories")}</p>
+          {isLoading && !categories.length ?
+            <LoadingShape kind="settings" label={t("settings.loadingCategories")} />
           : visibleCategories.map((cat) => {
             const isEditing = editingCatId === cat.id;
 
@@ -685,7 +683,7 @@ export const LedgerSettingsView: React.FC = () => {
                     <>
                       <button
                         onClick={() => handleSaveCategory(cat.id)}
-                        disabled={isDemo || categoriesReadOnly}
+                        disabled={isDemo || categoriesReadOnly || isLoading}
                         className="flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-semibold text-white hover:bg-primary-hover"
                         title="Save"
                       >
@@ -700,7 +698,7 @@ export const LedgerSettingsView: React.FC = () => {
                       </button>
                     </>
                   : <DropdownMenu>
-                      <DropdownMenuTrigger asChild><button type="button" className="settings-icon-action" disabled={isDemo || categoriesReadOnly} aria-label={`Actions for ${cat.name}`}><Ellipsis size={18} aria-hidden="true" /></button></DropdownMenuTrigger>
+                      <DropdownMenuTrigger asChild><button type="button" className="settings-icon-action" disabled={isDemo || categoriesReadOnly || isLoading} aria-label={`Actions for ${cat.name}`}><Ellipsis size={18} aria-hidden="true" /></button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => { setEditingCatId(cat.id); setEditName(cat.name); }}><Edit2 />Rename</DropdownMenuItem>
                         {cat.is_active ? <DropdownMenuItem onSelect={() => void handleRemoveCategory(cat)}><Trash2 />Remove</DropdownMenuItem>

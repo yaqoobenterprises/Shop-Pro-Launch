@@ -268,3 +268,49 @@ describe('Custom account balance card', () => {
     expect(openAccount).toHaveBeenCalledWith('bank');
   });
 });
+
+describe('Account balance count-up formatting', () => {
+  it.each([777100, 777150])('shows whole rupees during animation and the exact final balance (%i paisa)', balance => {
+    let intersection!: IntersectionObserverCallback;
+    let nextFrame: FrameRequestCallback | undefined;
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: IntersectionObserverCallback) { intersection = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { nextFrame = callback; return 1; });
+    vi.stubGlobal('cancelAnimationFrame', () => { nextFrame = undefined; });
+    const view = render(<OverviewAccountChart accounts={[{ ...account, balance_paisa: balance }]} loading={false} error={null} onRetry={vi.fn()} onOpen={vi.fn()} />);
+    try {
+      const center = view.container.querySelector('.ab-center-value')!;
+      act(() => intersection([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+      act(() => nextFrame?.(100));
+      for (const time of [250, 500, 900, 1399]) {
+        act(() => nextFrame?.(time));
+        expect(center.textContent).toMatch(/^Rs [0-9,]+$/);
+      }
+      act(() => nextFrame?.(1400));
+      expect(center.textContent).toBe(balance === 777100 ? 'Rs 7,771' : 'Rs 7,771.50');
+    } finally {
+      view.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("Stable monthly Overview revalidation", () => {
+  it("keeps the last complete result visible while the same month refreshes, then updates it", async () => {
+    const pending = deferred<typeof analytics>();
+    const { result } = renderHook(() => useOverviewData(false, "2026-12-01", "2026-12-14"));
+    await waitFor(() => expect(result.current.summary).toBe(summary));
+    vi.mocked(loadPeriodAnalytics).mockReturnValueOnce(pending.promise);
+    act(() => { void result.current.loadPeriod(); });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.refreshing).toBe(true);
+    expect(result.current.summary).toBe(summary);
+    const next = { ...summary, income_paisa: 31001, net_profit_paisa: 20999 };
+    await act(async () => { pending.resolve({ ...analytics, totals: next }); });
+    expect(result.current.summary).toBe(next);
+    expect(result.current.refreshing).toBe(false);
+  });
+});

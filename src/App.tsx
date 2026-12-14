@@ -1,3 +1,4 @@
+import { WorkspaceReadProvider } from "./context/WorkspaceReadCache";
 import React, { Suspense, lazy, useEffect, useRef } from "react";
 import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -10,6 +11,8 @@ import { WorkspaceOpening } from "./components/common/WorkspaceOpening";
 import { WorkspaceSkeleton } from "./components/common/WorkspaceSkeleton";
 import { MobileNav } from "./components/layout/MobileNav";
 import { Header } from "./components/layout/Header";
+import { useWorkspacePreload } from "./hooks/useWorkspacePreload";
+import { useWorkspaceScrollbars } from "./hooks/useWorkspaceScrollbars";
 import { workspaceViews } from "./components/layout/navigation";
 import { useConfirmation } from "./components/common/useConfirmation";
 import { ToastContainer } from "./components/common/ToastContainer";
@@ -18,7 +21,6 @@ import { AuthScreen, LockScreen } from "./components/auth/LockScreen";
 import { MfaChallengeScreen } from "./components/auth/MfaChallengeScreen";
 import { RegionProvider } from "./regional/region";
 
-// Modern Shop Ledger Views
 import {
   ledgerService,
   OFFLINE_SYNC_COMPLETE_EVENT,
@@ -53,7 +55,6 @@ const AccountsView = lazy(() =>
   import("./components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
 
-
 const I18nPreferenceSync: React.FC = () => {
   const { user, isCloudAccount } = useAuth();
   const { setLanguage } = useI18n();
@@ -74,6 +75,8 @@ const I18nPreferenceSync: React.FC = () => {
 };
 
 const MainShell: React.FC = () => {
+  useWorkspaceScrollbars();
+  useWorkspacePreload();
   const { currentView, settingsOpen, closeSettings, isShortcutsHelpOpen } = useApp();
   const { confirm: confirmSettingsExit, confirmationDialog: settingsExitDialog } = useConfirmation();
   const leaveSettings = async () => {
@@ -166,8 +169,6 @@ const MainShell: React.FC = () => {
         </a>
         <AppSidebar />
 
-
-        {/* Main Content Area */}
         <div className="workspace flex flex-1 flex-col overflow-hidden min-w-0">
           <Header />
 
@@ -179,7 +180,7 @@ const MainShell: React.FC = () => {
           >
             <WorkspaceErrorBoundary><Suspense
               fallback={
-                <WorkspaceSkeleton />
+                <WorkspaceSkeleton view={activeView} />
               }
             >
               {renderActiveView()}
@@ -195,11 +196,10 @@ const MainShell: React.FC = () => {
           <button ref={settingsBack} type="button" className="sp-settings-back" onClick={() => void leaveSettings()}><ArrowLeft size={19} aria-hidden="true" />{t("header.backToWorkspace")}</button>
           {hasPinSetup && !isDemoMode && <button type="button" className="sp-settings-lock" onClick={lock}><LockKeyhole size={17} aria-hidden="true" />{t("header.lockRegister")}</button>}
         </div>
-        <WorkspaceErrorBoundary><Suspense fallback={<WorkspaceSkeleton />}><LedgerSettingsView /></Suspense></WorkspaceErrorBoundary>
+        <WorkspaceErrorBoundary><Suspense fallback={<WorkspaceSkeleton view="settings" />}><LedgerSettingsView /></Suspense></WorkspaceErrorBoundary>
         {settingsExitDialog}
       </main>}
 
-      {/* Global Modals & Overlays */}
       <Suspense fallback={null}>{isShortcutsHelpOpen && <ShortcutsHelpModal />}</Suspense>
       <ToastContainer />
       {showRegionalSetup && <Suspense fallback={null}><FirstRunRegionalModal
@@ -212,6 +212,8 @@ const MainShell: React.FC = () => {
 
 const WorkspaceGate: React.FC = () => {
   const {
+    organization,
+    isCloudAccount,
     isLoading,
     isLocked,
     user,
@@ -263,7 +265,7 @@ const WorkspaceGate: React.FC = () => {
     return <LockScreen />;
   }
 
-  return <MainShell />;
+  return <WorkspaceReadProvider key={JSON.stringify([user?.id, organization.id, user?.role, isDemoMode, isCloudAccount])}><MainShell /></WorkspaceReadProvider>;
 };
 
 const RegionalWorkspace: React.FC = () => {

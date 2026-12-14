@@ -1,3 +1,5 @@
+import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceReadCache";
+import { LoadingShape } from "../common/LoadingShape";
 import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
@@ -34,7 +36,10 @@ export const LedgerReportsView: React.FC = () => {
     type: initial?.type || "all",
     categoryId: "all",
   });
-  const [analytics, setAnalytics] = useState<PeriodAnalytics | null>(null);
+  const cache = useWorkspaceReadCache();
+  const reportKey = `report:${JSON.stringify([filters.fromDate, filters.toDate, filters.type, filters.categoryId])}`;
+  const [analytics, setAnalytics] = useState<PeriodAnalytics | null>(() => cache?.get<PeriodAnalytics>(reportKey) || null);
+  const [analyticsKey, setAnalyticsKey] = useState(reportKey);
   const [showRecords, setShowRecords] = useState(false);
   const [recordsLoaded, setRecordsLoaded] = useState(false);
   const [loadingRecords, setLoadingRecords] = useState(false);
@@ -47,6 +52,9 @@ export const LedgerReportsView: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const columns = useMemo(() => transactionColumns(), []);
   const requestId = useRef(0);
+  const activeReportKey = useRef(reportKey);
+  const showRecordsRef = useRef(showRecords);
+  showRecordsRef.current = showRecords;
 
   useEffect(() => {
     let cancelled = false;
@@ -62,39 +70,55 @@ export const LedgerReportsView: React.FC = () => {
     const id = ++requestId.current;
     setIsLoading(true);
     setLoadError(null); setLoadingRecords(false);
+    const keepRegister = activeReportKey.current === reportKey && showRecordsRef.current;
+    activeReportKey.current = reportKey;
+    if (!keepRegister) { setShowRecords(false); setTransactions([]); setRecordsLoaded(false); }
+    const cached = cache?.get<PeriodAnalytics>(reportKey);
+    if (cached) { setAnalytics(cached); setAnalyticsKey(reportKey); }
     try {
-      const report = await loadPeriodAnalytics({
+      const report = await readWorkspace(cache, reportKey, () => loadPeriodAnalytics({
         startDate: filters.fromDate,
         endDate: filters.toDate,
         type: filters.type,
         categoryId: filters.categoryId,
-      });
+      }));
       if (id !== requestId.current) return;
-      setAnalytics(report);
-      setTransactions(report.records || []); setRecordsLoaded(Boolean(report.records));
-      setShowRecords(false); setRegisterError(undefined);
+      setAnalytics(report); setAnalyticsKey(reportKey);
+      setRegisterError(undefined);
+      if (report.records) { setTransactions(report.records); setRecordsLoaded(true); }
+      else if (keepRegister) {
+        setRecordsLoaded(false); setLoadingRecords(true);
+        try {
+          const rows = await ledgerService.getAllFilteredTransactions({ startDate: filters.fromDate, endDate: filters.toDate, type: filters.type, categoryId: filters.categoryId, status: "active" });
+          if (id === requestId.current) { setTransactions(rows); setRecordsLoaded(true); }
+        } catch (error) {
+          if (id === requestId.current) { setTransactions([]); setRegisterError(error instanceof Error ? error.message : "Entries could not load."); }
+        } finally { if (id === requestId.current) setLoadingRecords(false); }
+      } else { setTransactions([]); setRecordsLoaded(false); }
 
     } catch (error) {
       if (id !== requestId.current) return;
-      setTransactions([]); setAnalytics(null); setRecordsLoaded(false); setShowRecords(false);
+      setTransactions([]); setAnalytics(null); setAnalyticsKey(reportKey); setRecordsLoaded(false); setShowRecords(false);
       setLoadError(error instanceof Error ? error.message : "The selected report could not be loaded.");
     } finally {
       if (id === requestId.current) setIsLoading(false);
     }
-  }, [filters]);
+  }, [filters, cache, reportKey]);
 
   useEffect(() => { void loadReport(); }, [loadReport]);
 
   useLedgerRefresh(loadReport);
 
-  const totals = useMemo(() => analytics?.totals || calculateReportTotals(transactions), [analytics, transactions]);
+  const currentAnalytics = analyticsKey === reportKey ? analytics : null;
+  const initialLoading = analyticsKey !== reportKey || (isLoading && !currentAnalytics);
+  const totals = useMemo(() => currentAnalytics?.totals || calculateReportTotals(transactions), [currentAnalytics, transactions]);
   const trend = useMemo(
-    () => analytics?.trend || buildReportTrend(transactions, filters.fromDate, filters.toDate),
-    [analytics, transactions, filters.fromDate, filters.toDate],
+    () => currentAnalytics?.trend || buildReportTrend(transactions, filters.fromDate, filters.toDate),
+    [currentAnalytics, transactions, filters.fromDate, filters.toDate],
   );
   const categoryBreakdown = useMemo(
-    () => analytics?.categories || buildReportCategoryBreakdown(transactions),
-    [analytics, transactions],
+    () => currentAnalytics?.categories || buildReportCategoryBreakdown(transactions),
+    [currentAnalytics, transactions],
   );
   const grouping = getTrendGrouping(filters.fromDate, filters.toDate);
 
@@ -117,6 +141,7 @@ export const LedgerReportsView: React.FC = () => {
   };
 
   const handleExport = async () => {
+    if (isLoading || analyticsKey !== reportKey || loadError) return;
     setIsExporting(true); setExportError(null);
     try {
       const records = recordsLoaded ? transactions : await getRecords();
@@ -142,7 +167,7 @@ export const LedgerReportsView: React.FC = () => {
   return (
     <div className="sp-workspace-page reports-page reports-modern">
       <WorkspacePageHeader view="reports" actions={
-        <button type="button" className="button button-secondary" onClick={handleExport} disabled={isExporting || isLoading || Boolean(loadError)}>
+        <button type="button" className="button button-secondary" onClick={handleExport} disabled={isExporting || isLoading || analyticsKey !== reportKey || Boolean(loadError)}>
           <FileSpreadsheet size={17} aria-hidden="true" />
           {isExporting ? "Preparing Excel…" : "Export Excel"}
         </button>
@@ -159,7 +184,8 @@ export const LedgerReportsView: React.FC = () => {
 
       {loadError && <div role="alert" className="reports-modern__error reports-modern__load-error">{loadError} <button type="button" onClick={() => { void loadReport(); }}>Retry</button></div>}
 
-      <ReportSummary totals={totals} loading={isLoading} unavailable={Boolean(loadError)} />
+      {isLoading && !initialLoading && <span className="sr-only" role="status">Updating previously loaded report.</span>}
+      <ReportSummary totals={totals} loading={initialLoading} unavailable={Boolean(loadError)} />
 
       <div className="report-visual-grid">
       <section className="reports-modern__chart-panel report-trend-card">
@@ -167,11 +193,11 @@ export const LedgerReportsView: React.FC = () => {
           <div><h2>Cash Book income &amp; expenses</h2></div>
           <div className="reports-modern__legend"><span><i className="is-income" />Income</span><span><i className="is-expense" />Expenses</span></div>
         </div>
-        {isLoading ? <p role="status">Loading chart…</p> : loadError ? <p>Chart unavailable.</p> : <CashFlowChart minimal rows={trend} range={`${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} />}
+        {initialLoading ? <LoadingShape kind="chart" label="Loading chart…" /> : loadError ? <p>Chart unavailable.</p> : <CashFlowChart minimal rows={trend} range={`${formatDisplayDate(filters.fromDate)} – ${formatDisplayDate(filters.toDate)}`} />}
 
       </section>
 
-      {isLoading || loadError ? <section className="reports-modern__table-panel report-expense-card"><div className="reports-modern__section-heading"><h2>Expenses by category</h2></div><div className="clarity-chart-empty" role="status">{isLoading ? "Loading expenses…" : "Expense distribution unavailable."}</div></section> : <ReportExpenseChart categories={expenseCategories} />}
+      {initialLoading || loadError ? <section className="reports-modern__table-panel report-expense-card"><div className="reports-modern__section-heading"><h2>Expenses by category</h2></div>{initialLoading ? <LoadingShape kind="donut" label="Loading expenses…" /> : <div className="clarity-chart-empty" role="status">Expense distribution unavailable.</div>}</section> : <ReportExpenseChart categories={expenseCategories} />}
       </div>
 
       <div className="reports-modern__analysis-grid">
@@ -180,7 +206,7 @@ export const LedgerReportsView: React.FC = () => {
           if (group === "other" && items.length === 0) return null;
           return <section key={group} className="reports-modern__table-panel report-category-card">
           <div className="reports-modern__section-heading"><div><h2>{group === "income" ? "Income categories" : group === "expense" ? "Expense categories" : "Other categories"}</h2></div></div>
-          {isLoading ? <div role="status" className="reports-modern__empty">Loading categories…</div> : loadError ? <div className="reports-modern__empty">Categories unavailable.</div> : items.length === 0 ? <div className="reports-modern__empty">No entries in this period.</div> : <div className="reports-modern__table-scroll"><table className="report-category-table"><thead><tr><th>Category</th><th>Type</th><th>Entries</th><th>Total</th></tr></thead><tbody>
+          {initialLoading ? <LoadingShape kind="categories" label="Loading categories…" /> : loadError ? <div className="reports-modern__empty">Categories unavailable.</div> : items.length === 0 ? <div className="reports-modern__empty">No entries in this period.</div> : <div className="reports-modern__table-scroll"><table className="report-category-table"><thead><tr><th>Category</th><th>Type</th><th>Entries</th><th>Total</th></tr></thead><tbody>
             {[...items].sort((a,b) => b.total_paisa - a.total_paisa || a.category_name.localeCompare(b.category_name)).map((item) => <tr key={item.key}><td><strong>{item.category_name}</strong><small className="report-category-type">{ENTRY_TYPE_LABELS[item.type]}</small></td><td><span className={`reports-modern__type-badge type-${item.type}`}>{ENTRY_TYPE_LABELS[item.type]}</span></td><td>{item.entry_count}</td><td className={item.type === "expense" ? "amount-expense" : item.type === "income" ? "amount-income" : ""}>{formatPaisa(item.total_paisa)}</td></tr>)}
           </tbody></table></div>}
         </section>;
@@ -190,17 +216,17 @@ export const LedgerReportsView: React.FC = () => {
         <details className="reports-modern__table-panel report-movement-card">
           <summary className="report-movement-summary">Other cash movements</summary>
           <div className="reports-modern__movement-list">
-            <div><span>Capital added</span><strong><AnimatedAmount amountPaisa={totals.capital_in_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
-            <div><span>Owner withdrawals</span><strong><AnimatedAmount amountPaisa={totals.withdrawal_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
-            <div><span>Balance increases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_in_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
-            <div><span>Balance decreases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_out_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
+            <div><span>Capital added</span><strong><AnimatedAmount amountPaisa={totals.capital_in_paisa} loading={initialLoading} error={Boolean(loadError)} /></strong></div>
+            <div><span>Owner withdrawals</span><strong><AnimatedAmount amountPaisa={totals.withdrawal_paisa} loading={initialLoading} error={Boolean(loadError)} /></strong></div>
+            <div><span>Balance increases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_in_paisa} loading={initialLoading} error={Boolean(loadError)} /></strong></div>
+            <div><span>Balance decreases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_out_paisa} loading={initialLoading} error={Boolean(loadError)} /></strong></div>
           </div>
         </details>
 
       <section className="reports-modern__table-panel reports-modern__transactions" data-expanded={showRecords}>
-        <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{isLoading ? "Loading entries…" : loadError ? "Entry count unavailable" : `${totals.transaction_count.toLocaleString()} matching entries`}</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} disabled={isLoading || Boolean(loadError)} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
-        {showRecords && <>
-        <DataTable data={transactions} columns={columns} label="Report entries" loading={isLoading || loadingRecords} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
+        <div className="reports-modern__section-heading"><div><h2>Report entries</h2><p>{initialLoading ? "Loading entries…" : loadError ? "Entry count unavailable" : `${totals.transaction_count.toLocaleString()} matching entries`}</p></div><button className="button button-secondary" type="button" aria-expanded={showRecords} disabled={isLoading || Boolean(loadError)} onClick={() => { void openRegister(); }}>{showRecords ? "Hide entries" : "View entries"}</button></div>
+        {showRecords && analyticsKey === reportKey && <>
+        <DataTable data={transactions} columns={columns} label="Report entries" loading={initialLoading || (loadingRecords && !transactions.length)} error={registerError || loadError || undefined} onRetry={() => { void loadRegisterRecords(); }} searchable getRowId={tx => tx.id}
           onExportSelected={rows => exportToCSV("shop_pro_selected_entries", ["Date", "Type", "Category", "Description", "Account", "Amount"], rows.map(tx => [tx.business_date, tx.type, tx.category_name || "", tx.raw_text, tx.account_name || "", (tx.amount_paisa / 100).toFixed(2)]), today)} />
         </>}
       </section>

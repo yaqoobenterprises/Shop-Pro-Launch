@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { LoadingShape } from "../common/LoadingShape";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Banknote, Landmark, WalletCards } from "lucide-react";
 import type { CategoryBreakdown, LedgerAccount } from "../../types/ledger";
 import { formatPaisa } from "../../lib/money";
@@ -74,8 +75,8 @@ function subscribeCategoryCapacity(notify: () => void) {
   return () => media?.removeEventListener?.("change", notify);
 }
 
-export function OverviewCategories({ type, rows, total, loading, error, onRetry }: {
-  type: "income" | "expense"; rows: CategoryBreakdown[]; total?: number;
+export function OverviewCategories({ type, rows, total, loading, error, onRetry, animateEntrance = true }: {
+  type: "income" | "expense"; rows: CategoryBreakdown[]; total?: number; animateEntrance?: boolean;
   loading: boolean; error: string | null; onRetry: () => void;
 }) {
   const limit = useSyncExternalStore(subscribeCategoryCapacity, categoryCapacity, () => 4);
@@ -89,20 +90,30 @@ export function OverviewCategories({ type, rows, total, loading, error, onRetry 
   const complete = total === undefined || total === sum;
   return <section className="overview-panel" aria-label={`${name} categories`}>
     <div className="overview-panel-head"><h2>{income ? "Income sources" : "Expenses by category"}</h2></div>
-    {loading ? <p className="overview-state" role="status">Loading categories…</p>
+    {loading ? <LoadingShape kind="categories" label="Loading categories…" />
       : error || !correct ? <p className="overview-state" role="alert">Categories unavailable. <button className="overview-link" type="button" onClick={onRetry}>Retry categories</button></p>
       : !ordered.length ? <p className="overview-state">{complete ? `No ${income ? "income" : "expenses"} for this period.` : "Category breakdown unavailable."}</p>
       : <>
-        <CategoryRows rows={ordered.slice(0, limit)} total={complete ? sum : undefined} type={type} label={income ? "Income totals by category" : "Expense breakdown by category"} />
+        <CategoryRows animateEntrance={animateEntrance} rows={ordered.slice(0, limit)} total={complete ? sum : undefined} type={type} label={income ? "Income totals by category" : "Expense breakdown by category"} />
         {!complete && <p className="overview-state" role="status">Category totals are incomplete. <button type="button" className="overview-link" onClick={onRetry}>Retry categories</button></p>}
       </>}
   </section>;
 }
 
-function CategoryRows({ rows, total, type, label, offset = 0 }: {
-  rows: CategoryBreakdown[]; total?: number; type: "income" | "expense"; label: string; offset?: number;
+function CategoryRows({ rows, total, type, label, offset = 0, animateEntrance }: {
+  rows: CategoryBreakdown[]; total?: number; type: "income" | "expense"; label: string; offset?: number; animateEntrance: boolean;
 }) {
-  return <ul className="overview-category-rows" aria-label={label}>{rows.map((row, index) => {
+  const list = useRef<HTMLUListElement>(null);
+  const [motion, setMotion] = useState<"static" | "pending" | "enter">(() => !animateEntrance || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "static" : typeof IntersectionObserver === "undefined" ? "enter" : "pending");
+  useEffect(() => {
+    if (motion !== "pending" || !list.current) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); setMotion("enter"); }
+    }, { threshold: 0.1 });
+    observer.observe(list.current);
+    return () => observer.disconnect();
+  }, [motion]);
+  return <ul ref={list} className="overview-category-rows" data-motion={motion} aria-label={label}>{rows.map((row, index) => {
     const share = total ? row.total_paisa / total * 100 : undefined;
     return <li key={`${row.category_id}:${row.category_name}`} data-kind={type}>
       <div><span>{row.category_name}</span><strong>{formatPaisa(row.total_paisa)}</strong></div>

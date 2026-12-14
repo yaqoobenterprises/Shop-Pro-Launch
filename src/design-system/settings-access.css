@@ -53,7 +53,7 @@
 .settings-v2 .settings-content>[hidden]{display:none!important}
 .settings-v2 .settings-nav-search{display:flex;align-items:center;gap:8px;background:var(--sp-surface-subtle);padding:0 10px;border-radius:var(--sp-radius-control);min-height:44px;margin-bottom:24px;color:var(--sp-text-secondary)}
 .settings-v2 .settings-nav-search input{min-width:0;width:100%;background:transparent;border:0;box-shadow:none;padding:8px 0;font-size:.85rem}
-.settings-v2 .settings-nav-search:focus-within{box-shadow:inset 0 -2px var(--sp-focus)}
+.settings-v2 .settings-nav-search:focus-within{box-shadow:none;background:var(--sp-surface-selected)}
 .settings-v2 .settings-nav-group{margin-bottom:20px}
 .settings-v2 .settings-nav-item{display:flex;align-items:center;gap:10px;min-height:44px;border-radius:var(--sp-radius-control);font-size:.875rem}
 .settings-nav-chevron{margin-inline-start:auto;opacity:.6}
@@ -97,3 +97,5 @@
 @media(max-width:999px){.settings-v2 .settings-layout{grid-template-columns:1fr;gap:16px}.settings-v2 .settings-nav{display:block;position:static}.settings-v2:not(.settings-v2--detail) .settings-content{display:none}.settings-v2--detail .settings-nav{display:none}.settings-v2 .settings-mobile-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-bottom:12px;color:var(--sp-text-secondary)}.settings-v2 .settings-content{max-width:none}.settings-v2 .settings-section{padding:20px}}
 @media(max-width:479px){.settings-v2 .settings-section{padding:16px}.settings-v2 .theme-choices{grid-template-columns:1fr}.settings-v2 .theme-choice__preview{height:100px}.settings-v2 .sp-profile-form{gap:16px}.settings-v2 .sp-profile-photo{align-items:flex-start}.settings-v2 .settings-category-list>div{flex-direction:row;align-items:center;gap:8px}.settings-v2 .settings-category-list>div>div:first-child{min-width:0;overflow-wrap:anywhere}.settings-v2 .settings-subsection{padding:12px}}
 @media(prefers-reduced-motion:reduce){.settings-v2 *{scroll-behavior:auto!important;transition-duration:0ms!important;animation-duration:0ms!important}}
+
+.settings-v2 .settings-nav-search input:is(:focus,:focus-visible){background:transparent;box-shadow:none;outline:none}

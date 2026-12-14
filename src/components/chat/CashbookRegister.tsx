@@ -1,3 +1,4 @@
+import { LoadingShape } from "../common/LoadingShape";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CirclePlus, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatKarachiTime } from "../../lib/dates";
@@ -84,9 +85,10 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
       </div>
     </div>
     {!inventoryOpen && error && <div className="cashbook-inline-error" role="alert"><span>{transactions.length || drafts.length ? "Showing last loaded entries." : "Activity could not load."}</span><button type="button" onClick={onRetry}>Retry activity</button></div>}
-    {!inventoryOpen && loading && <p className="cashbook-muted" role="status">Loading entries…</p>}
+    {!inventoryOpen && loading && (transactions.length > 0 || drafts.length > 0) && <span className="sr-only" role="status">Updating entries…</span>}
     <div className="cashbook-activity-body" ref={body}>
       {inventoryOpen ? inventoryActivity : <>
+        {loading && !transactions.length && !drafts.length && <LoadingShape kind="rows" label="Loading entries…" />}
         {!loading && !error && !transactions.length && !drafts.length && <p className="cashbook-muted">No entries on this date.</p>}
         {visible.drafts.length > 0 && <ul className="cashbook-records" aria-label="Pending entries">
           {visible.drafts.map(draft => <PendingEntry key={draft.id} draft={draft} accounts={accounts} busy={busy} onPost={onPost} />)}

@@ -39,7 +39,8 @@
       "ui/overview-account-balances": false,
       "ui/shop-pro-polish-batch": false,
       "ui/cashbook-daily-compact": false,
-      "ui/overview-compact-batch": false
+      "ui/overview-compact-batch": false,
+      "ui/overview-entrance-motion": false
     }
   }
 }

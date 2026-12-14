@@ -5,9 +5,10 @@ import { useChartTheme } from "./useChartTheme";
 import { EChart } from "./EChart";
 import { cashFlowOptions, exactMoney, type ChartMode } from "./echartsOptions";
 
-interface Props { rows: ReportTrendBucket[]; range: string; initialMode?: ChartMode; resultOnly?: boolean; compactSingle?: boolean; minimal?: boolean }
-export const CashFlowChart: React.FC<Props> = ({ rows, range, initialMode = "bars", resultOnly = false, compactSingle = false, minimal = false }) => {
+interface Props { rows: ReportTrendBucket[]; range: string; initialMode?: ChartMode; resultOnly?: boolean; compactSingle?: boolean; minimal?: boolean; animateEntrance?: boolean }
+export const CashFlowChart: React.FC<Props> = ({ rows, range, initialMode = "bars", resultOnly = false, compactSingle = false, minimal = false, animateEntrance }) => {
   const colors = useChartTheme();
+  const [entrance] = useState(animateEntrance);
   const id = useId();
   const [mode, setMode] = useState<ChartMode>(resultOnly ? "result" : initialMode);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export const CashFlowChart: React.FC<Props> = ({ rows, range, initialMode = "bar
       <div className="clarity-chart-toolbar"><div className="clarity-chart-legend">{labels.map(l => <span key={l.key}><i style={{ background: l.color }} />{l.name}</span>)}</div>
         {!resultOnly && <div className="clarity-segment" role="group" aria-label="Chart style">{([{ value: "bars", name: "Bars", Icon: ChartColumn }, { value: "lines", name: "Lines", Icon: ChartLine }, { value: "result", name: "Net result", Icon: TrendingUp }] as const).filter(item => !single || item.value !== "lines").map(({ value, name, Icon }) => <button key={value} type="button" aria-label={name} title={name} aria-pressed={displayMode === value} onClick={() => setMode(value)}><Icon size={15} /><span>{name}</span></button>)}</div>}
       </div>
-      <EChart option={option} height={single ? 210 : 280} label={`Cash flow · ${range}. ${single ? "Exact amounts below." : "Use arrow keys to explore exact values."}`} descriptionId={`${id}-selection`} onSelect={single ? undefined : pick} onKeyDown={single ? undefined : e => {
+      <EChart option={option} animateEntrance={entrance} height={single ? 210 : 280} label={`Cash flow · ${range}. ${single ? "Exact amounts below." : "Use arrow keys to explore exact values."}`} descriptionId={`${id}-selection`} onSelect={single ? undefined : pick} onKeyDown={single ? undefined : e => {
         if (["ArrowLeft", "ArrowRight", "Home", "End", "Escape"].includes(e.key)) e.preventDefault();
         if (e.key === "ArrowLeft") pick((index < 0 ? rows.length : index) - 1);
         if (e.key === "ArrowRight") pick(index + 1);

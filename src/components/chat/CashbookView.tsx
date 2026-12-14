@@ -7,7 +7,6 @@ import { formatDisplayDate } from "../../lib/dates";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { canVoidExpense } from "../../lib/permissions";
 import { getProfileDisplayName } from "../../lib/profileDisplay";
-import { getModuleRegion } from "../../regional";
 import { parseLocalizedMoneyInput } from "../../regional/moneyInput";
 import { ledgerService } from "../../services/ledgerService";
 import type { Transaction, TransactionDraft } from "../../types/ledger";
@@ -83,6 +82,7 @@ export function CashbookView() {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!retained && (day.metadataLoading || day.metadataError)) return;
     void run(async () => {
       setFeedback("");
       setError("");
@@ -139,7 +139,7 @@ export function CashbookView() {
             </div>
             <div className="cashbook-entry-fields">
               <label className="cashbook-amount-field"><span>Amount</span>
-                <span className="cashbook-amount-input"><span aria-hidden="true">{getModuleRegion().currency}</span>
+                <span className="cashbook-amount-input">
                   <input ref={amountInput} data-cashbook-field aria-label="Amount" inputMode="decimal" autoComplete="off"
                     value={amount} onChange={event => setAmount(event.target.value)} />
                 </span>
@@ -191,7 +191,7 @@ export function CashbookView() {
             })}>Undo</button>}
           </div>}
           <div className="cashbook-submit">
-            <button type="submit" className="button button-primary" disabled={busy || (!retained && !account)}>
+            <button type="submit" className="button button-primary" disabled={busy || (!retained && (day.metadataLoading || Boolean(day.metadataError) || !account))}>
               <Check size={17} aria-hidden="true" />{busy ? "Working…" : retained ? "Retry posting" : "Post entry"}
             </button>
             {retained && !busy && <button type="button" className="cashbook-link" onClick={() => {
@@ -201,7 +201,7 @@ export function CashbookView() {
         </form>
       </section>
       <CashbookRegister key={today} transactions={day.transactions} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
-        accounts={accounts} busy={busy} loading={day.loading} error={day.dayLoadError}
+        accounts={accounts} busy={busy || day.loading || day.metadataLoading || Boolean(day.metadataError)} loading={day.loading} error={day.dayLoadError}
         onView={setReceipt} onEntries={() => setCurrentView("sales")} onRetry={() => void day.loadEntries()}
         onPost={(id, accountId) => void run(async () => {
           setError(""); setFeedback("");

@@ -1,6 +1,12 @@
+import { LoadingShape } from "./LoadingShape";
 import React from "react";
 import { Skeleton } from "../ui/skeleton";
-export function WorkspaceSkeleton() {
+export function WorkspaceSkeleton({ view }: { view?: string }) {
+  if (view) return <div className="sp-workspace-page workspace-skeleton" aria-label="Loading workspace" aria-busy="true"><Skeleton className="mb-5 h-8 w-48" />
+    {view === "dashboard" || view === "reports" ? <><div className="sp-load-kpi-grid">{Array.from({length: view === "reports" ? 3 : 4}, (_,i) => <div key={i}><Skeleton className="h-4 w-16 mb-4"/><Skeleton className="h-7 w-24"/></div>)}</div><div className="sp-load-overview-grid"><div><LoadingShape kind="chart" label="Loading chart…"/></div><div><LoadingShape kind="donut" label="Loading balances…"/></div></div></>
+      : view === "chat" ? <div className="sp-load-overview-grid"><div><LoadingShape kind="settings" label="Loading entry form…"/></div><div><LoadingShape kind="rows" label="Loading activity…"/></div></div>
+      : <LoadingShape kind={view === "accounts" ? "accounts" : view === "ai" ? "chat" : view === "settings" ? "settings" : "rows"} label="Loading workspace content…" />}
+  </div>;
   return (
     <div className="sp-workspace-page workspace-skeleton" role="status" aria-label="Loading workspace">
       <div aria-hidden="true">

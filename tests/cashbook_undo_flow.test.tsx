@@ -40,6 +40,15 @@ async function fill(type = 'Income') {
 }
 
 describe('Inline Cash Book posting', () => {
+  it('keeps the amount field clean without a visible currency prefix and posts exact paisa', async () => {
+    const { form, post } = await fill();
+    const amount = form.getByRole('textbox', { name: 'Amount' });
+    expect(amount.closest('.cashbook-amount-input')).not.toHaveTextContent(/PKR/);
+    expect(amount).toHaveValue('300.50');
+    fireEvent.click(post);
+    await screen.findByText('Entry posted.');
+    expect(ledgerService.createTransactionDraft).toHaveBeenCalledWith(expect.objectContaining({ amountPaisa: 30050 }), 'owner');
+  });
   it('posts capital as a contribution without opening a review dialog', async () => {
     const { form, post } = await fill('Capital');
     expect(form.queryByLabelText(/Category/)).toBeNull();

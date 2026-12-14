@@ -19,7 +19,7 @@
 .cashbook-amount-field,.cashbook-capital-description{grid-column:1/-1}
 .cashbook-amount-input{min-width:0;display:flex;align-items:center;gap:9px;padding:0 12px;border:0;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle)}
 .cashbook-entry-fields .cashbook-amount-input input{font-size:1.55rem;font-weight:700;min-height:55px;border:0;background:transparent;padding:0;outline:0;box-shadow:none}
-.cashbook-amount-input:focus-within{box-shadow:inset 0 -2px var(--sp-focus)}
+.cashbook-amount-input:focus-within{box-shadow:none;background:var(--sp-surface-selected)}
 .cashbook-entry-fields input,.cashbook-entry-fields select,.cashbook-pending-action select{width:100%;min-width:0;min-height:44px;padding:7px 9px;color:var(--sp-text);background:var(--sp-surface-subtle);border:0;border-radius:var(--sp-radius-control);font-size:.875rem;font-weight:400}
 .app-shell .cashbook-entry-fields input{background:var(--sp-surface-subtle);border:0;padding:7px 9px}
 .app-shell .cashbook-entry-fields .cashbook-amount-input input{background:transparent;border:0;padding:0}
@@ -150,10 +150,10 @@
 .app-shell .cashbook-form-panel .cashbook-entry-fields .sp-date-input{height:46px;min-height:46px;padding-inline-end:44px}
 .cashbook-form-panel .cashbook-amount-input{height:58px;min-height:58px}
 .app-shell .cashbook-form-panel .cashbook-entry-fields .cashbook-amount-input input{height:100%;min-height:0;font-size:1.75rem;font-weight:650;background:transparent;padding:0}
-.app-shell .cashbook-form-panel .cashbook-entry-fields :is(input,.cashbook-custom-control):is(:focus,:focus-visible){outline:none;box-shadow:inset 0 -2px 0 var(--sp-focus)}
+.app-shell .cashbook-form-panel .cashbook-entry-fields :is(input,.cashbook-custom-control):is(:focus,:focus-visible){outline:none;box-shadow:none;background:var(--sp-surface-selected)}
 .app-shell .cashbook-form-panel .cashbook-entry-fields .cashbook-amount-input input:is(:focus,:focus-visible){outline:none;box-shadow:none}
-.cashbook-form-panel .cashbook-amount-input:focus-within{box-shadow:inset 0 -2px 0 var(--sp-focus)}
-.app-shell .cashbook-form-panel .cashbook-entry-fields [aria-invalid=true]:is(:focus,:focus-visible){box-shadow:inset 0 -2px 0 var(--sp-expense)}
+.cashbook-form-panel .cashbook-amount-input:focus-within{box-shadow:none;background:var(--sp-surface-selected)}
+.app-shell .cashbook-form-panel .cashbook-entry-fields [aria-invalid=true]:is(:focus,:focus-visible){box-shadow:none;background:var(--sp-expense-subtle)}
 .cashbook-form-panel .cashbook-entry-types button{min-height:40px}
 .cashbook-form-panel .cashbook-submit{margin-top:auto;display:flex;flex-direction:column;align-items:stretch;padding-top:6px}
 .cashbook-form-panel .cashbook-submit>.button{width:100%;justify-content:center;min-height:46px}
@@ -165,7 +165,7 @@ button.cashbook-record--posted:hover{background:var(--sp-surface-subtle)}
 .cashbook-category-shortcuts::-webkit-scrollbar{display:none}
 .cashbook-category-track{display:flex;flex:0 0 auto;align-items:center;width:max-content;gap:6px;padding-inline-end:6px}
 .cashbook-category-track button{flex:none;white-space:nowrap}
-.cashbook-category-track button:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--sp-focus)}
+.cashbook-category-track button:focus-visible{outline:none;box-shadow:none;background:var(--sp-surface-selected)}
 .cashbook-category-shortcuts button{min-height:34px;padding:6px 10px;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle);font-size:.75rem}
 .cashbook-category-shortcuts button[aria-pressed=true]{background:var(--sp-surface-selected);color:var(--sp-primary)}
 @media(min-width:1001px) and (min-height:620px){
@@ -194,8 +194,14 @@ button.cashbook-record--posted:hover{background:var(--sp-surface-subtle)}
   .cashbook-daily-label svg{display:none}
 }
 
-.cashbook-form-panel .cashbook-entry-types button[aria-pressed=true]{background:var(--sp-surface-selected);box-shadow:inset 0 -2px currentColor;font-weight:700}
-.cashbook-form-panel .cashbook-category-shortcuts button[aria-pressed=true]{box-shadow:inset 0 -2px var(--sp-primary);font-weight:650}
+.cashbook-form-panel .cashbook-entry-types button[aria-pressed=true]{background:var(--sp-surface-selected);box-shadow:none;font-weight:700}
+.cashbook-form-panel .cashbook-category-shortcuts button[aria-pressed=true]{box-shadow:none;font-weight:650}
 .cashbook-register .cashbook-record--posted{padding-inline:6px}
 .cashbook-register .cashbook-record-amount{font-weight:650}
 @media(max-height:800px) and (min-width:1001px){.cashbook-form-panel,.cashbook-register{padding:14px}.cashbook-form-panel .cashbook-direct-form fieldset{gap:10px}}
+
+/* Single surface focus: no decorative underline or doubled focus ring. */
+.app-shell .cashbook-form-panel .cashbook-entry-fields .cashbook-amount-input input:is(:focus,:focus-visible){background:transparent;outline:none;box-shadow:none}
+.cashbook-form-panel .cashbook-entry-types button:is(:focus,:focus-visible){outline:none;box-shadow:none;background:var(--sp-surface-selected)}
+.cashbook-form-panel .cashbook-entry-types button:focus-visible{background:color-mix(in srgb,var(--sp-primary) 22%,var(--sp-surface-selected))}
+.cashbook-form-panel .cashbook-category-shortcuts button:focus-visible{background:color-mix(in srgb,var(--sp-primary) 22%,var(--sp-surface-selected))}

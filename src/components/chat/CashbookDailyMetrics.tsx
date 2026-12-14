@@ -1,3 +1,4 @@
+import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceReadCache";
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, TrendingUp } from "lucide-react";
 import { ledgerService } from "../../services/ledgerService";
@@ -7,23 +8,28 @@ import type { DailySummary, Transaction } from "../../types/ledger";
 export function CashbookDailyMetrics({ today, revision, refreshing }: {
   today: string; revision: readonly Transaction[]; refreshing: boolean;
 }) {
+  const cache = useWorkspaceReadCache();
+  const key = `daily-summary:${today}`;
   const [retry, setRetry] = useState(0);
-  const [result, setResult] = useState<{ date: string; revision: readonly Transaction[]; retry: number; totals?: DailySummary; error?: boolean }>();
+  const [result, setResult] = useState<{ date: string; revision: readonly Transaction[]; retry: number; totals?: DailySummary; error?: boolean }>(() => { const totals = cache?.get<DailySummary>(key); return totals ? { date: today, revision, retry: 0, totals } : undefined; });
   useEffect(() => {
     if (refreshing) return;
     let active = true;
-    void Promise.resolve().then(() => ledgerService.getDailySummary(today)).then(totals => {
+    void readWorkspace(cache, key, async () => {
+      const totals = await ledgerService.getDailySummary(today);
       if (totals.business_date !== today || totals.is_partial || ![totals.income_paisa, totals.expense_paisa, totals.net_profit_paisa].every(Number.isSafeInteger)) {
         throw new Error("Daily totals unavailable");
       }
+      return totals;
+    }).then(totals => {
       if (active) setResult({ date: today, revision, retry, totals });
     }).catch(() => {
       if (active) setResult({ date: today, revision, retry, error: true });
     });
     return () => { active = false; };
-  }, [today, revision, refreshing, retry]);
+  }, [today, revision, refreshing, retry, cache, key]);
   const current = !refreshing && result?.date === today && result.revision === revision && result.retry === retry ? result : undefined;
-  const totals = current?.totals;
+  const totals = result?.date === today && !result.error ? result.totals : undefined;
   const cards = [
     { label: "Income", amount: totals?.income_paisa, kind: "income", Icon: ArrowDownLeft },
     { label: "Expenses", amount: totals?.expense_paisa, kind: "expense", Icon: ArrowUpRight },
@@ -33,7 +39,7 @@ export function CashbookDailyMetrics({ today, revision, refreshing }: {
     <div className="cashbook-daily-grid">
       {cards.map(({ label, amount, kind, Icon }) => <div key={kind} className="cashbook-daily-card" data-kind={kind} data-negative={kind === "net" && typeof amount === "number" && amount < 0}>
         <span className="cashbook-daily-label">{label}<Icon size={15} aria-hidden="true" /></span>
-        <strong>{amount === undefined ? "—" : formatPaisa(amount)}</strong>
+        <strong>{amount === undefined ? current?.error ? "—" : <span className="sp-load-value" aria-hidden="true" /> : formatPaisa(amount)}</strong>
         <small>Today</small>
       </div>)}
     </div>
