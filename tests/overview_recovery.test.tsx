@@ -258,7 +258,11 @@ describe('Custom account balance card', () => {
     const list = within(screen.getByRole('list',{name:'Current balances by account'}));
     expect(list.getByText('Rs 4,690.50')).toBeInTheDocument();
     expect(list.getByText('0%')).toBeInTheDocument();
-    expect(screen.getByLabelText('Rs 6,221.50')).toBeInTheDocument();
+    expect(screen.getByLabelText('Rs 6,221.50')).toHaveTextContent(/^6,221\.50$/);
+    const card = screen.getByRole('region', {name:'Account balances'});
+    expect(card.querySelector('.ab-track')).toBeNull();
+    expect(card.querySelector('.ab-center-sub')).toBeNull();
+    expect(card.querySelector('.ab-center-value small')).toBeNull();
     const bank = list.getByRole('button',{name:/Bank/});
     fireEvent.mouseEnter(bank);
     expect(screen.getByLabelText('Rs 1,531')).toBeInTheDocument();
@@ -287,10 +291,10 @@ describe('Account balance count-up formatting', () => {
       act(() => nextFrame?.(100));
       for (const time of [250, 500, 900, 1399]) {
         act(() => nextFrame?.(time));
-        expect(center.textContent).toMatch(/^Rs [0-9,]+$/);
+        expect(center.textContent).toMatch(/^[0-9,]+$/);
       }
       act(() => nextFrame?.(1400));
-      expect(center.textContent).toBe(balance === 777100 ? 'Rs 7,771' : 'Rs 7,771.50');
+      expect(center.textContent).toBe(balance === 777100 ? '7,771' : '7,771.50');
     } finally {
       view.unmount();
       vi.unstubAllGlobals();

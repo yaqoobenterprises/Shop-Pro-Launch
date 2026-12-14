@@ -90,12 +90,12 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
   const displayValue = selected ? formatPaisa(selected.balance_paisa) : otherSelected ? formatPaisa(Number(other)) : amount;
   const sub = selected ? selected.balance_paisa < 0 ? "Negative balance" : hasChart ? `${share(selected.balance_paisa)} of ${hasNegative ? "positive balances" : "total"}` : "No positive balances"
     : otherSelected ? `${share(Number(other))} of ${hasNegative ? "positive balances" : "total"}`
-    : `${active.length} ${active.length === 1 ? "account" : "accounts"}`;
+    : null;
   // Intermediate count-up frames are whole currency units; the settled balance stays exact.
   const animatedValue = !highlighted && hasChart && progress < 1
     ? formatPaisa(Math.trunc(Math.round(Number(net) * progress) / 100) * 100)
     : displayValue;
-  const smallCurrency = animatedValue.startsWith("Rs ");
+  const centerValue = animatedValue.replace(/^Rs\s+/, "");
   let cumulative = 0;
   return <section className="overview-panel overview-account-chart ab-card" aria-label="Account balances" aria-busy={loading} data-active={highlighted ? "" : undefined}>
     <header className="ab-head"><h2 className="ab-title">Account balances</h2><button type="button" className="ab-link" onClick={onOpen} aria-label="View all accounts">Accounts <ArrowUpRight size={13} aria-hidden="true" /></button></header>
@@ -105,7 +105,6 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
       : <>
         <div className="ab-chart" ref={chart}>
           <svg viewBox="0 0 200 200" role="img" aria-label={`Positive account balance distribution. Total balance: ${amount}.`}>
-            <circle className="ab-track" cx="100" cy="100" r={RADIUS}/>
             {hasChart && slices.map(slice => {
               const slot = slice.value / Number(positive) * CIRCUMFERENCE;
               // Round caps require room. Very small balances use a butt cap so
@@ -125,8 +124,8 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
           </svg>
           <div className="ab-center">
             <span className="ab-center-label">{selected?.name || (otherSelected ? "Other accounts" : "Total balance")}</span>
-            <strong className="ab-center-value" data-long={displayValue.length > 11 ? "" : undefined} aria-label={displayValue}>{smallCurrency ? <><small>Rs </small>{animatedValue.slice(3)}</> : animatedValue}</strong>
-            <span className="ab-center-sub">{sub}</span>
+            <strong className="ab-center-value" data-long={displayValue.replace(/^Rs\s+/, "").length > 11 ? "" : undefined} aria-label={displayValue}>{centerValue}</strong>
+            {sub && <span className="ab-center-sub">{sub}</span>}
           </div>
         </div>
         {hasNegative && hasChart && <p className="ab-note">Chart shows positive balances only.</p>}

@@ -1,7 +1,7 @@
 /* Adapted from the supplied account-balances-card.html; preview page styles omitted. */
 .overview-workspace .overview-analysis>.ab-card,.ab-card{
   --ab-bg:#1c2a24;--ab-border:rgba(255,255,255,.07);--ab-text:#f2f6f3;--ab-muted:#8fa398;
-  --ab-accent:#9be3b8;--ab-track:rgba(255,255,255,.07);--ab-hover:rgba(255,255,255,.05);
+  --ab-accent:#9be3b8;--ab-hover:rgba(255,255,255,.05);
   --ab-seg-0:#c6a8ee;--ab-seg-1:#f0b878;--ab-seg-2:#86b3ea;--ab-seg-3:#a4d19a;--ab-seg-4:#e9a5bc;--ab-seg-other:#8fa398;
   width:100%;min-width:0;max-width:none;padding:22px 22px 14px;border-radius:22px;
   border:0;background:var(--ab-bg);color:var(--ab-text);font-family:inherit;font-variant-numeric:tabular-nums;
@@ -9,7 +9,7 @@
 }
 [data-theme=light] .overview-workspace .overview-analysis>.ab-card,[data-theme=light] .ab-card{
   --ab-bg:#fff;--ab-border:rgba(20,40,30,.09);--ab-text:#14231c;--ab-muted:#66796e;
-  --ab-accent:#177a48;--ab-track:rgba(20,40,30,.07);--ab-hover:rgba(20,40,30,.045);
+  --ab-accent:#177a48;--ab-hover:rgba(20,40,30,.045);
   --ab-seg-0:#8d63d6;--ab-seg-1:#e08a22;--ab-seg-2:#3f7fd6;--ab-seg-3:#4fa05c;--ab-seg-4:#bc5784;--ab-seg-other:#66796e;
 }
 .ab-card,.ab-card *{box-sizing:border-box}
@@ -22,14 +22,12 @@
 .ab-card .ab-link:hover svg{transform:translate(2px,-2px)}
 .ab-card .ab-chart{position:relative;width:min(100%,236px);aspect-ratio:1;margin:0 auto 20px;flex:none}
 .ab-card .ab-chart svg{display:block;width:100%;height:100%;overflow:visible}
-.ab-card .ab-track{fill:none;stroke:var(--ab-track);stroke-width:14}
 .ab-card .ab-arc{fill:none;stroke-width:14;cursor:pointer;transition:stroke-width .25s ease,opacity .25s ease}
 .ab-card .ab-arc.is-active{stroke-width:18}
 .ab-card .ab-center{position:absolute;inset:0;display:grid;place-content:center;gap:3px;padding:0 29px;text-align:center;pointer-events:none;min-width:0}
 .ab-card .ab-center-label,.ab-card .ab-center-sub{font-size:13px;color:var(--ab-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ab-card .ab-center-value{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1;overflow-wrap:anywhere;max-width:100%}
 .ab-card .ab-center-value[data-long]{font-size:20px}
-.ab-card .ab-center-value small{margin-right:.15em;font-size:.5em;font-weight:600;letter-spacing:0;color:var(--ab-muted)}
 .ab-card .ab-list{list-style:none;margin:0;padding:0;min-width:0}
 .ab-card .ab-list li{margin:0;padding:0}
 .ab-card .ab-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;align-items:center;column-gap:12px;width:100%;min-height:44px;padding:11px 6px;border:0;border-radius:12px;background:transparent;color:inherit;text-align:start;transition:background .2s,opacity .25s}
