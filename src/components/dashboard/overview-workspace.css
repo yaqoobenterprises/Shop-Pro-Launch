@@ -102,3 +102,20 @@
 .overview-trend .clarity-chart--minimal .sp-echart{flex:1;min-height:280px}
 .overview-trend .clarity-chart--minimal .clarity-chart-empty{flex:1}
 @media(max-width:900px){.overview-workspace .overview-analysis{grid-template-columns:minmax(0,1fr)}}
+
+/* Four month-to-date cards replace the former cash position and duplicate daily KPI row. */
+.overview-monthly-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-workspace-gap)}
+.overview-monthly-card{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;min-height:138px;background:var(--sp-surface);border:0;border-radius:var(--sp-radius-panel);padding:var(--ov-pad)}
+.overview-monthly-label{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--ov-muted);font-size:.875rem;font-weight:550}
+.overview-monthly-label svg{flex:none}
+.overview-monthly-card>.overview-value{font-size:clamp(1.25rem,2.1vw,2rem);font-weight:700}
+.overview-monthly-card small{font-size:.75rem;color:var(--ov-muted)}
+.overview-monthly-card[data-kind=income] .overview-value{color:var(--sp-income)}
+.overview-monthly-card[data-kind=expense] .overview-value{color:var(--sp-expense)}
+.overview-monthly-card[data-kind=net]{background:var(--sp-balance-surface);color:var(--sp-balance-text)}
+.overview-monthly-card[data-kind=net] :is(.overview-monthly-label,small){color:var(--sp-balance-muted)}
+.overview-monthly-card[data-kind=net] .overview-value{color:var(--sp-balance-text);font-size:clamp(1.45rem,2.5vw,2.35rem);font-weight:800}
+.overview-monthly-card[data-kind=net][data-negative=true]{background:var(--sp-expense-subtle)}
+.overview-monthly-card[data-kind=net][data-negative=true] :is(.overview-value,.overview-monthly-label,small){color:var(--sp-expense)}
+@media(max-width:1050px){.overview-monthly-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.overview-monthly-grid{gap:8px}.overview-monthly-card{min-height:112px;padding:12px;gap:8px}.overview-monthly-label{font-size:.8rem}.overview-monthly-label svg{width:15px}}

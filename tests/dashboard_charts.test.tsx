@@ -21,7 +21,7 @@ const makeTransaction = (id: string, type: Transaction['type'], amountPaisa: num
   created_at: `${date}T12:00:00.000Z`, updated_at: `${date}T12:00:00.000Z`,
 });
 describe('real-data dashboard charts', () => {
-  it('shows expense categories and current configured account balances, not income categories', async () => {
+  it('shows expense categories, not income categories', async () => {
     vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([{
       id: 'account-cash',
       organization_id: 'shop-1',
@@ -64,6 +64,7 @@ describe('real-data dashboard charts', () => {
       },
     ]);
 
+    vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([]);
     render(<LedgerDashboardView />);
 
     const expenses = await screen.findByRole('list', {
@@ -71,8 +72,7 @@ describe('real-data dashboard charts', () => {
     });
     expect(expenses.textContent).toContain('Store Supplies');
     expect(expenses.textContent).not.toContain('Service Income');
-    expect(screen.getByRole('list', { name: 'Current balances by account' }).textContent)
-      .toContain('Till Cash');
+    expect(screen.queryByRole('region', { name: 'Current account balance' })).toBeNull();
     expect(expenses.querySelectorAll('li')).toHaveLength(1);
     expect(screen.getByRole('list', { name: 'Expense breakdown by category' })).toHaveTextContent('Store Supplies');
   });
@@ -92,13 +92,14 @@ describe('real-data dashboard charts', () => {
     });
     vi.spyOn(ledgerService, 'getCategoryBreakdown').mockResolvedValue([]);
 
+    vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([]);
     render(<LedgerDashboardView />);
 
     await waitFor(() => expect(
       screen.getAllByText(/No expenses for this period/)[0],
     ).toBeTruthy());
     expect(screen.queryByRole('list', { name: 'Expense totals by category' })).toBeNull();
-    expect(screen.getByText(/No active accounts/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Current account balance' })).toBeNull();
   });
 
   it('plots the last seven days and removes the overview period toolbar', async () => {
