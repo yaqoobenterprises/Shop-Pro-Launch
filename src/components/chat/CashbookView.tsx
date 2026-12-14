@@ -127,6 +127,15 @@ export function CashbookView() {
                 <Icon size={16} aria-hidden="true" />{label}
               </button>)}
             </div>
+            {inventoryEnabled && !isDemoMode && canManageInventory(user?.role) && type !== "capital_in" && !retained &&
+              <button type="button" className="cashbook-stock-link" disabled={busy} onClick={() => {
+                setInventoryEntryRequest({ kind: type === "income" ? "sale" : "purchase", date, accountId: account?.id });
+                setCurrentView("inventory");
+              }}>
+                <Package size={16} aria-hidden="true" />
+                <span>{type === "income" ? "Record item or service sale" : "Record stock purchase"}</span>
+                <ChevronRight size={15} aria-hidden="true" />
+              </button>}
             <div className="cashbook-entry-fields">
               <label className="cashbook-amount-field"><span>Amount</span>
                 <span className="cashbook-amount-input"><span aria-hidden="true">{getModuleRegion().currency}</span>
@@ -176,15 +185,6 @@ export function CashbookView() {
               }
             })}>Undo</button>}
           </div>}
-          {inventoryEnabled && !isDemoMode && canManageInventory(user?.role) && type !== "capital_in" && !retained &&
-            <button type="button" className="cashbook-stock-link" disabled={busy} onClick={() => {
-              setInventoryEntryRequest({ kind: type === "income" ? "sale" : "purchase", date, accountId: account?.id });
-              setCurrentView("inventory");
-            }}>
-              <Package size={16} aria-hidden="true" />
-              <span>{type === "income" ? "Record item or service sale" : "Record stock purchase"}</span>
-              <ChevronRight size={15} aria-hidden="true" />
-            </button>}
           <div className="cashbook-submit">
             <button type="submit" className="button button-primary" disabled={busy || (!retained && !account)}>
               <Check size={17} aria-hidden="true" />{busy ? "Working…" : retained ? "Retry posting" : "Post entry"}
