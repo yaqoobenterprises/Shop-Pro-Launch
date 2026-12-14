@@ -10,7 +10,7 @@ import type { Transaction } from '../src/types/ledger';
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'sample-owner', role: 'OWNER' } }) }));
 vi.mock('../src/services/ledgerService', () => ({
   OFFLINE_SYNC_COMPLETE_EVENT: 'sample-sync',
-  ledgerService: { getCategories: vi.fn(), getFilteredTransactions: vi.fn(), getAllFilteredTransactions: vi.fn(), voidTransaction: vi.fn(), subscribeToLiveTransactions: vi.fn() },
+  ledgerService: { getCategories: vi.fn(), getPaymentAccounts: vi.fn(), getFilteredTransactions: vi.fn(), getAllFilteredTransactions: vi.fn(), voidTransaction: vi.fn(), subscribeToLiveTransactions: vi.fn() },
 }));
 const entry = (patch: Partial<Transaction> = {}): Transaction => ({
   id: 'sample-entry', type: 'expense', amount_paisa: 50, category_id: 'supplies', category_name: 'Supplies',
@@ -24,6 +24,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(utils, 'exportToCSV').mockImplementation(() => {});
   vi.mocked(ledgerService.getCategories).mockResolvedValue([]);
+  vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([]);
   vi.mocked(ledgerService.getFilteredTransactions).mockResolvedValue({ transactions: [entry()], count: 1 });
   vi.mocked(ledgerService.subscribeToLiveTransactions).mockReturnValue(() => {});
   vi.mocked(ledgerService.getAllFilteredTransactions).mockResolvedValue([entry()]);
@@ -172,3 +173,15 @@ describe('Minimal transaction register', () => {
     expect(screen.getByRole('dialog', { name: 'Entry receipt' })).toHaveTextContent('Counter cash');
   });
 });
+
+ it('passes account selection to reads and exports', async () => {
+   vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([{ id: 'cash', name: 'Till', is_active: true }] as never);
+   await ready();
+   fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+   await waitFor(() => expect(ledgerService.getPaymentAccounts).toHaveBeenCalled());
+   fireEvent.click(screen.getByRole('combobox', { name: 'Filter by account' }));
+   fireEvent.click(await screen.findByRole('option', { name: 'Till' }));
+   await waitFor(() => expect(ledgerService.getFilteredTransactions).toHaveBeenLastCalledWith(expect.objectContaining({accountId:'cash'})));
+   fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+   await waitFor(() => expect(ledgerService.getAllFilteredTransactions).toHaveBeenLastCalledWith(expect.objectContaining({accountId:'cash'})));
+ });

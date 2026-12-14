@@ -1,3 +1,4 @@
+import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
@@ -9,7 +10,7 @@ import { hasPermission } from "../../lib/permissions";
 import { Select } from "../common/Select";
 import { ledgerService } from "../../services/ledgerService";
 import { SupabaseSessionRequiredError } from "../../lib/supabase";
-import { Transaction, Category } from "../../types/ledger";
+import { Transaction, Category, LedgerAccount } from "../../types/ledger";
 import { TransactionRegister } from "./TransactionRegister";
 import "./transactions-workspace.css";
 import { DatePicker } from "../common/DatePicker";
@@ -27,6 +28,8 @@ import { TransactionDetailModal } from "../common/TransactionDetailModal";
 
 export const TransactionsExplorerView: React.FC = () => {
   const { user } = useAuth();
+  const drilldown = useDrilldown()?.request;
+  const initial = drilldown?.view === "sales" ? drilldown : null;
   const canManage = hasPermission(user?.role, "VOID_EXPENSE");
   const { region } = useRegion();
   const { t } = useI18n();
@@ -37,13 +40,19 @@ export const TransactionsExplorerView: React.FC = () => {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [selectedType, setSelectedType] = useState("all");
+  const [startDate, setStartDate] = useState(initial?.fromDate || "");
+  const [endDate, setEndDate] = useState(initial?.toDate || "");
+  const [selectedType, setSelectedType] = useState<string>(initial?.type || "all");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState<"active" | "voided" | "all">("all");
-  const [filtersExpanded, setFiltersExpanded] = useState(false);
-  const activeFilterCount = [startDate, endDate, selectedType !== "all", selectedCategory !== "all", selectedStatus !== "all"].filter(Boolean).length;
+  const [filtersExpanded, setFiltersExpanded] = useState(Boolean(initial));
+  const [selectedAccount, setSelectedAccount] = useState(initial?.accountId || "all");
+  const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
+  const [accountsError, setAccountsError] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => { const timer = window.setTimeout(() => setDebouncedSearch(searchQuery), 220); return () => window.clearTimeout(timer); }, [searchQuery]);
+  useEffect(() => { if (!filtersExpanded) return; let live = true; void Promise.resolve().then(() => ledgerService.getPaymentAccounts({ includeInactive: true })).then(items => { if (live) { setAccounts(items); setAccountsError(false); } }).catch(() => { if (live) setAccountsError(true); }); return () => { live = false; }; }, [filtersExpanded]);
+  const activeFilterCount = [startDate, endDate, selectedType !== "all", selectedCategory !== "all", selectedStatus !== "all", selectedAccount !== "all"].filter(Boolean).length;
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryError, setCategoryError] = useState("");
@@ -69,13 +78,14 @@ export const TransactionsExplorerView: React.FC = () => {
   }, []);
 
   const getCurrentFilter = useCallback(() => ({
-    searchQuery: searchQuery.trim() || undefined,
+    searchQuery: debouncedSearch.trim() || undefined,
+    ...(selectedAccount !== "all" ? { accountId: selectedAccount } : {}),
     startDate: startDate || undefined,
     endDate: endDate || undefined,
     type: selectedType,
     categoryId: selectedCategory,
     status: selectedStatus,
-  }), [searchQuery, startDate, endDate, selectedType, selectedCategory, selectedStatus]);
+  }), [debouncedSearch, startDate, endDate, selectedType, selectedCategory, selectedStatus, selectedAccount]);
 
   useEffect(() => {
     let active = true;
@@ -132,7 +142,8 @@ export const TransactionsExplorerView: React.FC = () => {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (page !== 0) setPage(0);
+    if (searchQuery !== debouncedSearch) { setDebouncedSearch(searchQuery); setPage(0); }
+    else if (page !== 0) setPage(0);
     else void loadData(0);
   };
 
@@ -199,7 +210,7 @@ export const TransactionsExplorerView: React.FC = () => {
             type="button"
             className="button button-secondary"
             onClick={handleExportCSV}
-            disabled={isExporting || isLoading || Boolean(loadError) || totalCount === 0}
+            disabled={isExporting || isLoading || Boolean(loadError) || searchQuery !== debouncedSearch || totalCount === 0}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             {isExporting ? "Preparing CSV…" : "Export CSV"}
@@ -283,9 +294,16 @@ export const TransactionsExplorerView: React.FC = () => {
           <option value="voided">Voided Only</option>
         </Select>
 
+        <Select aria-label="Filter by account" value={selectedAccount} onChange={event => { setSelectedAccount(event.target.value); setPage(0); }}>
+          <option value="all">All accounts</option>
+          {selectedAccount !== "all" && !accounts.some(item => item.id === selectedAccount) && <option value={selectedAccount}>Selected account</option>}
+          {accounts.map(item => <option key={item.id} value={item.id}>{item.name}{item.is_active ? "" : " (inactive)"}</option>)}
+        </Select>
+        {accountsError && <small role="status">Account list unavailable. Reopen filters to retry.</small>}
         <button
           type="button"
           onClick={() => {
+            setSelectedAccount("all");
             setSearchQuery("");
             setSelectedType("all");
             setSelectedCategory("all");

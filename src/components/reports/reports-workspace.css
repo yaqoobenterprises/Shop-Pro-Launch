@@ -44,3 +44,6 @@
 @media(max-width:999px){.reports-page .report-visual-grid,.reports-page .reports-modern__analysis-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:767px){.reports-page .report-period__presets{flex-wrap:wrap}.reports-page .report-period__presets button{min-height:44px}.reports-page .report-category-table :is(th,td):nth-child(2){display:none}.reports-page .report-category-table td:last-child{white-space:normal;overflow-wrap:anywhere}}
 @media(max-width:479px){.reports-page .report-expense-card .clarity-donut-legend button{grid-template-columns:8px minmax(0,1fr) minmax(0,auto)}.reports-page .report-expense-card .clarity-donut-legend strong{grid-column:auto}}
+
+.report-movement-summary{font-size:1rem;font-weight:650;cursor:pointer;min-height:44px;padding-block:8px}
+.report-movement-card[open] .report-movement-summary{margin-bottom:8px}

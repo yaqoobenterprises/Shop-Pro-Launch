@@ -2,6 +2,7 @@ import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import React, { useEffect, useRef, useState } from "react";
 import { CalendarDays, SlidersHorizontal, RotateCcw } from "lucide-react";
 import { Modal } from "../common/Modal";
+import { Select } from "../common/Select";
 import { DatePicker } from "../common/DatePicker";
 import type { Category, TransactionType } from "../../types/ledger";
 import { formatDisplayDate } from "../../lib/dates";
@@ -121,16 +122,16 @@ export const ReportFiltersPanel: React.FC<ReportFiltersPanelProps> = ({
           <label className="settings-field"><span>From</span><DatePicker value={fromDate} onChange={setFromDate} ariaLabel="Report start date" max={toDate || today} /></label>
           <label className="settings-field"><span>To</span><DatePicker value={toDate} onChange={setToDate} ariaLabel="Report end date" min={fromDate} max={today} /></label>
         </div>
-        <label className="settings-field"><span>Entry type</span><select value={typeFilter} onChange={event => { setTypeFilter(event.target.value as ReportTypeFilter); setCategoryFilter("all"); }} className="workspace-control w-full">
+        <label className="settings-field"><span>Entry type</span><Select aria-label="Entry type" value={typeFilter} onChange={event => { setTypeFilter(event.target.value as ReportTypeFilter); setCategoryFilter("all"); }} className="workspace-control w-full">
           {types.map(item => <option value={item.value} key={item.value}>{item.label}</option>)}
-        </select></label>
-        <label className="settings-field"><span>Category</span><select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} disabled={["capital_in", "withdrawal", "adjustment"].includes(typeFilter)} className="workspace-control w-full">
+        </Select></label>
+        <label className="settings-field"><span>Category</span><Select aria-label="Category" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} disabled={["capital_in", "withdrawal", "adjustment"].includes(typeFilter)} className="workspace-control w-full">
           <option value="all">{["capital_in", "withdrawal", "adjustment"].includes(typeFilter) ? "Not used for this entry type" : "All categories"}</option>
           {matchingCategories.map(category => <option value={category.id} key={category.id}>{category.name}</option>)}
-        </select></label>
+        </Select></label>
         {filterError && <p role="alert" className="reports-modern__error">{filterError}</p>}
         <footer className="report-filter-form__actions">
-          <button type="button" className="button button-ghost" onClick={() => { onApply({ fromDate: yearStart, toDate: today, type: "all", categoryId: "all" }); setOpen(false); }}><RotateCcw size={15} aria-hidden="true" />Reset</button>
+          <button type="button" className="button button-ghost" onClick={() => { onApply({ fromDate: `${today.slice(0, 7)}-01`, toDate: today, type: "all", categoryId: "all" }); setOpen(false); }}><RotateCcw size={15} aria-hidden="true" />Reset</button>
           <button type="button" className="button button-secondary" onClick={() => setOpen(false)}>Cancel</button>
           <button type="submit" className="button button-primary" disabled={isLoading}>Apply filters</button>
         </footer>

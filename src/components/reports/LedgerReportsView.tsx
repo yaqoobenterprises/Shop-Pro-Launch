@@ -1,3 +1,4 @@
+import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { loadPeriodAnalytics, type PeriodAnalytics } from "../../services/periodAnalyticsService";
@@ -24,11 +25,13 @@ import "./reports-workspace.css";
 
 export const LedgerReportsView: React.FC = () => {
   const today = getKarachiBusinessDate();
-  const currentYearStart = `${today.slice(0, 4)}-01-01`;
+  const drilldown = useDrilldown()?.request;
+  const initial = drilldown?.view === "reports" ? drilldown : null;
+  const currentMonthStart = `${today.slice(0, 7)}-01`;
   const [filters, setFilters] = useState<ReportFilters>({
-    fromDate: currentYearStart,
-    toDate: today,
-    type: "all",
+    fromDate: initial?.fromDate || currentMonthStart,
+    toDate: initial?.toDate || today,
+    type: initial?.type || "all",
     categoryId: "all",
   });
   const [analytics, setAnalytics] = useState<PeriodAnalytics | null>(null);
@@ -117,6 +120,8 @@ export const LedgerReportsView: React.FC = () => {
     setIsExporting(true); setExportError(null);
     try {
       const records = recordsLoaded ? transactions : await getRecords();
+      const exported = calculateReportTotals(records);
+      if (exported.income_paisa !== totals.income_paisa || exported.expense_paisa !== totals.expense_paisa || exported.transaction_count !== totals.transaction_count || exported.net_profit_paisa !== totals.net_profit_paisa) throw new Error("Report changed during export. Refresh the report and try again.");
       await exportReportsWorkbook({
         transactions: records,
         categories,
@@ -173,19 +178,19 @@ export const LedgerReportsView: React.FC = () => {
         <section className="reports-modern__table-panel report-category-card">
           <div className="reports-modern__section-heading"><div><h2>Categories</h2></div></div>
           {isLoading ? <div role="status" className="reports-modern__empty">Loading categories…</div> : loadError ? <div className="reports-modern__empty">Categories unavailable.</div> : categoryBreakdown.length === 0 ? <div className="reports-modern__empty">No entries in this period.</div> : <div className="reports-modern__table-scroll"><table className="report-category-table"><thead><tr><th>Category</th><th>Type</th><th>Entries</th><th>Total</th></tr></thead><tbody>
-            {categoryBreakdown.map((item) => <tr key={item.key}><td><strong>{item.category_name}</strong><small className="report-category-type">{ENTRY_TYPE_LABELS[item.type]}</small></td><td><span className={`reports-modern__type-badge type-${item.type}`}>{ENTRY_TYPE_LABELS[item.type]}</span></td><td>{item.entry_count}</td><td className={item.type === "expense" ? "amount-expense" : item.type === "income" ? "amount-income" : ""}>{formatPaisa(item.total_paisa)}</td></tr>)}
+            {[...categoryBreakdown].sort((a,b) => b.total_paisa - a.total_paisa || a.category_name.localeCompare(b.category_name)).map((item) => <tr key={item.key}><td><strong>{item.category_name}</strong><small className="report-category-type">{ENTRY_TYPE_LABELS[item.type]}</small></td><td><span className={`reports-modern__type-badge type-${item.type}`}>{ENTRY_TYPE_LABELS[item.type]}</span></td><td>{item.entry_count}</td><td className={item.type === "expense" ? "amount-expense" : item.type === "income" ? "amount-income" : ""}>{formatPaisa(item.total_paisa)}</td></tr>)}
           </tbody></table></div>}
         </section>
 
-        <section className="reports-modern__table-panel report-movement-card">
-          <div className="reports-modern__section-heading"><div><h2>Other cash movements</h2></div></div>
+        <details className="reports-modern__table-panel report-movement-card">
+          <summary className="report-movement-summary">Other cash movements</summary>
           <div className="reports-modern__movement-list">
             <div><span>Capital added</span><strong><AnimatedAmount amountPaisa={totals.capital_in_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
             <div><span>Owner withdrawals</span><strong><AnimatedAmount amountPaisa={totals.withdrawal_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
             <div><span>Balance increases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_in_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
             <div><span>Balance decreases</span><strong><AnimatedAmount amountPaisa={totals.adjustment_out_paisa} loading={isLoading} error={Boolean(loadError)} /></strong></div>
           </div>
-        </section>
+        </details>
       </div>
 
       <section className="reports-modern__table-panel reports-modern__transactions" data-expanded={showRecords}>
