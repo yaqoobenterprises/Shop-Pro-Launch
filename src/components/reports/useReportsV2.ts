@@ -41,7 +41,8 @@ export function useReportsV2(scope:ReportScope,previous:ReportScope|null) {
     finally{if(id===request.current)setLoading(false);}
     await comparisonTask;
   },[cache,key,previous,previousKey,scope]);
-  useEffect(()=>{void load();return()=>{request.current++;};},[load]);
+  const invalidateRequest=useCallback(()=>{request.current++;},[]);
+  useEffect(()=>{void load();return invalidateRequest;},[load,invalidateRequest]);
   useLedgerRefresh(async()=>{await Promise.all([load(),loadMetadata()]);});
   return {records:result?.key===key?result.records:null,previousRecords:comparison?.key===previousKey?comparison.records:null,loading:loading||(!error&&result?.key!==key),error,comparisonError,categories,accounts,metadataError,reload:load,reloadMetadata:loadMetadata};
 }
