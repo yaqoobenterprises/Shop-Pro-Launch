@@ -120,3 +120,9 @@
 }
 
 .sp-main-workspace[hidden]{display:none!important}
+
+.account-card{border:0;box-shadow:inset 0 4px var(--account-accent,var(--sp-primary));min-width:0}
+.account-history-link{display:inline-flex;align-items:center;min-height:44px;color:var(--sp-primary);font-weight:650;font-size:.8rem}
+.account-history-link:hover{text-decoration:underline}
+.app-shell :is(.overview-monthly-card,.account-card,.transaction-register) .num{font-variant-numeric:tabular-nums}
+@media(max-width:767px){.sp-mobile-nav button{min-height:48px}.sp-account-trigger{min-height:48px}.app-shell .sp-workspace-page{padding-bottom:calc(16px + env(safe-area-inset-bottom))}}
