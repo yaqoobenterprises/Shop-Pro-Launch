@@ -116,7 +116,6 @@ export function CashbookView() {
       <section className="cashbook-form-panel" aria-labelledby="cashbook-new-entry">
         <div className="cashbook-section-head">
           <h2 id="cashbook-new-entry">New entry</h2>
-          {organization?.name && <span className="cashbook-shop" title={organization.name}>{organization.name}</span>}
         </div>
         <form className="cashbook-direct-form" aria-label="New Cash Book entry" aria-busy={busy} onSubmit={onSubmit}>
           <fieldset disabled={busy || Boolean(retained)}>

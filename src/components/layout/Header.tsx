@@ -8,7 +8,6 @@ import { getProfileDisplayName } from "../../lib/profileDisplay";
 import { UserAvatar } from "../common/UserAvatar";
 import { Wordmark } from "../common/Wordmark";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel } from "../ui/dropdown-menu";
-import { WorkspaceSearch } from "./WorkspaceSearch";
 
 export const Header: React.FC = () => {
   const { organization, user, lock, signOut, hasPinSetup, isDemoMode, exitDemoMode } = useAuth();
@@ -19,7 +18,6 @@ export const Header: React.FC = () => {
   return <header className="sp-topbar" dir={dir}>
     <div className="sp-topbar-inner">
       <button type="button" className="sp-topbar-brand" aria-label="Shop Pro overview" onClick={() => setCurrentView("dashboard")}><Wordmark /></button>
-      <WorkspaceSearch />
       <div className="sp-topbar-actions">
         {isDemoMode && <span role="status" className="sp-demo-badge">Demo</span>}
         <button type="button" className="icon-button" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}</button>

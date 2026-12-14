@@ -21,7 +21,6 @@ import {
 } from "../../services/ledgerService";
 import { formatPaisa, parseInputToPaisa } from "../../lib/money";
 import { AnimatedAmount } from "../common/AnimatedAmount";
-import { PaymentAccountInsights } from "./PaymentAccountInsights";
 import { LedgerAccount } from "../../types/ledger";
 import {
   PAKISTAN_ACCOUNT_PROVIDERS,
@@ -329,9 +328,6 @@ export const AccountsView: React.FC = () => {
           onNameChange={name => { setEditingName(name); setNameError(''); }} onSave={() => void handleSaveName(account.id)}
           onCancel={closeNameEditor} onStatusChange={trigger => { statusTrigger.current = trigger; void handleDeactivate(account); }} />)}
       </div>
-
-      {!error && !isLoading && accounts.length > 0 &&
-        <PaymentAccountInsights accounts={accounts} onRefresh={() => { requestedReadRetry.current = true; void loadAccounts(); }} isRefreshing={isLoading} />}
 
       {activeTool && <Modal isOpen isBusy={busy} onClose={() => { if (!busy) setActiveTool(null); }} title={activeTool === "add" ? "Add an account" : "Move money"} maxWidth="lg" returnFocusRef={toolTrigger}>
         {error && <p ref={toolError} tabIndex={-1} role="alert" className="account-form-error">{error}</p>}

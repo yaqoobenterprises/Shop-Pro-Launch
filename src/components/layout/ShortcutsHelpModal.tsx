@@ -8,7 +8,6 @@ export const ShortcutsHelpModal: React.FC = () => {
   const { t } = useI18n();
 
   const shortcuts = [
-    { key: "Ctrl + K", desc: t("shortcuts.palette") },
     { key: "Ctrl + N", desc: t("shortcuts.newEntry") },
     { key: "Ctrl + Shift + E", desc: t("shortcuts.quickExpense") },
     { key: "Escape", desc: t("shortcuts.closeDialog") },

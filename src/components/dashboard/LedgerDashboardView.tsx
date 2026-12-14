@@ -1,14 +1,12 @@
 import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import { inventoryEnabled } from "../../config/inventory";
 import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
 import { formatPaisa } from "../../lib/money";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { OverviewPeriodControls, type OverviewPeriod } from "./OverviewPeriodControls";
 import { OverviewCashMovement, OverviewCashPosition, OverviewCategories, OverviewValue } from "./OverviewPanels";
 import { OverviewTrend, overviewTrendRange, useDailyOverviewTrend } from "./OverviewTrend";
-import { OverviewInventory } from "./OverviewInventory";
 import { overviewRange, previousRange, useOverviewComparison } from "./useOverviewComparison";
 import { useOverviewData } from "./useOverviewData";
 import "./overview-workspace.css";
@@ -94,6 +92,5 @@ export function LedgerDashboardView() {
         rows={data.categories} total={type === "income" ? summary?.income_paisa : summary?.expense_paisa}
         loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />)}
     </div>}
-    {inventoryEnabled && <OverviewInventory onOpen={() => setCurrentView("inventory")} />}
   </div>;
 }
