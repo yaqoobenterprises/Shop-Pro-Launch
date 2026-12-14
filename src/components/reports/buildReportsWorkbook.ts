@@ -13,6 +13,8 @@ export interface ReportsWorkbookInput {
   categoryId: string;
   trend: ReportTrendBucket[];
   grouping: TrendGrouping;
+  accountLabel?: string;
+  summaryOnly?: boolean;
 }
 
 const rupees = (paisa: number) => paisa / 100;
@@ -37,6 +39,7 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
   const metadata = [
     `Type: ${typeLabel(type)}`,
     `Category: ${categoryLabel}`,
+    ...(input.accountLabel ? [`Account: ${input.accountLabel}`] : []),
     "Active transactions only",
   ].join(" · ");
   const transactionRows = [...transactions]
@@ -47,7 +50,7 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
         formatKarachiTime(transaction.device_entry_time),
         transaction.type.replace("_", " "),
         transaction.category_name || "Uncategorised",
-        transaction.account_name || "Cash In Hand",
+        transaction.account_name || "Unspecified account",
         rupees(transaction.amount_paisa),
         transaction.raw_text || "",
         transaction.note || "",
@@ -130,5 +133,5 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
       freezeRows: 5,
     },
   ];
-  return { sheets, fileName: `Shop-Pro-Report-${fromDate}-to-${toDate}` };
+  return { sheets: input.summaryOnly ? sheets.filter(sheet => sheet.name === "Executive Summary") : sheets, fileName: `Shop-Pro-Report-${fromDate}-to-${toDate}` };
 };
