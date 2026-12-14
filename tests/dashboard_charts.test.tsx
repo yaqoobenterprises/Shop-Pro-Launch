@@ -113,10 +113,14 @@ describe('real-data dashboard charts', () => {
     expect(screen.queryByRole('button', { name: 'Custom' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Cash Book movement' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Expenses by category' })).toBeInTheDocument();
+    expect(screen.queryByText('Chart data')).toBeNull();
     const start = new Date(`${today}T00:00:00Z`);
     start.setUTCDate(start.getUTCDate() - 6);
 
     await waitFor(() => expect(screen.getByTitle('Income: Rs 300')).toBeTruthy());
+    expect(screen.getByRole('button', { name: 'Bars' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Lines' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next chart date' })).toBeNull();
     expect(screen.getByTitle('Expenses: Rs 100')).toBeTruthy();
     expect(allTransactions).toHaveBeenCalledWith({
       startDate: start.toISOString().slice(0, 10),

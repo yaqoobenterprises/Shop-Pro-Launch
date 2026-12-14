@@ -110,3 +110,18 @@ describe('versioned Shop Pro design tokens and chart interaction', () => {
     expect(screen.getByRole('region', { name: 'Exact cash flow data for this week' })).toHaveAttribute('tabindex', '0');
   });
 });
+
+describe('Minimal overview chart', () => {
+  it('retains the three report modes and keyboard values without a visible navigation or data footer', () => {
+    render(<CashFlowChart minimal rows={rows} range="Last 7 days" />);
+    expect(screen.getByRole('button', { name: 'Bars', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Lines', exact: true }));
+    expect(screen.getByRole('button', { name: 'Lines', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Net result', exact: true }));
+    fireEvent.keyDown(screen.getByRole('img'), { key: 'End' });
+    expect(screen.getByText('Tuesday · Net result Rs 300').parentElement).toHaveClass('sr-only');
+    expect(screen.queryByRole('button', { name: 'Next chart date' })).toBeNull();
+    expect(screen.getByText('View data')).not.toBeVisible();
+    expect(screen.getByTitle('Income: Rs 100')).toBeInTheDocument();
+  });
+});

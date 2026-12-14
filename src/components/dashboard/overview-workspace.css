@@ -94,3 +94,13 @@
 .overview-workspace .overview-income-only{grid-template-columns:minmax(0,1fr)}
 .overview-workspace .overview-kpis,.overview-workspace .overview-panel{border:0}
 .overview-workspace .overview-kpi{border:0}
+
+/* Overview uses the same chart modes as Reports, with no visible detail footer. */
+.overview-workspace .overview-analysis{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.overview-workspace .overview-analysis>.overview-panel{min-width:0;display:flex;flex-direction:column;gap:12px}
+.overview-trend .clarity-chart--minimal{display:flex;flex-direction:column;flex:1;min-height:0}
+.overview-trend .clarity-chart--minimal .clarity-chart-toolbar{margin-bottom:8px;gap:8px}
+.overview-trend .clarity-chart--minimal .clarity-segment{border:0}
+.overview-trend .clarity-chart--minimal .sp-echart{flex:1;min-height:280px}
+.overview-trend .clarity-chart--minimal .clarity-chart-empty{flex:1}
+@media(max-width:900px){.overview-workspace .overview-analysis{grid-template-columns:minmax(0,1fr)}}
