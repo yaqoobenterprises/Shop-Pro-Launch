@@ -3,17 +3,18 @@ import { Plus } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { getKarachiBusinessDate } from "../../lib/dates";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
-import { OverviewExpenseDonut, OverviewCategories } from "./OverviewPanels";
+import { OverviewCategories } from "./OverviewPanels";
 import { OverviewTrend, overviewTrendRange, useDailyOverviewTrend } from "./OverviewTrend";
 import { useOverviewData } from "./useOverviewData";
 import { MonthlyOverviewMetrics } from "./MonthlyOverviewMetrics";
+import { OverviewAccountChart } from "./OverviewAccountChart";
 import "./overview-workspace.css";
 
 export function LedgerDashboardView() {
-  const { startNewEntry } = useApp();
+  const { startNewEntry, setCurrentView } = useApp();
   const today = getKarachiBusinessDate();
   const heading = useRef<HTMLHeadingElement>(null);
-  const data = useOverviewData(true, today, today, false);
+  const data = useOverviewData(true, today, today);
   const rolling = useDailyOverviewTrend(today, data.comparisonVersion);
   const summary = data.loading || data.error ? null : data.summary;
   const partial = summary && "is_partial" in summary && summary.is_partial;
@@ -36,9 +37,10 @@ export function LedgerDashboardView() {
         unavailable={Boolean(rolling.error)}
         range={overviewTrendRange(rolling.rows || [], "Last 7 days")}
         onRetry={rolling.retry} />
-      <OverviewExpenseDonut rows={data.categories} total={summary?.expense_paisa} loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />
+      <OverviewAccountChart accounts={data.accounts} loading={data.accountsLoading} error={data.accountsError}
+        onRetry={() => void retry(data.loadAccounts)} onOpen={() => setCurrentView("accounts")} />
     </div>
-    {!data.categoriesError && <div className="overview-breakdowns">
+    {data.categoriesError ? <section className="overview-panel"><div className="overview-panel-head"><h2>Category breakdown</h2></div><p className="overview-state" role="alert">Categories unavailable. <button type="button" className="overview-link" onClick={() => void retry(data.loadCategories)}>Retry categories</button></p></section> : <div className="overview-breakdowns">
       <OverviewCategories type="income" rows={data.categories} total={summary?.income_paisa}
         loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />
       <OverviewCategories type="expense" rows={data.categories} total={summary?.expense_paisa}

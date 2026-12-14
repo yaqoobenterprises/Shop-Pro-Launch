@@ -3,6 +3,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LedgerDashboardView } from '../src/components/dashboard/LedgerDashboardView';
 import { OverviewCashPosition, OverviewExpenseDonut, OverviewValue } from '../src/components/dashboard/OverviewPanels';
+import { OverviewAccountChart } from '../src/components/dashboard/OverviewAccountChart';
 import { MonthlyOverviewMetrics } from '../src/components/dashboard/MonthlyOverviewMetrics';
 import { within } from '@testing-library/react';
 import { useOverviewData } from '../src/components/dashboard/useOverviewData';
@@ -208,12 +209,32 @@ describe('Month-to-date Overview cards', () => {
     await within(region).findByText('Rs 300.01');
     expect(screen.queryByRole('region', { name: 'Current account balance' })).toBeNull();
     expect(within(region).getByText('Transactions')).toBeInTheDocument();
-    expect(ledgerService.getPaymentAccounts).not.toHaveBeenCalled();
+    expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('list', { name: 'Current balances by account' })).toHaveTextContent('Till');
   });
   it('retries failed monthly totals without showing fake zero amounts', async () => {
     vi.mocked(loadPeriodAnalytics).mockRejectedValueOnce(new Error('Unavailable'));
     render(<MonthlyOverviewMetrics today="2026-12-14" version={1} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Retry monthly totals' }));
     await screen.findByText('Rs 300.01');
+  });
+});
+
+describe('Overview account distribution', () => {
+  it('shows signed actual account balances and net total, not expense categories', () => {
+    render(<OverviewAccountChart accounts={[account, { ...account, id: 'bank', name: 'Bank overdraft', balance_paisa: -10000 }]}
+      loading={false} error={null} onRetry={vi.fn()} onOpen={vi.fn()} />);
+    const list = screen.getByRole('list', { name: 'Current balances by account' });
+    expect(list).toHaveTextContent('Rs -100');
+    expect(screen.getByText('Rs 99.99')).toBeInTheDocument();
+    expect(screen.getByText('Chart shows positive balances only.')).toBeInTheDocument();
+  });
+  it('limits the default account list to three and links to all accounts', () => {
+    const open = vi.fn();
+    render(<OverviewAccountChart accounts={Array.from({ length: 6 }, (_, i) => ({ ...account, id: String(i), name: 'Account ' + i }))}
+      loading={false} error={null} onRetry={vi.fn()} onOpen={open} />);
+    expect(within(screen.getByRole('list', { name: 'Current balances by account' })).getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'View 3 more accounts' }));
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });
