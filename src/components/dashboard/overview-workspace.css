@@ -83,3 +83,14 @@
   .overview-link{min-height:36px}
   .overview-activity-header .overview-period-picker:not([data-period=custom]){width:min(57vw,205px);flex:0 1 auto}
 }
+
+/* Compact dashboard: chart cards share their top and bottom edges. */
+.overview-workspace .overview-analysis{align-items:stretch}
+.overview-expense-donut{display:flex;flex-direction:column;min-width:0}
+.overview-expense-donut .clarity-donut-legend{margin-top:4px}
+.overview-expense-donut .clarity-donut-legend button{min-height:42px;padding:5px 4px;gap:8px}
+.overview-expense-donut .clarity-donut-legend li+li{border:0}
+.overview-expense-donut .clarity-donut-legend strong{text-align:end}
+.overview-workspace .overview-income-only{grid-template-columns:minmax(0,1fr)}
+.overview-workspace .overview-kpis,.overview-workspace .overview-panel{border:0}
+.overview-workspace .overview-kpi{border:0}

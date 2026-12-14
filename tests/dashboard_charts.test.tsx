@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { LedgerDashboardView } from '../src/components/dashboard/LedgerDashboardView';
 import { ledgerService } from '../src/services/ledgerService';
 import type { Transaction } from '../src/types/ledger';
@@ -100,7 +100,7 @@ describe('real-data dashboard charts', () => {
     expect(screen.getByText(/No active accounts/)).toBeTruthy();
   });
 
-  it('plots daily cash flow for the selected month and exposes the date range modes', async () => {
+  it('plots the last seven days and removes the overview period toolbar', async () => {
     const today = getKarachiBusinessDate();
     vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([]);
     const allTransactions = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([
@@ -109,14 +109,17 @@ describe('real-data dashboard charts', () => {
     ]);
 
     render(<LedgerDashboardView />);
-    expect(screen.getByRole('button', { name: 'Week' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Custom' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    expect(screen.queryByRole('button', { name: 'Week' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Custom' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Cash Book movement' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Expenses by category' })).toBeInTheDocument();
+    const start = new Date(`${today}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - 6);
 
     await waitFor(() => expect(screen.getByTitle('Income: Rs 300')).toBeTruthy());
     expect(screen.getByTitle('Expenses: Rs 100')).toBeTruthy();
     expect(allTransactions).toHaveBeenCalledWith({
-      startDate: `${today.slice(0, 7)}-01`,
+      startDate: start.toISOString().slice(0, 10),
       endDate: today,
       status: 'active',
     }, { requireCloudSource: true });

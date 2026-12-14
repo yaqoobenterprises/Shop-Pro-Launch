@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { ArrowUpRight, Banknote, Landmark, WalletCards } from "lucide-react";
 import type { CategoryBreakdown, LedgerAccount } from "../../types/ledger";
 import { formatPaisa } from "../../lib/money";
+import { CategoryDonut } from "../charts/CategoryDonut";
 import { overviewMovements, type OverviewMovementTotals } from "./OverviewMovement";
 
 export function OverviewValue({ amount }: { amount?: number | null }) {
@@ -112,5 +113,25 @@ export function OverviewCashMovement({ totals }: { totals: OverviewMovementTotal
       <dt>{row.label}</dt><dd>{formatPaisa(row.amount)}</dd>
     </div>)}</dl>}
     <p className="overview-scope">Account balances include all recorded payments.</p>
+  </section>;
+}
+
+/** The dashboard shows today's category read; a mismatch must not imply a complete distribution. */
+export function OverviewExpenseDonut({ rows, total, loading, error, onRetry }: {
+  rows: CategoryBreakdown[]; total?: number; loading: boolean; error: string | null; onRetry: () => void;
+}) {
+  const expenses = rows.filter(row => row.type === "expense")
+    .sort((a, b) => b.total_paisa - a.total_paisa || a.category_name.localeCompare(b.category_name));
+  const valid = expenses.every(row => Number.isSafeInteger(row.total_paisa) && row.total_paisa >= 0);
+  const sum = valid ? expenses.reduce((value, row) => value + BigInt(row.total_paisa), 0n) : 0n;
+  const complete = total === undefined || sum === BigInt(total);
+  return <section className="overview-panel overview-expense-donut" aria-label="Expense categories">
+    <div className="overview-panel-head"><div><h2>Expenses by category</h2><p>Today</p></div></div>
+    {loading ? <p className="overview-state" role="status">Loading categories…</p>
+      : error || !valid || sum > BigInt(Number.MAX_SAFE_INTEGER) ? <p className="overview-state" role="alert">Categories unavailable. <button className="overview-link" type="button" onClick={onRetry}>Retry categories</button></p>
+      : !complete ? <p className="overview-state" role="status">Category totals are incomplete. <button className="overview-link" type="button" onClick={onRetry}>Retry categories</button></p>
+      : <CategoryDonut listLabel="Expense totals by category" items={expenses.map(row => ({
+        key: `${row.category_id}:${row.category_name}`, label: row.category_name, amountPaisa: row.total_paisa,
+      }))} />}
   </section>;
 }
