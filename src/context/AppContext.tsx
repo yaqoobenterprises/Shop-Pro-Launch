@@ -131,17 +131,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     if (currentView !== "chat") setNewEntryRequestId(0);
   }, [currentView]);
 
-  // Global Keyboard Shortcuts (Ctrl+K, Ctrl+N, Ctrl+Shift+E, Escape)
+  // Global Keyboard Shortcuts (Ctrl+N, Ctrl+Shift+E, Escape)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      // Ctrl+K -> Command Palette
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setIsCommandPaletteOpen((prev) => !prev);
-        return;
-      }
-
       // Ctrl+N moves focus to the entry form.
       if (
         (e.ctrlKey || e.metaKey) &&

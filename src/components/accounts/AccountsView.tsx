@@ -21,7 +21,6 @@ import {
 } from "../../services/ledgerService";
 import { formatPaisa, parseInputToPaisa } from "../../lib/money";
 import { AnimatedAmount } from "../common/AnimatedAmount";
-import { PaymentAccountInsights } from "./PaymentAccountInsights";
 import { LedgerAccount } from "../../types/ledger";
 import {
   PAKISTAN_ACCOUNT_PROVIDERS,
@@ -81,13 +80,14 @@ export const AccountsView: React.FC = () => {
   const toolError = useRef<HTMLParagraphElement>(null);
   const pageHeading = useRef<HTMLHeadingElement>(null);
   const readRetry = useRef<HTMLButtonElement>(null);
+  const refreshTrigger = useRef<HTMLButtonElement>(null);
   const readFeedback = useRef<HTMLDivElement>(null);
   const requestedReadRetry = useRef(false);
   useEffect(() => { if (error && activeTool && !busy) toolError.current?.focus(); }, [error, activeTool, busy]);
   useEffect(() => {
     if (isLoading || !requestedReadRetry.current) return;
     requestedReadRetry.current = false;
-    if (document.activeElement === document.body || document.activeElement === readRetry.current) {
+    if (document.activeElement === document.body || document.activeElement === readRetry.current || document.activeElement === refreshTrigger.current) {
       (loadError ? readFeedback.current : pageHeading.current)?.focus();
     }
   }, [isLoading, loadError]);
@@ -281,6 +281,10 @@ export const AccountsView: React.FC = () => {
             disabled={isLoading || activeAccounts.length < 2} onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "transfer" ? null : "transfer"); }}>
             <ArrowLeftRight className="h-4 w-4" aria-hidden="true"/> Move money
           </button>
+          <button ref={refreshTrigger} type="button" aria-label="Refresh payment-account balances" title="Refresh balances"
+            disabled={isLoading || busy} onClick={() => { requestedReadRetry.current = true; void loadAccounts(); }}>
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       } />
 
@@ -329,9 +333,6 @@ export const AccountsView: React.FC = () => {
           onNameChange={name => { setEditingName(name); setNameError(''); }} onSave={() => void handleSaveName(account.id)}
           onCancel={closeNameEditor} onStatusChange={trigger => { statusTrigger.current = trigger; void handleDeactivate(account); }} />)}
       </div>
-
-      {!error && !isLoading && accounts.length > 0 &&
-        <PaymentAccountInsights accounts={accounts} onRefresh={() => { requestedReadRetry.current = true; void loadAccounts(); }} isRefreshing={isLoading} />}
 
       {activeTool && <Modal isOpen isBusy={busy} onClose={() => { if (!busy) setActiveTool(null); }} title={activeTool === "add" ? "Add an account" : "Move money"} maxWidth="lg" returnFocusRef={toolTrigger}>
         {error && <p ref={toolError} tabIndex={-1} role="alert" className="account-form-error">{error}</p>}
