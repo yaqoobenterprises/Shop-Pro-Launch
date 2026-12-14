@@ -21,6 +21,8 @@ export const urdu = {
   "header.signOut": "سائن آؤٹ",
   "header.exitDemoSandbox": "ڈیمو بند کریں",
   "header.profileSettings": "پروفائل اور سیٹنگز",
+  "header.backToWorkspace": "ورک اسپیس پر واپس جائیں",
+  "header.logout": "لاگ آؤٹ",
   "app.loadingWorkspace": "ورک اسپیس لوڈ ہو رہا ہے...",
   "app.store": "دکان",
   "app.interactiveGuestSandbox": "ڈیمو موڈ",

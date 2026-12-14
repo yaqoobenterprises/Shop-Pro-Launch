@@ -21,6 +21,8 @@ export const english = {
   "header.signOut": "Sign Out",
   "header.exitDemoSandbox": "Exit demo",
   "header.profileSettings": "Profile & Settings",
+  "header.backToWorkspace": "Back to workspace",
+  "header.logout": "Logout",
   "app.loadingWorkspace": "Loading workspace...",
   "app.store": "Store",
   "app.interactiveGuestSandbox": "Demo mode",

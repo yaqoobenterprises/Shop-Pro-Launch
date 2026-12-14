@@ -16,7 +16,7 @@ export const workspaceViews = {
 } satisfies Record<AppView, { label: TranslationKey; icon: typeof LayoutDashboard; group: string }>;
 
 const visibleViews = (Object.keys(workspaceViews) as AppView[]).filter(view =>
-  (view !== "inventory" || inventoryEnabled) && (view !== "ai" || isFeatureEnabled("chatQueries")),
+  view !== "settings" && (view !== "inventory" || inventoryEnabled) && (view !== "ai" || isFeatureEnabled("chatQueries")),
 );
 
 export function useWorkspaceNavigation() {
