@@ -88,7 +88,10 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
   const sub = selected ? selected.balance_paisa < 0 ? "Negative balance" : hasChart ? `${share(selected.balance_paisa)} of ${hasNegative ? "positive balances" : "total"}` : "No positive balances"
     : otherSelected ? `${share(Number(other))} of ${hasNegative ? "positive balances" : "total"}`
     : `${active.length} ${active.length === 1 ? "account" : "accounts"}`;
-  const animatedValue = !highlighted && hasChart && progress < 1 ? formatPaisa(Math.round(Number(net) * progress)) : displayValue;
+  // Intermediate count-up frames are whole currency units; the settled balance stays exact.
+  const animatedValue = !highlighted && hasChart && progress < 1
+    ? formatPaisa(Math.trunc(Math.round(Number(net) * progress) / 100) * 100)
+    : displayValue;
   const smallCurrency = animatedValue.startsWith("Rs ");
   let cumulative = 0;
   return <section className="overview-panel overview-account-chart ab-card" aria-label="Account balances" aria-busy={loading} data-active={highlighted ? "" : undefined}>
