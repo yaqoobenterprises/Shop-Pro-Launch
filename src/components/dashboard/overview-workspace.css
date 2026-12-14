@@ -135,3 +135,11 @@
 .overview-account-total span,.overview-account-note{font-size:.75rem;color:var(--ov-muted)}
 .overview-account-more{align-self:flex-start;margin-top:auto}
 @media(max-width:1050px){.overview-workspace .overview-analysis{grid-template-columns:minmax(0,1fr)}}
+
+.overview-account-legend li>span{font-weight:600}
+
+.overview-monthly-card:is(button){text-align:start;cursor:pointer;transition:transform 160ms ease,box-shadow 160ms ease}
+.overview-monthly-card:is(button):hover{transform:translateY(-2px);box-shadow:0 5px 18px #0000000b}
+.overview-account-history{text-align:start;min-width:0;overflow-wrap:anywhere;min-height:36px}
+.overview-account-history:hover{text-decoration:underline}
+@media(prefers-reduced-motion:reduce){.overview-monthly-card:is(button){transition:none;transform:none}}

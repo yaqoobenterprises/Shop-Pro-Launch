@@ -29,6 +29,7 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activity
     setLoading(true);
     setDayLoadError(null);
     setDay(current => current.date === selectedDate ? current : emptyDay(selectedDate));
+    // Each refresh is tied to both the selected entry date and current activity day.
     try {
       const [transactions, drafts, selectedDrafts] = await Promise.all([
         ledgerService.getTransactionsForDate(activityDate), ledgerService.getTransactionDrafts(activityDate),

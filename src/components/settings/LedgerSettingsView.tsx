@@ -70,6 +70,7 @@ export const LedgerSettingsView: React.FC = () => {
   const isDemo = getSecurityPrincipal()?.organizationId === DEMO_ORGANIZATION_ID;
   const preferencesEnabled = isFeatureEnabled("languageUr") || isFeatureEnabled("entryModes");
   const [activeSettingsSection, setActiveSettingsSection] = useState("profile");
+  const [categoryQuery, setCategoryQuery] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [categoriesLoadError, setCategoriesLoadError] = useState(false);
@@ -81,7 +82,7 @@ export const LedgerSettingsView: React.FC = () => {
   const [isExportingLocalData, setIsExportingLocalData] = useState(false);
   const [isRestoringLocalData, setIsRestoringLocalData] = useState(false);
   const localRecoveryInputRef = useRef<HTMLInputElement>(null);
-  const [appearance, setAppearance] = useTheme();
+  const [, setAppearance, appearance] = useTheme();
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryKind, setNewCategoryKind] =
@@ -349,7 +350,7 @@ export const LedgerSettingsView: React.FC = () => {
     }
   };
 
-  const handleToggleAppearance = (theme: "light" | "dark") => {
+  const handleToggleAppearance = (theme: "light" | "dark" | "system") => {
     setAppearance(theme);
     try {
       localStorage.setItem("yaqoob-theme", theme);
@@ -651,10 +652,11 @@ export const LedgerSettingsView: React.FC = () => {
           </div>
         )}
 
-        <div className="settings-category-list divide-y divide-border-standard overflow-hidden rounded-xl border border-border-standard">
+        <input className="workspace-control settings-category-search" aria-label="Search categories" placeholder="Search categories…" value={categoryQuery} onChange={event => setCategoryQuery(event.target.value)} />
+        <div className="settings-category-list overflow-hidden rounded-xl">
           {isLoading ?
             <p className="p-6 text-center text-sm text-text-muted">{t("settings.loadingCategories")}</p>
-          : categories.map((cat) => {
+          : [...categories].filter(cat => cat.id === editingCatId || cat.name.toLowerCase().includes(categoryQuery.trim().toLowerCase())).sort((a,b) => a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "income" ? -1 : 1).map((cat) => {
             const isEditing = editingCatId === cat.id;
 
             return (
@@ -752,7 +754,7 @@ export const LedgerSettingsView: React.FC = () => {
               </div>
             );
           })}
-          {!isLoading && categories.length === 0 && (
+          {!isLoading && !categories.some(cat => cat.id === editingCatId || cat.name.toLowerCase().includes(categoryQuery.trim().toLowerCase())) && (
             <p className="p-6 text-center text-sm text-text-muted">{t("settings.noCategories")}</p>
           )}
         </div>

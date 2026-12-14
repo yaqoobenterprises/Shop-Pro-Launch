@@ -15,7 +15,7 @@ import './design-system/settings-access.css';
 import './design-system/workspace-feedback.css';
 import './design-system/workspace-layout.css';
 import './design-system/financial-summary.css';
-import { applyTheme, getSavedTheme } from './lib/theme';
+import { applyTheme, getThemePreference } from './lib/theme';
 
 // Handle OAuth popup window callback: notify parent window and auto-close
 if (typeof window !== 'undefined' && window.opener && window.opener !== window) {
@@ -71,7 +71,7 @@ if (typeof window !== 'undefined' && window.opener && window.opener !== window) 
   }
 }
 
-applyTheme(getSavedTheme());
+applyTheme(getThemePreference());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -13,23 +13,25 @@ function setup() {
 }
 
 describe("report filter workflow", () => {
-  it("discards an unapplied edit when cancelled and preserves the applied scope for presets", () => {
+  it("discards an unapplied edit when cancelled and preserves the applied scope for presets", async () => {
     const apply = setup();
     fireEvent.click(screen.getByRole("button", { name: /^Change report filters/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Entry type" }), { target: { value: "expense" } });
+    fireEvent.click(screen.getByRole("combobox", { name: "Entry type" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Expenses" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel", exact: true }));
     expect(apply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
     expect(apply).toHaveBeenCalledWith({ ...filters, fromDate: "2026-11-26" });
     fireEvent.click(screen.getByRole("button", { name: /^Change report filters/ }));
-    expect(screen.getByRole("combobox", { name: "Entry type" })).toHaveValue("all");
+    expect(screen.getByRole("combobox", { name: "Entry type" })).toHaveTextContent("All entry types");
   });
 
   it("applies a reviewed classification and restores focus to the period control", async () => {
     const apply = setup();
     const trigger = screen.getByRole("button", { name: /^Change report filters/ });
     fireEvent.click(trigger);
-    fireEvent.change(screen.getByRole("combobox", { name: "Entry type" }), { target: { value: "withdrawal" } });
+    fireEvent.click(screen.getByRole("combobox", { name: "Entry type" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Owner withdrawal" }));
     expect(screen.getByRole("combobox", { name: "Category" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     expect(apply).toHaveBeenCalledWith({ ...filters, type: "withdrawal" });

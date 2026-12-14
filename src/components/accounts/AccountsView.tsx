@@ -1,3 +1,4 @@
+import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { TransferPreview } from "./TransferPreview";
 import { PaymentAccountCard } from "./PaymentAccountCard";
@@ -29,6 +30,7 @@ import {
 type AccountKind = LedgerAccount["type"];
 
 export const AccountsView: React.FC = () => {
+  const drilldown = useDrilldown();
   const { confirm, confirmationDialog } = useConfirmation();
   const { busy, run } = useSubmissionGuard();
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
@@ -326,7 +328,7 @@ export const AccountsView: React.FC = () => {
           </div>
         )}
         {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy}
-          editing={editingAccountId === account.id} name={editingName} error={nameError}
+          onHistory={drilldown ? () => drilldown.open({ view: "sales", accountId: account.id }) : undefined} editing={editingAccountId === account.id} name={editingName} error={nameError}
           deactivateReason={!account.is_active ? '' : activeAccounts.length <= 1 ? 'Keep at least one active account.'
             : account.balance_paisa !== 0 ? "Move this account's balance before deactivating it." : ''}
           onEdit={trigger => { nameTrigger.current = trigger; setNameError(''); setEditingAccountId(account.id); setEditingName(account.name || ''); }}

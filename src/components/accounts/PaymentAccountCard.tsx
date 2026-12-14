@@ -1,3 +1,4 @@
+import { accountColorIndex } from '../../lib/accountColors';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Banknote, Landmark, Pencil, Power, WalletCards } from 'lucide-react';
 import type { LedgerAccount } from '../../types/ledger';
@@ -14,6 +15,7 @@ interface Props {
   name: string;
   error: string;
   deactivateReason: string;
+  onHistory?: () => void;
   onEdit: (trigger: HTMLButtonElement) => void;
   onNameChange: (name: string) => void;
   onSave: () => void;
@@ -23,7 +25,7 @@ interface Props {
 
 /** Presentation and keyboard editing; account writes remain in AccountsView. */
 export function PaymentAccountCard({ account, busy, editing, name, error, deactivateReason,
-  onEdit, onNameChange, onSave, onCancel, onStatusChange }: Props) {
+  onHistory, onEdit, onNameChange, onSave, onCancel, onStatusChange }: Props) {
   const nameInput = useRef<HTMLInputElement>(null);
   const helpId = useId();
   const [showHelp, setShowHelp] = useState(false);
@@ -34,7 +36,7 @@ export function PaymentAccountCard({ account, busy, editing, name, error, deacti
   const kind = account.type === 'CASH' ? 'Cash' : account.type === 'BANK' ? 'Bank' : account.type === 'DIGITAL_WALLET' ? 'Wallet' : 'Other';
   const markClass = brand ? brand.logo ? `account-brand--${brand.key}` : 'account-brand--provider'
     : `account-brand--${account.type.toLowerCase().replace('_', '-')}`;
-  return <article className="account-card" data-active={account.is_active} data-kind={account.type} aria-label={accountName}>
+  return <article className="account-card" data-active={account.is_active} data-kind={account.type} aria-label={accountName} style={{ "--account-accent": `var(--sp-chart-${accountColorIndex(account.id) + 1})` } as React.CSSProperties}>
     <div className="account-top">
       <div className={`account-brand ${markClass}`} role="img"
         aria-label={brand ? `${brand.name} ${brand.logo ? 'logo' : 'brand mark'}` : `${kind} account`}
@@ -64,6 +66,7 @@ export function PaymentAccountCard({ account, busy, editing, name, error, deacti
     <strong className="metric-amount" data-long={Number.isSafeInteger(Number(account.balance_paisa)) && formatPaisa(Number(account.balance_paisa)).length > 18}>
       <AnimatedAmount amountPaisa={Number(account.balance_paisa)} />
     </strong>
+    {onHistory && <button type="button" className="account-history-link" onClick={onHistory}>View transactions</button>}
     {showHelp && deactivateReason && <p className="account-card__help" id={helpId} role="status">{deactivateReason}</p>}
   </article>;
 }

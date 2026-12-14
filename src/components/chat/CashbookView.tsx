@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, Check, CirclePlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
-import { formatDisplayDate, getKarachiBusinessDate } from "../../lib/dates";
+import { useBusinessDate } from "../../hooks/useBusinessDate";
+import { formatDisplayDate } from "../../lib/dates";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { canVoidExpense } from "../../lib/permissions";
 import { getProfileDisplayName } from "../../lib/profileDisplay";
@@ -12,6 +13,7 @@ import { ledgerService } from "../../services/ledgerService";
 import type { Transaction, TransactionDraft } from "../../types/ledger";
 import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
+import { TransactionDetailModal } from "../common/TransactionDetailModal";
 import { CashbookRegister } from "./CashbookRegister";
 import { Select } from "../common/Select";
 import { DatePicker } from "../common/DatePicker";
@@ -30,8 +32,10 @@ type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["t
 export function CashbookView() {
   const { user } = useAuth();
   const { setCurrentView, newEntryRequestId, newEntryKind } = useApp();
-  const today = getKarachiBusinessDate();
+  const today = useBusinessDate();
   const [date, setDate] = useState(today);
+  const previousToday = useRef(today);
+  useEffect(() => { const old = previousToday.current; previousToday.current = today; setDate(value => value === old ? today : value); }, [today]);
   const [typeChoice, setTypeChoice] = useState<{ request: number; type: CashbookEntryType }>();
   const type = typeChoice?.request === newEntryRequestId && typeChoice ? typeChoice.type
     : newEntryRequestId ? newEntryKind || "income" : "income";
@@ -41,6 +45,7 @@ export function CashbookView() {
   const [description, setDescription] = useState("");
   const [retained, setRetained] = useState<RetainedDraft>();
   const [postedDrafts, setPostedDrafts] = useState<string[]>([]);
+  const [receipt, setReceipt] = useState<Transaction | null>(null);
   const [lastPost, setLastPost] = useState<Transaction>();
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
@@ -52,6 +57,9 @@ export function CashbookView() {
     : accounts.find(item => item.is_default) || accounts[0];
   const categories = day.parserCategories.filter(category => category.kind === type);
   const category = categories.find(item => item.id === categoryChoice);
+  const frequency = new Map<string, number>();
+  for (const tx of day.transactions) if (tx.status === "active" && tx.type === type && tx.category_id) frequency.set(tx.category_id, (frequency.get(tx.category_id) || 0) + 1);
+  const frequent = categories.filter(item => frequency.has(item.id)).sort((a,b) => (frequency.get(b.id) || 0) - (frequency.get(a.id) || 0)).slice(0, 4);
 
   useEffect(() => {
     if (newEntryRequestId) amountInput.current?.focus();
@@ -150,6 +158,7 @@ export function CashbookView() {
                   onChange={event => setDescription(event.target.value)} />
               </label>
             </div>
+            {frequent.length > 0 && <div className="cashbook-category-shortcuts" aria-label="Frequently used today">{frequent.map(item => <button type="button" key={item.id} aria-pressed={categoryChoice === item.id} onClick={() => setCategoryChoice(item.id)}>{item.name}</button>)}</div>}
           </fieldset>
           {day.metadataError && !accounts.length && <div className="cashbook-inline-error" role="alert">
             <span>Accounts could not load.</span><button type="button" onClick={() => void day.loadMetadata()}>Retry</button>
@@ -185,12 +194,13 @@ export function CashbookView() {
       </section>
       <CashbookRegister key={today} transactions={day.transactions} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
         accounts={accounts} busy={busy} loading={day.loading} error={day.dayLoadError}
-        onEntries={() => setCurrentView("sales")} onRetry={() => void day.loadEntries()}
+        onView={setReceipt} onEntries={() => setCurrentView("sales")} onRetry={() => void day.loadEntries()}
         onPost={(id, accountId) => void run(async () => {
           setError(""); setFeedback("");
           try { await postDraft({ id, accountId }); }
           catch (failure) { setError(failure instanceof Error ? failure.message : "Draft could not be posted."); }
         })} />
     </div>
+    <TransactionDetailModal transaction={receipt} isOpen={Boolean(receipt)} onClose={() => setReceipt(null)} />
   </div>;
 }

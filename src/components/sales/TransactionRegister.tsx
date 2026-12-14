@@ -1,3 +1,4 @@
+import React from "react";
 import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CirclePlus, Ban, ChevronRight, ChevronLeft, Rows3 } from "lucide-react";
 import type { Transaction } from "../../types/ledger";
 import { formatDisplayDate, formatKarachiTime } from "../../lib/dates";
@@ -50,7 +51,7 @@ export function TransactionRegister({ transactions, total, page, pageSize, loadi
         <p>{error || "Try a different search or filter."}</p>
         {error && <button type="button" className="button button-secondary" onClick={onRetry}>Retry</button>}
       </div> : <ul className="transaction-register-list" aria-label="Transaction records">
-        {transactions.map(tx => <TransactionRow key={tx.id} tx={tx} onView={onView} />)}
+        {transactions.map((tx, index) => <React.Fragment key={tx.id}>{(index === 0 || transactions[index - 1].business_date !== tx.business_date) && <li className="transaction-date-group" aria-hidden="true">{formatDisplayDate(tx.business_date)}</li>}<TransactionRow tx={tx} onView={onView} /></React.Fragment>)}
       </ul>}
     <nav className="table-footer transaction-register-footer" aria-label="Transactions pagination">
       <span>{loading ? "Loading records…" : error ? "Count unavailable" : total ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, total)} of ${total.toLocaleString()}` : "0 records"}</span>

@@ -1,6 +1,6 @@
-import { Check, Moon, Sun } from "lucide-react";
+import { Check, Monitor, Moon, Sun } from "lucide-react";
 
-type Appearance = "light" | "dark";
+import type { ThemePreference as Appearance } from "../../lib/theme";
 
 interface AppearancePickerProps {
   appearance: Appearance;
@@ -12,7 +12,7 @@ export function AppearancePicker({ appearance, onChange }: AppearancePickerProps
     <section className="workspace-panel settings-section">
       <h2>Appearance</h2>
       <div className="theme-choices">
-        {(["light", "dark"] as const).map(theme => (
+        {(["light", "dark", "system"] as const).map(theme => (
           <button
             key={theme}
             type="button"
@@ -25,8 +25,8 @@ export function AppearancePicker({ appearance, onChange }: AppearancePickerProps
               <i /><span><b /><em /><em /></span>
             </span>
             <span className="theme-choice__label">
-              {theme === "light" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
-              {theme === "light" ? "Light" : "Dark"}
+              {theme === "light" ? <Sun size={17} aria-hidden="true" /> : theme === "dark" ? <Moon size={17} aria-hidden="true" /> : <Monitor size={17} aria-hidden="true" />}
+              {theme === "light" ? "Light" : theme === "dark" ? "Dark" : "System"}
               {appearance === theme && <Check size={17} aria-hidden="true" />}
             </span>
           </button>

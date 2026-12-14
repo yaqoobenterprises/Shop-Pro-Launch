@@ -41,3 +41,6 @@
  .transaction-register-amount{grid-column:3;grid-row:1/3;max-width:14ch;font-size:.85rem}
  .transaction-register-arrow{grid-column:4;grid-row:1/3}
 }
+
+.transaction-date-group{padding:12px 8px 4px;font-size:.75rem;font-weight:650;color:var(--sp-text-secondary)}
+.transactions-filter-options .button{min-height:44px}

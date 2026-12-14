@@ -36,7 +36,8 @@
       "ui/batch-refinements": false,
       "ui/reports-alignment": false,
       "ui/cashbook-control-polish": false,
-      "ui/overview-account-balances": false
+      "ui/overview-account-balances": false,
+      "ui/shop-pro-polish-batch": false
     }
   }
 }
