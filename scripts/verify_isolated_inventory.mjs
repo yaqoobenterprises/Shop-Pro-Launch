@@ -82,6 +82,24 @@ await saveItem(item, 'stock', 'Paper');
 await saveItem(service, 'service', 'Printing', [{ item_id: item, quantity: '1.5' }]);
 await rpc('save_inventory_party', { party_key: customer, party_kind: 'customer', party_name: 'Sample customer' });
 await rpc('save_inventory_party', { party_key: vendor, party_kind: 'vendor', party_name: 'Sample vendor' });
+// Catalog reads need the same exact-count contract as detail history. Exercise
+// every selected shape against PostgREST rather than relying on mocked builders.
+for (const [table, columns, expected] of [
+  ['inventory_items', 'id,kind,name,unit,quantity::text,value_paisa', 2],
+  ['inventory_components', 'id,service_id,item_id,quantity::text', 1],
+  ['inventory_parties', 'id,kind,name', 2],
+]) {
+  const catalog = await client.from(table).select(columns, { count: 'exact' }).eq('organization_id', shop).order('id').range(0, 499);
+  assert.equal(expectData(catalog).length, expected);
+  assert.equal(catalog.count, expected);
+  const denied = await other.client.from(table).select(columns, { count: 'exact' }).eq('organization_id', shop);
+  assert.deepEqual(expectData(denied), []);
+  assert.equal(denied.count, 0);
+}
+const activeAccounts = await client.from('payment_accounts').select('id,name', { count: 'exact' })
+  .eq('organization_id', shop).eq('is_active', true).order('id').range(0, 499);
+assert.ok(expectData(activeAccounts).some(row => row.id === account));
+assert.equal(activeAccounts.count, activeAccounts.data.length);
 await postDocument('opening', [line(item, '10', 100)]);
 const bill = await postDocument('purchase', [line(item, '10', 200)], { party_id: vendor, paid_paisa: 500, account_id: account });
 const sale = await postDocument('sale', [line(item, '2', 300), line(service, '4', 400)], { party_id: customer });

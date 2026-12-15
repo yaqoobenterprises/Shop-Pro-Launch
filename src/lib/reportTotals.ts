@@ -2,7 +2,7 @@ import type { Transaction } from '../types/ledger';
 import { addMinorUnits, positiveMinorUnits } from './checkedMoney';
 
 /** Active cashbook operating result; capital and drawings remain separate. */
-export const calculateReportTotals = (transactions: Transaction[]) => {
+export const calculateReportTotals = (transactions: readonly Pick<Transaction, 'status' | 'type' | 'amount_paisa' | 'adjustment_dir'>[]) => {
   return transactions.reduce((totals, transaction) => {
     if (transaction.status !== 'active') return totals;
     const amount = positiveMinorUnits(transaction.amount_paisa);

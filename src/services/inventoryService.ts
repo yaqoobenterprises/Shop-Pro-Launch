@@ -78,25 +78,20 @@ async function connectedClient(shop: string) {
 
 export async function loadInventory(shop: string) {
   const { client, verify } = await connectedClient(shop);
-  const pageSize = 500;
-  async function all<T>(table: string, columns: string, activeOnly = false): Promise<T[]> {
-    const rows: T[] = [];
-    for (let from = 0; ; from += pageSize) {
-      let query = client.from(table).select(columns).eq('organization_id', shop);
+  function all<T>(table: string, columns: string, activeOnly = false): Promise<T[]> {
+    return readInventoryPages<T & { id: string }>((from, to) => {
+      let query = client.from(table).select(columns, { count: 'exact' }).eq('organization_id', shop);
       if (activeOnly) query = query.eq('is_active', true);
-      const { data, error } = await query.order('id').range(from, from + pageSize - 1);
-      verify();
-      if (error) throw new Error(error.message);
-      rows.push(...data as unknown as T[]);
-      if (data.length < pageSize) return rows;
-    }
+      return query.order('id').range(from, to).returns<(T & { id: string })[]>();
+    }, verify);
   }
   const [items, components, parties, accounts] = await Promise.all([
     all<InventoryItem>('inventory_items', 'id,kind,name,unit,quantity::text,value_paisa'),
-    all<InventoryComponent>('inventory_components', 'service_id,item_id,quantity::text'),
+    all<InventoryComponent>('inventory_components', 'id,service_id,item_id,quantity::text'),
     all<InventoryParty>('inventory_parties', 'id,kind,name'),
     all<InventoryAccount>('payment_accounts', 'id,name', true),
   ]);
+  verify();
   for (const records of [items, parties, accounts]) records.sort((a, b) => a.name.localeCompare(b.name));
   return { items, components, parties, accounts };
 }
