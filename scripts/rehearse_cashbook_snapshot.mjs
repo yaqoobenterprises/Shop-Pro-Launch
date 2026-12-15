@@ -39,6 +39,11 @@ async function docker(args, input) {
       else if (/extension .* (is not available|does not exist)/.test(diagnostic)) error.code = 'RESTORE_EXTENSION_MISSING';
       else if (/already exists/.test(diagnostic)) error.code = 'RESTORE_OBJECT_EXISTS';
       else if (/permission denied|must be (owner|superuser)/.test(diagnostic)) error.code = 'LOCAL_PERMISSION_DENIED';
+      else if (/could not (connect|translate host name)|Connection refused/.test(diagnostic)) error.code = 'LOCAL_CONNECTION_UNAVAILABLE';
+      else if (/unrecognized configuration parameter/.test(diagnostic)) error.code = 'RESTORE_CONFIGURATION_UNSUPPORTED';
+      else if (/could not open extension control file|could not access file/.test(diagnostic)) error.code = 'RESTORE_EXTENSION_FILES_MISSING';
+      else if (/constraint|violates/.test(diagnostic)) error.code = 'RESTORE_DATA_CONSTRAINT';
+      else if (/archive|unexpected end of file/.test(diagnostic)) error.code = 'RESTORE_ARCHIVE_READ_FAILED';
       reject(error);
     });
   });
@@ -104,19 +109,22 @@ try {
   await pgTool('pg_dump', ['--format=custom', '--no-password', '--lock-wait-timeout=5s', `--snapshot=${id}`], db, { output: archive, caFile });
   await source.end();
   source = undefined;
-  console.log('Captured a consistent database archive on the runner.');
+  console.log('::notice::Captured a consistent database archive on the runner.');
 
-  stage = 'restore the archive without network access';
+  stage = 'wait for the disconnected PostgreSQL instance to start';
   for (let second = 0; second < 90; second++) {
     if (await docker(['inspect', '-f', '{{.State.Health.Status}}', container]) === 'healthy') break;
-    if (second === 89) throw new Error('Restore database did not become healthy.');
+    if (second === 89) throw Object.assign(new Error('Restore database did not become healthy.'), { code: 'LOCAL_START_TIMEOUT' });
     await new Promise(resolveWait => setTimeout(resolveWait, 1000));
   }
+  stage = 'create an empty database inside the disconnected PostgreSQL instance';
   await docker(['exec', container, 'createdb', '-U', 'supabase_admin', '--template=template0', isolatedDatabase]);
+  stage = 'restore the database archive in the disconnected PostgreSQL instance';
   await docker(['exec', '-i', container, 'pg_restore', '-U', 'supabase_admin', '-d', isolatedDatabase,
     '--exit-on-error', '--single-transaction', '--no-password'], archive);
+  stage = 'match the restored financial and Auth records to the source snapshot';
   assert.deepEqual(JSON.parse(await psql(['-c', fingerprintQuery])), before);
-  console.log('Restored the PostgreSQL archive and matched historical records.');
+  console.log('::notice::Restored the PostgreSQL archive and matched historical records.');
 
   stage = 'apply the five approved migrations to the disconnected restore';
   for (const version of releaseVersions) {
@@ -133,11 +141,13 @@ try {
     console.log(`Existing integrity checks requiring review: ${unresolved.join(', ')}.`);
     throw new Error('Pre-existing integrity issues must be reviewed before release.');
   }
-  console.log('Restore and five migrations passed. Historical records matched and all integrity counters were zero.');
+  console.log('::notice::Restore and five migrations passed. Historical records matched and all integrity counters were zero.');
   console.log('This is a database rehearsal. No archive was uploaded. Storage files and hosted recovery are outside this run.');
 } catch (error) {
   const allowedCodes = new Set(['28P01', '28000', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
-    'SELF_SIGNED_CERT_IN_CHAIN', 'RESTORE_ROLE_MISSING', 'RESTORE_EXTENSION_MISSING', 'RESTORE_OBJECT_EXISTS', 'LOCAL_PERMISSION_DENIED']);
+    'SELF_SIGNED_CERT_IN_CHAIN', 'RESTORE_ROLE_MISSING', 'RESTORE_EXTENSION_MISSING', 'RESTORE_OBJECT_EXISTS', 'LOCAL_PERMISSION_DENIED',
+    'LOCAL_CONNECTION_UNAVAILABLE', 'RESTORE_CONFIGURATION_UNSUPPORTED', 'RESTORE_EXTENSION_FILES_MISSING', 'RESTORE_DATA_CONSTRAINT',
+    'RESTORE_ARCHIVE_READ_FAILED', 'LOCAL_START_TIMEOUT']);
   console.error(`::error::Failed to ${stage}${allowedCodes.has(error.code) ? ` (${error.code})` : ''}. Raw database output is withheld.`);
   process.exitCode = 1;
 } finally {
