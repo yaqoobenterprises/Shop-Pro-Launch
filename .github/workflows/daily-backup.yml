@@ -14,6 +14,11 @@ on:
         type: boolean
         required: false
         default: false
+      check_backup_destination:
+        description: 'Check the private backup destination and encryption settings without accessing production data.'
+        type: boolean
+        required: false
+        default: false
       approved_commit:
         description: 'Exact reviewed commit SHA. Required for a manual run, including a pre-release backup on the implementation branch.'
         required: false
@@ -24,6 +29,34 @@ concurrency:
   group: shop-pro-encrypted-backup
   cancel-in-progress: false
 jobs:
+  destination_preflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.check_backup_destination == true && inputs.confirm_live_backup == false && inputs.confirm_cashbook_rehearsal == false && inputs.approved_commit == github.sha && github.ref == 'refs/heads/codex/cashbook-backup-activation'
+    environment: production-backups
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check archived backup access and encryption configuration
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          BACKUP_REPO_NAME: ${{ secrets.BACKUP_REPO_NAME }}
+          AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          RECOVERY_CONFIG: ${{ secrets.BACKUP_RECOVERY_CONFIG_JSON }}
+        run: |
+          set -euo pipefail
+          missing=0
+          if [ -z "$AGE_RECIPIENT" ]; then echo '::error::BACKUP_AGE_RECIPIENT is missing.'; missing=1; fi
+          if [ -z "$RECOVERY_CONFIG" ]; then echo '::notice::The full disaster recovery workflow does not have its reviewed recovery manifest.'; fi
+          if [ -z "$GH_TOKEN" ]; then echo '::error::BACKUP_REPO_TOKEN is missing.'; missing=1; fi
+          BACKUP_REPO_NAME="${BACKUP_REPO_NAME:-yaqoobenterprises/Shop-Pro-Backups}"
+          [ "$missing" = 0 ] || exit 1
+          if ! [[ "$BACKUP_REPO_NAME" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
+             [ "$(gh api "repos/$BACKUP_REPO_NAME" --jq '.private and .permissions.push' 2>/dev/null || true)" != true ]; then
+            echo '::error::The configured backup destination is not reachable as a private, writable repository.'
+            exit 1
+          fi
+          saved=$(gh api "repos/$BACKUP_REPO_NAME/releases?per_page=30" --jq '[.[].assets[] | select(.name | endswith(".tar.age"))] | length' 2>/dev/null)
+          if [ "$saved" = 0 ]; then echo '::notice::The private destination is ready, but no encrypted backup was found.';
+          else echo '::notice::At least one encrypted archive exists in the private destination.'; fi
   cashbook_rehearsal:
     if: github.event_name == 'workflow_dispatch' && inputs.confirm_cashbook_rehearsal == true && inputs.confirm_live_backup == false && inputs.approved_commit == github.sha && github.ref == 'refs/heads/codex/cashbook-backup-activation'
     environment: production-backups
