@@ -423,6 +423,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     }
 
+    const verifiedProfile = Boolean(profileData?.id === profileId && profileData?.organization_id);
     try {
       const meta = authUser?.user_metadata || {};
       const googleAvatar = meta.avatar_url || meta.picture;
@@ -548,6 +549,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setHasPinSetup(Boolean(refreshedAcc?.pin_hash));
       const cachedProfile = await sqliteRepository.getSessionProfile(profileData.id);
       hasCachedPassword = Boolean(cachedProfile?.password_hash);
+      if (verifiedProfile && cachedProfile) await sqliteRepository.updateProfile({id:profileId,full_name:profileData.full_name,email:authUser.email||profileData.email,avatar_url:profileData.avatar_url||""});
     } catch (e) {
       console.warn("Could not sync local organization cache:", e);
     }

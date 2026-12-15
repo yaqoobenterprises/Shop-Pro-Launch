@@ -44,6 +44,7 @@ export async function saveBusinessFields(user:UserProfile,orgId:string,cloud:boo
       fields=businessFields(data);
       assertScope(user,orgId,true);
     }
+    assertScope(user,orgId,true);
     try{await sqliteRepository.updateOrganization({id:orgId,...fields});}
     catch(e){if(!cloud)throw e;return {success:true as const,fields,warning:"Saved online. Local cache refresh is pending."};}
     return {success:true as const,fields};

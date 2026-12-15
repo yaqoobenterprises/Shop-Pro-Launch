@@ -1,6 +1,7 @@
 import { UserProfile } from "../types";
 import { getSupabaseClient, hasActiveSupabaseSession, isSupabaseConfigured } from "../lib/supabase";
 import { sqliteRepository } from "./sqliteRepository";
+import { getSecurityPrincipal } from "../lib/security";
 import { validAvatarChoice } from "../lib/avatarLibrary";
 import { getErrorMessage } from "../lib/authErrors";
 
@@ -28,11 +29,17 @@ export async function saveProfileUpdates(
   };
 
   try {
+    const sameScope=()=>{const principal=getSecurityPrincipal();return principal?.id===user.id&&principal.organizationId===user.organization_id;};
+    if(!sameScope()||!user.is_active)throw Error("Sign in again to update your profile.");
     if (isCloudAccount) {
       if (!isSupabaseConfigured() || !(await hasActiveSupabaseSession(user.id))) {
         throw new Error("Your cloud session has expired. Sign in again to update your profile.");
       }
-      const { data, error } = await getSupabaseClient()
+      const client=getSupabaseClient();
+      const auth=await client.auth.getUser();
+      const assurance=await client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if(auth.error||auth.data.user?.id!==user.id||assurance.error||!assurance.data?.currentLevel||(assurance.data.nextLevel==="aal2"&&assurance.data.currentLevel!=="aal2")||!sameScope())throw Error("Verify your session and security before saving.");
+      const { data, error } = await client
         .from("profiles")
         .update(cleanUpdates)
         .eq("id", user.id)
@@ -41,6 +48,7 @@ export async function saveProfileUpdates(
       if (error) throw error;
       if (!data) throw new Error("Your profile could not be found in the cloud account.");
     }
+    if(!sameScope())throw Error("Your session changed. Sign in again.");
     await sqliteRepository.updateProfile({ id: user.id, ...cleanUpdates });
     return { success: true, user: { ...user, ...cleanUpdates } };
   } catch (error) {
