@@ -67,18 +67,42 @@ describe('Cashbook activity recovery', () => {
     await screen.findByRole('alert');
     expect(screen.getByText('Activity could not load.')).toBeTruthy();
     expect(screen.queryByText('No entries on this date.')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry activity' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh activity' }));
     await screen.findByText('Printing order');
     expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps previously loaded records labeled after a refresh error', async () => {
+  it('does not refresh Quick Entry on foreground, reconnect, local changes or sync events', async () => {
+    const { result } = renderHook(() => useCashbookDay('2026-12-03'));
+    await waitFor(() => expect(result.current.loading || result.current.metadataLoading).toBe(false));
+    await act(async () => {
+      for (const event of ['online', 'shop-pro:cloud-session-ready', 'offline-sync-complete', 'shop-pro:local-ledger-change']) {
+        window.dispatchEvent(new Event(event));
+      }
+      document.dispatchEvent(new Event('visibilitychange'));
+      await new Promise(resolve => setTimeout(resolve, 200));
+    });
+    expect(ledgerService.subscribeToLiveTransactions).not.toHaveBeenCalled();
+    expect(ledgerService.getTransactionsForDate).toHaveBeenCalledTimes(1);
+    expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(1);
+    expect(result.current.dayLoadError).toBeNull();
+    await act(async () => { await result.current.loadDayData(); });
+    expect(ledgerService.getTransactionsForDate).toHaveBeenCalledTimes(2);
+    expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(2);
+  });
+
+  it('retains loaded records on explicit refresh failure without the warning banner', async () => {
     render(<View />);
     await screen.findByText('Printing order');
     vi.mocked(ledgerService.getTransactionsForDate).mockRejectedValueOnce(new Error('Connection lost.'));
-    await act(async () => { window.dispatchEvent(new Event('online')); });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Showing last loaded entries.');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh activity' }));
+    expect(await screen.findByText('Not updated')).toBeInTheDocument();
+    expect(screen.queryByText('Showing last loaded entries.')).toBeNull();
+    expect(screen.queryByText('Retry activity')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Printing order')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh activity' }));
+    await waitFor(() => expect(screen.queryByText('Not updated')).toBeNull());
   });
 
   it('keeps late previous-date responses out of the selected date register', async () => {

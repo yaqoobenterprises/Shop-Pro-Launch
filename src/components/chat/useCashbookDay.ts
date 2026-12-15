@@ -2,7 +2,6 @@ import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceRea
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ledgerService } from "../../services/ledgerService";
 import { getKarachiBusinessDate } from "../../lib/dates";
-import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import type { LedgerAccount, Transaction, TransactionDraft } from "../../types/ledger";
 import type { SeedCategory } from "../../parser";
 
@@ -88,7 +87,9 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activity
     void loadMetadata();
     return invalidateMetadata;
   }, [loadMetadata, invalidateMetadata]);
-  useLedgerRefresh(loadDayData);
+  // Cash Book reads on entry, date changes and explicit user actions only.
+  // Posting/undo and manual recovery call the loaders directly. Do not attach
+  // foreground, reconnect, realtime or sync-triggered background refreshes.
 
   const current = day.date === selectedDate && loadedActivity === activityDate;
   return { ...(current ? day : emptyDay(selectedDate)), loading: loading || !current,

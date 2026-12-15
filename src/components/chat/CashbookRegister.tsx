@@ -1,6 +1,6 @@
 import { LoadingShape } from "../common/LoadingShape";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CirclePlus, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CirclePlus, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { formatKarachiTime } from "../../lib/dates";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import { formatPaisa } from "../../lib/money";
@@ -81,15 +81,21 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
       <h2 id="cashbook-activity">Activity <small className="cashbook-muted">Today</small></h2>
       <div className="cashbook-activity-actions">
         {inventoryActivity && <button type="button" className="cashbook-link" aria-pressed={inventoryOpen} onClick={() => setShowInventory(value => !value)}>{inventoryOpen ? "Cash Book" : "Inventory payments"}</button>}
+        {!inventoryOpen && error && (transactions.length > 0 || drafts.length > 0) && (
+          <span className="cashbook-muted" role="status">Not updated</span>
+        )}
+        {!inventoryOpen && <button type="button" className="cashbook-link" aria-label="Refresh activity"
+          disabled={loading || busy} onClick={onRetry}><RefreshCw size={16} aria-hidden="true" /></button>}
         <button type="button" className="cashbook-link" onClick={onEntries}>All transactions</button>
       </div>
     </div>
-    {!inventoryOpen && error && <div className="cashbook-inline-error" role="alert"><span>{transactions.length || drafts.length ? "Showing last loaded entries." : "Activity could not load."}</span><button type="button" onClick={onRetry}>Retry activity</button></div>}
     {!inventoryOpen && loading && (transactions.length > 0 || drafts.length > 0) && <span className="sr-only" role="status">Updating entries…</span>}
     <div className="cashbook-activity-body" ref={body}>
       {inventoryOpen ? inventoryActivity : <>
         {loading && !transactions.length && !drafts.length && <LoadingShape kind="rows" label="Loading entries…" />}
-        {!loading && !error && !transactions.length && !drafts.length && <p className="cashbook-muted">No entries on this date.</p>}
+        {!loading && !transactions.length && !drafts.length && (
+          <p className="cashbook-muted" role={error ? "alert" : undefined}>{error ? "Activity could not load." : "No entries on this date."}</p>
+        )}
         {visible.drafts.length > 0 && <ul className="cashbook-records" aria-label="Pending entries">
           {visible.drafts.map(draft => <PendingEntry key={draft.id} draft={draft} accounts={accounts} busy={busy} onPost={onPost} />)}
         </ul>}
