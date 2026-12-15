@@ -44,7 +44,7 @@ export function LedgerDashboardView() {
       <OverviewAccountChart accounts={data.accounts} loading={data.accountsLoading} error={data.accountsError}
         onRetry={() => void retry(data.loadAccounts)} onOpen={() => setCurrentView("accounts")} onAccount={drilldown ? accountId => drilldown.open({ view: "sales", accountId }) : undefined} />
     </div>
-    {data.categoriesError ? <section className="overview-panel"><div className="overview-panel-head"><h2>Category breakdown</h2></div><p className="overview-state" role="alert">Categories unavailable. <button type="button" className="overview-link" onClick={() => void retry(data.loadCategories)}>Retry categories</button></p></section> : <div className="overview-breakdowns">
+    {data.categoriesError ? <section className="overview-panel"><div className="overview-panel-head"><h2>Category breakdown</h2></div><p className="overview-state"><span aria-label="Categories unavailable">—</span> <button type="button" aria-label="Retry categories" className="overview-link" onClick={() => void retry(data.loadCategories)}>Retry</button></p></section> : <div className="overview-breakdowns">
       <OverviewCategories animateEntrance={!periodEntered} type="income" rows={data.categories} total={summary?.income_paisa}
         loading={data.categoriesLoading} error={data.categoriesError} onRetry={() => void retry(data.loadCategories)} />
       <OverviewCategories animateEntrance={!periodEntered} type="expense" rows={data.categories} total={summary?.expense_paisa}

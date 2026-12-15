@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { isServerSupabaseKey } from './supabaseSecurity';
+import { createReadFetch } from './readTransport';
 
 export function normalizeSupabaseUrl(rawUrl?: string): string {
   if (!rawUrl) return '';
@@ -44,6 +45,8 @@ const supabaseInstance = createClient(
   supabaseUrl || 'https://offline.invalid',
   supabaseAnonKey || 'offline-anon-key',
   {
+    global: { fetch: createReadFetch() },
+    db: { retry: false }, // The read transport owns the single retry and total deadline.
     auth: {
       persistSession: true,
       autoRefreshToken: true,

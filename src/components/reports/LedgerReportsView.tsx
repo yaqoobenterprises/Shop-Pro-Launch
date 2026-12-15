@@ -33,9 +33,9 @@ export function LedgerReportsView(){
   return <div className="sp-workspace-page reports-page reports-modern reports-v2">
     <WorkspacePageHeader view="reports" actions={<ReportsExport scope={scope} grouping={grouping} snapshot={data.snapshot} disabled={data.loading||unavailable} categories={data.categories} accounts={data.accounts}/>}/>
     <ReportsToolbar scope={scope} period={period} today={today} accounts={data.accounts} categories={data.categories} compare={compare} onScope={next=>{setScope(next);setFollowToday(next.toDate===today);}} onPeriod={setPeriod} onCompare={setCompare}/>
-    {data.metadataError&&<div role="alert">{data.metadataError} <button type="button" onClick={()=>void data.reloadMetadata()}>Retry</button></div>}
-    {unavailable&&<div role="alert" className="reports-modern__error">{data.error||"Report amounts unavailable."} <button type="button" onClick={()=>void data.reload()}>Retry</button></div>}
-    {data.snapshot&&<p role="status" className="r2-muted">{data.loading ? "Updating · Last verified report shown" :
+    {data.metadataError&&<div><button type="button" aria-label="Retry report filters" onClick={()=>void data.reloadMetadata()}>Retry</button></div>}
+    {unavailable&&<div className="reports-modern__error"><button type="button" aria-label="Retry report" onClick={()=>void data.reload()}>Retry</button></div>}
+    {data.snapshot&&<p className="r2-muted">{
       data.snapshot.revision === null ? "Sample shop data" : "Verified at " + formatKarachiTime(data.snapshot.asOf)}</p>}
     {compare&&previous&&<p className="r2-muted">Compared with {formatDisplayDate(previous.fromDate)} – {formatDisplayDate(previous.toDate)}{comparison?"":unavailable?" · Unavailable":" · Loading"}</p>}
     <ReportSummary totals={report?.totals||calculateReportTotals([])} loading={loading} unavailable={unavailable} previous={comparison?.totals}/>
@@ -46,7 +46,7 @@ export function LedgerReportsView(){
           <option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option>
         </Select>
       </div>
-      {loading?<LoadingShape kind="chart" label="Loading chart…"/>:unavailable?<p>Chart unavailable.</p>:report&&<CashFlowChart minimal rows={report.trend} range={range} animateEntrance/>}
+      {loading?<LoadingShape kind="chart" label="Loading chart…"/>:unavailable?<p aria-label="Chart unavailable">—</p>:report&&<CashFlowChart minimal rows={report.trend} range={range} animateEntrance/>}
     </section>
     <ReportBreakdowns rows={report?.categories||[]} loading={loading} error={unavailable}/>
     </div>

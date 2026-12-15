@@ -2,7 +2,8 @@ import { useRef } from "react";
 import { ArrowDownLeft, ArrowUpRight, TrendingUp, ReceiptText } from "lucide-react";
 import type { PeriodAnalytics } from "../../services/periodAnalyticsService";
 import { formatPaisa } from "../../lib/money";
-import { countPaisa, smoothPath, useOverviewEntrance } from "./overviewPresentation";
+import { smoothPath, useOverviewEntrance, useAnimatedNumber } from "./overviewPresentation";
+import { useDelayedLoading } from "../../hooks/useDelayedLoading";
 
 function NetTrend({ rows }: { rows: PeriodAnalytics["trend"] }) {
   if (!rows.length) return null;
@@ -22,7 +23,12 @@ export function MonthlyOverviewMetrics({ totals, trend, loading, error, onRetry,
   loading: boolean; error: string | null; onRetry: () => void; onOpen?: (kind: string) => void;
 }) {
   const band = useRef<HTMLDivElement>(null);
-  const { progress } = useOverviewEntrance(band, !!totals, 1300, true, 250);
+  const { progress } = useOverviewEntrance(band, !!totals, 1300, true, 250, "monthly");
+  const showLoading = useDelayedLoading(loading);
+  const animated = [useAnimatedNumber("monthly:income", totals?.income_paisa, progress),
+    useAnimatedNumber("monthly:expense", totals?.expense_paisa, progress),
+    useAnimatedNumber("monthly:net", totals?.net_profit_paisa, progress),
+    useAnimatedNumber("monthly:count", totals?.transaction_count, progress, false)];
   const Card = onOpen ? "button" : "div";
   const metrics = [
     { label: "Income", amount: totals?.income_paisa, icon: ArrowDownLeft, kind: "income" },
@@ -32,11 +38,11 @@ export function MonthlyOverviewMetrics({ totals, trend, loading, error, onRetry,
   ];
   return <section className="overview-monthly" aria-label="Current month Cash Book totals" aria-busy={loading}>
     <div className="overview-monthly-grid" ref={band}>
-      {metrics.map(({ label, amount, icon: Icon, kind }) => {
+      {metrics.map(({ label, amount, icon: Icon, kind }, index) => {
         const count = kind === "count";
         const value = amount === undefined ? "—" : count ? amount.toLocaleString() : formatPaisa(amount);
-        const display = amount === undefined || progress === 1 ? value
-          : count ? Math.round(amount * progress).toLocaleString() : formatPaisa(countPaisa(amount, progress));
+        const intermediate = animated[index];
+        const display = intermediate === undefined ? "—" : count ? intermediate.toLocaleString() : formatPaisa(intermediate);
         return <Card key={kind} className="overview-monthly-card" data-kind={kind} data-long={value.length > 15}
           {...(onOpen ? { type: "button" as const, onClick: () => onOpen(kind), "aria-label": `Open ${label} for this month, ${value}` } : {})}>
           <span className="overview-monthly-label">
@@ -44,12 +50,12 @@ export function MonthlyOverviewMetrics({ totals, trend, loading, error, onRetry,
             <Icon size={16} strokeWidth={1.7} aria-hidden="true" />
           </span>
           <strong className="overview-value" style={{ "--digits": value.length } as React.CSSProperties}>
-            {loading ? <span className="sp-load-value" aria-hidden="true" /> : display}
+            {loading ? <span className="sp-load-value" aria-hidden="true" style={{ visibility: showLoading ? "visible" : "hidden" }} /> : display}
           </strong>
           <span className="overview-monthly-foot">This month{kind === "net" && totals && <NetTrend rows={trend} />}</span>
         </Card>;
       })}
     </div>
-    {error && <p className="overview-state" role="alert">Monthly totals unavailable. <button type="button" className="overview-link" onClick={onRetry}>Retry monthly totals</button></p>}
+    {error && <p className="overview-state"><button type="button" aria-label="Retry monthly totals" className="overview-link" onClick={onRetry}>Retry</button></p>}
   </section>;
 }

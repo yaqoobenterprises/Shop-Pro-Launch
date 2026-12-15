@@ -49,13 +49,13 @@ export function TransactionRegister({ transactions, total, page, pageSize, loadi
   onView: (transaction: Transaction) => void; onRetry: () => void; onPageChange: (page: number) => void; toolbar?: ReactNode;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [page, loading]);
+  useLayoutEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [page]);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const countText = total === 1 ? "1 transaction" : `${total.toLocaleString()} transactions`;
   return <section className="transaction-register" aria-label="Transactions" aria-busy={loading || undefined}>
     <div className="transactions-toolbar" role="group" aria-label="Search and filter transactions">
     {toolbar}
-    <div className="transaction-register-head"><span>{loading ? "Loading transactions…" : error ? "Records unavailable" : countText}</span></div>
+    <div className="transaction-register-head"><span>{loading || error ? "—" : countText}</span></div>
     </div>
     {!loading && !error && total > 0 && <div className="transaction-columns" aria-hidden="true">
       <span>Date</span><span>Description</span><span>Type</span><span>Amount</span>
@@ -63,18 +63,18 @@ export function TransactionRegister({ transactions, total, page, pageSize, loadi
     <div ref={scroll} className="transaction-register-scroll" role="region" aria-label="Transaction list" tabIndex={0}>
     {loading ? <div className="transaction-register-loading" aria-hidden="true">{Array.from({length: 5}, (_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
       : error || total === 0 ? <div className="empty-state" role={error ? "alert" : "status"}>
-        <Rows3 size={26} aria-hidden="true" /><strong>{error ? "Records unavailable" : "No matching transactions"}</strong>
-        <p>{error || "Try a different search or filter."}</p>
-        {error && <button type="button" className="button button-secondary" onClick={onRetry}>Retry</button>}
+        {!error && <Rows3 size={26} aria-hidden="true" />}<strong>{error ? "—" : "No matching transactions"}</strong>
+        {!error && <p>Try a different search or filter.</p>}
+        {error && <button type="button" aria-label="Retry transactions" className="button button-secondary" onClick={onRetry}>Retry</button>}
       </div> : <ul className="transaction-register-list" aria-label="Transaction records">
         {transactions.map(tx => <TransactionRow key={tx.id} tx={tx} onView={onView} />)}
       </ul>}
     </div>
     <nav className="table-footer transaction-register-footer" aria-label="Transactions pagination" data-single={pageCount === 1}>
-      <span>{loading ? "Loading records…" : error ? "Count unavailable" : total ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, total)} of ${total.toLocaleString()}` : "0 records"}</span>
+      <span>{loading || error ? "—" : total ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, total)} of ${total.toLocaleString()}` : "0 records"}</span>
       <div>
         <button type="button" aria-label="Previous transaction page" disabled={loading || Boolean(error) || page === 0} onClick={() => onPageChange(page - 1)}><ChevronLeft size={17} aria-hidden="true" /></button>
-        <span aria-live="polite">{loading ? "Loading…" : error ? "Page unavailable" : `Page ${page + 1} of ${pageCount}`}</span>
+        <span aria-live="polite">{loading || error ? "—" : `Page ${page + 1} of ${pageCount}`}</span>
         <button type="button" aria-label="Next transaction page" disabled={loading || Boolean(error) || page >= pageCount - 1} onClick={() => onPageChange(page + 1)}><ChevronRight size={17} aria-hidden="true" /></button>
       </div>
     </nav>

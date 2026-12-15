@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } f
 import { ArrowUpRight, WalletCards } from "lucide-react";
 import type { LedgerAccount } from "../../types/ledger";
 import { formatPaisa } from "../../lib/money";
-import { countPaisa, useOverviewEntrance } from "./overviewPresentation";
+import { useAnimatedNumber, useOverviewEntrance } from "./overviewPresentation";
 import "./account-balances-card.css";
 
 const queries = ["(min-width: 1200px) and (min-height: 980px)", "(min-width: 1000px) and (min-height: 800px)"];
@@ -61,7 +61,8 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
   const { visible, remaining, net, positive, other, safe, hasChart, hasNegative, slices, count, hasCachedBalances } =
     useMemo(() => accountDistribution(accounts, limit), [accounts, limit]);
   const chart = useRef<HTMLDivElement>(null);
-  const { progress } = useOverviewEntrance(chart, !loading && !error && hasChart, 1300);
+  const { progress } = useOverviewEntrance(chart, !loading && !error && hasChart, 1300, true, 0, "account-chart");
+  const animatedNet = useAnimatedNumber("account-chart:net", !loading && !error && safe ? Number(net) : undefined, progress);
   const selectedId = hovered ?? focused;
   const selected = visible.find(a => a.id === selectedId);
   const otherSelected = selectedId === OTHER_ID && other > 0n && hasChart;
@@ -78,8 +79,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
     : selectedBalance < 0 ? "Negative balance"
     : hasChart || selectedBalance === 0 ? `${share(selectedBalance)} of ${basis}`
     : "Balance distribution unavailable";
-  const animatedValue = !highlighted && hasChart && progress < 1
-    ? formatPaisa(countPaisa(Number(net), progress)) : displayValue;
+  const animatedValue = !highlighted && animatedNet !== undefined ? formatPaisa(animatedNet) : displayValue;
   const prefix = animatedValue.match(/^[^\d+−-]+\s/)?.[0] ?? "";
   const centerValue = animatedValue.slice(prefix.length);
   const open = (id: string) => {
@@ -104,7 +104,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
     </header>
     {!loading && !error && hasCachedBalances && <p role="status" className="ab-note">Last saved account balances</p>}
     {loading ? <LoadingShape kind="donut" label="Loading accounts…" />
-      : error || !safe ? <p className="overview-state" role="alert">{error || "Account balances unavailable."} <button type="button" className="overview-link" onClick={onRetry}>Retry accounts</button></p>
+      : error || !safe ? <p className="overview-state"><span aria-label="Account balances unavailable">—</span> <button type="button" aria-label="Retry accounts" className="overview-link" onClick={onRetry}>Retry</button></p>
       : !count ? <div className="clarity-chart-empty"><WalletCards size={28} aria-hidden="true" /><strong>No active accounts.</strong></div>
       : <>
         <div className="ab-chart" ref={chart}>

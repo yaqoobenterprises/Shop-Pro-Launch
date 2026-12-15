@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { useApp } from "../../context/AppContext";
+import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceReadCache";
+import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import { getKarachiBusinessDate } from "../../lib/dates";
 import { ledgerService } from "../../services/ledgerService";
 import type { DailySummary } from "../../types/ledger";
@@ -21,27 +22,25 @@ const emptySummary = (): DailySummary => ({
 
 export const LedgerMateView: React.FC = () => {
   const { user, organization, isCloudAccount } = useAuth();
-  const { dataVersion } = useApp();
+  const cache = useWorkspaceReadCache();
   const [summary, setSummary] = useState<DailySummary>(emptySummary);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let active = true;
+  const request = useRef(0);
+  const load = useCallback(async () => {
+    const id = ++request.current;
     setLoading(true);
-    setLoadError(null);
-    void ledgerService.getDailySummary(getKarachiBusinessDate())
-      .then((nextSummary) => {
-        if (active) setSummary(nextSummary);
-      })
-      .catch((error: unknown) => {
-        if (active) setLoadError(error instanceof Error ? error.message : "Today's ledger summary could not be loaded.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
-  }, [dataVersion, organization.id, user?.id]);
+    try {
+      const next = await readWorkspace(cache, `mate:summary:${getKarachiBusinessDate()}`, () => ledgerService.getDailySummary(getKarachiBusinessDate()));
+      if (id === request.current) { setSummary(next); setLoadError(null); }
+    } catch (error) {
+      if (id === request.current) setLoadError(error instanceof Error ? error.message : "Summary unavailable");
+    } finally { if (id === request.current) setLoading(false); }
+  }, [cache]);
+  const cancel = useCallback(() => { request.current++; }, []);
+  useEffect(() => { void load(); return cancel; }, [load, cancel]);
+  useLedgerRefresh(load);
 
   if (!isFeatureEnabled("chatQueries")) {
     return <section className="flex min-h-0 flex-1 items-center justify-center p-6 text-sm text-text-muted">LedgerMate AI is currently unavailable.</section>;
@@ -49,7 +48,7 @@ export const LedgerMateView: React.FC = () => {
 
   return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
     {loading && <span className="sr-only" role="status">Loading Shop Pro ledger context…</span>}
-    {loadError && <div role="status" className="border-b border-warning-border bg-warning-bg px-4 py-2 text-xs text-warning">Today's summary is unavailable.</div>}
+    {loadError && <div className="px-4 py-2"><button type="button" aria-label="Retry ledger context" onClick={() => void load()}>Retry</button></div>}
     <AiAccountantPanel key={`${organization.id}:${user?.id}:${isCloudAccount}`} summary={summary} userId={user?.id || ""} organizationId={organization.id} isCloudAccount={isCloudAccount} />
   </div>;
 };

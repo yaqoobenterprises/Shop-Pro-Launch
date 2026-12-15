@@ -23,7 +23,7 @@ describe("scoped workspace cache", () => {
     await Promise.resolve();
     cache.invalidate();
     await cache.fetch("accounts", async () => 2);
-    resolve(1); await old;
+    resolve(1); await expect(old).rejects.toThrow("workspace changed");
     expect(cache.get("accounts")).toBe(2);
   });
   it("does not cache a rejected read", async () => {

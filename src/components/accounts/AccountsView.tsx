@@ -9,7 +9,7 @@ import "./accounts-workspace.css";
 import { accountColorSlots } from "../../lib/accountColors";
 import { PaymentAccountCard } from "./PaymentAccountCard";
 import { Button } from "../common/Button";
-import { LOCAL_LEDGER_CHANGE_EVENT } from "../../lib/ledgerRefresh";
+import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "../common/Modal";
 import { useConfirmation } from "../common/useConfirmation";
@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import {
   ledgerService,
-  OFFLINE_SYNC_COMPLETE_EVENT,
 } from "../../services/ledgerService";
 import { formatPaisa, parseInputToPaisa } from "../../lib/money";
 import { AnimatedAmount } from "../common/AnimatedAmount";
@@ -92,6 +91,7 @@ export const AccountsView: React.FC = () => {
   const readRetry = useRef<HTMLButtonElement>(null);
   const readFeedback = useRef<HTMLDivElement>(null);
   const requestedReadRetry = useRef(false);
+  const readRequest = useRef(0);
   useEffect(() => { if (error && activeTool && !busy) toolError.current?.focus(); }, [error, activeTool, busy]);
   useEffect(() => {
     if (isLoading || !requestedReadRetry.current) return;
@@ -102,12 +102,13 @@ export const AccountsView: React.FC = () => {
   }, [isLoading, loadError]);
 
   const loadAccounts = useCallback(async () => {
+    const request = ++readRequest.current;
     setIsLoading(true);
-    setLoadError(false);
-    setError("");
     try {
-      const result = await readWorkspace(cache, "accounts:all", () => ledgerService.getPaymentAccounts({ includeInactive: true }));
+      const result = await readWorkspace(cache, "accounts:all", () => ledgerService.getPaymentAccounts({ includeInactive: true, requireCloudSource: !isDemoSessionActive() }));
+      if (request !== readRequest.current) return false;
       setAccounts(result);
+      setLoadError(false);
       const activeResult = result.filter((account) => account.is_active);
       const nextSourceId = activeResult.some((account) => account.id === sourceRef.current)
         ? sourceRef.current
@@ -120,42 +121,18 @@ export const AccountsView: React.FC = () => {
       );
       return true;
     } catch (loadError) {
+      if (request !== readRequest.current) return false;
       console.error("Could not load accounts:", loadError);
       setLoadError(true);
-      setError("Accounts could not load. Retry loading.");
       return false;
     } finally {
-      setIsLoading(false);
+      if (request === readRequest.current) setIsLoading(false);
     }
   }, [cache]);
 
-  useEffect(() => {
-    void loadAccounts();
-    const handleOnline = () => {
-      void loadAccounts();
-    };
-    const handleOfflineSyncComplete = (event: Event) => {
-      const syncResult = (event as CustomEvent<{
-        syncedCount: number;
-        errors: unknown[];
-      }>).detail;
-      void loadAccounts().then((refreshed) => {
-        if (syncResult.errors.length > 0) {
-          setError("Some offline changes could not sync yet. They will retry when connection is available.");
-        } else if (refreshed && syncResult.syncedCount > 0) {
-          setMessage("Offline changes synced. Account balances refreshed.");
-        }
-      });
-    };
-    window.addEventListener("online", handleOnline);
-    window.addEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
-    window.addEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
-      window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
-    };
-  }, [loadAccounts]);
+  const cancelRead = useCallback(() => { readRequest.current++; }, []);
+  useEffect(() => { void loadAccounts(); return cancelRead; }, [loadAccounts, cancelRead]);
+  useLedgerRefresh(loadAccounts);
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -289,9 +266,9 @@ export const AccountsView: React.FC = () => {
         </div>
       )}
 
-      {error && (
+      {(loadError || error) && (
         <div ref={readFeedback} tabIndex={-1} className="toast-note account-read-feedback" role="alert" style={{ background: "var(--danger-bg)", borderColor: "var(--danger)", color: "var(--danger)" }}>
-          <span>{error}</span>
+          {!loadError && <span>{error}</span>}
           {loadError && <Button ref={readRetry} type="button" variant="outline" disabled={isLoading} onClick={() => { requestedReadRetry.current = true; void loadAccounts(); }}>
             <RefreshCw size={16} aria-hidden="true" />Retry loading</Button>}
         </div>
@@ -310,25 +287,24 @@ export const AccountsView: React.FC = () => {
         <Plus className="h-4 w-4" aria-hidden="true"/> New account
         </button>
         <button type="button" aria-expanded={activeTool === "transfer"} aria-controls={activeTool === "transfer" ? "aq-account-transfer" : undefined}
-        disabled={isLoading || activeAccounts.length < 2} onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "transfer" ? null : "transfer"); }}>
+        disabled={loadError || activeAccounts.length < 2} onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "transfer" ? null : "transfer"); }}>
         <ArrowLeftRight className="h-4 w-4" aria-hidden="true"/> Move money
         </button>
         </div>
       </section>
       {/* Account Grid */}
-      {loadError && accounts.length > 0 && <p className="account-refresh-note">Previously loaded accounts may be out of date.</p>}
       {isLoading && accounts.length > 0 && <span className="sr-only" role="status">Refreshing accounts…</span>}
       <div className="account-grid" aria-busy={isLoading}>
-        {isLoading && accounts.length === 0 && (
+        {isLoading && !loadError && accounts.length === 0 && (
           <LoadingShape kind="accounts" label="Loading accounts..." />
         )}
-        {!isLoading && accounts.length === 0 && (
+        {!isLoading && !loadError && accounts.length === 0 && (
           <div className="empty-state">
             <strong>{error ? "Accounts are unavailable" : "No accounts yet"}</strong>
             <p>{error || "Add an account to start tracking money."}</p>
           </div>
         )}
-        {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy || isLoading || loadError} colorIndex={accountColorSlots(accounts.map(item => item.id)).get(account.id)}
+        {accounts.map(account => <PaymentAccountCard key={account.id} account={account} unavailable={loadError} busy={busy || loadError} colorIndex={accountColorSlots(accounts.map(item => item.id)).get(account.id)}
           onStatement={isDemoSessionActive() ? undefined : () => setStatement(account)}
           onHistory={drilldown ? () => drilldown.open({ view: "sales", accountId: account.id }) : undefined} editing={editingAccountId === account.id} name={editingName} error={nameError}
           deactivateReason={!account.is_active ? '' : activeAccounts.length <= 1 ? 'Keep at least one active account.'

@@ -39,6 +39,7 @@ describe('local posting refresh contract', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(121); });
     expect(read).toHaveBeenCalledOnce();
     await act(async () => { finish!(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(121); });
     expect(read).toHaveBeenCalledTimes(2);
   });
   it('removes local listeners and scheduled reads when a view closes', async () => {

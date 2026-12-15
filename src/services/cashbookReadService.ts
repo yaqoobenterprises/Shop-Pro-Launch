@@ -1,4 +1,4 @@
-import { getSecurityPrincipal } from "../lib/security";
+import { getSecurityPrincipal, isCurrentSecurityPrincipal } from "../lib/security";
 import { cashbookRpc } from "./cashbookRpc";
 import { requireAuthoritativeCloudRead } from "./ledgerReadPolicy";
 import type { Transaction } from "../types/ledger";
@@ -24,7 +24,7 @@ export async function verifyCashbookRevision(revision: string) {
   const principal = getSecurityPrincipal();
   await requireAuthoritativeCloudRead(principal, "Cash Book history");
   const { data, error } = await cashbookRpc("cashbook_read_revision", undefined);
-  if (error || data?.revision !== revision || data.organizationId !== principal?.organizationId || principal !== getSecurityPrincipal()) {
+  if (error || data?.revision !== revision || data.organizationId !== principal?.organizationId || !isCurrentSecurityPrincipal(principal)) {
     throw changed();
   }
 }
@@ -42,7 +42,7 @@ export async function readCashbookRows(scope: CashbookReadScope, initialRevision
     });
     if (error?.code === "PT409") throw changed();
     const page = data as Page | null;
-    if (error || !page || principal !== getSecurityPrincipal() || page.organizationId !== principal?.organizationId ||
+    if (error || !page || !isCurrentSecurityPrincipal(principal) || page.organizationId !== principal?.organizationId ||
         typeof page.revision !== "string" || (revision !== undefined && page.revision !== revision) ||
         !Array.isArray(page.records) || (page.next !== null && (!page.next?.id || !page.next?.time || !page.records.length))) {
       throw new Error("Shop Pro could not verify complete Cash Book history.", { cause: error });
@@ -66,7 +66,7 @@ export async function readCashbookReport(scope: CashbookReadScope, grouping: str
   const { data, error } = await cashbookRpc("cashbook_read_report", {
     p_filters: scope, p_group: grouping, p_previous: previous,
   });
-  if (error || !data || principal !== getSecurityPrincipal() || data.organizationId !== principal?.organizationId ||
+  if (error || !data || !isCurrentSecurityPrincipal(principal) || data.organizationId !== principal?.organizationId ||
       typeof data.revision !== "string" || typeof data.asOf !== "string" || Boolean(data.comparison) !== Boolean(previous)) {
     throw new Error("Shop Pro could not verify the report.", { cause: error });
   }

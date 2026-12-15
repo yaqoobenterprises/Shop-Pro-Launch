@@ -117,10 +117,7 @@ export const TransactionsExplorerView: React.FC = () => {
   const loadData = useCallback(async (requestedPage = page) => {
     const request = ++requestId.current;
     const key = JSON.stringify([getCurrentFilter(), requestedPage]);
-    const cached = cache?.get<{ transactions: Transaction[]; count: number }>(`transactions:${key}`);
-    if (cached) { setTransactions(cached.transactions); setTotalCount(cached.count); setResultKey(key); }
     setIsLoading(true);
-    setLoadError("");
     try {
       const res = await readWorkspace(cache, `transactions:${key}`, () => ledgerService.getFilteredTransactions({
         ...getCurrentFilter(),
@@ -132,6 +129,7 @@ export const TransactionsExplorerView: React.FC = () => {
       const lastPage = Math.max(0, Math.ceil(res.count / pageSize) - 1);
       if (requestedPage > lastPage) { setPage(lastPage); return; }
       setTransactions(res.transactions); setResultKey(key);
+      setLoadError("");
       setPendingOnly(res.source === "pending");
       setTotalCount(res.count);
     } catch (err) {

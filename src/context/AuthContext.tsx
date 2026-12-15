@@ -5,7 +5,8 @@ import { getSupabaseClient, hasActiveSupabaseSession, isSupabaseConfigured } fro
 import { activateProfileAfterPinUnlock } from "../lib/authSession";
 import { sqliteRepository } from "../services/sqliteRepository";
 import { syncEngine } from "../services/syncEngine";
-import { setSecurityPrincipal } from "../lib/security";
+import { getSecurityPrincipal, setSecurityPrincipal } from "../lib/security";
+import { isTransientReadError } from "../lib/readTransport";
 import { setupDemoWorkspace, cleanupDemoWorkspace, resumeDemoWorkspace } from "../services/demoModeService";
 import { hashPassword, hashPin, MIN_PIN_LENGTH, verifyPassword, verifyPin } from "../lib/authCredentials";
 import { getErrorMessage } from "../lib/authErrors";
@@ -254,6 +255,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             return;
           }
           if (session?.user.id && ["SIGNED_IN", "USER_UPDATED", "TOKEN_REFRESHED"].includes(event)) {
+            const principal = getSecurityPrincipal();
+            if (principal && principal.id !== session.user.id) {
+              ++activation.current;
+              activating.current = null;
+              setSecurityPrincipal(null);
+              setUser(null);
+              setRole(null);
+              setIsCloudAccount(false);
+              setOrganization(EMPTY_ORGANIZATION);
+            }
             const epoch = activation.current;
             window.setTimeout(() => {
               if (!cancelled && epoch === activation.current && navigator.onLine &&
@@ -267,21 +278,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const reconnect = async () => {
       if (!isSupabaseReady || localStorage.getItem("yaqoob_demo_mode") === "true") return;
-      setSecurityPrincipal(null);
       try {
         const { data } = await getSupabaseClient().auth.getSession();
         if (cancelled) return;
         if (data.session?.user.id && localStorage.getItem("yaqoob_signed_out") !== "true") {
           if (await activateSession(data.session.user.id) === "ready") window.dispatchEvent(new Event("shop-pro:cloud-session-ready"));
         } else {
+          setSecurityPrincipal(null);
           setUser(null);
           setRole(null);
           setIsCloudAccount(false);
           setOrganization(EMPTY_ORGANIZATION);
         }
-      } catch { if (!cancelled) setUser(null); }
+      } catch { /* Transient reconnect must not unmount a verified workspace. */ }
     };
     window.addEventListener("online", reconnect);
+    window.addEventListener("shop-pro:authorization-check", reconnect);
 
     const handleAuthMessage = async (event: MessageEvent) => {
       if (!isExpectedOAuthMessage(event, window.location.origin, oauthPopupRef.current)) return;
@@ -345,6 +357,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       cancelled = true;
       authSubscription?.unsubscribe();
       window.removeEventListener("online", reconnect);
+      window.removeEventListener("shop-pro:authorization-check", reconnect);
       if (typeof window !== "undefined") {
         window.removeEventListener("message", handleAuthMessage);
       }
@@ -367,6 +380,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const activateSupabaseSession = (profileId: string): Promise<"ready" | "mfa_required" | "failed"> => {
     if (activating.current?.id === profileId) return activating.current.result;
     const epoch = ++activation.current;
+    const verified = getSecurityPrincipal();
+    if (verified && verified.id !== profileId) {
+      setSecurityPrincipal(null);
+      setUser(null);
+      setRole(null);
+      setOrganization(EMPTY_ORGANIZATION);
+    }
     const current = () => epoch === activation.current && localStorage.getItem("yaqoob_demo_mode") !== "true";
     const clear = () => {
       setSecurityPrincipal(null);
@@ -380,9 +400,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const client = getSupabaseClient();
       try {
         const { data: auth, error: userError } = await client.auth.getUser();
-        if (userError || auth.user?.id !== profileId) throw new Error("Your cloud session could not be verified.");
+        if (userError) throw userError;
+        if (auth.user?.id !== profileId) throw new Error("Your cloud session could not be verified.");
         const { data: aal, error: assuranceError } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (assuranceError || (aal?.currentLevel !== "aal1" && aal?.currentLevel !== "aal2")) {
+        if (assuranceError) throw assuranceError;
+        if (aal?.currentLevel !== "aal1" && aal?.currentLevel !== "aal2") {
           throw new Error("Shop Pro could not verify your account security.");
         }
         if (!current()) return "failed";
@@ -393,17 +415,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           return "mfa_required";
         }
         const { data: member, error: membershipError } = await cashbookRpc("cashbook_workspace", undefined, client).maybeSingle();
+        if (!current()) return "failed";
         const membership = member as { organization_id?: string; organization_role?: UserProfile["role"] } | null;
+        if (membershipError) throw membershipError;
         if (membershipError || !membership?.organization_id || !membership.organization_role ||
             !["OWNER", "MANAGER", "CASHIER"].includes(membership.organization_role)) {
           throw new Error("Shop Pro could not verify an active shop membership.");
         }
         const shopId = membership.organization_id;
+        if (verified && (verified.organizationId !== shopId || verified.role !== membership.organization_role)) clear();
         const [profileResult, shopResult] = await Promise.all([
           client.from("profiles").select("id,email,full_name,organization_id,is_active,avatar_url,created_at").eq("id", profileId).eq("organization_id", shopId).maybeSingle(),
           client.from("organizations").select("*").eq("id", shopId).maybeSingle(),
         ]);
-        if (profileResult.error || shopResult.error || profileResult.data?.is_active !== true ||
+        if (profileResult.error || shopResult.error) throw profileResult.error || shopResult.error;
+        if (profileResult.data?.is_active !== true ||
             profileResult.data.id !== profileId || profileResult.data.organization_id !== shopId || shopResult.data?.id !== shopId) {
           throw new Error("Shop Pro could not verify your profile and shop.");
         }
@@ -437,6 +463,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         return "ready";
       } catch (error) {
         if (current()) {
+          if (verified?.id === profileId && getSecurityPrincipal() === verified && isTransientReadError(error)) return "failed";
           clear();
           setMfaChallengeRequired(false);
           setPendingMfaProfileId(null);

@@ -36,7 +36,7 @@ export function EChart({ option, label, height = 280, onSelect, onKeyDown, descr
   useEffect(() => {
     // Initial options are already installed by resize; applying them twice cuts off entrance motion.
     if (!instance.current || applied.current === option) return;
-    instance.current.setOption({ ...option, animation: !reduced, animationDuration: 420, animationDurationUpdate: 260, aria: { enabled: false } }, { notMerge: true });
+    instance.current.setOption({ ...option, animation: !reduced, animationDuration: 420, animationDurationUpdate: 260, aria: { enabled: false } }, { replaceMerge: ["series"] });
     applied.current = option;
   }, [option, reduced]);
   return <div role="img" aria-label={label} aria-describedby={descriptionId} tabIndex={onKeyDown ? 0 : undefined} onKeyDown={onKeyDown} className="sp-echart" style={{ height }}><div ref={host} aria-hidden="true" style={{ width: "100%", height: "100%" }} /></div>;
