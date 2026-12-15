@@ -6,6 +6,7 @@ import { formatKarachiTime,formatDisplayDate } from "../../lib/dates";
 import { periodRange,previousRange,type ReportPeriod } from "../../lib/reportPeriods";
 import { type ReportGrouping,type ReportScope } from "../../services/reportsV2Service";
 import { calculateReportTotals } from "../../lib/reportAnalytics";
+import { Select } from "../common/Select";
 import { CashFlowChart } from "../charts/CashFlowChart";
 import { LoadingShape } from "../common/LoadingShape";
 import { ReportSummary } from "./ReportSummary";
@@ -31,16 +32,23 @@ export function LedgerReportsView(){
   const range=report?formatDisplayDate(report.range.fromDate)+" – "+formatDisplayDate(report.range.toDate):"Selected period";
   return <div className="sp-workspace-page reports-page reports-modern reports-v2">
     <WorkspacePageHeader view="reports" actions={<ReportsExport scope={scope} grouping={grouping} snapshot={data.snapshot} disabled={data.loading||unavailable} categories={data.categories} accounts={data.accounts}/>}/>
-    <ReportsToolbar scope={scope} period={period} today={today} accounts={data.accounts} categories={data.categories} grouping={grouping} compare={compare} onScope={next=>{setScope(next);setFollowToday(next.toDate===today);}} onPeriod={setPeriod} onGrouping={setGrouping} onCompare={setCompare}/>
+    <ReportsToolbar scope={scope} period={period} today={today} accounts={data.accounts} categories={data.categories} compare={compare} onScope={next=>{setScope(next);setFollowToday(next.toDate===today);}} onPeriod={setPeriod} onCompare={setCompare}/>
     {data.metadataError&&<div role="alert">{data.metadataError} <button type="button" onClick={()=>void data.reloadMetadata()}>Retry</button></div>}
     {unavailable&&<div role="alert" className="reports-modern__error">{data.error||"Report amounts unavailable."} <button type="button" onClick={()=>void data.reload()}>Retry</button></div>}
     {data.snapshot&&<p role="status" className="r2-muted">{data.loading ? "Updating · Last verified report shown" :
       data.snapshot.revision === null ? "Sample shop data" : "Verified at " + formatKarachiTime(data.snapshot.asOf)}</p>}
     {compare&&previous&&<p className="r2-muted">Compared with {formatDisplayDate(previous.fromDate)} – {formatDisplayDate(previous.toDate)}{comparison?"":unavailable?" · Unavailable":" · Loading"}</p>}
     <ReportSummary totals={report?.totals||calculateReportTotals([])} loading={loading} unavailable={unavailable} previous={comparison?.totals}/>
-    <section className="r2-panel report-trend-card"><div className="r2-chart-head"><h2>Income &amp; expenses</h2>{report&&<span className="r2-muted">{report.grouping==="day"?"Daily":report.grouping==="week"?"Weekly":"Monthly"}</span>}</div>
+    <div className="r2-analysis">
+    <section className="r2-panel report-trend-card"><div className="r2-chart-head"><h2>Income &amp; expenses</h2>
+        <Select aria-label="Chart grouping" value={grouping} onChange={event=>setGrouping(event.target.value as ReportGrouping)}>
+          <option value="auto">Auto{report ? " · " + (report.grouping==="day"?"Daily":report.grouping==="week"?"Weekly":"Monthly") : ""}</option>
+          <option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option>
+        </Select>
+      </div>
       {loading?<LoadingShape kind="chart" label="Loading chart…"/>:unavailable?<p>Chart unavailable.</p>:report&&<CashFlowChart minimal rows={report.trend} range={range} animateEntrance/>}
     </section>
     <ReportBreakdowns rows={report?.categories||[]} loading={loading} error={unavailable}/>
+    </div>
   </div>;
 }

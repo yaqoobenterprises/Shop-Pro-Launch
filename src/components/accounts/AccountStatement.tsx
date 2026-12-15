@@ -68,7 +68,7 @@ export function AccountStatement({ account, onClose }: { account: LedgerAccount;
     <div aria-busy={loading}>
       {loading && <p role="status">Loading movements…</p>}
       {page?.records.length === 0 && <p>No posted movements for this account.</p>}
-      {page && page.records.length > 0 && <table className="w-full text-sm">
+      {page && page.records.length > 0 && <table className="account-statement w-full text-sm">
         <caption className="sr-only">Posted account movements</caption>
         <thead><tr><th scope="col" className="text-left">Business date</th>
           <th scope="col" className="text-left">Movement</th><th scope="col" className="text-right">Amount</th></tr></thead>

@@ -229,7 +229,7 @@ export const TransactionsExplorerView: React.FC = () => {
             disabled={pendingOnly || transactions.some(row => row.posting_state) || isExporting || isLoading || resultKey !== filterKey || Boolean(loadError) || searchQuery !== debouncedSearch || totalCount === 0}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            {isExporting ? "Preparing CSV…" : "Export CSV"}
+            <span>{isExporting ? "Preparing CSV…" : "Export CSV"}</span>
           </button>
       } />
 
@@ -256,7 +256,7 @@ export const TransactionsExplorerView: React.FC = () => {
             ref={searchInput}
             value={searchQuery}
             onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
-            placeholder="Search transactions…"
+            placeholder="Search"
             aria-label="Search transactions"
           />
         </form>

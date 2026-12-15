@@ -22,16 +22,19 @@ function TransactionRow({ tx, onView }: { tx: Transaction; onView: (transaction:
       data-direction={incoming ? "in" : outgoing ? "out" : "unknown"}
       aria-label={`View receipt for ${title}, ${formatPaisa(tx.amount_paisa)}, ${receiptTypeLabel(tx)}, ${formatDisplayDate(tx.business_date)}${voided ? ", Voided" : ""}`}
       onClick={event => { event.currentTarget.focus(); onView(tx); }}>
+      <span className="transaction-register-date">
+        {formatDisplayDate(tx.business_date)}
+        {tx.created_at && <small>{formatKarachiTime(tx.created_at)}</small>}
+      </span>
       <span className="transaction-register-icon" data-kind={tx.type}><Icon size={20} aria-hidden="true" /></span>
       <span className="transaction-register-description">
         <strong title={title}>{title}</strong>
         {category && category !== title && <small title={category}>{category}</small>}
+        {tx.created_at && <small className="transaction-mobile-time">{formatKarachiTime(tx.created_at)}</small>}
         {tx.posting_state && <small>{tx.posting_state === "failed" ? "Sync needs attention" : "Pending on this device"}</small>}
         {voided && <small className="transaction-register-voided">Voided</small>}
       </span>
-      <span className="transaction-register-date">
-        <small>{tx.created_at ? formatKarachiTime(tx.created_at) : "—"}</small>
-      </span>
+      <span className="transaction-register-type">{receiptTypeLabel(tx)}</span>
       <strong className="transaction-register-amount num">{amount}</strong>
       <ChevronRight className="transaction-register-arrow" size={16} aria-hidden="true" />
     </button>
@@ -45,7 +48,10 @@ export function TransactionRegister({ transactions, total, page, pageSize, loadi
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const countText = total === 1 ? "1 transaction" : `${total.toLocaleString()} transactions`;
   return <section className="transaction-register" aria-label="Transactions" aria-busy={loading || undefined}>
-    <div className="transaction-register-head"><span>{loading ? "Loading transactions…" : error ? "Records unavailable" : countText}</span><span>Newest first</span></div>
+    <div className="transaction-register-head"><span>{loading ? "Loading transactions…" : error ? "Records unavailable" : countText}</span></div>
+    {!loading && !error && total > 0 && <div className="transaction-columns" aria-hidden="true">
+      <span>Date</span><span>Description</span><span>Type</span><span>Amount</span>
+    </div>}
     {loading ? <div className="transaction-register-loading" aria-hidden="true">{Array.from({length: 5}, (_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
       : error || total === 0 ? <div className="empty-state" role={error ? "alert" : "status"}>
         <Rows3 size={26} aria-hidden="true" /><strong>{error ? "Records unavailable" : "No matching transactions"}</strong>
@@ -54,7 +60,7 @@ export function TransactionRegister({ transactions, total, page, pageSize, loadi
       </div> : <ul className="transaction-register-list" aria-label="Transaction records">
         {transactions.map((tx, index) => <React.Fragment key={tx.id}>{(index === 0 || transactions[index - 1].business_date !== tx.business_date) && <li className="transaction-date-group" aria-hidden="true">{formatDisplayDate(tx.business_date)}</li>}<TransactionRow tx={tx} onView={onView} /></React.Fragment>)}
       </ul>}
-    <nav className="table-footer transaction-register-footer" aria-label="Transactions pagination">
+    <nav className="table-footer transaction-register-footer" aria-label="Transactions pagination" data-single={pageCount === 1}>
       <span>{loading ? "Loading records…" : error ? "Count unavailable" : total ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, total)} of ${total.toLocaleString()}` : "0 records"}</span>
       <div>
         <button type="button" aria-label="Previous transaction page" disabled={loading || Boolean(error) || page === 0} onClick={() => onPageChange(page - 1)}><ChevronLeft size={17} aria-hidden="true" /></button>

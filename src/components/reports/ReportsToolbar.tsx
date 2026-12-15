@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { formatDisplayDate } from "../../lib/dates";
+import { CalendarDays, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { Select } from "../common/Select";
 import { DatePicker } from "../common/DatePicker";
 import { periodRange,validRange,type ReportPeriod } from "../../lib/reportPeriods";
-import type { ReportScope,ReportGrouping } from "../../services/reportsV2Service";
+import type { ReportScope } from "../../services/reportsV2Service";
 import type { Category,LedgerAccount } from "../../types/ledger";
 const periods:ReportPeriod[]=["day","week","month","quarter","year","custom","all"];
 const months=["January","February","March","April","May","June","July","August","September","October","November","December"];
-export function ReportsToolbar({scope,period,today,accounts,categories,grouping,compare,onScope,onPeriod,onGrouping,onCompare}:{scope:ReportScope;period:ReportPeriod;today:string;accounts:LedgerAccount[];categories:Category[];grouping:ReportGrouping;compare:boolean;onScope:(s:ReportScope)=>void;onPeriod:(p:ReportPeriod)=>void;onGrouping:(g:ReportGrouping)=>void;onCompare:(v:boolean)=>void}) {
+export function ReportsToolbar({scope,period,today,accounts,categories,compare,onScope,onPeriod,onCompare}:{scope:ReportScope;period:ReportPeriod;today:string;accounts:LedgerAccount[];categories:Category[];compare:boolean;onScope:(s:ReportScope)=>void;onPeriod:(p:ReportPeriod)=>void;onCompare:(v:boolean)=>void}) {
   const [anchor,setAnchor]=useState(scope.toDate||today);
   const [custom,setCustom]=useState({fromDate:scope.fromDate||today,toDate:scope.toDate});
+  const [datesOpen,setDatesOpen]=useState(false);
   const [open,setOpen]=useState(false);
   const [error,setError]=useState("");
   const year=Number(anchor.slice(0,4)),month=Number(anchor.slice(5,7));
@@ -22,8 +24,18 @@ export function ReportsToolbar({scope,period,today,accounts,categories,grouping,
   };
   const changeYear=(y:number)=>choose(period,`${y}-${String(month).padStart(2,"0")}-01`);
   const changeMonth=(m:number)=>choose(period,`${year}-${String(m).padStart(2,"0")}-01`);
+  const dateLabel = scope.fromDate
+    ? scope.fromDate === scope.toDate ? formatDisplayDate(scope.toDate) : formatDisplayDate(scope.fromDate) + " – " + formatDisplayDate(scope.toDate)
+    : "All time through " + formatDisplayDate(scope.toDate);
+  const applied = [
+    scope.accountId !== "all" && (accounts.find(a=>a.id===scope.accountId)?.name || "Selected account"),
+    scope.categoryId !== "all" && (categories.find(c=>c.id===scope.categoryId)?.name || "Selected category"),
+    scope.type !== "all" && scope.type.replaceAll("_"," "),
+  ].filter(Boolean).join(" · ");
   return <section className="r2-toolbar" aria-label="Report filters">
-    <div className="r2-controls">
+    <button type="button" className="r2-dates-toggle" aria-expanded={datesOpen} aria-controls="r2-dates"
+      onClick={()=>setDatesOpen(value=>!value)}><CalendarDays size={16}/>{dateLabel}<ChevronDown size={16}/></button>
+    <div className="r2-controls r2-dates" id="r2-dates" data-expanded={datesOpen}>
       <Select aria-label="Reporting period" value={period} onChange={e=>choose(e.target.value as ReportPeriod)}>{periods.map(p=><option key={p} value={p}>{p==="all"?"All time":p[0].toUpperCase()+p.slice(1)}</option>)}</Select>
       {(period==="day"||period==="week")&&<DatePicker ariaLabel={period==="day"?"Report date":"Week containing date"} value={anchor} max={today} onChange={a=>choose(period,a)}/>}
       {["month","quarter","year"].includes(period)&&<Select aria-label="Year" value={String(year)} searchable onChange={e=>changeYear(Number(e.target.value))}>{Array.from({length:Number(today.slice(0,4))-1900+1},(_,i)=>Number(today.slice(0,4))-i).map(y=><option key={y} value={y}>{y}</option>)}</Select>}
@@ -34,6 +46,8 @@ export function ReportsToolbar({scope,period,today,accounts,categories,grouping,
         <DatePicker ariaLabel="To date" value={custom.toDate} min={custom.fromDate} max={today} onChange={toDate=>setCustom(c=>({...c,toDate}))}/>
         <button className="button button-secondary">Apply</button>
       </form>}
+    </div>
+    <div className="r2-controls r2-filter-buttons">
       <button type="button" className="button button-secondary" aria-expanded={open} onClick={()=>setOpen(!open)}><SlidersHorizontal size={16}/>Filters{scope.type!=="all"||scope.accountId!=="all"||scope.categoryId!=="all"?" •":""}</button>
       <label className="r2-compare"><input type="checkbox" checked={compare} disabled={period==="all"||!scope.fromDate} onChange={e=>onCompare(e.target.checked)}/>Compare</label>
     </div>
@@ -44,6 +58,6 @@ export function ReportsToolbar({scope,period,today,accounts,categories,grouping,
       <button className="button button-secondary" type="button" onClick={()=>onScope({...scope,type:"all",categoryId:"all",accountId:"all"})}>Reset filters</button>
     </div>}
     {error&&<p role="alert">{error}</p>}
-    <div className="r2-range"><span>{scope.fromDate?scope.fromDate+" – "+scope.toDate:"All time through "+scope.toDate}{scope.accountId!=="all"?" · "+(accounts.find(a=>a.id===scope.accountId)?.name||"Selected account"):""}{scope.categoryId!=="all"?" · "+(categories.find(c=>c.id===scope.categoryId)?.name||"Selected category"):""}{scope.type!=="all"?" · "+scope.type.replaceAll("_"," "):""}</span><Select aria-label="Chart grouping" value={grouping} onChange={e=>onGrouping(e.target.value as ReportGrouping)}>{[["auto","Auto grouping"],["day","Daily"],["week","Weekly"],["month","Monthly"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</Select></div>
+    <div className="r2-range"><span>{dateLabel}</span>{applied && <strong>{applied}</strong>}</div>
   </section>;
 }
