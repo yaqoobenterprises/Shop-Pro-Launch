@@ -121,10 +121,10 @@ export function CashbookView() {
   }
 
   return <div className="sp-workspace-page cashbook-page">
-    <WorkspacePageHeader view="chat" description={formatDisplayDate(today)} />
+    <WorkspacePageHeader view="chat" description={<>Today · {formatDisplayDate(today)}</>} />
+    <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />
     <div className="cashbook-ledger-grid">
       <section className="cashbook-form-panel" aria-labelledby="cashbook-new-entry">
-        <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />
         <div className="cashbook-section-head">
           <h2 id="cashbook-new-entry">New entry</h2>
         </div>

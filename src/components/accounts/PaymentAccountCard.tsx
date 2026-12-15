@@ -50,6 +50,7 @@ export function PaymentAccountCard({ account, colorIndex, busy, editing, name, e
         <button type="button" onClick={event => onEdit(event.currentTarget)} disabled={busy || editing}
           className="account-action-button account-edit-button" aria-label={`Edit ${accountName}`} title="Edit account name"><Pencil aria-hidden="true" /></button>
         <button type="button" className={`account-action-button account-status-button${account.is_active ? ' is-deactivate' : ' is-reactivate'}`}
+          onFocus={() => { if (deactivateReason) setShowHelp(true); }}
           onClick={event => { if (deactivateReason) setShowHelp(true); else onStatusChange(event.currentTarget); }} disabled={busy}
           aria-disabled={Boolean(deactivateReason) || busy} aria-describedby={showHelp && deactivateReason ? helpId : undefined}
           aria-label={`${account.is_active ? 'Deactivate' : 'Reactivate'} ${accountName}`}
@@ -63,15 +64,17 @@ export function PaymentAccountCard({ account, colorIndex, busy, editing, name, e
         disabled={busy} onChange={event => onNameChange(event.target.value)} />
       <div><Button type="submit" size="sm" disabled={busy}>{busy ? 'Updating…' : 'Save name'}</Button>
         <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button></div>
-    </form> : <h2>{accountName}</h2>}
+    </form> : <h2 title={accountName}>{accountName}</h2>}
     <div className="account-card__meta"><span>{kind}</span>{account.is_default && <span className="account-card__primary">Primary</span>}{!account.is_active && <span>Inactive</span>}</div>
     <strong className="metric-amount" data-long={Number.isSafeInteger(Number(account.balance_paisa)) && formatPaisa(Number(account.balance_paisa)).length > 18}>
       <AnimatedAmount amountPaisa={Number(account.balance_paisa)} />
     </strong>
     {account.balance_source === "cached" && <small>Last saved balance</small>}
     {account.balance_source === "pending" && <small>Pending opening balance</small>}
-    {onHistory && <button type="button" className="account-history-link" onClick={onHistory}>View transactions</button>}
-    {onStatement && <button type="button" className="account-history-link" onClick={onStatement}>View statement</button>}
+    {(onHistory || onStatement) && <div className="account-links">
+      {onHistory && <button type="button" className="account-history-link" onClick={onHistory}>View transactions</button>}
+      {onStatement && <button type="button" className="account-history-link" onClick={onStatement}>View statement</button>}
+    </div>}
     {showHelp && deactivateReason && <p className="account-card__help" id={helpId} role="status">{deactivateReason}</p>}
   </article>;
 }

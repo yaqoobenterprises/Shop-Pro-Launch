@@ -5,6 +5,7 @@ import { LoadingShape } from "../common/LoadingShape";
 import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
 import { TransferPreview } from "./TransferPreview";
+import "./accounts-workspace.css";
 import { accountColorSlots } from "../../lib/accountColors";
 import { PaymentAccountCard } from "./PaymentAccountCard";
 import { Button } from "../common/Button";
@@ -352,7 +353,7 @@ export const AccountsView: React.FC = () => {
                   value={accountName}
                   onChange={(e) => setAccountName(e.target.value)}
                   list="account-provider-suggestions"
-                  placeholder="e.g. Counter Cash, Meezan Bank, HBL"
+                  placeholder="e.g. Counter Cash"
                 />
                 <datalist id="account-provider-suggestions">
                   {PAKISTAN_ACCOUNT_PROVIDERS.map((provider) => (

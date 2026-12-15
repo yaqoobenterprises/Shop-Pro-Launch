@@ -1,0 +1,285 @@
+/* Common page rhythm. Navigation, Overview and its controls keep their own styles. */
+.workspace .sp-workspace-page:is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2) {
+  --page-space: clamp(14px, 2svh, 20px);
+  --panel-pad: clamp(16px, 2.5svh, 24px);
+  flex: none;
+  min-inline-size: 0;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: var(--page-space) clamp(20px, 2.6vw, 36px);
+  gap: var(--page-space);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.app-shell :is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2) .sp-page-header {
+  align-items: center;
+  gap: 8px;
+}
+.app-shell :is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2) .sp-page-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.app-shell :is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2) .sp-page-context {
+  font-size: .875rem;
+  margin: 0;
+}
+.app-shell :is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2,.settings-v2) h1 {
+  font-size: clamp(1.5rem, 2.1vw, 1.875rem);
+  letter-spacing: -.04em;
+  font-weight: 700;
+}
+:where(.cashbook-page,.transactions-page,.accounts-page,.reports-v2,.settings-v2) :where(input,button,[tabindex]) {
+  scroll-margin-block: 12px;
+  transition: background-color var(--sp-motion-fast), color var(--sp-motion-fast);
+}
+@media (max-width: 767px) {
+  .workspace .sp-workspace-page:is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2) {
+    --page-space: 12px;
+    --panel-pad: 14px;
+    padding: 6px clamp(12px, 4vw, 20px) 16px;
+  }
+  .app-shell :is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2) .sp-page-context { font-size: .8125rem }
+  .app-shell :is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2,.settings-v2) .sp-page-actions .button { padding-inline: 12px }
+}
+@media (max-height: 740px) {
+  .workspace .sp-workspace-page:is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2) {
+    --page-space: 10px;
+    --panel-pad: 14px;
+    padding-block: 4px 10px;
+  }
+}
+@media (max-width: 367px) {
+  .workspace .sp-workspace-page:is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2) {
+    --page-space: 8px;
+    --panel-pad: 10px;
+    padding-inline: 10px;
+  }
+  .app-shell :is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2,.settings-v2) h1 { font-size: 1.35rem }
+  .app-shell :is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2) .sp-page-actions .button { padding-inline: 9px; gap: 5px }
+}
+/* Match the shared date control’s reserved space to the actual icon button. */
+@media (max-width: 580px) {
+  .app-shell :is(.cashbook-page,.transactions-page,.reports-v2) input.sp-date-input[readonly] {
+    --sp-field-end-padding: 30px;
+    padding-inline: 7px var(--sp-field-end-padding) !important;
+    font-size: .8125rem !important;
+  }
+  .app-shell :is(.cashbook-page,.transactions-page,.reports-v2) .relative:has(> .sp-date-input) > button { width: 30px }
+}
+/* Soft focus also on already-selected controls. Preserve button text contrast. */
+:is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2,.sp-settings-screen,.aq-auth,.aq-landing,
+    .sp-dialog:has(.sp-receipt,.account-tool-panel,.r2-export-form)) :is(button,input,a,select,summary,[tabindex]):focus-visible {
+  outline: none;
+  box-shadow: none;
+  background-color: color-mix(in srgb, var(--sp-primary) 27%, var(--sp-surface));
+  color: var(--sp-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.cashbook-page,.transactions-page,.accounts-page,.reports-v2,.sp-settings-screen,.aq-auth,.aq-landing) * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Receipt stays in the context of the register. Use the same Radix dialog
+   for focus trapping and restore the opener on close. */
+@media screen {
+  .sp-dialog:has(.sp-receipt,.account-tool-panel,.r2-export-form) {
+    box-shadow: none; border: 0; border-radius: 18px; overflow: hidden;
+    width: min(calc(100vw - 20px), 520px);
+    max-height: calc(100dvh - 20px);
+  }
+  .sp-dialog:has(.sp-receipt,.account-tool-panel,.r2-export-form) .sp-dialog-heading { padding: 18px 54px 10px 20px }
+  .sp-dialog:has(.sp-receipt,.account-tool-panel,.r2-export-form) .sp-dialog-body { padding: 10px 20px 20px; overscroll-behavior: contain }
+  .sp-dialog .sp-receipt { gap: 12px; font-variant-numeric: tabular-nums }
+  .sp-dialog .sp-receipt :is(.sp-receipt-hero,.sp-receipt-status,.sp-receipt-actions,.sp-receipt-void,button,.border) { border: 0 }
+  .sp-dialog .sp-receipt-hero { gap: 12px; padding: 14px; background: var(--sp-surface-subtle) }
+  .sp-dialog .sp-receipt-identity { gap: 8px }
+  .sp-dialog .sp-receipt-identity > div { order: 0; flex: 1 }
+  .sp-dialog .sp-receipt-status { background: var(--sp-surface); font-size: .8125rem }
+  .sp-dialog :is(.sp-receipt-details,.sp-receipt-notes) { padding: 8px 4px; background: transparent }
+  .sp-dialog .sp-receipt-notes p { padding: 0; font: inherit; font-size: .875rem }
+  .sp-dialog .sp-receipt-actions { padding: 6px 0 0; position: sticky; bottom: 0; background: var(--sp-surface); gap: 6px }
+  .sp-dialog .sp-receipt-actions button { font-size: .875rem; background: var(--sp-surface-subtle) }
+  .sp-dialog .sp-receipt-actions button.sp-receipt-actions__close { color: var(--sp-on-primary); background: var(--sp-primary) }
+  .sp-dialog .sp-receipt-actions button.sp-receipt-actions__void { background: var(--sp-expense-subtle) }
+}
+@media screen and (min-width: 1024px) {
+  .sp-dialog:has(.sp-receipt) { left: auto; right: 12px; top: 12px; translate: none; transform: none; max-height: calc(100dvh - 24px); animation: none }
+}
+@media screen and (max-width: 560px) {
+  .sp-dialog:has(.sp-receipt,.account-tool-panel,.r2-export-form) .sp-dialog-body { padding: 6px 14px 14px }
+  .sp-dialog .sp-receipt-actions button { padding-inline: 9px; font-size: .8125rem }
+  .sp-dialog .sp-receipt-details { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px }
+  .sp-dialog .sp-receipt-details > div { gap: 6px }
+  .sp-dialog .sp-receipt-details svg { display: none }
+}
+
+/* Settings use a shorter list and a narrow reading column on large screens. */
+.workspace.sp-settings-screen :is(.sp-settings-topbar,.settings-page) { max-width: 1170px }
+.workspace.sp-settings-screen .sp-settings-topbar { padding-block: 6px 0 }
+.workspace.sp-settings-screen .sp-settings-back { padding-inline: 0 8px }
+.workspace.sp-settings-screen .settings-page { padding-top: 8px; gap: 16px }
+.sp-settings-screen .settings-v2 .settings-nav-search { margin: 0; background: var(--sp-surface); padding-inline: 14px }
+.sp-settings-screen .settings-nav-group { padding: 4px; border-radius: 14px; background: var(--sp-surface); margin: 0 }
+.sp-settings-screen .settings-nav-label { font-size: .8125rem; text-transform: none; font-weight: 600; letter-spacing: 0; padding: 5px 10px 3px }
+.sp-settings-screen .settings-nav-item { min-height: 44px; padding: 8px 10px; gap: 10px; font-size: .9375rem; font-weight: 550 }
+.sp-settings-screen .settings-nav-item:hover { background: var(--sp-surface-subtle) }
+.sp-settings-screen .settings-nav-item.is-active { color: var(--sp-primary); font-weight: 700 }
+.sp-settings-screen .settings-content, .sp-settings-screen .settings-content > div { min-width: 0; overflow-wrap: anywhere }
+.sp-settings-screen .settings-section { padding: clamp(16px,2vw,26px); border-radius: 16px }
+.sp-settings-screen .settings-section :is(.border,.border-t,button,.theme-choice__preview em) { border: 0; box-shadow: none }
+.sp-settings-screen .settings-section .theme-choice { padding: 8px; background: var(--sp-surface-subtle); box-shadow: none; transform: none }
+.sp-settings-screen .settings-section .theme-choice[aria-pressed=true] { background: var(--sp-surface-selected); color: var(--sp-primary); box-shadow: none }
+.sp-settings-screen .settings-section .theme-choice:focus-visible { background: color-mix(in srgb, var(--sp-primary) 35%, var(--sp-surface)) }
+.sp-settings-screen .settings-section .theme-choice[data-theme=system] .theme-choice__preview { background: var(--sp-canvas) }
+.sp-settings-screen .theme-choice__preview em { border: 0 }
+.sp-settings-screen .settings-category-list > div { flex-direction: row; align-items: center; padding: 5px 8px; flex-wrap: wrap; gap: 6px }
+.sp-settings-screen .settings-category-list > div + div { border: 0 }
+.sp-settings-screen .settings-category-list .flex-1, .sp-settings-screen .settings-category-list .flex-1 > div { min-width: 0; flex-wrap: wrap }
+.sp-settings-screen .settings-category-list .flex-1 { flex-basis: 135px }
+.sp-settings-screen .settings-category-list .flex-1 > div > span { min-width: 0; max-width: 100% }
+.sp-settings-screen .settings-section .settings-category-tabs button { min-height: 44px }
+@media (min-width: 1000px) {
+  .workspace.sp-settings-screen .settings-layout { grid-template-columns: 252px minmax(0,1fr); gap: clamp(16px,2vw,24px) }
+  .sp-settings-screen .settings-v2 .settings-nav { top: 12px; display: grid; gap: 8px }
+  .sp-settings-screen .settings-nav-chevron { display: none }
+  .sp-settings-screen .settings-v2 .settings-nav-group { margin: 0 }
+  .sp-settings-screen .settings-v2 .settings-nav-label { font-size: .75rem; padding-block: 3px 2px }
+  .sp-settings-screen .settings-v2 .settings-nav-item { padding-block: 6px }
+}
+@media (max-width: 999px) {
+  .workspace.sp-settings-screen .settings-page { max-width: 720px; gap: 12px; padding-bottom: 16px }
+  .workspace.sp-settings-screen .sp-settings-topbar { max-width: 720px }
+  .sp-settings-screen .settings-v2:not(.settings-v2--detail) .settings-nav { display: grid; gap: 10px }
+  .sp-settings-screen .settings-v2 .settings-nav-group { margin: 0; padding: 6px }
+  .sp-settings-screen .settings-nav-item.is-active { background: transparent; font-weight: 550; color: var(--sp-text) }
+  .sp-settings-screen .settings-nav-item:is(:hover,:focus-visible) { background: var(--sp-surface-selected) }
+  .sp-settings-screen .settings-v2 .settings-nav-search input { font-size: 1rem }
+  .sp-settings-screen .settings-v2--detail > .sp-page-header { display: none }
+  .sp-settings-screen .settings-mobile-back { margin: 0 0 6px; min-height: 44px }
+}
+@media (max-width: 599px) {
+  .sp-settings-screen .settings-v2 .theme-choices { display: grid; grid-template-columns: 1fr; margin-top: 14px; gap: 10px }
+  .sp-settings-screen .settings-v2 .theme-choice { display: grid; grid-template-columns: 96px minmax(0,1fr); align-items: center }
+  .sp-settings-screen .settings-v2 .theme-choice__preview { height: 64px; padding: 7px; gap: 6px }
+  .sp-settings-screen .theme-choice__preview > span { gap: 5px }
+  .sp-settings-screen .theme-choice__preview b { height: 12px }
+  .sp-settings-screen .theme-choice__preview em { height: 8px }
+}
+@media (max-height: 760px) {
+  .workspace.sp-settings-screen .settings-page { padding-block: 0 10px; gap: 8px }
+  .sp-settings-screen .settings-v2 .settings-nav-label { padding-block: 2px 0 }
+  .sp-settings-screen .settings-v2 .settings-nav-group { padding-block: 2px }
+  .sp-settings-screen .settings-v2:not(.settings-v2--detail) .settings-nav { gap: 6px }
+}
+
+/* Permit the vertical scrollbar to share the smallest 320px viewport. */
+body:has(.aq-landing,.aq-auth) { min-width: 0 }
+
+/* Access pages use the same neutral inputs and green actions as the workspace. */
+.auth-screen.aq-auth { background: var(--sp-canvas); line-height: 1.4 }
+.aq-auth .aq-auth__story { background: var(--sp-surface-selected); border: 0 }
+.aq-auth .aq-auth__story-inner { min-width: 0; gap: 24px }
+.aq-auth .auth-cashbook { animation: none }
+.aq-auth .auth-cashbook :is(.auth-cashbook__paper,.auth-cashbook__row,.auth-cashbook__binding,.auth-cashbook__rule) { border: 0; box-shadow: none }
+.aq-auth .auth-cashbook__row i, .aq-auth .auth-cashbook__row b { background: var(--sp-surface-subtle); height: 10px }
+.aq-auth .auth-cashbook__row b { background: currentColor }
+.aq-auth .aq-auth__main { padding: 18px clamp(16px,3vw,44px); justify-content: center }
+.aq-auth .aq-auth__main-inner { max-width: 488px }
+.aq-auth .aq-auth__back { margin: 0 0 8px; font-size: .875rem; min-height: 44px; border-radius: 8px }
+.aq-auth .aq-auth__card { border: 0; background: var(--sp-surface); border-radius: 20px; padding: clamp(18px,2.5vw,32px); overflow-wrap: anywhere }
+.aq-auth .aq-auth__heading { margin-bottom: 14px }
+.aq-auth .aq-auth__heading h1 { font-size: clamp(1.5rem,2.4vw,1.875rem); margin: 0 }
+.aq-auth .aq-auth__switch { border: 0; padding: 4px; margin: 0 0 16px; border-radius: 12px }
+.aq-auth .aq-auth__switch button { min-height: 44px; border-radius: 9px; box-shadow: none }
+.aq-auth :is(.aq-auth__fields,.aq-auth__form) { gap: 14px }
+.aq-auth .aq-auth__fields { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.aq-auth .aq-auth__field { grid-column: 1/-1; align-content: start; gap: 5px; min-width: 0 }
+.aq-auth .aq-auth__field:has(#aq-full-name,#aq-company-name) { grid-column: auto }
+.aq-auth .aq-auth__card input:not([type=checkbox]), .aq-auth .aq-auth__google {
+  border: 0; background: var(--sp-surface-subtle); border-radius: 10px; box-shadow: none; font-size: 1rem; min-width: 0;
+}
+.aq-auth .aq-auth__card input:not([type=checkbox]):focus { background: var(--sp-surface-selected); box-shadow: none; outline: none }
+.aq-auth .aq-auth__submit { border-radius: 10px }
+.aq-auth .aq-auth__divider { margin: 0; justify-content: center }
+.aq-auth .aq-auth__divider::before, .aq-auth .aq-auth__divider::after { display: none }
+.aq-auth .aq-auth__form-footer { margin-top: 12px }
+.aq-auth .aq-auth__support { margin-top: 8px }
+.aq-auth .aq-auth__support summary { padding-block: 5px }
+.aq-auth .aq-auth__card :is(.border,button) { border: 0; box-shadow: none }
+.aq-auth .aq-auth__card button:focus-visible { background: color-mix(in srgb, var(--sp-primary) 25%,var(--sp-surface)); color: var(--sp-text) }
+.aq-landing :is(.aq-landing__header,.aq-landing__button,.aq-landing__platform,.aq-landing__feature,.aq-landing__footer,.aq-preview,.aq-preview *) { border: 0; box-shadow: none }
+.aq-landing .aq-landing__preview-wrap { animation: none; padding-block: 0 }
+.aq-landing .aq-landing__preview-wrap::before { display: none }
+.aq-landing .aq-landing__button--secondary { background: var(--sp-surface) }
+.aq-landing .aq-landing__hero-grid { padding-block: clamp(28px,6svh,80px) }
+.aq-landing .aq-landing__button { border-radius: 10px }
+.aq-landing .aq-landing__platform { padding-block: 28px }
+@media (max-width: 767px) {
+  .aq-auth .aq-auth__main { padding: 12px 14px; justify-content: flex-start }
+  .aq-auth .aq-auth__mobile-brand { margin: 0 auto 10px; min-height: 44px; width: 100%; max-width: 488px }
+  .aq-auth .aq-auth__main-inner:has(.aq-auth__back) { margin-top: -54px }
+  .aq-auth .aq-auth__back { margin: 0 0 10px auto; font-size: .8125rem }
+  .aq-auth .aq-auth__card { padding: 18px }
+  .aq-landing .aq-landing__hero-grid { padding-block: 20px; gap: 20px }
+  .aq-landing .aq-landing__hero-actions { gap: 8px; flex-wrap: wrap; margin-top: 18px }
+  .aq-landing .aq-landing__intro { margin-top: 14px }
+  .aq-landing .aq-landing__button { min-height: 44px; padding: 10px 12px; font-size: .875rem }
+  .aq-landing .aq-landing__container { padding-inline: 16px }
+}
+@media (max-height: 780px), (max-width: 480px) {
+  .aq-auth .aq-auth__form, .aq-auth .aq-auth__fields { gap: 10px }
+  .aq-auth .aq-auth__switch { margin-bottom: 10px }
+  .aq-auth .aq-auth__card { padding: 14px }
+  .aq-auth .aq-auth__heading { margin-bottom: 10px }
+  .aq-auth .aq-auth__form-footer { margin-top: 8px }
+}
+@media (max-width: 370px) {
+  .aq-landing .aq-landing__hero-actions .aq-landing__button { gap: 4px; padding-inline: 9px; font-size: .8125rem }
+  .aq-auth .aq-auth__field-label, .aq-auth .aq-auth__switch button { font-size: .8125rem }
+}
+/* The sample chart keeps six groups even when only 288px are available. */
+.aq-landing .aq-preview__metrics { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.aq-landing .aq-preview__group { min-width: 0 }
+.aq-landing .aq-preview__metric { background: var(--sp-surface-subtle) }
+.aq-landing .aq-preview__metric--primary { background: var(--sp-surface-selected) }
+.aq-landing .aq-preview__chart-panel { position: relative; overflow: clip }
+.aq-landing .aq-preview__chart-panel .sr-only { display: block; max-width: 1px; contain: strict }
+.aq-landing .aq-preview__sample { background: var(--sp-surface-subtle); border-radius: 6px }
+@media (max-width: 899px) {
+  .aq-landing .aq-landing__hero-grid { grid-template-columns: minmax(0,1fr) }
+  .aq-landing .aq-landing__hero-content { min-width: 0; width: 100%; max-width: 560px; margin: auto }
+}
+@media (max-width: 540px) {
+  .aq-landing .aq-preview__body, .aq-landing .aq-preview__top { padding: 12px }
+  .aq-landing .aq-preview__metrics { gap: 6px; margin-bottom: 14px }
+  .aq-landing .aq-preview__metric { padding: 8px }
+  .aq-landing .aq-preview__metric strong { font-size: clamp(.9375rem,4.5vw,1.25rem) }
+  .aq-landing .aq-preview__metric-label svg { display: none }
+  .aq-landing .aq-preview__plot { gap: 6px; margin-bottom: 12px }
+  .aq-landing .aq-preview__bar { width: min(36%,12px) }
+  .aq-landing .aq-landing__hero h1 { font-size: clamp(2.125rem,10.75vw,2.75rem) }
+  .aq-landing .aq-landing__nav { gap: 6px }
+}
+@media (max-height: 610px) and (max-width: 999px) {
+  .workspace.sp-settings-screen .settings-v2:not(.settings-v2--detail) .settings-nav { gap: 4px }
+  .sp-settings-screen .settings-v2 .settings-nav-label { line-height: 1.25 }
+  .workspace.sp-settings-screen .settings-page:not(.settings-v2--detail) > .sp-page-header { margin-top: -44px; align-self: flex-end }
+  .sp-settings-screen .settings-page:not(.settings-v2--detail) h1 { font-size: 1.125rem; line-height: 44px }
+  .workspace.sp-settings-screen:has(.sp-settings-lock) .settings-page > .sp-page-header { margin-top: 0 }
+}
+
+.sp-settings-screen .p2-profile .p2-card { min-width: 0; padding: clamp(14px,2vw,22px) !important }
+.sp-settings-screen .p2-card h2 { margin-bottom: 12px }
+.sp-settings-screen .p2-card :is(.p2-form,.p2-avatar-area,.p2-grid) { gap: 12px }
+.sp-settings-screen .p2-card .p2-login { margin-top: 14px; padding-top: 0 }
+.sp-settings-screen .p2-card :is(input,textarea):focus-visible,
+.sp-dialog .p2-avatar-grid button[aria-pressed=true] { outline: none; background: var(--sp-surface-selected) }
+.sp-dialog .p2-avatar-grid button:focus-visible { outline: none; background: color-mix(in srgb,var(--sp-primary) 32%,var(--sp-surface)) }
+@media (min-width: 1220px) {
+  .sp-settings-screen .p2-profile { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start }
+  .sp-settings-screen .p2-card :is(.p2-grid,.p2-login) { grid-template-columns: minmax(0,1fr) }
+}

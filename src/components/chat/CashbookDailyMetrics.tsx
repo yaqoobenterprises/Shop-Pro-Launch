@@ -39,8 +39,8 @@ export function CashbookDailyMetrics({ today, revision, refreshing }: {
     <div className="cashbook-daily-grid">
       {cards.map(({ label, amount, kind, Icon }) => <div key={kind} className="cashbook-daily-card" data-kind={kind} data-negative={kind === "net" && typeof amount === "number" && amount < 0}>
         <span className="cashbook-daily-label">{label}<Icon size={15} aria-hidden="true" /></span>
-        <strong>{amount === undefined ? current?.error ? "—" : <span className="sp-load-value" aria-hidden="true" /> : formatPaisa(amount)}</strong>
-        <small>Today</small>
+        <strong data-long={amount !== undefined && formatPaisa(amount).length > 11}>{amount === undefined ? current?.error ? "—" : <span className="sp-load-value" aria-hidden="true" /> : formatPaisa(amount)}</strong>
+        <small className="sr-only">Today</small>
       </div>)}
     </div>
     {current?.error && <p className="cashbook-daily-error">Daily totals unavailable. <button type="button" className="cashbook-link" onClick={() => setRetry(value => value + 1)}>Retry totals</button></p>}

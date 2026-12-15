@@ -63,7 +63,7 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
     const element = body.current;
     if (!element || typeof ResizeObserver === "undefined") return;
     const measure = () => {
-      const fitted = window.matchMedia("(min-width: 1001px) and (min-height: 620px)").matches;
+      const fitted = getComputedStyle(element).contain?.includes("size");
       const rowHeight = parseFloat(getComputedStyle(element).getPropertyValue("--cashbook-row-height")) || 64;
       setSize(fitted ? Math.max(1, Math.floor(element.clientHeight / rowHeight)) : 6);
     };
@@ -78,7 +78,7 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
   const inventoryOpen = showInventory && Boolean(inventoryActivity);
   return <section className="cashbook-register" aria-labelledby="cashbook-activity">
     <div className="cashbook-section-head">
-      <h2 id="cashbook-activity">Activity</h2>
+      <h2 id="cashbook-activity">Activity <small className="cashbook-muted">Today</small></h2>
       <div className="cashbook-activity-actions">
         {inventoryActivity && <button type="button" className="cashbook-link" aria-pressed={inventoryOpen} onClick={() => setShowInventory(value => !value)}>{inventoryOpen ? "Cash Book" : "Inventory payments"}</button>}
         <button type="button" className="cashbook-link" onClick={onEntries}>All transactions</button>
@@ -98,10 +98,13 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
             const outflow = entry.type === "expense" || entry.type === "withdrawal" || entry.adjustment_dir === "out";
             const Icon = activityIcons[entry.type] || ArrowLeftRight;
             const title = activityTitle(entry);
+            const accountName = entry.account_name || accounts.find(item => item.id === entry.account_id)?.name;
+            const time = entry.created_at ? formatKarachiTime(entry.created_at) : "";
+            const detail = [accountName, time].filter(Boolean).join(" · ") || ENTRY_TYPE_LABELS[entry.type];
             const Row = onView ? "button" : "div";
             return <li key={entry.id}><Row {...(onView ? { type: "button" as const, onClick: () => onView(entry), "aria-label": `View receipt for ${title}` } : {})} className="cashbook-record cashbook-record--posted" data-voided={entry.status === "voided"}>
               <span className="cashbook-record-icon" data-kind={entry.type} role="img" aria-label={ENTRY_TYPE_LABELS[entry.type] || "Investment (legacy)"}><Icon size={19} aria-hidden="true" /></span>
-              <span><strong title={title}>{title}</strong><small>{entry.created_at ? formatKarachiTime(entry.created_at) : "—"}{entry.status === "voided" && <span className="sr-only"> · Voided</span>}</small></span>
+              <span><strong title={title}>{title}</strong><small title={detail}>{detail}</small>{entry.status === "voided" && <small>Voided</small>}</span>
               <strong className="cashbook-record-amount" data-outflow={outflow}>{outflow ? "−" : "+"}{formatPaisa(entry.amount_paisa)}</strong>
             </Row></li>;
           })}
