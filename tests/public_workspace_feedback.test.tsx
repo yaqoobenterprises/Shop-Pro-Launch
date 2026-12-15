@@ -129,10 +129,11 @@ describe('public entry', () => {
     expect(auth.cancelMfaChallenge).toHaveBeenCalled();
   });
 
-  it('announces session restoration without a fake percentage or app controls', () => {
+  it('announces a slow session restoration without a fake percentage or app controls', async () => {
     auth.isLoading = true;
     render(<App />);
-    expect(screen.getByRole('status', { name: /Loading workspace/ })).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: /Loading workspace/ })).toBeNull();
+    expect(await screen.findByRole('status', { name: /Loading workspace/ })).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try demo' })).toBeNull();
   });
@@ -163,8 +164,8 @@ describe('workspace rendering recovery', () => {
     expect(screen.getByText(/Unsaved form changes/)).toBeInTheDocument();
   });
 
-  it('supports the caller’s localized loading label', () => {
+  it('supports the caller’s localized loading label after the placeholder delay', async () => {
     render(<WorkspaceOpening label="Opening your shop" />);
-    expect(screen.getByRole('status', { name: 'Opening your shop' })).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Opening your shop' })).toBeInTheDocument();
   });
 });

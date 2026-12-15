@@ -21,6 +21,7 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activity
   const activityRef = useRef(activityDate);
   const [loadedActivity, setLoadedActivity] = useState(activityDate);
   const [loading, setLoading] = useState(true);
+  const [entriesReady, setEntriesReady] = useState(() => cache?.get(entriesKey) !== undefined);
   const [dayLoadError, setDayLoadError] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<LedgerAccount[]>(() => cache?.get<LedgerAccount[]>("cashbook:accounts") || []);
   const [parserCategories, setParserCategories] = useState<SeedCategory[]>(() => cache?.get<SeedCategory[]>("cashbook:categories") || []);
@@ -33,6 +34,7 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activity
     const request = ++dayRequest.current;
     setLoading(true);
     const sameActivity = activityRef.current === activityDate;
+    if (!sameActivity) setEntriesReady(false);
     if (!sameActivity) setDayLoadError(null);
     activityRef.current = activityDate;
     setDay(current => ({ date: selectedDate, transactions: sameActivity ? current.transactions : cache?.get<Transaction[]>(entriesKey) || [], drafts: current.date === selectedDate && sameActivity ? current.drafts : [] }));
@@ -46,6 +48,7 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activity
       if (request !== dayRequest.current) return;
       const failure = [transactions, drafts, selectedDrafts].find(result => result.status === "rejected");
       setDayLoadError(failure?.status === "rejected" ? message(failure.reason) : null);
+      if (!failure) setEntriesReady(true);
       setDay(current => {
         const available = drafts.status === "fulfilled" ? drafts.value : current.drafts;
         const older = selectedDrafts.status === "fulfilled" ? selectedDrafts.value ?? [] : [];
@@ -89,7 +92,7 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activity
   useLedgerRefresh(loadDayData);
 
   const current = day.date === selectedDate && loadedActivity === activityDate;
-  return { ...(current ? day : emptyDay(selectedDate)), loading: (!dayLoadError && loading && !day.transactions.length && !day.drafts.length) || !current,
+  return { ...(current ? day : emptyDay(selectedDate)), loading: (!dayLoadError && loading && !entriesReady) || !current,
     dayLoadError: current ? dayLoadError : null, accounts, parserCategories, metadataLoading: metadataLoading && !accounts.length, metadataError, categoryError,
     loadDayData, loadEntries, loadMetadata };
 }
