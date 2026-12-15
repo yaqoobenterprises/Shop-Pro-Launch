@@ -1,173 +1,108 @@
-/* The register owns one scrollable list, with controls outside the list. */
+/* Content drives phone height; only the wide desktop register has an inner scroll. */
 .workspace .sp-workspace-page.transactions-page {
-  display: flex;
-  flex-direction: column;
-  container-type: inline-size;
-  align-items: stretch;
-  gap: clamp(14px,2.2svh,22px);
-  padding-block: 12px 18px;
-  --register-pad: clamp(12px,1.6vw,22px);
+  display:flex; flex-direction:column; container-type:inline-size;
+  align-items:stretch; gap:16px; padding-block:16px 24px; --register-pad:20px;
 }
-.transactions-page .sp-page-header { flex: none; justify-content: space-between }
-.transactions-page .sp-page-actions .button {
-  background: var(--sp-surface);
-  color: var(--sp-text);
-  white-space: nowrap;
+.transactions-page .sp-page-header { align-items:center; flex:none }
+.transactions-page .sp-page-actions .button { background:transparent; white-space:nowrap; min-height:44px; padding-inline:12px; font-size:.875rem }
+.transactions-page .sp-page-actions .button:is(:hover,:focus-visible) { background:var(--sp-surface-selected) }
+.transaction-export-short,.transaction-page-compact,.transaction-day,.transaction-mobile-meta { display:none }
+.transactions-toolbar { display:grid; grid-template-columns:minmax(0,420px) auto minmax(0,1fr); align-items:center; gap:12px; padding:var(--register-pad); flex:none }
+.transactions-search { grid-column:1; grid-row:1; display:flex; align-items:center; gap:10px; padding-inline:12px; min-width:0; min-height:44px; border-radius:10px; background:var(--sp-surface-subtle); color:var(--sp-text-secondary) }
+.transactions-search>svg { flex:none }
+.transactions-search:focus-within { outline:2px solid var(--sp-primary); outline-offset:2px }
+.app-shell .transactions-toolbar .transactions-search input:is(input,:focus-visible) { width:100%; min-width:0; min-height:44px; padding:0!important; border:0; font-size:1rem; outline:none; box-shadow:none; background:transparent!important; color:var(--sp-text) }
+.transactions-page .transactions-filter-toggle { grid-column:2; grid-row:1; min-height:44px; white-space:nowrap; background:var(--sp-surface-subtle) }
+.transactions-filter-toggle[aria-expanded=true] { color:var(--sp-primary); background:var(--sp-surface-selected) }
+.transactions-filter-options { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:12px 0 0 }
+.transactions-filter-options[hidden] { display:none }
+.transactions-filter-options>* { min-width:0 }
+.transactions-filter-options .workspace-control { min-height:44px }
+.transactions-filter-options .transactions-reset { min-height:44px; justify-self:end }
+.transactions-filter-sheet { display:flex; flex-direction:column; gap:12px; max-height:90dvh; overflow-y:auto; padding:24px 16px calc(16px + env(safe-area-inset-bottom)); border-radius:20px 20px 0 0; background:var(--sp-surface); color:var(--sp-text) }
+.transactions-filter-sheet>button:first-child { min-width:44px; min-height:44px; display:grid; place-items:center; top:10px; right:10px }
+.transactions-filter-sheet .transactions-filter-options { grid-template-columns:repeat(2,minmax(0,1fr)); padding:8px 0 }
+.transactions-filter-sheet .transactions-reset { grid-column:1/-1 }
+.transactions-filter-sheet>button:last-child { min-height:48px; width:100%; flex:none }
+.transaction-register { --columns:124px minmax(0,1fr) 112px minmax(130px,max-content) 16px; background:var(--sp-surface); border-radius:14px; display:flex; flex-direction:column; min-width:0; min-height:0; padding:0 0 8px }
+.transaction-register-head { grid-column:3; grid-row:1; justify-self:end; font-size:.8125rem; color:var(--sp-text-secondary); font-variant-numeric:tabular-nums }
+.transaction-columns,.transaction-register-row { display:grid; align-items:center; grid-template-columns:var(--columns); gap:16px; padding-inline:8px; text-align:start }
+.transaction-columns { flex:none; margin-inline:var(--register-pad); padding-block:10px; font-size:.75rem; font-weight:600; color:var(--sp-text-secondary); border-bottom:1px solid var(--sp-surface-subtle); scrollbar-gutter:stable }
+.transaction-columns span:last-child { text-align:end }
+.transaction-register-scroll { min-height:0; min-width:0; margin-inline:var(--register-pad); scroll-padding-block:12px }
+.transaction-register-list { list-style:none; padding:0; margin:0 }
+.transaction-register-list>li+li .transaction-register-row { border-top:1px solid var(--sp-surface-subtle) }
+.transaction-register-row { min-height:72px; padding-block:14px; width:100%; border-radius:0; font-size:.875rem; border:0; background:transparent; scroll-margin-block:8px }
+.transaction-register-list .transaction-register-row:not(:disabled):hover { background:var(--sp-surface-subtle) }
+.transaction-register-list .transaction-register-row:focus-visible { outline:2px solid var(--sp-primary); outline-offset:-2px; border-radius:8px }
+.transaction-register-entry { display:grid; grid-template-columns:30px minmax(0,1fr); align-items:center; gap:12px; min-width:0 }
+.transaction-register-icon { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; background:var(--sp-surface-subtle); color:var(--sp-text-secondary) }
+.transaction-register-row[data-direction=in] .transaction-register-icon { background:var(--sp-income-subtle); color:var(--sp-income) }
+.transaction-register-row[data-direction=out] .transaction-register-icon { background:var(--sp-expense-subtle); color:var(--sp-expense) }
+.transaction-register-row .transaction-register-icon[data-kind=capital_in] { background:var(--sp-surface-selected); color:var(--sp-primary) }
+.transaction-register-description,.transaction-register-date { display:grid; min-width:0; gap:4px }
+.transaction-register-description strong,.transaction-desktop-category { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.transaction-register-row strong { font-weight:600 }
+.transaction-register-date,.transaction-register-type { font-size:.8125rem }
+.transaction-register-type,.transaction-register-row small { color:var(--sp-text-secondary) }
+.transaction-register-row small { font-size:.8125rem }
+.transaction-register-amount { text-align:end; white-space:nowrap; font-variant-numeric:tabular-nums }
+.transaction-register-row[data-direction=in] .transaction-register-amount { color:var(--sp-income) }
+.transaction-register-row[data-direction=out] .transaction-register-amount { color:var(--sp-expense) }
+.transaction-register-row[data-voided=true] .transaction-register-amount { color:var(--sp-text-secondary); text-decoration:line-through }
+.transaction-register-row[data-voided=true] .transaction-register-icon { background:var(--sp-surface-subtle); color:var(--sp-text-secondary) }
+.transaction-register-arrow { color:var(--sp-text-secondary) }
+.transaction-register-loading { display:grid; gap:8px }
+.transaction-register .transaction-register-footer { flex:none; padding:12px var(--register-pad) 4px; background:var(--sp-surface); font-size:.8125rem; font-variant-numeric:tabular-nums }
+.transaction-register-footer button { min-height:44px; min-width:44px; background:transparent }
+.transaction-register-footer button:enabled:hover { background:var(--sp-surface-selected) }
+.transaction-register-footer button:disabled { opacity:.4 }
+@container (min-width:1080px) { .transactions-filter-options { grid-template-columns:repeat(6,minmax(0,1fr)) auto } }
+@container (max-width:790px) {
+  .transaction-register { --columns:110px minmax(0,1fr) max-content 12px }
+  .transaction-register-type,.transaction-columns span:nth-child(3) { display:none }
+  .transaction-register-row .transaction-register-type[data-important=true] { display:block; grid-column:2; grid-row:2; font-size:.75rem }
 }
-.transactions-page .sp-page-actions .button:is(:hover,:focus-visible) { background: var(--sp-surface-selected) }
-.transactions-toolbar {
-  display: grid;
-  grid-template-columns: minmax(0,min(52%,420px)) auto minmax(0,1fr);
-  align-items: center;
-  gap: 12px;
-  padding: var(--register-pad) var(--register-pad) 12px;
-  flex: none;
+@container (max-width:560px) {
+  .transactions-toolbar { grid-template-columns:minmax(0,1fr) auto; gap:10px; padding-bottom:8px }
+  .transaction-register-head { grid-column:1/-1; grid-row:2; justify-self:start; padding-block:2px; font-size:.75rem }
+  .transactions-filter-options { grid-column:1/-1 }
+  .transaction-columns,.transaction-register-date,.transaction-register-arrow,.transaction-desktop-category { display:none }
+  .transaction-day { display:block; margin:0; padding:18px 0 6px; color:var(--sp-text-secondary); font-size:.75rem; font-weight:600 }
+  .transaction-register-list>li:first-child .transaction-day { padding-top:8px }
+  .transaction-register-row { grid-template-columns:minmax(0,1fr) max-content; grid-template-areas:"entry amount" "entry type"; gap:0 12px; min-height:72px; padding:12px 0; align-items:start; border-radius:0 }
+  .transaction-register-entry { grid-area:entry; grid-template-columns:28px minmax(0,1fr); align-items:start; gap:10px }
+  .transaction-register-icon { width:28px; height:28px; margin-top:2px }
+  .transaction-register-description { gap:5px }
+  .transaction-register-description strong { font-size:.875rem; line-height:1.4 }
+  .transaction-register-description .transaction-mobile-meta { display:flex; align-items:baseline; gap:0; min-width:0; font-size:.75rem; line-height:1.5; white-space:nowrap }
+  .transaction-mobile-meta>span { overflow:hidden; text-overflow:ellipsis; min-width:0 }
+  .transaction-mobile-meta>time { flex:none }
+  .transaction-mobile-meta>span+time::before { content:"·"; padding-inline:5px }
+  .transaction-register-amount { grid-area:amount; padding-top:2px; font-size:.875rem; line-height:1.4 }
+  .transaction-register-row .transaction-register-type[data-important=true] { grid-area:type; text-align:end; padding-top:4px; font-size:.6875rem; max-width:18ch; overflow-wrap:anywhere }
+  .transaction-register-row[data-long-amount=true] { grid-template-areas:"entry entry" "amount amount" "type type"; row-gap:6px }
+  .transaction-register .transaction-register-footer { justify-content:center; padding-top:16px }
+  .transaction-register-footer>span,.transaction-page-full { display:none }
+  .transaction-page-compact { display:inline }
+  .transaction-register-footer>div { width:100%; justify-content:space-between; gap:12px }
 }
-.transactions-search {
-  grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 10px; padding-inline: 12px;
-  min-width: 0; min-height: 44px; border-radius: 9px;
-  background: var(--sp-surface-subtle); color: var(--sp-text-secondary);
+@media(min-width:900px) and (min-height:560px) {
+  .workspace .sp-workspace-page.transactions-page { height:100%; flex:1 0 auto }
+  .transaction-register { flex:1 1 0; min-height:240px }
+  .transaction-register-scroll { flex:1 1 auto; overflow-y:auto; scrollbar-gutter:stable }
 }
-.transactions-search > svg { flex: none }
-.transactions-search:focus-within { background: var(--sp-surface-selected) }
-.app-shell .transactions-toolbar .transactions-search input:is(input,:focus-visible) {
-  width: 100%; min-width: 0; min-height: 44px; padding: 0 !important; border: 0;
-  font-size: 1rem; outline: none; box-shadow: none; background: transparent !important; color: var(--sp-text);
+@media(max-width:899px) {
+  .workspace .sp-workspace-page.transactions-page { height:auto; flex:none; padding-block:12px 24px; --register-pad:16px }
+  .transaction-register { flex:none }
+  .transaction-register-scroll { overflow:visible; max-height:none }
+  .transactions-page .sp-page-heading h1 { font-size:1.5rem }
 }
-.transactions-page .transactions-filter-toggle { grid-column: 2; grid-row: 1; min-height: 44px; white-space: nowrap; background: var(--sp-surface-subtle) }
-.transactions-filter-toggle[aria-expanded=true] { color: var(--sp-primary); background: var(--sp-surface-selected) }
-.transactions-filter-options {
-  grid-column: 1/-1; grid-row: 2;
-  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px;
-  padding: 12px; border-radius: 10px; background: color-mix(in srgb,var(--sp-surface-subtle) 45%,var(--sp-surface));
-}
-.transactions-filter-options[hidden] { display: none }
-.transactions-filter-options > * { min-width: 0 }
-.transactions-filter-options .workspace-control { min-height: 44px }
-.transactions-filter-options .transactions-reset { min-height: 44px; justify-self: end }
-.transaction-register {
-  --columns: clamp(112px,12cqw,148px) minmax(0,1fr) minmax(100px,12cqw) minmax(122px,17cqw) 16px;
-  background: var(--sp-surface);
-  border-radius: var(--sp-radius-panel);
-  display: flex; flex-direction: column;
-  min-width: 0; min-height: 0;
-  padding: 0 0 8px;
-}
-.transaction-register-head {
-  grid-column: 3; grid-row: 1; justify-self: end; min-width: 0; text-align: end;
-  font-size: .8125rem; font-weight: 600; color: var(--sp-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-.transaction-columns, .transaction-register-row {
-  display: grid; align-items: center; grid-template-columns: var(--columns);
-  gap: clamp(10px,1.2cqw,18px); padding-inline: 12px;
-  text-align: start;
-}
-.transaction-columns {
-  flex: none; overflow-y: hidden; scrollbar-gutter: stable;
-  margin-inline: var(--register-pad); margin-bottom: 4px;
-  padding-block: 10px; border-radius: 8px;
-  font-size: .8125rem; font-weight: 600; color: var(--sp-text-secondary);
-  background: var(--sp-surface-subtle);
-}
-.transaction-columns span:last-child { text-align: end }
-.transaction-register-scroll {
-  min-height: 0; min-width: 0;
-  margin-inline: var(--register-pad);
-  overflow-y: visible; scroll-padding-block: 8px;
-}
-.transaction-register-list { list-style: none; padding: 0; margin: 0; }
-.transaction-register-row {
-  min-height: 66px; padding-block: 11px; width: 100%;
-  border-radius: 8px; font-size: .9375rem;
-  border: 0; background: transparent; scroll-margin-block: 6px;
-}
-.transaction-register-list > li:nth-child(even) .transaction-register-row {
-  background: color-mix(in srgb,var(--sp-surface-subtle) 48%,var(--sp-surface));
-}
-.transaction-register-list .transaction-register-row:not(:disabled):is(:hover,:focus-visible) { background: var(--sp-surface-selected); outline: none }
-.transaction-register-entry { display: grid; grid-template-columns: 34px minmax(0,1fr); align-items: center; gap: 12px; min-width: 0 }
-.transaction-register-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--sp-surface-subtle); color: var(--sp-text-secondary) }
-.transaction-register-row[data-direction=in] .transaction-register-icon { background: var(--sp-income-subtle); color: var(--sp-income) }
-.transaction-register-row[data-direction=out] .transaction-register-icon { background: var(--sp-expense-subtle); color: var(--sp-expense) }
-.transaction-register-row .transaction-register-icon[data-kind=capital_in] { background: var(--sp-surface-selected); color: var(--sp-primary) }
-.transaction-register-description, .transaction-register-date { display: grid; min-width: 0; gap: 3px }
-.transaction-register-description strong, .transaction-register-description small { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
-.transaction-register-row strong { font-weight: 650 }
-.transaction-register-date, .transaction-register-type { font-size: .875rem; overflow-wrap: anywhere }
-.transaction-register-type { color: var(--sp-text-secondary) }
-.transaction-register-row small { font-size: .8125rem; color: var(--sp-text-secondary) }
-.transaction-register-amount { text-align: end; overflow-wrap: anywhere; min-width: 0; font-variant-numeric: tabular-nums }
-.transaction-register-row[data-direction=in] .transaction-register-amount { color: var(--sp-income) }
-.transaction-register-row[data-direction=out] .transaction-register-amount { color: var(--sp-expense) }
-.transaction-register-row[data-voided=true] .transaction-register-amount { color: var(--sp-text-secondary); text-decoration: line-through }
-.transaction-register-row[data-voided=true] .transaction-register-icon { background: var(--sp-surface-subtle); color: var(--sp-text-secondary) }
-.transaction-register-arrow { color: var(--sp-text-secondary) }
-.transaction-register-loading { display: grid; gap: 8px }
-.transaction-register-description :is(.transaction-mobile-time,.transaction-mobile-type) { display: none }
-.transaction-register .transaction-register-footer {
-  flex: none; padding: 10px var(--register-pad) 0;
-  background: var(--sp-surface); font-size: .8125rem; font-variant-numeric: tabular-nums;
-}
-.transaction-register-footer button { min-height: 44px; min-width: 44px; background: var(--sp-surface-subtle) }
-.transaction-register-footer button:disabled { opacity: .5 }
-@container (min-width: 1080px) {
-  .transactions-filter-options { grid-template-columns: repeat(6,minmax(0,1fr)) auto }
-}
-@container (max-width: 790px) {
-  .transaction-register { --columns: 105px minmax(0,1fr) minmax(110px,22cqw) 14px }
-  .transaction-register-type, .transaction-columns span:nth-child(3) { display: none }
-  .transaction-register-description .transaction-mobile-type { display: block }
-}
-@container (max-width: 560px) {
-  .transactions-toolbar { grid-template-columns: minmax(0,1fr) auto; gap: 8px }
-  .transaction-register-head { grid-column: 1/-1; grid-row: 2; justify-self: start; text-align: start; padding-block: 3px }
-  .transactions-filter-options { grid-row: 3 }
-  .transactions-filter-options { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding: 8px }
-  .transaction-columns, .transaction-register-date, .transaction-register-arrow { display: none }
-  .transaction-register-row {
-    grid-template-columns: minmax(0,1fr) minmax(0,38%);
-    grid-template-areas: "entry amount" "entry type";
-    grid-template-rows: auto 1fr;
-    align-items: start; gap: 4px 10px; padding: 12px 8px;
-    min-height: 80px; font-size: .875rem;
-  }
-  .transaction-register-entry { grid-area: entry; grid-template-columns: 30px minmax(0,1fr); align-items: start; gap: 8px }
-  .transaction-register-icon { width: 30px; height: 30px }
-  .transaction-register-description .transaction-mobile-time { display: block; overflow-wrap: normal }
-  .transaction-register-description .transaction-mobile-type { display: none }
-  .transaction-register-row small { font-size: .75rem }
-  .transaction-register-amount { grid-area: amount; font-size: .875rem }
-  .transaction-register-type { display: block; grid-area: type; text-align: end; font-size: .75rem }
-  .transaction-register .transaction-register-footer { gap: 5px; font-size: .75rem }
-  .transaction-register-footer > div { gap: 5px }
-}
-@container (max-width: 340px) {
-  .transactions-toolbar { padding-inline: 10px }
-  .transactions-page .transactions-filter-toggle { padding-inline: 10px }
-  .transactions-search { gap: 6px; padding-inline: 8px }
-  .transactions-filter-options button.workspace-control { padding-inline: 7px; gap: 4px; font-size: .8125rem }
-  .transaction-register-entry { grid-template-columns: 26px minmax(0,1fr); gap: 6px }
-  .transaction-register-icon { width: 26px; height: 26px }
-  .transaction-register-icon svg { width: 15px; height: 15px }
-}
-/* Fit the list to the usable screen. Expanded mobile filters and landscape
-   phones can also scroll the page to reach controls, with a bounded list. */
-@media (min-height: 560px) {
-  .workspace .sp-workspace-page.transactions-page { flex: 1 0 auto; height: 100% }
-  .transaction-register { flex: 1 1 0; min-height: 240px }
-  .transaction-register-scroll { flex: 1 1 auto; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior-y: contain }
-}
-@media (max-width: 1099px) {
-  .workspace .sp-workspace-page.transactions-page[data-filters-open=true] { flex: none; height: auto }
-  .transactions-page[data-filters-open=true] .transaction-register { flex: none; min-height: 0 }
-  .transactions-page[data-filters-open=true] .transaction-register-scroll { max-height: max(240px,50svh); overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior-y: auto }
-}
-@media (max-width: 767px) {
-  .workspace .sp-workspace-page.transactions-page { --register-pad: 10px; gap: 12px; padding-block: 6px 10px; padding-inline: 12px }
-}
-@media (max-height: 559px) {
-  .transaction-register-scroll { max-height: max(240px,55svh); overflow-y: auto; scrollbar-gutter: stable }
+@media(max-width:767px) {
+  .transactions-page .sp-page-header { gap:8px }
+  .transaction-export-full { display:none }
+  .transaction-export-short { display:inline }
+  .transactions-page .transactions-filter-toggle { padding-inline:12px }
 }
 /* Receipts opened from Transactions are centered, with a single scrollable
    body that can contain long descriptions, audit details and void reasons. */
