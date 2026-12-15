@@ -1,3 +1,5 @@
+import { AccountStatement } from "./AccountStatement";
+import { isDemoSessionActive } from "../../services/demoModeService";
 import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceReadCache";
 import { LoadingShape } from "../common/LoadingShape";
 import { useDrilldown } from "../../context/DrilldownContext";
@@ -64,6 +66,7 @@ export const AccountsView: React.FC = () => {
     setEditingName("");
     setNameError("");
   };
+  const [statement, setStatement] = useState<LedgerAccount | null>(null);
   const [activeTool, setActiveTool] = useState<"add" | "transfer" | null>(null);
 
   // Create form state
@@ -325,6 +328,7 @@ export const AccountsView: React.FC = () => {
           </div>
         )}
         {accounts.map(account => <PaymentAccountCard key={account.id} account={account} busy={busy || isLoading || loadError} colorIndex={accountColorSlots(accounts.map(item => item.id)).get(account.id)}
+          onStatement={isDemoSessionActive() ? undefined : () => setStatement(account)}
           onHistory={drilldown ? () => drilldown.open({ view: "sales", accountId: account.id }) : undefined} editing={editingAccountId === account.id} name={editingName} error={nameError}
           deactivateReason={!account.is_active ? '' : activeAccounts.length <= 1 ? 'Keep at least one active account.'
             : account.balance_paisa !== 0 ? "Move this account's balance before deactivating it." : ''}
@@ -333,6 +337,7 @@ export const AccountsView: React.FC = () => {
           onCancel={closeNameEditor} onStatusChange={trigger => { statusTrigger.current = trigger; void handleDeactivate(account); }} />)}
       </div>
 
+      {statement && <AccountStatement account={statement} onClose={() => setStatement(null)} />}
       {activeTool && <Modal isOpen isBusy={busy} onClose={() => { if (!busy) setActiveTool(null); }} title={activeTool === "add" ? "Add an account" : "Move money"} maxWidth="lg" returnFocusRef={toolTrigger}>
         {error && <p ref={toolError} tabIndex={-1} role="alert" className="account-form-error">{error}</p>}
         {activeTool === "add" && <section id="aq-account-create" className="account-tool-panel">

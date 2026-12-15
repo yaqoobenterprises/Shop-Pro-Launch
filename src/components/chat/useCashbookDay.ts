@@ -39,11 +39,19 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activity
     setLoadedActivity(activityDate);
     // Each refresh is tied to both the selected entry date and current activity day.
     try {
-      const [transactions, drafts, selectedDrafts] = await Promise.all([
+      const [transactions, drafts, selectedDrafts] = await Promise.allSettled([
         readWorkspace(cache, entriesKey, () => ledgerService.getTransactionsForDate(activityDate)), ledgerService.getTransactionDrafts(activityDate),
         selectedDate !== activityDate ? ledgerService.getTransactionDrafts(selectedDate) : Promise.resolve(undefined),
       ]);
-      if (request === dayRequest.current) setDay({ date: selectedDate, transactions, drafts: selectedDrafts ? [...drafts, ...selectedDrafts.filter(draft => !drafts.some(item => item.id === draft.id))] : drafts });
+      if (request !== dayRequest.current) return;
+      const failure = [transactions, drafts, selectedDrafts].find(result => result.status === "rejected");
+      if (failure?.status === "rejected") setDayLoadError(message(failure.reason));
+      setDay(current => {
+        const available = drafts.status === "fulfilled" ? drafts.value : current.drafts;
+        const older = selectedDrafts.status === "fulfilled" ? selectedDrafts.value ?? [] : [];
+        return { date: selectedDate, transactions: transactions.status === "fulfilled" ? transactions.value : current.transactions,
+          drafts: [...new Map([...available, ...older].map(draft => [draft.id, draft])).values()] };
+      });
     } catch (error) {
       if (request === dayRequest.current) setDayLoadError(message(error));
     } finally {

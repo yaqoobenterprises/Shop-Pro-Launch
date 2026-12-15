@@ -59,6 +59,9 @@ jobs:
       - name: Build production app
         run: npm run build
 
+      - name: Check public bundle budget and worker version
+        run: node scripts/check_build_budget.mjs
+
   verify-isolated-auth-accounting:
     name: Verify isolated Auth and accounting
     runs-on: ubuntu-latest

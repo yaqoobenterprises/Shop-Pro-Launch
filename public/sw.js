@@ -1,6 +1,6 @@
 // Shop Pro public app shell ONLY. Never persist customer data or API responses.
 // Keep workers waiting until existing tabs close to avoid interrupting offline work.
-const CACHE_NAME = 'shop-pro-shell-v2';
+const CACHE_NAME = 'shop-pro-shell-__SHOP_PRO_BUILD__';
 const OLD_AQVORA_PREFIXES = ['shop-pro-', 'aqvora-pwa-', 'aqvora-shell-'];
 const SHELL_ASSETS = [
   '/index.html',
@@ -34,7 +34,7 @@ self.addEventListener('install', (event) => {
     const entries = [...html.matchAll(/(?:src|href)=["'](\/assets\/[a-zA-Z0-9_./-]+\.(?:js|css))["']/g)]
       .map((match) => match[1])
       .filter((path) => publicAsset(new URL(path, self.location.origin)));
-    await Promise.allSettled([...new Set(entries)].map((entry) => cache.add(entry)));
+    await cache.addAll([...new Set(entries)]);
     // No skipWaiting(): an active installed cashbook keeps its old worker
     // until its tabs close. This is not permission to alter its local queue.
   })());
@@ -61,7 +61,7 @@ self.addEventListener('fetch', (event) => {
       try {
         return await fetch(request, { cache: 'no-store' });
       } catch {
-        return await caches.match('/index.html') || Response.error();
+        return await (await caches.open(CACHE_NAME)).match('/index.html') || Response.error();
       }
     })());
     return;

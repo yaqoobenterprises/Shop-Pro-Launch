@@ -1,3 +1,5 @@
+import { readCashbookReport, readCashbookRows } from "./cashbookReadService";
+import { withDeviceLedgerLock } from "./deviceLedgerLock";
 import { coalesceLedgerRead } from "./ledgerReadCoalescer";
 import { transactionSearchFilter, matchesTransactionSearch } from "./ledgerSearch";
 /**
@@ -89,6 +91,16 @@ export interface TransactionFilter {
 
 export const OFFLINE_SYNC_COMPLETE_EVENT = 'shop-pro:offline-sync-complete';
 
+function verifyDraftReceipt(row: Transaction | undefined, draftId: string, accountId: string, shop: string, draft?: TransactionDraft) {
+  if (!row?.id || row.organization_id !== shop || row.account_id !== accountId ||
+      row.idempotency_key !== "draft-" + draftId || row.status !== "active" || !Number.isSafeInteger(row.amount_paisa) ||
+      (draft && (row.type !== draft.type || row.amount_paisa !== draft.amount_paisa || row.business_date !== draft.business_date ||
+        row.created_by !== draft.created_by || (row.adjustment_dir ?? null) !== (draft.adjustment_dir ?? null)))) {
+    throw new Error("The posted receipt could not be reconciled with this draft. Review the entry before retrying.");
+  }
+  return row;
+}
+
 function generateUUID(): string {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
     return crypto.randomUUID();
@@ -103,6 +115,7 @@ function generateUUID(): string {
 function queuedTransactionToLedgerTransaction(item: QueuedTransaction): Transaction {
   return {
     id: item.id,
+    ...(isDemoOrganization(item.organizationId) ? {} : { posting_state: item.status === "failed" ? "failed" : "pending" }),
     type: item.type as Transaction['type'],
     amount_paisa: item.amountPaisa,
     category_id: item.categoryId,
@@ -172,6 +185,7 @@ export function isUnavailableOrUnauthorized(error: unknown): boolean {
 function normalizeAccount(account: any): LedgerAccount {
   return {
     ...account,
+    balance_source: "posted",
     balance_paisa: Number(account.balance_paisa ?? Math.round(Number(account.current_balance || 0) * 100)),
     current_balance: Number(account.current_balance || 0),
     opening_balance: Number(account.opening_balance || 0),
@@ -237,7 +251,7 @@ export class LedgerService {
     const principal = getSecurityPrincipal();
     if (!principal) return [];
     const localDrafts = (await getOfflineDrafts(principal.organizationId))
-      .filter((draft) => draft.business_date === dateStr);
+      .filter((draft) => draft.business_date === dateStr && draft.created_by === principal.id);
     const isDemo = principal.organizationId === DEMO_ORGANIZATION_ID || isDemoSessionActive();
     if (isDemo || !(await hasConfiguredCloudSession(principal.id))) return localDrafts;
 
@@ -373,15 +387,10 @@ export class LedgerService {
         selected_account_id: accountId,
       });
       if (error) throw error;
-      const postedTransaction = Array.isArray(data) ? data[0] : data;
-      if (!postedTransaction) throw new Error('Transaction could not be posted. Refresh and try again.');
-      if (postedTransaction.organization_id !== principal.organizationId ||
-          postedTransaction.account_id !== accountId ||
-          postedTransaction.idempotency_key !== `draft-${draftId}`) {
-        throw new Error('The receipt does not match this shop, account, and draft. Review the entry before retrying.');
-      }
+      const postedTransaction = verifyDraftReceipt(Array.isArray(data) ? data[0] : data,
+        draftId, accountId, principal.organizationId, localDraft);
       await removeOfflineDraft(draftId);
-      return { transaction: postedTransaction as Transaction, isQueuedOffline: false };
+      return { transaction: postedTransaction, isQueuedOffline: false };
     } catch (error) {
       // Ambiguous network responses may follow a successful server commit.
       // Never insert a second receipt using a different idempotency key.
@@ -597,6 +606,13 @@ export class LedgerService {
    */
   async flushOfflineQueue(): Promise<{ syncedCount: number; errors: unknown[] }> {
     const principal = getSecurityPrincipal();
+    if (!principal) return { syncedCount: 0, errors: [] };
+    return withDeviceLedgerLock(principal.organizationId, () => getSecurityPrincipal() === principal
+      ? this.flushPendingWork() : Promise.resolve({ syncedCount: 0, errors: [] }));
+  }
+
+  private async flushPendingWork(): Promise<{ syncedCount: number; errors: unknown[] }> {
+    const principal = getSecurityPrincipal();
     if (!principal || isDemoOrganization(principal.organizationId) || !(await hasConfiguredCloudSession(principal.id))) {
       return { syncedCount: 0, errors: [] };
     }
@@ -605,17 +621,16 @@ export class LedgerService {
       getOfflineAccountOperations(principal.organizationId),
       getOfflineQueue(),
     ]);
-    const drafts = await getOfflineDrafts(principal.organizationId);
+    const drafts = (await getOfflineDrafts(principal.organizationId)).filter(draft => draft.created_by === principal.id);
     const transactions = queue.filter((item) =>
-      (!item.organizationId || item.organizationId === principal.organizationId) &&
-      (!item.createdBy || item.createdBy === principal.id),
+      item.organizationId === principal.organizationId && item.createdBy === principal.id,
     );
     const tasks: Array<
       | { kind: 'ACCOUNT'; operation: OfflineAccountOperation; timestamp: number; priority: number }
       | { kind: 'DRAFT'; draft: TransactionDraft; timestamp: number; priority: number }
       | { kind: 'TRANSACTION'; transaction: QueuedTransaction; timestamp: number; priority: number }
     > = [
-      ...accountOperations.map((operation) => ({
+      ...accountOperations.filter(operation => operation.createdBy === principal.id).map((operation) => ({
         kind: 'ACCOUNT' as const,
         operation,
         timestamp: Date.parse(operation.createdAt),
@@ -643,15 +658,24 @@ export class LedgerService {
 
     let syncedCount = 0;
     let accountsChanged = false;
-    const errors: unknown[] = [];
+    const missingIdentity = queue.some(item => (!item.organizationId || !item.createdBy) &&
+      (item.organizationId === principal.organizationId || item.createdBy === principal.id));
+    const errors: unknown[] = missingIdentity ? [new Error("A legacy queued entry needs its original shop and operator verified.")] : [];
 
+    const blockedAccounts = new Set<string>();
     for (const task of tasks) {
+      if (getSecurityPrincipal() !== principal) break;
+      const accounts = task.kind === "DRAFT" ? [task.draft.pending_account_id] : task.kind === "TRANSACTION"
+        ? [task.transaction.accountId] : task.operation.kind === "CREATE"
+          ? [task.operation.account.id] : task.operation.kind === "UPDATE"
+            ? [task.operation.accountId] : [task.operation.fromAccountId, task.operation.toAccountId];
+      if (accounts.some(account => account && blockedAccounts.has(account))) continue;
       try {
         if (task.kind === 'ACCOUNT') {
           if (task.operation.organizationId !== principal.organizationId) {
             throw new Error('Queued account operation belongs to a different shop.');
           }
-          await this.syncOfflineAccountOperation(task.operation);
+          await this.syncOfflineAccountOperation(task.operation, true);
           await removeOfflineAccountOperation(task.operation.id);
           accountsChanged = true;
         } else if (task.kind === 'DRAFT') {
@@ -664,13 +688,8 @@ export class LedgerService {
               selected_account_id: syncedDraft.pending_account_id,
             });
             if (error) throw error;
-            const receipt = Array.isArray(data) ? data[0] : data;
-            if (!receipt) throw new Error('Posting is unconfirmed; keep draft for retry.');
-            if (receipt.organization_id !== principal.organizationId ||
-                receipt.account_id !== syncedDraft.pending_account_id ||
-                receipt.idempotency_key !== `draft-${syncedDraft.id}`) {
-              throw new Error('The posted receipt does not match the pending shop, account, and draft.');
-            }
+            verifyDraftReceipt(Array.isArray(data) ? data[0] : data, syncedDraft.id,
+              syncedDraft.pending_account_id, principal.organizationId, task.draft);
             accountsChanged = true;
           }
           await removeOfflineDraft(task.draft.id);
@@ -682,25 +701,14 @@ export class LedgerService {
         }
         syncedCount++;
       } catch (err) {
-        if (isPermissionOrAuthError(err)) {
-          errors.push(err);
-          continue;
-        }
-
-        if (task.kind === 'ACCOUNT') {
-          console.error(`Failed to flush queued account operation ${task.operation.id}:`, err);
-          await enqueueOfflineAccountOperation({
-            ...task.operation,
-            attempts: task.operation.attempts + 1,
-          });
-        } else if (task.kind === 'DRAFT') {
-          console.error(`Failed to flush transaction draft ${task.draft.id}:`, err);
-        } else {
-          console.error(`Failed to flush queued transaction ${task.transaction.idempotencyKey}:`, err);
+        if (task.kind === "ACCOUNT") {
+          for (const account of accounts) if (account) blockedAccounts.add(account);
+          await enqueueOfflineAccountOperation({ ...task.operation, attempts: task.operation.attempts + 1 }, undefined, true);
+        } else if (task.kind === "TRANSACTION") {
           await markOfflineTransactionFailed(task.transaction.idempotencyKey);
         }
         errors.push(err);
-        break;
+        if (isNetworkFailure(err)) break;
       }
     }
 
@@ -716,7 +724,7 @@ export class LedgerService {
     return { syncedCount, errors };
   }
 
-  private async syncOfflineAccountOperation(operation: OfflineAccountOperation): Promise<void> {
+  private async syncOfflineAccountOperation(operation: OfflineAccountOperation, replay = false): Promise<void> {
     const supabase = getSupabaseClient();
     if (operation.kind === 'CREATE') {
       const account = operation.account;
@@ -759,16 +767,21 @@ export class LedgerService {
     }
 
     if (operation.kind === 'UPDATE') {
-      const { data, error } = await supabase
-        .from('payment_accounts')
-        .update(operation.changes)
-        .eq('id', operation.accountId)
-        .eq('organization_id', operation.organizationId)
-        .select('id')
-        .maybeSingle();
+      if (!replay || operation.expected) {
+        let query = supabase.from("payment_accounts").update(operation.changes)
+          .eq("id", operation.accountId).eq("organization_id", operation.organizationId);
+        if (operation.expected?.name !== undefined) query = query.eq("name", operation.expected.name);
+        if (operation.expected?.is_active !== undefined) query = query.eq("is_active", operation.expected.is_active);
+        const { data, error } = await query.select("id").maybeSingle();
+        if (error) throw error;
+        if (data) return;
+      }
+      const { data, error } = await supabase.from("payment_accounts").select("name,is_active")
+        .eq("id", operation.accountId).eq("organization_id", operation.organizationId).maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error('The account update could not be verified.');
-      return;
+      if (data && (operation.changes.name === undefined || operation.changes.name === data.name) &&
+          (operation.changes.is_active === undefined || operation.changes.is_active === data.is_active)) return;
+      throw new Error("This offline account change conflicts with the current account. Review it before retrying.");
     }
 
     const { data, error } = await supabase
@@ -787,11 +800,11 @@ export class LedgerService {
       .select('id')
       .maybeSingle();
     if (error) throw error;
-    if (data) return;
+    if (data?.id === operation.id) return;
 
     const existing = await supabase
       .from('account_transfers')
-      .select('id, organization_id, from_account_id, to_account_id, amount, notes, created_by')
+      .select('id, organization_id, from_account_id, to_account_id, amount, date, notes, created_by')
       .eq('id', operation.id)
       .eq('organization_id', operation.organizationId)
       .maybeSingle();
@@ -801,6 +814,8 @@ export class LedgerService {
       existing.data.from_account_id !== operation.fromAccountId ||
       existing.data.to_account_id !== operation.toAccountId ||
       Number(existing.data.amount) !== operation.amountPaisa / 100 ||
+      existing.data.date !== operation.businessDate ||
+      (existing.data.notes ?? null) !== (operation.notes ?? null) ||
       existing.data.created_by !== operation.createdBy
     ) {
       throw new Error('The transfer could not be verified after synchronization.');
@@ -811,69 +826,16 @@ export class LedgerService {
    * Fetches transactions for a specific business date (defaults to today Karachi)
    */
   async getTransactionsForDate(dateStr: string = getKarachiBusinessDate()): Promise<Transaction[]> {
-    const supabase = getSupabaseClient();
-    let accounts: LedgerAccount[] = [];
-    try {
-      accounts = await this.getPaymentAccounts();
-    } catch (error) {
-      console.warn('Could not load account names while fetching ledger transactions:', error);
-    }
-
     const principal = getSecurityPrincipal();
-    const isDemo = principal ? (principal.organizationId === DEMO_ORGANIZATION_ID || isDemoSessionActive()) : false;
-    let cloudTransactions: any[] = [];
-    if (!isDemo && principal && await hasConfiguredCloudSession(principal.id)) {
-      try {
-        let { data, error } = await supabase
-          .from('transactions')
-          .select('*, categories(name)')
-          .eq('organization_id', principal.organizationId)
-          .eq('business_date', dateStr)
-          .order('device_entry_time', { ascending: true });
-
-        if (error) {
-          const fallback = await supabase
-            .from('transactions')
-            .select('*')
-            .eq('organization_id', principal.organizationId)
-            .eq('business_date', dateStr)
-            .order('device_entry_time', { ascending: true });
-          if (!fallback.error && fallback.data) {
-            data = fallback.data;
-            error = null;
-          }
-        }
-
-        if (error) {
-          if (!isUnavailableOrUnauthorized(error)) {
-            console.error('Error fetching transactions for date:', error);
-          }
-        } else if (data) {
-          cloudTransactions = data.map((row: any) => ({
-            ...row,
-            category_name: row.categories?.name || undefined,
-            account_name: accounts.find((account) => account.id === row.account_id)?.name,
-          }));
-        }
-      } catch (err) {
-        if (!isUnavailableOrUnauthorized(err)) {
-          console.error('Error fetching transactions for date:', err);
-        }
-      }
+    if (!principal) return [];
+    if (!isDemoOrganization(principal.organizationId)) {
+      return (await readCashbookRows({ startDate: dateStr, endDate: dateStr })).reverse();
     }
-
-    const queuedTransactions = await this.getQueuedTransactionsForDate(dateStr);
-    const cloudIds = new Set(cloudTransactions.map((transaction) => transaction.id));
-
-    return [
-      ...cloudTransactions,
-      ...queuedTransactions
-        .filter((item) => !cloudIds.has(item.id))
-        .map((item) => ({
-          ...queuedTransactionToLedgerTransaction(item),
-          account_name: accounts.find((account) => account.id === item.accountId)?.name,
-        })),
-    ].sort((a, b) => a.device_entry_time.localeCompare(b.device_entry_time));
+    const [accounts, pending] = await Promise.all([this.getPaymentAccounts(), this.getQueuedTransactionsForDate(dateStr)]);
+    return pending.map(item => ({
+      ...queuedTransactionToLedgerTransaction(item),
+      account_name: accounts.find(account => account.id === item.accountId)?.name,
+    })).sort((left, right) => left.device_entry_time.localeCompare(right.device_entry_time));
   }
 
   private async getQueuedTransactionsForDate(dateStr: string): Promise<QueuedTransaction[]> {
@@ -954,7 +916,13 @@ export class LedgerService {
 
   private async getLocalPaymentAccounts(organizationId: string): Promise<LedgerAccount[]> {
     let cachedAccounts = await getCachedAccounts(organizationId);
-    if (!cachedAccounts.length) {
+    const pending = await getOfflineAccountOperations(organizationId);
+    const actor = getSecurityPrincipal()?.id;
+    const otherPending = new Set(pending.flatMap(operation =>
+      operation.kind === "CREATE" && operation.createdBy !== actor ? [operation.account.id] : [],
+    ));
+    cachedAccounts = cachedAccounts.filter(account => !otherPending.has(account.id));
+    if (!cachedAccounts.length && (!isSupabaseConfigured() || isDemoOrganization(organizationId))) {
       try {
         const sqliteAccounts = await sqliteRepository.getAccounts(organizationId);
         if (sqliteAccounts && sqliteAccounts.length) {
@@ -981,7 +949,10 @@ export class LedgerService {
       return [];
     }
 
-    return this.mergeWithOfflineAccountOperations(organizationId, cachedAccounts);
+    const source = isDemoOrganization(organizationId) ? "demo" : "cached";
+    return this.mergeWithOfflineAccountOperations(organizationId, cachedAccounts.map(account => ({
+      ...account, balance_source: account.balance_source === "pending" ? "pending" : source,
+    })));
   }
 
   private async mergeWithOfflineAccountOperations(
@@ -992,12 +963,13 @@ export class LedgerService {
     const operations = await getOfflineAccountOperations(organizationId);
     const cachedAccounts = await getCachedAccounts(organizationId);
     for (const operation of operations) {
+      if (operation.createdBy !== getSecurityPrincipal()?.id) continue;
       if (operation.kind === 'CREATE' && !accountMap.has(operation.account.id)) {
-        accountMap.set(operation.account.id, operation.account);
+        accountMap.set(operation.account.id, { ...operation.account, balance_source: "pending" });
       } else if (operation.kind === 'CREATE' && !accountMap.get(operation.account.id)?.name) {
         const current = accountMap.get(operation.account.id)!;
         accountMap.set(operation.account.id, { ...current, name: operation.account.name });
-      } else if (operation.kind === 'UPDATE') {
+      } else if (operation.kind === 'UPDATE' && operation.attempts === 0) {
         const cached = cachedAccounts.find((account) => account.id === operation.accountId);
         const current = accountMap.get(operation.accountId) || cached;
         const changes = { ...operation.changes };
@@ -1030,6 +1002,7 @@ export class LedgerService {
       name: input.name.trim(),
       type: input.type,
       balance_paisa: input.openingBalancePaisa,
+      balance_source: "pending",
       current_balance: input.openingBalancePaisa / 100,
       opening_balance: input.openingBalancePaisa / 100,
       is_active: true,
@@ -1075,6 +1048,7 @@ export class LedgerService {
       ...(changes.name !== undefined ? { name: changes.name.trim() } : {}),
       ...(changes.is_active !== undefined ? { is_active: changes.is_active } : {}),
     };
+    const account = (await getCachedAccounts(principal.organizationId)).find(row => row.id === accountId);
     const operation: OfflineAccountOperation = {
       id: generateUUID(),
       kind: 'UPDATE',
@@ -1084,10 +1058,12 @@ export class LedgerService {
       attempts: 0,
       accountId,
       changes: normalizedChanges,
+      ...(account ? { expected: {
+        ...(normalizedChanges.name === undefined ? {} : { name: account.name }),
+        ...(normalizedChanges.is_active === undefined ? {} : { is_active: account.is_active }),
+      } } : {}),
     };
     if (isDemoOrganization(principal.organizationId) || !(await hasConfiguredCloudSession(principal.id))) {
-      const accounts = await getCachedAccounts(principal.organizationId);
-      const account = accounts.find((item) => item.id === accountId);
       if (!account) throw new Error('Load this shop account before changing it offline.');
       await enqueueOfflineAccountOperation(operation, { ...account, ...normalizedChanges });
       return true;
@@ -1097,9 +1073,7 @@ export class LedgerService {
       await this.syncOfflineAccountOperation(operation);
       return false;
     } catch (error) {
-      if (!isUnavailableOrUnauthorized(error)) throw error;
-      const accounts = await getCachedAccounts(principal.organizationId);
-      const account = accounts.find((item) => item.id === accountId);
+      if (!isNetworkFailure(error)) throw error;
       if (!account) throw new Error('Load this shop account before changing it offline.', { cause: error });
       await enqueueOfflineAccountOperation(operation, { ...account, ...normalizedChanges });
       return true;
@@ -1117,7 +1091,7 @@ export class LedgerService {
     if (!input.fromAccountId || !input.toAccountId || input.fromAccountId === input.toAccountId) {
       throw new Error('Choose different source and destination accounts.');
     }
-    if (!Number.isSafeInteger(input.amountPaisa) || input.amountPaisa <= 0) {
+    if (!Number.isSafeInteger(input.amountPaisa) || input.amountPaisa <= 0 || input.amountPaisa > 99_999_999_999_999) {
       throw new Error('Enter a valid transfer amount.');
     }
 
@@ -1146,21 +1120,24 @@ export class LedgerService {
       return true;
     }
 
-    try {
-      await this.syncOfflineAccountOperation(operation);
-      return false;
-    } catch (error) {
-      if (!isUnavailableOrUnauthorized(error)) throw error;
-      const accounts = await getCachedAccounts(principal.organizationId);
-      const activeAccountIds = new Set(accounts
-        .filter((account) => account.is_active)
-        .map((account) => account.id));
-      if (!activeAccountIds.has(input.fromAccountId) || !activeAccountIds.has(input.toAccountId)) {
-        throw new Error('Load both active shop accounts before queuing an offline transfer.', { cause: error });
-      }
+    return withDeviceLedgerLock(principal.organizationId, async () => {
+      if (getSecurityPrincipal() !== principal) throw new Error("The active shop changed before the transfer started.");
       await enqueueOfflineAccountOperation(operation);
-      return true;
-    }
+      try {
+        await this.syncOfflineAccountOperation(operation);
+      } catch (failure) {
+        if (isNetworkFailure(failure)) return true;
+        // Explicit validation failures did not post. Unverified receipts stay recoverable.
+        const code = typeof failure === "object" && failure && "code" in failure ? String(failure.code) : "";
+        if (/^(22|23)/.test(code) || code === "42501" || code === "P0001") {
+          await removeOfflineAccountOperation(operation.id);
+          throw failure instanceof Error ? failure : new Error("The shop rejected this transfer.", { cause: failure });
+        }
+        return true;
+      }
+      await removeOfflineAccountOperation(operation.id);
+      return false;
+    });
   }
 
   async getAccountLedger(accountId: string): Promise<AccountLedgerEntry[]> {
@@ -1195,39 +1172,20 @@ export class LedgerService {
    */
   async getDailySummary(dateStr: string = getKarachiBusinessDate()): Promise<DailySummary> {
     const principal = getSecurityPrincipal();
-    const supabase = getSupabaseClient();
-    let data: any = null;
-    let verified = false;
-
-    if (!isDemoOrganization(principal?.organizationId) && principal && await hasConfiguredCloudSession(principal.id)) {
-      try {
-        const res = await supabase
-          .from('view_daily_summary')
-          .select('*')
-          .eq('business_date', dateStr)
-          .maybeSingle();
-
-        if (res.error) {
-          throw new Error('Daily totals could not be verified. Please retry before relying on these figures.', { cause: res.error });
-        } else {
-          data = res.data; verified = true;
-        }
-      } catch (err) {
-        throw new Error('Daily totals could not be verified. Please reconnect and retry.', { cause: err });
+    const demo = isDemoOrganization(principal?.organizationId);
+    if (!demo && principal && await hasConfiguredCloudSession(principal.id)) {
+      const data = await readCashbookReport({ startDate: dateStr, endDate: dateStr }, "day", null);
+      const totals = data.report?.totals as Omit<DailySummary, "business_date"> | undefined;
+      if (!totals || ![totals.income_paisa, totals.expense_paisa, totals.net_profit_paisa, totals.capital_in_paisa,
+        totals.withdrawal_paisa, totals.adjustment_in_paisa, totals.adjustment_out_paisa, totals.transaction_count].every(Number.isSafeInteger)) {
+        throw new Error("Daily totals could not be verified. Please reconnect and retry.");
       }
+      return { ...totals, business_date: dateStr };
     }
-
     const summary: DailySummary = {
-      ...(!verified && !isDemoOrganization(principal?.organizationId) ? { is_partial: true } : {}),
-      business_date: data?.business_date || dateStr,
-      income_paisa: Number(data?.income_paisa || 0),
-      expense_paisa: Number(data?.expense_paisa || 0),
-      net_profit_paisa: Number(data?.net_profit_paisa || 0),
-      capital_in_paisa: Number(data?.capital_in_paisa || 0),
-      withdrawal_paisa: Number(data?.withdrawal_paisa || 0),
-      adjustment_in_paisa: Number(data?.adjustment_in_paisa || 0),
-      adjustment_out_paisa: Number(data?.adjustment_out_paisa || 0),
-      transaction_count: Number(data?.transaction_count || 0),
+      ...(!demo ? { is_partial: true } : {}), business_date: dateStr,
+      income_paisa: 0, expense_paisa: 0, net_profit_paisa: 0, capital_in_paisa: 0,
+      withdrawal_paisa: 0, adjustment_in_paisa: 0, adjustment_out_paisa: 0, transaction_count: 0,
     };
 
     const queuedTransactions = await this.getQueuedTransactionsForDate(dateStr);
@@ -1255,24 +1213,13 @@ export class LedgerService {
 
   async getCategoryBreakdown(dateStr: string = getKarachiBusinessDate()): Promise<CategoryBreakdown[]> {
     const principal = getSecurityPrincipal();
-    if (!isDemoOrganization(principal?.organizationId) && principal && await hasConfiguredCloudSession(principal.id)) {
-      try {
-        const supabase = getSupabaseClient();
-        const { data, error } = await supabase
-          .from('view_category_breakdown')
-          .select('*')
-          .eq('business_date', dateStr);
-        if (!error && data && data.length > 0) {
-          return data;
-        }
-      } catch {
-        // Fall back to local calculation
-      }
+    const categories = isDemoOrganization(principal?.organizationId)
+      ? buildReportCategoryBreakdown((await this.getTransactionsForDate(dateStr)).filter(tx => tx.status === "active"))
+      : (await readCashbookReport({ startDate: dateStr, endDate: dateStr }, "day", null)).report.categories as ReturnType<typeof buildReportCategoryBreakdown>;
+    if (!Array.isArray(categories) || categories.some(item => !Number.isSafeInteger(item.total_paisa) || !Number.isSafeInteger(item.entry_count))) {
+      throw new Error("Category totals could not be verified.");
     }
-
-    const rows = (await this.getTransactionsForDate(dateStr))
-      .filter(tx => tx.status === 'active' && (tx.type === 'income' || tx.type === 'expense'));
-    return buildReportCategoryBreakdown(rows).map(c => ({
+    return categories.filter(c => c.type === "income" || c.type === "expense").map(c => ({
       business_date: dateStr,
       category_id: c.category_id || 'uncategorized',
       category_name: c.category_id ? c.category_name : 'Uncategorized',
@@ -1297,7 +1244,7 @@ export class LedgerService {
   async getFilteredTransactions(
     filter: TransactionFilter = {},
     options: LedgerReadOptions = {},
-  ): Promise<{ transactions: Transaction[]; count: number }> {
+  ): Promise<{ transactions: Transaction[]; count: number; source?: "cloud"|"demo"|"pending" }> {
     const principal = getSecurityPrincipal();
     const isDemo = isDemoOrganization(principal?.organizationId);
     let accounts: LedgerAccount[] = [];
@@ -1316,7 +1263,8 @@ export class LedgerService {
         const supabase = getSupabaseClient();
         let query = supabase
           .from('transactions')
-          .select('*, categories(name)', options.totalCount === undefined ? { count: 'exact' } : undefined);
+          .select('*, categories(name)', options.totalCount === undefined ? { count: 'exact' } : undefined)
+          .eq('organization_id', principal!.organizationId);
 
         if (filter.startDate) {
           query = query.gte('business_date', filter.startDate);
@@ -1350,7 +1298,8 @@ export class LedgerService {
         if (error) {
           let retryQuery = supabase
             .from('transactions')
-            .select('*', options.totalCount === undefined ? { count: 'exact' } : undefined);
+            .select('*', options.totalCount === undefined ? { count: 'exact' } : undefined)
+            .eq('organization_id', principal!.organizationId);
 
           if (filter.startDate) retryQuery = retryQuery.gte('business_date', filter.startDate);
           if (filter.endDate) retryQuery = retryQuery.lte('business_date', filter.endDate);
@@ -1384,7 +1333,7 @@ export class LedgerService {
             account_name: accounts.find((account) => account.id === row.account_id)?.name,
           }));
 
-          return { transactions, count: count ?? options.totalCount ?? 0 };
+          return { transactions, count: count ?? options.totalCount ?? 0, source: 'cloud' };
         }
       } catch (err) {
         if (options.requireCloudSource) {
@@ -1403,7 +1352,7 @@ export class LedgerService {
 
     const queue = await getOfflineQueue();
     let localItems = queue
-      .filter((item) => principal && item.organizationId === principal.organizationId)
+      .filter((item) => principal && item.organizationId === principal.organizationId && item.createdBy === principal.id)
       .map((item) => ({
         ...queuedTransactionToLedgerTransaction(item),
         account_name: accounts.find((account) => account.id === item.accountId)?.name,
@@ -1423,13 +1372,14 @@ export class LedgerService {
     const limit = filter.limit || 50;
     const offset = filter.offset || 0;
     const paged = localItems.slice(offset, offset + limit);
-    return { transactions: paged, count: localItems.length };
+    return { transactions: paged, count: localItems.length, source: isDemo ? "demo" : "pending" };
   }
 
   async getAllFilteredTransactions(
     filter: Omit<TransactionFilter, 'limit' | 'offset'> = {},
     options?: LedgerReadOptions,
   ): Promise<Transaction[]> {
+    if (options?.requireCloudSource) return readCashbookRows(filter);
     const pageSize = 1000;
     const transactions: Transaction[] = [];
     let offset = 0;

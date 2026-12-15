@@ -114,19 +114,6 @@ async function enqueueForTest(item: QueuedTransaction) {
   await enqueueOfflineTransaction(item);
 }
 
-function createQuery(result: { data: unknown; error: unknown }) {
-  const query = {
-    select: vi.fn(),
-    eq: vi.fn(),
-    order: vi.fn(),
-    maybeSingle: vi.fn().mockResolvedValue(result),
-  };
-  query.select.mockReturnValue(query);
-  query.eq.mockReturnValue(query);
-  query.order.mockResolvedValue(result);
-  return query;
-}
-
 describe('ledger mutation concurrency', () => {
   it.each(mutations)('$name rejects when the transaction was changed or removed', async ({ run }) => {
     mockUpdateResult(null);
@@ -439,7 +426,7 @@ describe('ledger mutation concurrency', () => {
     }
   });
 
-  it('shows queued chat transactions immediately in the feed and daily totals', async () => {
+  it('keeps posted totals and pending device work separate', async () => {
     const pendingIncome = makeQueuedTransaction();
     const pendingExpense = makeQueuedTransaction({
       id: 'queued-tx-2',
@@ -486,43 +473,20 @@ describe('ledger mutation concurrency', () => {
       created_at: timestamp,
       updated_at: timestamp,
     };
-    const transactionQuery = createQuery({ data: [cloudTransaction], error: null });
-    const summaryQuery = createQuery({
-      data: {
-        business_date: '2026-10-04',
-        income_paisa: 10000,
-        expense_paisa: 0,
-        net_profit_paisa: 10000,
-        capital_in_paisa: 0,
-        withdrawal_paisa: 0,
-        adjustment_in_paisa: 0,
-        adjustment_out_paisa: 0,
-        transaction_count: 1,
-      },
+    const totals = { income_paisa: 10000, expense_paisa: 0, net_profit_paisa: 10000, capital_in_paisa: 0,
+      withdrawal_paisa: 0, adjustment_in_paisa: 0, adjustment_out_paisa: 0, transaction_count: 1 };
+    const revision = { revision: "5", organizationId };
+    const mockClient = { rpc: vi.fn(async (name: string) => ({
+      data: name === "cashbook_read_revision" ? revision : { ...revision, asOf: timestamp,
+        records: [{ ...cloudTransaction, organization_id: organizationId, account_name: "Cash Wallet" }],
+        next: null, report: { totals } },
       error: null,
-    });
-    const mockClient = {
-      from: vi.fn((table: string) =>
-        table === 'transactions' ? transactionQuery : summaryQuery,
-      ),
-    };
+    })) };
     vi.spyOn(supabaseLib, 'getSupabaseClient').mockReturnValue(mockClient as never);
-
-    const transactions = await ledgerService.getTransactionsForDate('2026-10-04');
-    const summary = await ledgerService.getDailySummary('2026-10-04');
-
-    expect(transactions.map((item) => item.id)).toEqual([
-      'cloud-tx-1',
-      'queued-tx-1',
-      'queued-tx-2',
-    ]);
-    expect(transactionQuery.select).toHaveBeenCalledWith('*, categories(name)');
-    expect(transactions[0].account_name).toBe('Cash Wallet');
-    expect(transactions[1].created_at).toBe('');
-    expect(summary.income_paisa).toBe(13000);
-    expect(summary.expense_paisa).toBe(1500);
-    expect(summary.net_profit_paisa).toBe(11500);
-    expect(summary.transaction_count).toBe(3);
+    const rows = await ledgerService.getTransactionsForDate('2026-10-04');
+    expect(rows.map(row => row.id)).toEqual(['cloud-tx-1']);
+    expect(rows[0].account_name).toBe("Cash Wallet");
+    expect(await ledgerService.getDailySummary('2026-10-04')).toMatchObject(totals);
   });
 
   it('flushes queued transactions with their original organization and creator', async () => {
@@ -579,6 +543,25 @@ describe('ledger mutation concurrency', () => {
     expect(result).toEqual({ syncedCount: 0, errors: [] });
     expect(getClient).not.toHaveBeenCalled();
     expect((await getOfflineQueue()).some((item) => item.idempotencyKey === pending.idempotencyKey)).toBe(true);
+  });
+
+  it('saves an online transfer intent before requesting its receipt', async () => {
+    let savedId = "";
+    const upsert = vi.fn((payload: { id: string }) => ({
+      select: () => ({ maybeSingle: async () => {
+        savedId = payload.id;
+        expect(await getOfflineAccountOperations(organizationId)).toEqual([
+          expect.objectContaining({ id: savedId, kind: "TRANSFER", amountPaisa: 1205 }),
+        ]);
+        return { data: { id: savedId }, error: null };
+      } }),
+    }));
+    vi.spyOn(supabaseLib, "getSupabaseClient").mockReturnValue({ from: () => ({ upsert }) } as never);
+    await expect(ledgerService.transferBetweenAccounts({
+      fromAccountId: "cash", toAccountId: "bank", amountPaisa: 1205,
+    })).resolves.toBe(false);
+    expect(savedId).toBeTruthy();
+    expect(await getOfflineAccountOperations(organizationId)).toEqual([]);
   });
 
   it('persists offline accounts and transfers, then replays them before linked transactions exactly once', async () => {
@@ -818,7 +801,8 @@ describe('ledger mutation concurrency', () => {
       .toBe(9000);
 
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
-    const postedTransaction = { id: 'draft-posted-tx', organization_id: organizationId, account_id: account.id, idempotency_key: `draft-${draft.id}`, amount_paisa: 2500 };
+    const postedTransaction = { ...draft, id: "draft-posted-tx", account_id: account.id,
+      idempotency_key: "draft-" + draft.id, status: "active" };
     const draftQuery = {
       upsert: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),

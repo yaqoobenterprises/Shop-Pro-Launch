@@ -15,7 +15,7 @@ export function printReport(target:Window,input:ReportsWorkbookInput) {
     const p=doc.createElement("p");p.textContent=[sheet.subtitle,sheet.metadata].filter(Boolean).join(" · ");section.append(p);
     const table=doc.createElement("table"),head=table.createTHead().insertRow(),body=table.createTBody();
     // Keep the print register compact; the Excel workbook retains all audit columns.
-    const indices=sheet.name==="Transactions"?[0,1,2,3,4,5,6]:sheet.columns.map((_,i)=>i);
+    const indices=sheet.name==="Transactions"?[0,2,3,4,5,7,8]:sheet.columns.map((_,i)=>i);
     indices.forEach(i=>{const th=doc.createElement("th");th.textContent=sheet.columns[i].header;head.append(th);});
     sheet.rows.forEach(row=>{const tr=body.insertRow();if(row.kind==="total")tr.className="total";indices.forEach(i=>{const cell=tr.insertCell();const value=row.values[i];const kind=sheet.columns[i].kind;cell.textContent=value==null?"":typeof value==="number"&&kind==="money"?value.toLocaleString("en-PK",{minimumFractionDigits:2,maximumFractionDigits:2}):String(value);if(kind==="money"||kind==="number")cell.className="numeric";});});
     section.append(table);root.append(section);

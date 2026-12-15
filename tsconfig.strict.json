@@ -10,6 +10,10 @@
     "src/config/**/*",
     "src/regional/**/*",
     "src/i18n/**/*",
+    "src/lib/decimalMoney.ts",
+    "src/lib/paperRegisterCsv.ts",
+    "src/services/cashbookRpc.ts",
+    "src/types/cashbookRpc.generated.ts",
     "src/services/userPreferencesService.ts"
   ]
 }

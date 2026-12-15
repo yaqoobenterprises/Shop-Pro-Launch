@@ -1,3 +1,6 @@
+import { getSecurityPrincipal } from "../src/lib/security";
+import * as supabase from "../src/lib/supabase";
+import { summarizeReport } from "../src/services/reportsV2Service";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -14,7 +17,7 @@ describe("AQVORA report register usability", () => {
   it("removes the duplicate register but exports all filtered records", async () => {
     const date = getKarachiBusinessDate();
     const transactions: Transaction[] = Array.from({ length: 17 }, (_, i) => ({
-      id: `tx-${i}`, type: "income", amount_paisa: 10000,
+      id: `tx-${i}`, organization_id: getSecurityPrincipal()?.organizationId, type: "income", amount_paisa: 10000,
       category_id: "printing", category_name: "Printing", status: "active",
       account_id: "cash", account_name: "Till",
       business_date: date, device_entry_time: `${date}T12:00:00.000Z`,
@@ -24,7 +27,17 @@ describe("AQVORA report register usability", () => {
       updated_at: `${date}T12:00:00.000Z`,
     }));
     vi.spyOn(ledgerService, "getCategories").mockResolvedValue([]);
-    vi.spyOn(ledgerService, "getAllFilteredTransactions").mockResolvedValue(transactions);
+    vi.spyOn(supabase, "isSupabaseConfigured").mockReturnValue(true);
+    vi.spyOn(supabase, "hasConfiguredCloudSession").mockResolvedValue(true);
+    const revision = { revision: "7", organizationId: getSecurityPrincipal()?.organizationId };
+    const report = summarizeReport(transactions, {
+      fromDate: date.slice(0,8)+"01", toDate: date, type: "all", categoryId: "all", accountId: "all",
+    }, "auto");
+    vi.spyOn(supabase.getSupabaseClient(),"rpc").mockImplementation((async (name: string) => ({
+      data: name === "cashbook_read_report" ? { ...revision, asOf: new Date().toISOString(), report, comparison: null }
+        : name === "cashbook_read_page" ? { ...revision, records: transactions, next: null } : revision,
+      error: null,
+    })) as never);
     vi.spyOn(ledgerService, "getPaymentAccounts").mockResolvedValue([]);
     render(<LedgerReportsView />);
     await waitFor(() => expect(screen.getByText("17 entries")).toBeTruthy());

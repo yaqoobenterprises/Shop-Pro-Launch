@@ -17,6 +17,7 @@ interface Props {
   error: string;
   deactivateReason: string;
   onHistory?: () => void;
+  onStatement?: () => void;
   onEdit: (trigger: HTMLButtonElement) => void;
   onNameChange: (name: string) => void;
   onSave: () => void;
@@ -26,7 +27,7 @@ interface Props {
 
 /** Presentation and keyboard editing; account writes remain in AccountsView. */
 export function PaymentAccountCard({ account, colorIndex, busy, editing, name, error, deactivateReason,
-  onHistory, onEdit, onNameChange, onSave, onCancel, onStatusChange }: Props) {
+  onHistory, onStatement, onEdit, onNameChange, onSave, onCancel, onStatusChange }: Props) {
   const nameInput = useRef<HTMLInputElement>(null);
   const helpId = useId();
   const [showHelp, setShowHelp] = useState(false);
@@ -67,7 +68,10 @@ export function PaymentAccountCard({ account, colorIndex, busy, editing, name, e
     <strong className="metric-amount" data-long={Number.isSafeInteger(Number(account.balance_paisa)) && formatPaisa(Number(account.balance_paisa)).length > 18}>
       <AnimatedAmount amountPaisa={Number(account.balance_paisa)} />
     </strong>
+    {account.balance_source === "cached" && <small>Last saved balance</small>}
+    {account.balance_source === "pending" && <small>Pending opening balance</small>}
     {onHistory && <button type="button" className="account-history-link" onClick={onHistory}>View transactions</button>}
+    {onStatement && <button type="button" className="account-history-link" onClick={onStatement}>View statement</button>}
     {showHelp && deactivateReason && <p className="account-card__help" id={helpId} role="status">{deactivateReason}</p>}
   </article>;
 }

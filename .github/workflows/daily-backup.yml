@@ -1,10 +1,10 @@
-name: On-demand Database Backup
+name: On-demand Application Data Archive
 
 on:
   workflow_dispatch:
     inputs:
       confirm_live_backup:
-        description: "Confirm that this run will read live Supabase data and upload a backup to the configured private backup repository."
+        description: "Confirm that this run will export live application tables to the configured private archive repository."
         required: true
         type: boolean
         default: false
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   daily_backup:
-    name: Export, validate, and store database backup
+    name: Export, validate, and store the application archive
     if: github.ref == 'refs/heads/main' && inputs.confirm_live_backup == true
     runs-on: ubuntu-latest
     timeout-minutes: 30

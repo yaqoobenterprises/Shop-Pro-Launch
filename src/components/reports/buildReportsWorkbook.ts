@@ -1,3 +1,5 @@
+import { minorUnitsToDecimal } from "../../lib/decimalMoney";
+import { postedAccountChange } from "../../lib/receiptPresentation";
 import type { Category, Transaction } from "../../types/ledger";
 import { formatKarachiTime, getKarachiBusinessDate } from "../../lib/dates";
 import type { ReportTrendBucket, TrendGrouping } from "../../lib/reportAnalytics";
@@ -15,9 +17,11 @@ export interface ReportsWorkbookInput {
   grouping: TrendGrouping;
   accountLabel?: string;
   summaryOnly?: boolean;
+  totals?: ReturnType<typeof calculateReportTotals>;
 }
 
-const rupees = (paisa: number) => paisa / 100;
+// Preserve amounts beyond Excel’s 15-digit numeric precision as exact text.
+const rupees = (paisa: number | null) => paisa === null ? "" : Math.abs(paisa) < 1e15 ? paisa / 100 : minorUnitsToDecimal(paisa);
 
 const typeLabel = (type: string): string => ({
   all: "All transaction types",
@@ -30,7 +34,7 @@ const typeLabel = (type: string): string => ({
 
 export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: WorkbookSheet[]; fileName: string } => {
   const { transactions, categories, fromDate, toDate, type, categoryId, trend, grouping } = input;
-  const totals = calculateReportTotals(transactions);
+  const totals = input.totals ?? calculateReportTotals(transactions);
   const categoryBreakdown = buildReportCategoryBreakdown(transactions);
   const rangeLabel = `${fromDate} – ${toDate}`;
   const categoryLabel = categoryId === "all"
@@ -52,6 +56,8 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
         transaction.category_name || "Uncategorised",
         transaction.account_name || "Unspecified account",
         rupees(transaction.amount_paisa),
+        transaction.adjustment_dir || "",
+        rupees(postedAccountChange(transaction)),
         transaction.raw_text || "",
         transaction.note || "",
         transaction.id,
@@ -89,6 +95,8 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
         { header: "Category", width: 23 },
         { header: "Account", width: 22 },
         { header: "Amount (Rs)", width: 18, kind: "money" },
+        { header: "Adjustment direction", width: 18 },
+        { header: "Posted account change (Rs)", width: 22, kind: "money" },
         { header: "Description", width: 42 },
         { header: "Notes", width: 30 },
         { header: "Transaction ID", width: 38 },

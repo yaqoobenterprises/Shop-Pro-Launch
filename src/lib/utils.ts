@@ -201,14 +201,13 @@ export function exportToCSV(
   rows: (string | number)[][],
   dateSuffix = new Date().toISOString().slice(0, 10)
 ) {
-  const csvContent = `\uFEFF${serializeCSV(headers, rows)}`;
-
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob([`\uFEFF${serializeCSV(headers, rows)}`], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.setAttribute('href', url);
   link.setAttribute('download', `${filename}-${dateSuffix}.csv`);
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

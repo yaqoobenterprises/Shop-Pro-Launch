@@ -18,7 +18,7 @@ function TransactionRow({ tx, onView }: { tx: Transaction; onView: (transaction:
   const Icon = voided ? Ban : icons[tx.type] || ArrowLeftRight;
   const amount = `${incoming ? "+" : ""}${receiptAmount(tx)}`;
   return <li>
-    <button type="button" className="transaction-register-row" data-voided={voided}
+    <button type="button" className="transaction-register-row" data-voided={voided} disabled={Boolean(tx.posting_state)}
       data-direction={incoming ? "in" : outgoing ? "out" : "unknown"}
       aria-label={`View receipt for ${title}, ${formatPaisa(tx.amount_paisa)}, ${receiptTypeLabel(tx)}, ${formatDisplayDate(tx.business_date)}${voided ? ", Voided" : ""}`}
       onClick={event => { event.currentTarget.focus(); onView(tx); }}>
@@ -26,6 +26,7 @@ function TransactionRow({ tx, onView }: { tx: Transaction; onView: (transaction:
       <span className="transaction-register-description">
         <strong title={title}>{title}</strong>
         {category && category !== title && <small title={category}>{category}</small>}
+        {tx.posting_state && <small>{tx.posting_state === "failed" ? "Sync needs attention" : "Pending on this device"}</small>}
         {voided && <small className="transaction-register-voided">Voided</small>}
       </span>
       <span className="transaction-register-date">

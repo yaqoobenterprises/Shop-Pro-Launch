@@ -3,7 +3,7 @@ import type { DailySummary } from "../../types/ledger";
 import { useApp } from "../../context/AppContext";
 import { ledgerService } from "../../services/ledgerService";
 import { updateSyncedAiAccountantMessage } from "../../services/aiAccountantChatService";
-import { buildLedgerMateContext } from "../../services/ledgerMateContext";
+import { resolveLedgerMatePeriods } from "../../services/ledgerMateDateResolver";
 import { prepareLedgerMateAction, type PendingAction } from "../../services/ledgerMateActionService";
 import { useLedgerMateChatHistory } from "../../services/useLedgerMateChatHistory";
 import { makeLocalId, now, type ChatMessage, type LocalThread } from "../../services/ledgerMateChatUtils";
@@ -131,19 +131,23 @@ export const AiAccountantPanel: React.FC<{
     else chat.setMessages((current) => current.map((item, index) => index === replaceIndex ? { ...previousMessage!, content: "", responseState: "interrupted" } : item));
 
     try {
-      const context = await waitForLedgerMateContext(buildLedgerMateContext(question, baseMessages.slice(0, -1).filter(item => !item.responseState), summary.business_date), controller.signal);
+      const { periods } = resolveLedgerMatePeriods(question, baseMessages.slice(0, -1).filter(item => !item.responseState), summary.business_date);
+      const context = {
+        periods: periods.map(({ startDate, endDate }) => ({ startDate, endDate })),
+        includeBalances: /\b(balance|bank|cash drawer|wallet)\b/i.test(question),
+      };
       controller.signal.throwIfAborted();
       if (!current()) return;
       let result: Awaited<ReturnType<typeof sendLedgerMateMessage>>;
       try {
-        result = await sendLedgerMateMessage(baseMessages.filter(item => !item.responseState), context, (delta) => {
+        result = await waitForLedgerMateContext(sendLedgerMateMessage(baseMessages.filter(item => !item.responseState), context, (delta) => {
           if (!current() || controller.signal.aborted) return;
           chat.setMessages((current) => {
             if (replaceIndex !== undefined) return current.map((item, index) => index === replaceIndex ? { ...item, content: item.content + delta } : item);
             const exists = current.some((item) => item.id === assistantId);
             return exists ? current.map((item) => item.id === assistantId ? { ...item, content: item.content + delta } : item) : [...current, { ...draftMessage, content: delta }];
           });
-        }, controller.signal);
+        }, controller.signal), controller.signal);
       } catch (providerError) {
         if (!controller.signal.aborted && current()) void refreshHealth();
         throw providerError;

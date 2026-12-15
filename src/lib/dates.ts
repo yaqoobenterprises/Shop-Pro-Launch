@@ -7,6 +7,7 @@ import { getModuleRegion } from '../regional/region';
 import { getRegionLocale, sanitizeTimeZone } from '../regional/format';
 
 export const SHOP_TIMEZONE = 'Asia/Karachi';
+let timeFormat: { timeZone: string; locale: string; formatter: Intl.DateTimeFormat } | undefined;
 
 /**
  * Returns the YYYY-MM-DD business date string in the shop timezone for a timestamp.
@@ -42,12 +43,13 @@ export function formatKarachiTime(
   const d = typeof dateOrTimestamp === 'object' ? dateOrTimestamp : new Date(dateOrTimestamp);
   if (isNaN(d.getTime())) return '-';
 
-  return new Intl.DateTimeFormat(getRegionLocale(), {
-    timeZone: sanitizeTimeZone(timeZone),
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }).format(d).replace(/\b(am|pm)\b/i, (period) => period.toUpperCase());
+  const locale = getRegionLocale();
+  if (timeFormat?.timeZone !== timeZone || timeFormat.locale !== locale) {
+    timeFormat = { timeZone, locale, formatter: new Intl.DateTimeFormat(locale, {
+      timeZone: sanitizeTimeZone(timeZone), hour: "numeric", minute: "2-digit", hour12: true,
+    }) };
+  }
+  return timeFormat.formatter.format(d).replace(/\b(am|pm)\b/i, (period) => period.toUpperCase());
 }
 
 /**

@@ -17,14 +17,14 @@ describe("LedgerMate streaming client", () => {
       controller.close();
     } });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(responseBody, { headers: { "Content-Type": "text/event-stream" } })));
-    await expect(sendLedgerMateMessage([{ role: "user", content: "Question" }], "Context", vi.fn())).resolves.toMatchObject({ reply: "Exact .91" });
+    await expect(sendLedgerMateMessage([{ role: "user", content: "Question" }], { periods: [], includeBalances: false }, vi.fn())).resolves.toMatchObject({ reply: "Exact .91" });
   });
   it("does not send a cancelled question after waiting for a session token", async () => {
     let finish!: (value: unknown) => void;
     getSession.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
     const controller = new AbortController();
-    const promise = sendLedgerMateMessage([{ role: "user", content: "Question" }], "Context", vi.fn(), controller.signal);
+    const promise = sendLedgerMateMessage([{ role: "user", content: "Question" }], { periods: [], includeBalances: false }, vi.fn(), controller.signal);
     controller.abort(); finish({ data: { session: { access_token: "session-token" } }, error: null });
     await expect(promise).rejects.toMatchObject({ name: "AbortError" });
     expect(fetch).not.toHaveBeenCalled();
@@ -55,7 +55,7 @@ describe("LedgerMate streaming client", () => {
 
     await expect(sendLedgerMateMessage(
       [{ role: "user", content: "Aaj ki sale?" }],
-      "Verified sales: Rs 530.00",
+      { periods: [], includeBalances: false },
       (delta) => deltas.push(delta),
     )).resolves.toEqual({ reply: "Rs 530.00", model: "openai/gpt-oss-20b" });
     expect(deltas).toEqual(["Rs 530.00"]);

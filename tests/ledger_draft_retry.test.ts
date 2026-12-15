@@ -73,6 +73,10 @@ describe("durable draft posting retries", () => {
       organization_id: organizationId,
       account_id: account.id,
       amount_paisa: 2500,
+      type: "expense",
+      business_date: "2026-10-04",
+      created_by: creatorId,
+      status: "active",
     };
     const rpc = vi.fn().mockImplementation(async (
       functionName: string,

@@ -15,6 +15,13 @@ python3 - "$stack_dir/supabase/config.toml" <<'PY'
 import pathlib, re, socket, sys
 path = pathlib.Path(sys.argv[1])
 config = path.read_text()
+config, changed = re.subn(
+    r'(?m)(^\[auth\.mfa\.totp\]\s*\n)enroll_enabled = false\s*\nverify_enabled = false',
+    r'\1enroll_enabled = true\nverify_enabled = true',
+    config,
+)
+if changed != 1:
+    raise SystemExit("The isolated Supabase template changed. Review its TOTP configuration.")
 ports = set(re.findall(r"(?m)^\s*(?:port|shadow_port|inspector_port|smtp_port|pop3_port)\s*=\s*(\d+)\s*(?:#.*)?$", config))
 sockets = []
 try:

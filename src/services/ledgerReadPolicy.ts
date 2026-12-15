@@ -12,7 +12,7 @@ export interface LedgerReadOptions {
 }
 
 export function isOnline(): boolean {
-  return typeof navigator === 'undefined' || navigator.onLine;
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
 }
 
 export function isDemoOrganization(organizationId?: string): boolean {

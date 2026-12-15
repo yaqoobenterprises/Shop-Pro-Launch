@@ -67,7 +67,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
   const [focused, setFocused] = useState<string | null>(null);
   const slots = accountColorSlots(accounts.map(account => account.id));
   const color = (id: string) => `var(--ab-seg-${slots.get(id) ?? accountColorIndex(id)})`;
-  const active = accounts.filter(account => account.is_active);
+  const active = accounts.filter(account => account.is_active && account.balance_source !== "pending");
   const valid = active.every(account => Number.isSafeInteger(account.balance_paisa));
   const ordered = [...active].sort((a,b) => b.balance_paisa - a.balance_paisa || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   const visible = ordered.slice(0, limit);
@@ -99,6 +99,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
   let cumulative = 0;
   return <section className="overview-panel overview-account-chart ab-card" aria-label="Account balances" aria-busy={loading} data-active={highlighted ? "" : undefined}>
     <header className="ab-head"><h2 className="ab-title">Account balances</h2><button type="button" className="ab-link" onClick={onOpen} aria-label="View all accounts">Accounts <ArrowUpRight size={13} aria-hidden="true" /></button></header>
+    {!loading && !error && active.some(account => account.balance_source === "cached") && <p role="status" className="ab-note">Last saved account balances</p>}
     {loading ? <LoadingShape kind="donut" label="Loading accounts…" />
       : error || !safe ? <p className="overview-state" role="alert">{error || "Account balances unavailable."} <button type="button" className="overview-link" onClick={onRetry}>Retry accounts</button></p>
       : !active.length ? <div className="clarity-chart-empty"><WalletCards size={28} aria-hidden="true" /><strong>No active accounts.</strong></div>
