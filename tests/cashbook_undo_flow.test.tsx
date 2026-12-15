@@ -40,6 +40,15 @@ async function fill(type = 'Income') {
 }
 
 describe('Inline Cash Book posting', () => {
+  it('preserves an optional note and the exact amount when the note disclosure is closed again', async () => {
+    const { form, post } = await fill();
+    fireEvent.click(form.getByRole('button', { name: 'Add a note', exact: true }));
+    fireEvent.change(form.getByRole('textbox', { name: 'Description' }), { target: { value: 'Counter printing' } });
+    fireEvent.click(form.getByRole('button', { name: 'Hide note', exact: true }));
+    fireEvent.click(post);
+    await screen.findByText('Entry posted.');
+    expect(ledgerService.createTransactionDraft).toHaveBeenCalledWith(expect.objectContaining({ note: 'Counter printing', amountPaisa: 30050 }), 'owner');
+  });
   it('keeps the amount field clean without a visible currency prefix and posts exact paisa', async () => {
     const { form, post } = await fill();
     const amount = form.getByRole('textbox', { name: 'Amount' });
@@ -145,7 +154,9 @@ describe('Cash Book category shortcuts', () => {
     vi.mocked(ledgerService.getParserCategories).mockResolvedValue([...SEED_CATEGORIES, ...extra]);
     const { form, post } = await fill();
     const shortcuts = within(await form.findByRole('group', { name: 'Income category shortcuts' }));
-    expect(shortcuts.getAllByRole('button')).toHaveLength(SEED_CATEGORIES.filter(c => c.kind === 'income').length + 6);
+    expect(shortcuts.queryByRole('button', { name: 'Extra income 5' })).toBeNull();
+    fireEvent.click(shortcuts.getByRole('button', { name: 'More categories' }));
+    expect(shortcuts.getAllByRole('button')).toHaveLength(SEED_CATEGORIES.filter(c => c.kind === 'income').length + 7);
     fireEvent.click(shortcuts.getByRole('button', { name: 'Extra income 5' }));
     expect(form.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Extra income 5');
     fireEvent.click(post);

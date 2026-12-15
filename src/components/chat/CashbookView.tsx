@@ -44,6 +44,8 @@ export function CashbookView() {
   const [accountChoice, setAccountChoice] = useState("");
   const [categoryChoice, setCategoryChoice] = useState("");
   const [description, setDescription] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
+  const noteInput = useRef<HTMLInputElement>(null);
   const [retained, setRetained] = useState<RetainedDraft>();
   const [postedDrafts, setPostedDrafts] = useState<string[]>([]);
   const [receipt, setReceipt] = useState<Transaction | null>(null);
@@ -125,10 +127,15 @@ export function CashbookView() {
     <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />
     <div className="cashbook-ledger-grid">
       <section className="cashbook-form-panel" aria-labelledby="cashbook-new-entry">
-        <div className="cashbook-section-head">
-          <h2 id="cashbook-new-entry">New entry</h2>
-        </div>
         <form className="cashbook-direct-form" aria-label="New Cash Book entry" aria-busy={busy} onSubmit={onSubmit}>
+          <div className="cashbook-section-head">
+            <h2 id="cashbook-new-entry">New entry</h2>
+            <button type="button" className="cashbook-note-toggle" disabled={busy || Boolean(retained)}
+              aria-expanded={noteOpen} aria-controls="cashbook-note" onClick={() => {
+                setNoteOpen(!noteOpen);
+                if (!noteOpen) requestAnimationFrame(() => noteInput.current?.focus());
+              }}>{noteOpen ? 'Hide note' : description ? 'Edit note' : 'Add a note'}</button>
+          </div>
           <fieldset disabled={busy || Boolean(retained)}>
             <legend className="sr-only">Entry details</legend>
             <div className="cashbook-entry-types" role="group" aria-label="Entry type">
@@ -149,14 +156,14 @@ export function CashbookView() {
                 {accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </Select></div>
               <div className="cashbook-field"><span>Date</span><DatePicker ariaLabel="Date" className="cashbook-custom-control" disabled={busy || Boolean(retained)} required max={today} value={date} onChange={setDate} /></div>
-              {type !== "capital_in" && <div className="cashbook-field"><span>Category <small>Optional</small></span>
+              {type !== "capital_in" && <div className="cashbook-field cashbook-category-field"><span>Category</span>
                 <Select aria-label="Category" className="cashbook-custom-control" disabled={busy || Boolean(retained)} searchable={categories.length > 7} searchPlaceholder="Search categories…" value={category?.id || ""} onChange={event => setCategoryChoice(event.target.value)}>
                   <option value="">No category</option>
                   {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </Select>
               </div>}
-              <label className={type === "capital_in" ? "cashbook-capital-description" : ""}>
-                <span>Description <small>Optional</small></span><input data-cashbook-field value={description} maxLength={500}
+              <label className="cashbook-note-field" id="cashbook-note" hidden={!noteOpen}>
+                <span>Note <small>Optional</small></span><input ref={noteInput} aria-label="Description" data-cashbook-field value={description} maxLength={500}
                   placeholder={type === "capital_in" ? "Owner contribution" : "Add a note"}
                   onChange={event => setDescription(event.target.value)} />
               </label>
