@@ -29,7 +29,7 @@ These are local demo observations. No real-device/Safari/screen-reader certifica
 
 The reproducible baseline passed **734 tests / 110 files** on Node 24 after the CRLF-sensitive generated type comparison was fixed. The initial original-workspace results included old backup code; scoped test discovery and lint exclusions now prevent those archive copies from contaminating application verification.
 
-Final branch checks and exact counts are recorded below when the final run completes. Required commands: `npm run typecheck`, `npm run check:strict`, `npm run lint`, `npm run check:tokens`, `npm run check:size`, `npm test -- --reporter=dot`, `npm run build`, `node scripts/check_build_budget.mjs`, `npm audit --audit-level=high`, and `git diff --check`.
+Latest local full run: **776 tests / 115 files passed**, 281.97 seconds. The final inventory delta overlapped that run, so exact-pushed-head Cloud/CI verification is still required. Affected boundary regressions after the last inventory change passed **13 tests / 3 files**. TypeScript/strict, lint, tokens, file-size checks and production build passed during implementation. Required exact-head commands: `npm run typecheck`, `npm run check:strict`, `npm run lint`, `npm run check:tokens`, `npm run check:size`, `npm test -- --reporter=dot`, `npm run build`, `node scripts/check_build_budget.mjs`, `npm audit --audit-level=high`, and `git diff --check`.
 
 Dependency audit observed **zero known vulnerabilities**. The first complete production bundle after fixes measured **200.5 KiB gzip JavaScript / 225 KiB budget** and **36.7 KiB gzip CSS / 45 KiB budget**. Final build measurement supersedes these if source changes.
 
