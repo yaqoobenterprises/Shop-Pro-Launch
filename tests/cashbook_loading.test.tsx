@@ -3,9 +3,11 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCashbookDay } from '../src/components/chat/useCashbookDay';
 import { CashbookRegister } from '../src/components/chat/CashbookRegister';
-import { ledgerService } from '../src/services/ledgerService';
+import { ledgerService, OFFLINE_SYNC_COMPLETE_EVENT } from '../src/services/ledgerService';
 import type { LedgerAccount, Transaction } from '../src/types/ledger';
 import { SEED_CATEGORIES } from '../src/parser';
+import { LOCAL_LEDGER_CHANGE_EVENT } from '../src/lib/ledgerRefresh';
+import { WorkspaceReadProvider } from '../src/context/WorkspaceReadCache';
 
 vi.mock('../src/services/ledgerService', () => ({
   OFFLINE_SYNC_COMPLETE_EVENT: 'offline-sync-complete', ledgerService: {
@@ -39,6 +41,35 @@ beforeEach(() => {
 });
 
 describe('Cashbook activity recovery', () => {
+  it('keeps loaded entries without retry warnings when returning from another website', async () => {
+    render(<View />);
+    await screen.findByText('Printing order');
+    vi.mocked(ledgerService.getTransactionsForDate).mockRejectedValue(new Error('Should not reload'));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('shop-pro:cloud-session-ready'));
+      window.dispatchEvent(new CustomEvent(OFFLINE_SYNC_COMPLETE_EVENT, { detail: { syncedCount: 0, errors: [] } }));
+      await new Promise(resolve => setTimeout(resolve, 180));
+    });
+    expect(ledgerService.getTransactionsForDate).toHaveBeenCalledTimes(1);
+    expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Printing order')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('reads fresh activity when navigation opens the page again, even with a cached snapshot', async () => {
+    const { rerender } = render(<WorkspaceReadProvider><View /></WorkspaceReadProvider>);
+    await screen.findByText('Printing order');
+    rerender(<WorkspaceReadProvider><div>Another page</div></WorkspaceReadProvider>);
+    vi.mocked(ledgerService.getTransactionsForDate).mockResolvedValue([{ ...transaction, note: 'New order' }]);
+    rerender(<WorkspaceReadProvider><View /></WorkspaceReadProvider>);
+    await screen.findByText('New order');
+    expect(screen.queryByText('Printing order')).toBeNull();
+    expect(ledgerService.getTransactionsForDate).toHaveBeenCalledTimes(2);
+  });
+
   it('distinguishes loading from a successful empty result', async () => {
     const pending = deferred<Transaction[]>();
     vi.mocked(ledgerService.getTransactionsForDate).mockReturnValue(pending.promise);
@@ -76,7 +107,7 @@ describe('Cashbook activity recovery', () => {
     render(<View />);
     await screen.findByText('Printing order');
     vi.mocked(ledgerService.getTransactionsForDate).mockRejectedValueOnce(new Error('Connection lost.'));
-    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await act(async () => { window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT)); });
     expect(await screen.findByRole('alert')).toHaveTextContent('Showing last loaded entries.');
     expect(screen.getByText('Printing order')).toBeTruthy();
   });

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { LOCAL_LEDGER_CHANGE_EVENT } from "../lib/ledgerRefresh";
+import { hasSyncedLedgerChanges, LOCAL_LEDGER_CHANGE_EVENT } from "../lib/ledgerRefresh";
 import { OFFLINE_SYNC_COMPLETE_EVENT } from "../services/ledgerService";
 type Snapshot = { value: unknown; time: number };
 export const READ_CACHE_TTL = 5 * 60 * 1000;
@@ -41,11 +41,12 @@ export function WorkspaceReadProvider({ children }: { children: ReactNode }) {
   const [cache] = useState(() => new WorkspaceReadCache());
   useEffect(() => {
     const invalidate = () => cache.invalidate();
+    const synced = (event: Event) => { if (hasSyncedLedgerChanges(event)) invalidate(); };
     window.addEventListener(LOCAL_LEDGER_CHANGE_EVENT, invalidate, true);
-    window.addEventListener(OFFLINE_SYNC_COMPLETE_EVENT, invalidate, true);
+    window.addEventListener(OFFLINE_SYNC_COMPLETE_EVENT, synced, true);
     return () => {
       window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, invalidate, true);
-      window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, invalidate, true);
+      window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, synced, true);
       cache.invalidate();
     };
   }, [cache]);

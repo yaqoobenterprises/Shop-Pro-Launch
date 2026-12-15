@@ -7,7 +7,7 @@ import { OverviewAccountChart } from '../src/components/dashboard/OverviewAccoun
 import { within } from '@testing-library/react';
 import { useOverviewData } from '../src/components/dashboard/useOverviewData';
 import { useOverviewComparison } from '../src/components/dashboard/useOverviewComparison';
-import { ledgerService } from '../src/services/ledgerService';
+import { ledgerService, OFFLINE_SYNC_COMPLETE_EVENT } from '../src/services/ledgerService';
 import { loadPeriodAnalytics } from '../src/services/periodAnalyticsService';
 import { getKarachiBusinessDate } from '../src/lib/dates';
 import { LOCAL_LEDGER_CHANGE_EVENT } from '../src/lib/ledgerRefresh';
@@ -195,6 +195,28 @@ describe('Overview comparison recovery', () => {
 });
 
 describe('Month-to-date Overview cards', () => {
+  it('keeps loaded totals and charts on tab return without another data request', async () => {
+    vi.mocked(loadPeriodAnalytics).mockResolvedValue({ ...analytics, trend: [{
+      key: '2026-12-03', label: '3 Dec', title: '3 Dec 2026', ...summary,
+    }] });
+    render(<LedgerDashboardView />);
+    const region = screen.getByRole('region', { name: 'Current month Cash Book totals' });
+    await within(region).findByText('Rs 300.01');
+    vi.mocked(loadPeriodAnalytics).mockRejectedValue(new Error('Should not reload'));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('shop-pro:cloud-session-ready'));
+      window.dispatchEvent(new CustomEvent(OFFLINE_SYNC_COMPLETE_EVENT, { detail: { syncedCount: 0, errors: [] } }));
+      await new Promise(resolve => setTimeout(resolve, 180));
+    });
+    expect(loadPeriodAnalytics).toHaveBeenCalledTimes(1);
+    expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(1);
+    expect(within(region).getByText('Rs 300.01')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry monthly totals' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry trend' })).toBeNull();
+  });
+
   it('uses the first day of the current month through today and highlights the net result', async () => {
     render(<LedgerDashboardView />);
     const region = screen.getByRole('region', { name: 'Current month Cash Book totals' });

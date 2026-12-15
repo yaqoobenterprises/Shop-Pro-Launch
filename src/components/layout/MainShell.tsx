@@ -96,7 +96,7 @@ export const MainShell: React.FC = () => {
           const result = await ledgerService.flushOfflineQueue();
           if (!active) return;
           if (result.errors.length || result.syncedCount) setSyncIssue(Boolean(result.errors.length));
-          window.dispatchEvent(new CustomEvent(OFFLINE_SYNC_COMPLETE_EVENT, { detail: result }));
+          if (result.syncedCount > 0) window.dispatchEvent(new CustomEvent(OFFLINE_SYNC_COMPLETE_EVENT, { detail: result }));
         } while (pending && active);
       } catch {
         if (active) setSyncIssue(true);
