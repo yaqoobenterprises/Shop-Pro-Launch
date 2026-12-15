@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -47,7 +47,10 @@ async function docker(args, input) {
       reject(error);
     });
   });
-  await Promise.all([exit, input ? pipeline(createReadStream(input), child.stdin) : null]);
+  const inputResult = input ? pipeline(createReadStream(input), child.stdin).catch(error => error) : null;
+  await exit;
+  const inputError = await inputResult;
+  if (inputError) throw inputError;
   return Buffer.concat(output).toString().trim();
 }
 
@@ -107,6 +110,9 @@ try {
   const before = (await source.query(fingerprintQuery)).rows[0].result;
   const auditBefore = (await source.query(auditQuery)).rows[0].audit_counts;
   await pgTool('pg_dump', ['--format=custom', '--no-password', '--lock-wait-timeout=5s', `--snapshot=${id}`], db, { output: archive, caFile });
+  const file = await open(archive);
+  try { assert.equal((await file.read(Buffer.alloc(5), 0, 5, 0)).buffer.toString(), 'PGDMP'); }
+  finally { await file.close(); }
   await source.end();
   source = undefined;
   console.log('::notice::Captured a consistent database archive on the runner.');
@@ -120,8 +126,17 @@ try {
   stage = 'create an empty database inside the disconnected PostgreSQL instance';
   await docker(['exec', container, 'createdb', '-U', 'supabase_admin', '--template=template0', isolatedDatabase]);
   stage = 'restore the database archive in the disconnected PostgreSQL instance';
-  await docker(['exec', '-i', container, 'pg_restore', '-U', 'supabase_admin', '-d', isolatedDatabase,
-    '--exit-on-error', '--single-transaction', '--no-password'], archive);
+  await docker(['cp', archive, `${container}:/tmp/cashbook-rehearsal.dump`]);
+  try {
+    await docker(['exec', '-e', 'PGOPTIONS=-c log_error_verbosity=verbose', container, 'pg_restore', '-U', 'supabase_admin', '-d', isolatedDatabase,
+      '--exit-on-error', '--single-transaction', '--no-password', '/tmp/cashbook-rehearsal.dump']);
+  } catch (error) {
+    if (!error.code) {
+      const logs = await docker(['logs', '--tail', '100', container]).catch(() => '');
+      error.code = [...logs.matchAll(/ERROR:\s+([A-Z0-9]{5}):/g)].at(-1)?.[1];
+    }
+    throw error;
+  }
   stage = 'match the restored financial and Auth records to the source snapshot';
   assert.deepEqual(JSON.parse(await psql(['-c', fingerprintQuery])), before);
   console.log('::notice::Restored the PostgreSQL archive and matched historical records.');
@@ -148,7 +163,8 @@ try {
     'SELF_SIGNED_CERT_IN_CHAIN', 'RESTORE_ROLE_MISSING', 'RESTORE_EXTENSION_MISSING', 'RESTORE_OBJECT_EXISTS', 'LOCAL_PERMISSION_DENIED',
     'LOCAL_CONNECTION_UNAVAILABLE', 'RESTORE_CONFIGURATION_UNSUPPORTED', 'RESTORE_EXTENSION_FILES_MISSING', 'RESTORE_DATA_CONSTRAINT',
     'RESTORE_ARCHIVE_READ_FAILED', 'LOCAL_START_TIMEOUT']);
-  console.error(`::error::Failed to ${stage}${allowedCodes.has(error.code) ? ` (${error.code})` : ''}. Raw database output is withheld.`);
+  const code = typeof error.code === 'string' && (allowedCodes.has(error.code) || /^[0-9A-Z]{5}$/.test(error.code)) ? ` (${error.code})` : '';
+  console.error(`::error::Failed to ${stage}${code}. Raw database output is withheld.`);
   process.exitCode = 1;
 } finally {
   if (source) await source.end().catch(() => {});
