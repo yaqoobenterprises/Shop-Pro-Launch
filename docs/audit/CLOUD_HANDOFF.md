@@ -1,6 +1,6 @@
 # Continue the Shop Pro audit in Codex Cloud
 
-The owner requested cloud continuation because the local Windows computer is being shut down. This file is a checkpoint, not a statement that cloud transfer has completed. The available local handoff tools do not support moving the calling chat into Cloud. The saved Shop-Pro-Launch environment was listed as ready but not runnable; Default environment was runnable. Do not guess the reason or change paid/security settings without the owner's authorization.
+The owner resumed this audit in Cloud on 15 December 2026. The original Windows checkpoint was cloned and verified against PR #175 at `6ab1d84894c0566d08e807aaeac1c0f5cc680e7a`. Cloud source fixes are committed locally at `c8a591782c36721cab1c0dd63585f23e51565511`; documentation may follow. Publication is pending explicit approval after automatic approval review rejected uploading source changes to this public repository. Do not assume the remote branch contains these local fixes. No credentials or business exports were transferred. Do not change paid/security settings without authorization.
 
 ## Start from the preserved work
 
@@ -9,7 +9,7 @@ The owner requested cloud continuation because the local Windows computer is bei
 - Draft review: https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/175
 - Audit implementation commit: `f0c31e9bfd80e1cd3048e39ae3a1b6b2f798e5f0`; later documentation checkpoints may follow it.
 - Base/observed production commit: `6ea7085f1e56e6106a3289cf6a57ae81bec6c79d`.
-- All source changes are committed and pushed. No local .env files, credentials or business exports were uploaded.
+- Original Windows source/checkpoint changes are committed and pushed. The Cloud continuation is committed locally and supplied as a reviewable patch pending publication approval. No local .env files, credentials or business exports were uploaded.
 
 Clone/fetch the branch explicitly; do not start from main or merge other draft PRs. Use Node 24 and `npm ci`. Read `docs/audit/2026-12-15.md`, `2026-12-15-plan.md` and `2026-12-15-verification.md` before further changes.
 
@@ -27,22 +27,21 @@ Complete the in-depth technical/product/security/financial audit, prepare a prio
 - Node 24 CI, scoped test discovery, archive lint exclusions, CRLF-safe generated types, expanded strict money types.
 - Accurate demo assistant availability, conservative base/object/frame CSP and 320px navigation spacing.
 
-## Verification observed
+## Cloud verification
 
-- Latest local Node 24 full run: **776 tests / 115 files passed**, 281.97 seconds. Non-failing React act warnings remain in some pre-existing UI tests. The run overlapped the final inventory hardening; rerun exact pushed head in Cloud/CI before declaring final acceptance.
-- Targeted boundary tests after the last inventory change: **13 tests / 3 files passed**.
-- TypeScript/strict, lint, token/file-size checks and production build passed during implementation. Rerun on exact head after `npm ci`; final build before the last inventory delta measured 200.6 KiB gzip JS / 225 KiB budget and 36.7 KiB CSS / 45 KiB.
-- `npm audit --audit-level=high`: zero vulnerabilities.
-- Chromium desktop/390px phone/320px dark demo inspected. `1.005` rejected; Rs 12.34 posted exactly and reconciled in daily/monthly totals. Receipt focus returned correctly, demo AI message corrected, inspected console errors empty. Last 320px nav spacing fix still needs a fresh screenshot.
-- Aggregate-only production diagnostics: zero account-balance, stock quantity/value, cross-shop account-reference, unsafe-amount, journal-balance or role-disagreement counts; no production writes performed.
+- Node **24.22.3** and clean `npm ci`; final source run **801 tests / 116 files passed** in 146.25 seconds. Four affected boundary files passed **58 tests**. Existing non-failing React act warnings remain.
+- TypeScript/strict, lint, token/file-size checks, production build/budget, dependency audit and diff whitespace checks passed. Final public shell: **201.0 KiB gzip JS / 225 KiB** and **36.7 KiB CSS / 45 KiB**. Zero known dependency vulnerabilities.
+- Both required GitHub jobs passed on the resumed remote head in [run 49612337128](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/49612337128). Final continuation GitHub CI requires publication first; do not substitute the resumed-head result.
+- Added mandatory exact-count inventory catalog/history pagination, malformed/changed-count rejection, checked device-summary arithmetic and validated cloud-summary shape/period/operating result. API assertions include each catalog shape and other-shop count denial. Inventory navigation stays retired.
+- Browser and local isolated-API outcomes are recorded in [verification](2026-12-15-verification.md). No production sign-in or write test was used.
+- Recovery proposals #134/#136 and #152 were inspected. They target incompatible schema/APIs and cannot be merged wholesale. [Remaining gates](2026-12-15-release-gates.md) records concrete requirements.
 
 ## Next actions
 
-1. Inspect exact-head GitHub CI for PR #175. Both `Verify application` and `Verify isolated Auth and accounting` must pass. The isolated script now also checks the inventory embedded join, exact count and other-shop denial. Resolve failures and rerun only the affected checks, then full verification as justified.
-2. Review the final diff, run local commands from the verification record, update all status/count statements and the draft PR description. Do not claim the audit roadmap is fully implemented: hosted/recovery/performance/real-device gates remain.
-3. Recheck the 320px navigation change and production-built public shell in an isolated preview. Do not sign in to production or use real business records for write tests. New .env credentials are unnecessary for demo/unit checks.
-4. Complete feasible remaining plan items. Hosted leaked-password protection, approval controls, representative workload indexes, native encrypted DB/private/Auth/Storage recovery/key custody and real-device accessibility still require evidence or owner action. Existing draft recovery PRs are divergent; inspect rather than merge wholesale.
-5. Keep PR draft and production unchanged until the owner explicitly approves the final release after all gates.
+1. Obtain explicit approval to publish the concrete local continuation commits/patch to `codex/audit-20261215`. The environment terminal credential `aqvoraofficial` cannot push (HTTP 403); the connected owner account has verified write permission. Automatic approval review nevertheless requires explicit public-source publication approval. Do not bypass that rejection.
+2. After approval, publish the exact reviewed tree through the owner GitHub connection, keep PR #175 draft, publish the prepared PR description, and require both exact-head GitHub jobs. Reconcile concurrent branch changes instead of overwriting them.
+3. Complete owner-controlled recovery, hosted security/approval/header acceptance, representative workload measurements and real-device/accessibility gates. No production exports or configuration changes are authorized by this checkpoint.
+4. Keep production unchanged. Publishing the audit branch is separate from final owner approval to merge or deploy.
 
 ## Connected service facts
 
