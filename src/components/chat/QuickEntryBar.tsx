@@ -178,7 +178,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           <button
             onClick={() => setText("")}
             className="text-text-muted hover:text-on-surface p-0.5"
-            title="Clear (Esc)"
+            aria-label="Clear entry" aria-keyshortcuts="Escape"
           >
             <X className="w-3.5 h-3.5" />
           </button>

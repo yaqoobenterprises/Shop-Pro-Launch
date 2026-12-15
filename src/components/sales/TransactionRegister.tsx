@@ -28,8 +28,8 @@ function TransactionRow({ tx, onView }: { tx: Transaction; onView: (transaction:
       </span>
       <span className="transaction-register-icon" data-kind={tx.type}><Icon size={20} aria-hidden="true" /></span>
       <span className="transaction-register-description">
-        <strong title={title}>{title}</strong>
-        {category && category !== title && <small title={category}>{category}</small>}
+        <strong>{title}</strong>
+        {category && category !== title && <small>{category}</small>}
         {tx.created_at && <small className="transaction-mobile-time">{formatKarachiTime(tx.created_at)}</small>}
         {tx.posting_state && <small>{tx.posting_state === "failed" ? "Sync needs attention" : "Pending on this device"}</small>}
         {voided && <small className="transaction-register-voided">Voided</small>}

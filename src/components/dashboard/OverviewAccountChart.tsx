@@ -152,7 +152,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
             const percent = share(account.balance_paisa);
             return <li key={account.id} data-long={account.formatted.length > 16}>
               <button type="button" className={`ab-row${empty ? " is-empty" : ""}${selectedId === account.id ? " is-active" : ""}`}
-                style={{ "--c": account.color } as CSSProperties} title={account.name} {...interactions(account.id)}>
+                style={{ "--c": account.color } as CSSProperties} {...interactions(account.id)}>
                 <i className="ab-dot" aria-hidden="true" />
                 <span className="ab-name">{account.name}</span>
                 <span className="ab-pct" aria-label={negative ? "Negative balance" : `${percent} of ${basis}`}>{percent}</span>

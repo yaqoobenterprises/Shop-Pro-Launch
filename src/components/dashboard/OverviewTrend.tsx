@@ -178,8 +178,6 @@ function DailyPlot({ rows, range, mode, animate }: {
         <text x={left - 10} y={y(v * k) + 4} textAnchor="end">{v ? `${v}K` : 0}</text>
       </g>)}
       {rows.map((r, i) => i % stride === 0 && <text key={r.key} x={x(i)} y={height - 6} textAnchor="middle">{r.label}</text>)}
-      <rect className="overview-column" x={index < 0 ? left : left + index * slot} y={top} width={slot}
-        height={bottom - top} rx="8" opacity={row ? .05 : 0} />
       <g>{lines ? <>{curve("income_paisa", income)}{curve("expense_paisa", expense)}</>
         : rows.map((r, i) => <g key={r.key}>{net ? bar(i, r.net_profit_paisa, netColor(r.net_profit_paisa), 0)
           : [bar(i, r.income_paisa, income, -1), bar(i, r.expense_paisa, expense, 1)]}</g>)}</g>
@@ -225,9 +223,9 @@ function DailyChart({ rows, range, animate }: { rows: ReportTrendBucket[]; range
         <tbody>{rows.map(r => {
           const inc = exact(r.income_paisa), exp = exact(r.expense_paisa), net = exact(r.net_profit_paisa);
           return <tr key={r.key}><th scope="row">{r.title}</th>
-            <td title={`Income: ${inc}`}>{inc}</td>
-            <td title={`Expenses: ${exp}`}>{exp}</td>
-            <td title={`Net result: ${net}`}>{net}</td>
+            <td>{inc}</td>
+            <td>{exp}</td>
+            <td>{net}</td>
           </tr>;
         })}</tbody>
       </table>

@@ -4,7 +4,6 @@ import { useI18n } from "../../i18n";
 import React, { Suspense, lazy, useEffect, useRef } from "react";
 import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { AppSidebar } from "../../components/layout/AppSidebar";
-import { TooltipProvider } from "../../components/ui/tooltip";
 import { WorkspaceErrorBoundary } from "../../components/common/WorkspaceErrorBoundary";
 import { WorkspaceSkeleton } from "../../components/common/WorkspaceSkeleton";
 import { MobileNav } from "../../components/layout/MobileNav";
@@ -139,7 +138,7 @@ export const MainShell: React.FC = () => {
   };
 
   return (
-    <TooltipProvider delayDuration={350}><div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface">
+    <div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface">
       <div className="sp-main-workspace flex flex-1 min-h-0 w-full overflow-hidden" hidden={settingsOpen} inert={settingsOpen}>
         <a
           href="#main-content"
@@ -191,6 +190,6 @@ export const MainShell: React.FC = () => {
         isOpen={showRegionalSetup}
         onClose={() => setShowRegionalSetup(false)}
       /></Suspense>}
-    </div></TooltipProvider>
+    </div>
   );
 };

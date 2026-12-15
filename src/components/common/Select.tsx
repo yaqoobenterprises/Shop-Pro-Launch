@@ -25,7 +25,7 @@ interface SelectProps {
   searchPlaceholder?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
-  title?: string;
+  "aria-describedby"?: string;
 }
 
 export const Select: React.FC<SelectProps> = ({
@@ -40,7 +40,7 @@ export const Select: React.FC<SelectProps> = ({
   searchPlaceholder,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
-  title,
+  "aria-describedby": ariaDescribedBy,
 }) => {
   const instanceId = useId();
   const listboxId = `select-listbox-${instanceId}`;
@@ -198,9 +198,8 @@ export const Select: React.FC<SelectProps> = ({
         aria-labelledby={ariaLabelledBy}
         aria-required={required || undefined}
         aria-invalid={isInvalid || undefined}
-        aria-describedby={isInvalid ? errorId : undefined}
+        aria-describedby={[ariaDescribedBy, isInvalid ? errorId : undefined].filter(Boolean).join(" ") || undefined}
         disabled={disabled}
-        title={title}
         onClick={() => (isOpen ? setIsOpen(false) : openMenu())}
         onKeyDown={handleTriggerKeyDown}
         className={cn(

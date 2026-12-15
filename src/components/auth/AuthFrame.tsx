@@ -31,15 +31,17 @@ export const AuthFrame: React.FC<AuthFrameProps> = ({ children, onBack }) => (
       </div>
     </aside>
     <div className="aq-auth__main">
-      <div className="aq-auth__mobile-brand">
-        <Wordmark />
-      </div>
       <div className="aq-auth__main-inner">
-        {onBack && (
-          <button type="button" className="aq-auth__back" onClick={onBack}>
-            <ArrowLeft size={16} aria-hidden="true" /> Back to home
-          </button>
-        )}
+        <div className={onBack ? "aq-auth__topbar aq-auth__topbar--back" : "aq-auth__topbar"}>
+          <div className="aq-auth__mobile-brand">
+            <Wordmark />
+          </div>
+          {onBack && (
+            <button type="button" className="aq-auth__back" onClick={onBack}>
+              <ArrowLeft size={16} aria-hidden="true" /> Back to home
+            </button>
+          )}
+        </div>
         {children}
       </div>
     </div>

@@ -33,7 +33,7 @@ export function ProfileMenu({ mobile = false, onNavigate }: { mobile?: boolean; 
     </div>}
   </>;
   return <DropdownMenu>
-    <DropdownMenuTrigger asChild><button type="button" className="sp-account-trigger" aria-label={t("header.openAccountMenu")} title={name}>{profile}</button></DropdownMenuTrigger>
+    <DropdownMenuTrigger asChild><button type="button" className="sp-account-trigger" aria-label={t("header.openAccountMenu")}>{profile}</button></DropdownMenuTrigger>
     <DropdownMenuContent side="top" align="start" sideOffset={8} className="sp-account-menu" onCloseAutoFocus={event => { if (document.getElementById("settings-main-content")) event.preventDefault(); }}>
       <DropdownMenuItem onSelect={openSettings}><Settings2 />{t("nav.settings")}</DropdownMenuItem>
       <DropdownMenuItem onSelect={logout}><LogOut />{logoutLabel}</DropdownMenuItem>

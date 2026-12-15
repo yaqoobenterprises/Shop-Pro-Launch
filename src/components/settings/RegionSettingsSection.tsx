@@ -127,6 +127,8 @@ export const RegionSettingsSection: React.FC = () => {
     }
   };
 
+  const currencyRestriction = !isOwner ? t("region.ownerOnly") : hasEntries ? t("region.currencyLocked") : !isSupabaseConfigured() ? t("region.offlineCurrencyLocked") : undefined;
+
   return (
     <section id="region" className="workspace-panel settings-section p-5">
       <div className="mb-5 flex items-center gap-3">
@@ -143,15 +145,7 @@ export const RegionSettingsSection: React.FC = () => {
         disabled={!isOwner || hasEntries || isCheckingEntries || isSaving || !isSupabaseConfigured()}
         value={currency}
         onChange={handleCurrencyChange}
-        title={
-          !isOwner
-            ? t('region.ownerOnly')
-            : hasEntries
-              ? t('region.currencyLocked')
-              : !isSupabaseConfigured()
-                ? t('region.offlineCurrencyLocked')
-                : undefined
-        }
+        aria-describedby={currencyRestriction ? "currency-restriction" : undefined}
         className="workspace-control w-full min-h-10 px-3 py-2 text-xs disabled:opacity-60"
       >
         {currencyOptions.map((code) => {
@@ -163,6 +157,7 @@ export const RegionSettingsSection: React.FC = () => {
           ) : null;
         })}
       </Select>
+      {currencyRestriction && <p id="currency-restriction" className="mt-2 text-xs text-text-muted">{currencyRestriction}</p>}
       <dl className="settings-regional-details"><div><dt>Time zone</dt><dd>{region.timeZone}</dd></div><div><dt>Date format</dt><dd>{formatDisplayDate(getKarachiBusinessDate())}</dd></div></dl>
       {saveError && <p role="alert" className="mt-2 text-xs text-danger">{saveError}</p>}
     </section>

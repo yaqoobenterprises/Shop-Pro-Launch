@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { LockKeyhole, ShieldCheck } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { AuthFrame } from "./AuthFrame";
 
@@ -33,15 +33,13 @@ export const MfaChallengeScreen: React.FC = () => {
 
   return (
     <AuthFrame>
-      <main className="auth-card aq-auth__card">
+      <main className="auth-card aq-auth__card aq-auth__challenge">
         <div className="aq-auth__heading">
-          <span className="aq-auth__security-icon"><ShieldCheck size={21} aria-hidden="true" /></span>
           <h1>Verify your account</h1>
-          <p>Open your authenticator app for a sign-in code.</p>
         </div>
         <form className="aq-auth__form" onSubmit={(event) => void submit(event)} noValidate>
           <div className="aq-auth__field">
-            <label className="aq-auth__field-label" htmlFor="aq-mfa-code">6-digit authenticator code</label>
+            <label className="aq-auth__field-label" htmlFor="aq-mfa-code">Verification code</label>
             <input
               id="aq-mfa-code"
               inputMode="numeric"
@@ -53,7 +51,7 @@ export const MfaChallengeScreen: React.FC = () => {
               required
               value={code}
               aria-invalid={Boolean(error)}
-              aria-describedby={error ? "aq-mfa-error" : "aq-mfa-hint"}
+              aria-describedby={error ? "aq-mfa-hint aq-mfa-error" : "aq-mfa-hint"}
               onChange={(event) => {
                 setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
                 setError(null);
@@ -61,7 +59,7 @@ export const MfaChallengeScreen: React.FC = () => {
               placeholder="000000"
               className="aq-auth__code-input"
             />
-            {!error && <p id="aq-mfa-hint" className="aq-auth__field-note">Use the latest code.</p>}
+            <p id="aq-mfa-hint" className="sr-only">Enter the 6-digit code from your authenticator app.</p>
           </div>
           {error && <p id="aq-mfa-error" role="alert" className="aq-auth__feedback" data-tone="error">{error}</p>}
           <button type="submit" className="aq-auth__submit" aria-busy={isVerifying} disabled={isVerifying || code.length !== 6}>

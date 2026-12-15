@@ -43,7 +43,7 @@ describe('versioned Shop Pro design tokens and chart interaction', () => {
     fireEvent.keyDown(screen.getByRole('img'), { key: 'ArrowRight' });
     expect(screen.getByText('Monday · Income Rs 100 · Expenses Rs 300')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Net result', exact: true }));
-    expect(screen.getByTitle(`Net result: ${formatPaisa(-20000)}`)).toBeTruthy();
+    expect(screen.getByText(formatPaisa(-20000), { selector: 'td:nth-child(4)' })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('img'), { key: 'End' });
     expect(screen.getByText('Tuesday · Net result Rs 300')).toBeTruthy();
     const table = screen.getByRole('table');
@@ -53,7 +53,7 @@ describe('versioned Shop Pro design tokens and chart interaction', () => {
   });
   it('shows single-cent observations accurately in both axes and exact tables', () => {
     render(<CashFlowChart rows={[{ ...rows[0], income_paisa: 1, expense_paisa: 0, net_profit_paisa: 1 }]} range="single-cent activity" />);
-    expect(screen.getByTitle('Income: Rs 0.01')).toBeTruthy();
+    expect(screen.getByText('Rs 0.01', { selector: 'td:nth-child(2)' })).toBeTruthy();
     expect(axisAmount(1)).toBe('0.01');
   });
   it('keeps one-day Overview charts concise and restores trend exploration for multiple dates', () => {
@@ -122,6 +122,6 @@ describe('Minimal overview chart', () => {
     expect(screen.getByText('Tuesday · Net result Rs 300').parentElement).toHaveClass('sr-only');
     expect(screen.queryByRole('button', { name: 'Next chart date' })).toBeNull();
     expect(screen.getByText('View data')).not.toBeVisible();
-    expect(screen.getByTitle('Income: Rs 100')).toBeInTheDocument();
+    expect(screen.getByText('Rs 100', { selector: 'td:nth-child(2)' })).toBeInTheDocument();
   });
 });

@@ -40,7 +40,7 @@ export function MonthlyOverviewMetrics({ totals, trend, loading, error, onRetry,
         return <Card key={kind} className="overview-monthly-card" data-kind={kind} data-long={value.length > 15}
           {...(onOpen ? { type: "button" as const, onClick: () => onOpen(kind), "aria-label": `Open ${label} for this month, ${value}` } : {})}>
           <span className="overview-monthly-label">
-            <span title={kind === "income" ? "Recorded Cash Book income" : undefined}>{label}</span>
+            <span>{label}</span>
             <Icon size={16} strokeWidth={1.7} aria-hidden="true" />
           </span>
           <strong className="overview-value" style={{ "--digits": value.length } as React.CSSProperties}>

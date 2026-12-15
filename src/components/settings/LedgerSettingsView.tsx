@@ -693,14 +693,12 @@ export const LedgerSettingsView: React.FC = () => {
                         onClick={() => handleSaveCategory(cat.id)}
                         disabled={isDemo || categoriesReadOnly || isLoading}
                         className="flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-semibold text-white hover:bg-primary-hover"
-                        title="Save"
                       >
                         <Check className="h-3.5 w-3.5" /> Save
                       </button>
                       <button
                         onClick={() => setEditingCatId(null)}
                         className="flex min-h-9 items-center gap-1.5 rounded-lg border border-border-standard px-2.5 text-xs font-semibold text-secondary hover:bg-surface-container-low"
-                        title="Cancel"
                       >
                         <X className="h-3.5 w-3.5" /> Cancel
                       </button>

@@ -207,7 +207,6 @@
 .overview-grid { stroke: var(--line); }
 .overview-zero { stroke: var(--muted); opacity: .5; }
 .overview-guide { stroke: var(--muted); stroke-dasharray: 3 4; }
-.overview-column { fill: var(--text); transition: opacity .15s; }
 .overview-bar { transform-box: fill-box; }
 .overview-line { stroke-width: 2.5; }
 .overview-plot[data-animate=true] .overview-bar { animation: ov-grow .7s var(--sp-ease) both; }
