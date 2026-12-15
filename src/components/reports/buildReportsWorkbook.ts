@@ -72,7 +72,7 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
   const sheets: WorkbookSheet[] = [
     {
       name: "Executive Summary",
-      title: (input.business?.name || "Shop Pro") + " | Financial report",
+      title: input.business?.name ? input.business.name + " | Financial report" : "SHOP PRO | FINANCIAL REPORT",
       subtitle: `Reporting period: ${rangeLabel}`,
       metadata: `${metadata} · Generated ${getKarachiBusinessDate()}`,
       columns: [{ header: "Metric", width: 29 }, { header: "Amount (Rs)", width: 20, kind: "money" }, { header: "Entries", width: 13, kind: "number" }, { header: "Context", width: 42 }],

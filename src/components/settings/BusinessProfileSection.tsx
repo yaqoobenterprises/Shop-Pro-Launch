@@ -5,7 +5,7 @@ export function BusinessProfileSection(){
   const {user,organization,saveBusinessProfile,isDemoMode}=useAuth();
   const [form,setForm]=useState(()=>businessFields(organization)),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
   const {id,name,email,phone,address}=organization;
-  useEffect(()=>{setForm(businessFields({name,email,phone,address}));setError("");setMessage("");},[id,name,email,phone,address]);
+  useEffect(()=>{setForm(businessFields({name,email,phone,address}));setError("");},[id,name,email,phone,address]);
   const canEdit=user?.role==="OWNER"&&user.organization_id===id&&!isDemoMode;
   const dirty=JSON.stringify(form)!==JSON.stringify(businessFields(organization));
   useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[dirty]);
