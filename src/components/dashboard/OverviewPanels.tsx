@@ -97,7 +97,7 @@ function CategoryRows({ rows, total, label, animateEntrance }: {
   return <ul ref={list} className="overview-category-rows" data-motion={motion} aria-label={label}>{rows.map((row, index) => {
     const share = total ? row.total_paisa / total * 100 : undefined;
     return <li key={`${row.category_id}:${row.category_name}`}>
-      <span className="overview-category-name" title={row.category_name}>{row.category_name}</span>
+      <span className="overview-category-name">{row.category_name}</span>
       <strong aria-label={formatPaisa(row.total_paisa)}>{formatPaisa(countPaisa(row.total_paisa, progress))}</strong>
       {share !== undefined && <div className="overview-category-share">
         <span className="overview-track" aria-hidden="true">

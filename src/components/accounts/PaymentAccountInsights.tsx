@@ -29,7 +29,7 @@ export const PaymentAccountInsights: React.FC<Props> = ({ accounts, onRefresh, i
           <h2>Positive balances</h2>
         </div>
         <button type="button" onClick={onRefresh} disabled={isRefreshing}
-          aria-label="Refresh payment-account balances" title="Refresh balances">
+          aria-label="Refresh payment-account balances">
           <RefreshCw size={16} aria-hidden="true"/>
         </button>
       </div>

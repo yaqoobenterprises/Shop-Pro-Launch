@@ -225,9 +225,9 @@ function DailyChart({ rows, range, animate }: { rows: ReportTrendBucket[]; range
         <tbody>{rows.map(r => {
           const inc = exact(r.income_paisa), exp = exact(r.expense_paisa), net = exact(r.net_profit_paisa);
           return <tr key={r.key}><th scope="row">{r.title}</th>
-            <td title={`Income: ${inc}`}>{inc}</td>
-            <td title={`Expenses: ${exp}`}>{exp}</td>
-            <td title={`Net result: ${net}`}>{net}</td>
+            <td>{inc}</td>
+            <td>{exp}</td>
+            <td>{net}</td>
           </tr>;
         })}</tbody>
       </table>

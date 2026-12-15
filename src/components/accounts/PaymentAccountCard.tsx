@@ -47,12 +47,12 @@ export function PaymentAccountCard({ account, colorIndex, busy, editing, name, e
       </div>
       <div className="account-actions">
         <button type="button" onClick={event => onEdit(event.currentTarget)} disabled={busy || editing}
-          className="account-action-button account-edit-button" aria-label={`Edit ${accountName}`} title="Edit account name"><Pencil aria-hidden="true" /></button>
+          className="account-action-button account-edit-button" aria-label={`Edit ${accountName}`}><Pencil aria-hidden="true" /></button>
         <button type="button" className={`account-action-button account-status-button${account.is_active ? ' is-deactivate' : ' is-reactivate'}`}
           onClick={event => { if (deactivateReason) setShowHelp(true); else onStatusChange(event.currentTarget); }} disabled={busy}
           aria-disabled={Boolean(deactivateReason) || busy} aria-describedby={showHelp && deactivateReason ? helpId : undefined}
           aria-label={`${account.is_active ? 'Deactivate' : 'Reactivate'} ${accountName}`}
-          title={deactivateReason || `${account.is_active ? 'Deactivate' : 'Reactivate'} account`}><Power aria-hidden="true" /></button>
+          ><Power aria-hidden="true" /></button>
       </div>
     </div>
     {editing ? <form className="account-name-editor" aria-label={`Rename ${accountName}`} noValidate aria-busy={busy}
