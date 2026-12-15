@@ -518,7 +518,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div className="aq-auth__field">
                   <label className="aq-auth__field-label" htmlFor="aq-company-name">Business name</label>
                   <input id="aq-company-name" required type="text" value={form.shopName}
-                    autoComplete="organization" maxLength={160} placeholder="Company or business"
+                    autoComplete="organization" maxLength={160} placeholder="Your shop"
                     onChange={(event) => update("shopName", event.target.value)} />
                 </div>
               </>

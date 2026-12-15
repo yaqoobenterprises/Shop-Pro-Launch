@@ -1,207 +1,180 @@
-.cashbook-ledger-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--sp-workspace-gap);align-items:stretch}
-.cashbook-read-column{min-width:0;display:grid;gap:12px}
-.cashbook-read-column [aria-label="Inventory cash activity"]{margin:0}
-.cashbook-form-panel,.cashbook-register{background:var(--sp-surface);border:0;border-radius:var(--sp-radius-panel);padding:clamp(14px,2vw,24px);min-width:0}
-.cashbook-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-.cashbook-section-head h2{font-size:1.125rem;font-weight:700;white-space:nowrap}
-.cashbook-shop,.cashbook-muted,.cashbook-direct-form small{color:var(--sp-text-secondary);font-size:.78rem}
-.cashbook-shop{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:end}
-.cashbook-direct-form,.cashbook-direct-form fieldset{display:grid;gap:14px;min-width:0}
-.cashbook-entry-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--sp-surface-subtle);border-radius:9px}
-.cashbook-entry-types button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;font-size:.875rem;border-radius:6px;color:var(--sp-text-secondary)}
-.cashbook-entry-types button[aria-pressed=true]{background:var(--sp-surface-raised);color:var(--sp-text);box-shadow:0 1px 3px #00000014;font-weight:700}
-.cashbook-entry-types button[aria-pressed=true][data-kind=income]{color:var(--sp-income)}
-.cashbook-entry-types button[aria-pressed=true][data-kind=expense]{color:var(--sp-expense)}
-.cashbook-entry-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.cashbook-entry-fields label{display:grid;min-width:0;gap:5px;font-size:.84rem;font-weight:650}
-.cashbook-entry-fields label>span:first-child{display:flex;gap:6px;align-items:baseline;justify-content:space-between}
-.cashbook-entry-fields small{font-weight:400}
-.cashbook-amount-field,.cashbook-capital-description{grid-column:1/-1}
-.cashbook-amount-input{min-width:0;display:flex;align-items:center;gap:9px;padding:0 12px;border:0;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle)}
-.cashbook-entry-fields .cashbook-amount-input input{font-size:1.55rem;font-weight:700;min-height:55px;border:0;background:transparent;padding:0;outline:0;box-shadow:none}
-.cashbook-amount-input:focus-within{box-shadow:none;background:var(--sp-surface-selected)}
-.cashbook-entry-fields input,.cashbook-entry-fields select,.cashbook-pending-action select{width:100%;min-width:0;min-height:44px;padding:7px 9px;color:var(--sp-text);background:var(--sp-surface-subtle);border:0;border-radius:var(--sp-radius-control);font-size:.875rem;font-weight:400}
-.app-shell .cashbook-entry-fields input{background:var(--sp-surface-subtle);border:0;padding:7px 9px}
-.app-shell .cashbook-entry-fields .cashbook-amount-input input{background:transparent;border:0;padding:0}
-.cashbook-submit{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
-.cashbook-submit .button{min-height:44px;padding-inline:18px}
-.cashbook-link,.cashbook-inline-error button,.cashbook-inline-status button{font-size:.84rem;color:var(--sp-primary);font-weight:700;min-height:36px;text-align:start}
-.cashbook-inline-error,.cashbook-inline-status{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.875rem}
-.cashbook-inline-error{color:var(--sp-expense)}.cashbook-inline-status{color:var(--sp-income)}
-.cashbook-records{list-style:none;padding:0;margin:0}
-.cashbook-record{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;border:0;padding:12px 0;overflow-wrap:anywhere}
-.cashbook-record>span{display:grid;gap:2px;font-size:.9rem}.cashbook-record small{color:var(--sp-text-secondary);font-size:.75rem}
-.cashbook-record-amount{font-size:.9rem;font-variant-numeric:tabular-nums;color:var(--sp-income);text-align:end}
-.cashbook-record-amount[data-outflow=true]{color:var(--sp-expense)}
-.cashbook-record[data-voided=true] .cashbook-record-amount{color:var(--sp-text-secondary);text-decoration:line-through}
-.cashbook-pending-action{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.cashbook-pending-action select{width:auto;max-width:100%}
-@media(max-width:1000px){.cashbook-ledger-grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:480px){.cashbook-entry-types button{gap:4px;font-size:.81rem}.cashbook-entry-types svg{width:15px}.cashbook-submit .button{flex:1}.cashbook-entry-fields{gap:10px}.cashbook-entry-fields input:not([type=date]),.cashbook-entry-fields select{font-size:1rem}}
+.cashbook-page .sp-page-heading { width: 100%; justify-content: space-between }
+.cashbook-daily, .cashbook-form-panel, .cashbook-register {
+  min-width: 0;
+  padding: var(--panel-pad);
+  background: var(--sp-surface);
+  border-radius: var(--sp-radius-panel);
+}
+.cashbook-daily { padding: 7px }
+.cashbook-daily-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px }
+.cashbook-daily-card {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: clamp(10px, 1.5svh, 16px) clamp(12px, 1.7vw, 24px);
+  border-radius: 11px;
+}
+.cashbook-daily-label { display: flex; align-items: center; justify-content: space-between; color: var(--sp-text-secondary); font-size: .875rem; font-weight: 600 }
+.cashbook-daily-card strong { font-size: clamp(1.25rem, 2.1vw, 1.875rem); line-height: 1.18; letter-spacing: -.04em; overflow-wrap: anywhere }
+.cashbook-daily-card [data-long=true] { font-size: clamp(1rem, 1.6vw, 1.375rem) }
+.cashbook-daily-card[data-kind=income] strong { color: var(--sp-income) }
+.cashbook-daily-card[data-kind=expense] strong { color: var(--sp-expense) }
+.cashbook-daily-card[data-kind=net] { background: var(--sp-surface-selected); color: var(--sp-primary) }
+.cashbook-daily-card[data-kind=net] .cashbook-daily-label { color: inherit }
+.cashbook-daily-card[data-negative=true] { background: var(--sp-expense-subtle); color: var(--sp-expense) }
+.cashbook-daily-error { padding-inline: 8px; font-size: .875rem; color: var(--sp-expense) }
 
-.cashbook-stock-link{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--sp-border);border-radius:var(--sp-radius-control);font-size:.84rem;font-weight:650;text-align:start;color:var(--sp-primary)}
-.cashbook-stock-link span{flex:1}
-.cashbook-stock-link svg{flex:none}
-.cashbook-stock-link:hover:not(:disabled){background:var(--sp-surface-subtle)}
+.cashbook-ledger-grid {
+  --entry-gap: clamp(12px, 1.8svh, 18px);
+  display: grid;
+  grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+  gap: var(--page-space);
+}
+.cashbook-form-panel, .cashbook-register, .cashbook-direct-form, .cashbook-direct-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--entry-gap);
+  min-width: 0;
+}
+.cashbook-direct-form fieldset { margin: 0; padding: 0; border: 0 }
+.cashbook-section-head, .cashbook-activity-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.cashbook-section-head h2 { font-size: 1.125rem; font-weight: 700 }
+.cashbook-link, .cashbook-inline-error button, .cashbook-inline-status button {
+  color: var(--sp-primary); font-size: .875rem; font-weight: 650; min-height: 36px; border-radius: 8px;
+}
+.cashbook-link:hover { color: var(--sp-primary-hover); background: var(--sp-surface-selected) }
+.cashbook-entry-types { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: var(--sp-surface-subtle) }
+.cashbook-entry-types button {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; border-radius: 9px; font-size: .875rem; font-weight: 600; color: var(--sp-text-secondary);
+}
+.cashbook-entry-types button:hover { color: var(--sp-text) }
+.cashbook-entry-types button[aria-pressed=true] { color: var(--sp-primary); background: var(--sp-surface-raised); font-weight: 700 }
+.dark .cashbook-entry-types button[aria-pressed=true] { background: var(--sp-surface-selected) }
+.cashbook-entry-types [data-kind=expense][aria-pressed=true] { color: var(--sp-expense) }
+.dark .cashbook-entry-types [data-kind=expense][aria-pressed=true] { background: var(--sp-expense-subtle) }
+.cashbook-page .cashbook-entry-types button[aria-pressed]:focus-visible { background-color: color-mix(in srgb,var(--sp-primary) 32%,var(--sp-surface)); color: var(--sp-text) }
+.cashbook-entry-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--entry-gap) 14px }
+.cashbook-entry-fields :is(label,.cashbook-field) { display: grid; align-content: start; min-width: 0; gap: 6px; font-size: .875rem; font-weight: 600 }
+.cashbook-entry-fields :is(label,.cashbook-field) > span:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 3px }
+.cashbook-entry-fields small { font-size: .75rem; font-weight: 400; color: var(--sp-text-secondary) }
+.cashbook-amount-field, .cashbook-capital-description { grid-column: 1 / -1 }
+.cashbook-amount-input, .app-shell .cashbook-entry-fields :is(input,.cashbook-custom-control), .cashbook-pending-action select {
+  min-width: 0; width: 100%; height: 46px; min-height: 44px; background: var(--sp-surface-subtle);
+  border: 0; box-shadow: none; border-radius: var(--sp-radius-control); padding: 0 12px;
+  font-size: .9375rem; font-weight: 500; color: var(--sp-text);
+}
+.app-shell .cashbook-entry-fields .sp-date-input { padding-inline-end: 38px }
+.cashbook-amount-input { display: flex; align-items: center; gap: 10px; height: 62px }
+.app-shell .cashbook-entry-fields .cashbook-amount-input input {
+  padding: 0; font-size: 1.75rem; font-weight: 700; height: 100%; background: transparent; letter-spacing: -.035em; font-variant-numeric: tabular-nums;
+}
+.cashbook-amount-input:focus-within, .app-shell .cashbook-entry-fields :is(input,.cashbook-custom-control):focus-visible { background: var(--sp-surface-selected); outline: none; box-shadow: none }
+.cashbook-category-loop, .cashbook-category-shortcuts { display: flex; min-width: 0; max-width: 100% }
+.cashbook-category-shortcuts { flex: 1; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-inline: contain }
+.cashbook-category-track { display: flex; flex: none; gap: 6px; padding-inline-end: 6px }
+.cashbook-category-track button { flex: none; white-space: nowrap; padding-inline: 12px; min-height: 36px; background: var(--sp-surface-subtle); border-radius: 20px; font-size: .8125rem }
+.cashbook-category-track button:is(:hover,[aria-pressed=true]) { background: var(--sp-surface-selected); color: var(--sp-primary) }
+.cashbook-submit { display: grid; gap: 6px }
+.cashbook-submit .button { min-height: 48px }
+.cashbook-inline-status, .cashbook-inline-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .875rem; overflow-wrap: anywhere }
+.cashbook-inline-status { color: var(--sp-income) }
+.cashbook-inline-error { color: var(--sp-expense) }
 
-/* Two aligned cards; paginate the register rather than scrolling its rows. */
-
-.cashbook-form-panel,.cashbook-register{display:flex;flex-direction:column;gap:12px}
-.cashbook-section-head{margin-bottom:0;min-height:40px;flex:none}
-.cashbook-direct-form{flex:1;align-content:space-between}
-.cashbook-direct-form fieldset{border:0;padding:0;margin:0;align-content:start}
-.app-shell .cashbook-entry-fields :is(input,select),.app-shell .cashbook-pending-action select{background:var(--sp-surface-subtle);border:0;box-shadow:none}
-.app-shell .cashbook-entry-fields .cashbook-amount-input input{background:transparent}
-.cashbook-stock-link{background:var(--sp-surface-subtle)}
-.cashbook-activity-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
-.cashbook-activity-body{flex:1;min-width:0}
-.cashbook-record{min-height:56px;padding:8px 0;gap:3px 12px}
-.cashbook-record>span{min-width:0}
-.cashbook-record>span>strong,.cashbook-record>span>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cashbook-record-amount{max-width:22ch;overflow-wrap:anywhere}
-.cashbook-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--sp-text-secondary);font-size:.78rem;flex:none}
-.cashbook-pagination>div{display:flex;align-items:center;gap:8px}
-.cashbook-pagination button{display:grid;place-items:center;width:40px;min-height:40px;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle);color:var(--sp-text)}
-.cashbook-pagination button:disabled{opacity:.4}
-.cashbook-pagination button:not(:disabled):hover{background:var(--sp-surface-selected)}
-.cashbook-activity-body [aria-label="Inventory cash activity"]{margin:0;padding:0;border:0;background:transparent}
-@media(min-width:1001px) and (min-height:620px){
-  .cashbook-page{height:100%;min-height:min-content;padding-block:clamp(12px,2vh,24px)}
-  .cashbook-ledger-grid{flex:1;min-height:min-content;grid-template-rows:minmax(min-content,1fr)}
-  .cashbook-form-panel,.cashbook-register{padding:clamp(14px,2vh,24px);gap:clamp(8px,1.4vh,14px)}
-  .cashbook-direct-form,.cashbook-direct-form fieldset{gap:clamp(8px,1.4vh,14px)}
-  .cashbook-entry-fields{gap:clamp(8px,1.4vh,12px)}
-  .cashbook-activity-body{contain:size;min-height:120px}
-  .cashbook-record:not(.cashbook-record--draft){height:56px;min-height:56px}
+.cashbook-register { --cashbook-row-height: 60px; gap: 8px }
+.cashbook-activity-body { flex: 1; min-width: 0 }
+.cashbook-records { list-style: none; margin: 0; padding: 0 }
+.cashbook-record {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  width: 100%; min-height: var(--cashbook-row-height); gap: 12px; padding: 6px;
+  text-align: start; border-radius: var(--sp-radius-control); overflow-wrap: anywhere;
 }
-@media(min-width:1001px) and (min-height:620px) and (max-height:800px){
-  .cashbook-page{gap:12px}
-  .cashbook-section-head{min-height:32px}
-  .cashbook-entry-types button,.cashbook-stock-link{min-height:38px}
-  .app-shell .cashbook-entry-fields :is(input,select){min-height:40px}
-  .cashbook-entry-fields .cashbook-amount-input input{min-height:48px}
+.cashbook-record--posted { grid-template-columns: 38px minmax(0,1fr) auto }
+button.cashbook-record--posted:hover { background: var(--sp-surface-subtle) }
+.cashbook-record-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--sp-surface-subtle); color: var(--sp-primary) }
+.cashbook-record-icon[data-kind=income] { background: var(--sp-income-subtle); color: var(--sp-income) }
+.cashbook-record-icon:is([data-kind=expense],[data-kind=withdrawal]) { background: var(--sp-expense-subtle); color: var(--sp-expense) }
+.cashbook-record > span:not(.cashbook-record-icon) { display: grid; gap: 2px; min-width: 0; font-size: .9375rem }
+.cashbook-record > span > :is(strong,small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.cashbook-record strong { font-weight: 650 }
+.cashbook-record small, .cashbook-muted { font-size: .8125rem; color: var(--sp-text-secondary) }
+.cashbook-record-amount { font-size: .9375rem; color: var(--sp-income); text-align: end; max-width: 23ch }
+.cashbook-record-amount[data-outflow=true] { color: var(--sp-expense) }
+.cashbook-record[data-voided=true] .cashbook-record-amount { color: var(--sp-text-secondary); text-decoration: line-through }
+.cashbook-pending-action { grid-column: 1/-1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.cashbook-pending-action select { width: auto; max-width: 100% }
+.cashbook-pagination, .cashbook-pagination > div { display: flex; align-items: center; gap: 12px; justify-content: space-between; font-size: .8125rem; color: var(--sp-text-secondary) }
+.cashbook-pagination button { display: grid; place-items: center; width: 44px; height: 44px; background: var(--sp-surface-subtle); color: var(--sp-text); border-radius: 10px }
+.cashbook-pagination button:enabled:hover { background: var(--sp-surface-selected) }
+@media (min-width: 900px) {
+  .cashbook-activity-body { contain: size; min-height: 148px; overflow-y: auto }
 }
-@media(max-width:1000px),(max-height:619px){
-  .cashbook-direct-form{align-content:start}
+@media (max-width: 899px) {
+  .cashbook-ledger-grid { grid-template-columns: minmax(0,1fr); --entry-gap: 12px }
+  .cashbook-category-track button { min-height: 44px }
+  .cashbook-record { padding-inline: 0; gap: 8px }
+  .cashbook-record-amount { max-width: 16ch; font-size: .875rem }
+  .cashbook-submit { position: sticky; bottom: 0; background: var(--sp-surface); border-radius: 9px; z-index: 1 }
 }
-
-/* Compact, consistently filled entry form and clean transaction anatomy. */
-.cashbook-register{--cashbook-row-height:64px}
-.cashbook-record--posted{grid-template-columns:40px minmax(0,1fr) auto;column-gap:12px;min-height:var(--cashbook-row-height);padding:9px 0}
-.cashbook-record-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:10px;background:var(--sp-surface-subtle);color:var(--sp-text-secondary)}
-.cashbook-record-icon[data-kind=income]{background:var(--sp-income-subtle);color:var(--sp-income)}
-.cashbook-record-icon[data-kind=expense],.cashbook-record-icon[data-kind=withdrawal]{background:var(--sp-expense-subtle);color:var(--sp-expense)}
-.cashbook-record-icon[data-kind=capital_in]{background:var(--sp-surface-selected);color:var(--sp-primary)}
-.cashbook-record--posted>span{gap:3px;font-size:.9rem}
-.cashbook-record--posted>span>strong{font-weight:600}
-.cashbook-record--posted>span>small{font-size:.75rem;line-height:1.3}
-.cashbook-record--posted .cashbook-record-amount{font-size:.94rem;font-weight:650}
-.cashbook-record--posted[data-voided=true] .cashbook-record-icon{color:var(--sp-text-secondary);background:var(--sp-surface-subtle)}
-.cashbook-form-panel .cashbook-direct-form{align-content:start;gap:clamp(14px,2vh,22px)}
-.cashbook-form-panel .cashbook-direct-form fieldset{gap:clamp(12px,2vh,22px)}
-.cashbook-form-panel .cashbook-entry-fields{gap:clamp(12px,1.8vh,20px) 14px}
-.cashbook-form-panel .cashbook-entry-fields label{gap:7px}
-.app-shell .cashbook-form-panel .cashbook-entry-fields :is(input,select){min-height:clamp(44px,6vh,54px);padding-inline:12px}
-.app-shell .cashbook-form-panel .cashbook-entry-fields .cashbook-amount-input input{min-height:clamp(52px,7.5vh,68px);padding:0;font-size:clamp(1.5rem,2.2vw,1.9rem)}
-.cashbook-form-panel .cashbook-entry-types button,.cashbook-form-panel .cashbook-stock-link{min-height:clamp(44px,6vh,52px)}
-.cashbook-submit .button{min-height:46px}
-@media(min-width:1001px) and (min-height:620px){
-  .cashbook-register .cashbook-record--posted{height:var(--cashbook-row-height);min-height:var(--cashbook-row-height)}
+@media (max-width: 767px) {
+  .cashbook-submit { bottom: calc(4rem + env(safe-area-inset-bottom)) }
 }
-@media(min-width:1001px) and (min-height:620px) and (max-height:800px){
-  .cashbook-form-panel .cashbook-direct-form,.cashbook-form-panel .cashbook-direct-form fieldset{gap:10px}
-  .cashbook-form-panel .cashbook-entry-fields{gap:10px 12px}
-  .cashbook-form-panel .cashbook-entry-fields label{gap:5px}
-  .app-shell .cashbook-form-panel .cashbook-entry-fields :is(input,select){min-height:40px}
-  .app-shell .cashbook-form-panel .cashbook-entry-fields .cashbook-amount-input input{min-height:48px}
-  .cashbook-form-panel .cashbook-entry-types button,.cashbook-form-panel .cashbook-stock-link{min-height:38px}
+@media (max-width: 580px) {
+  .cashbook-page .sp-page-heading { gap: 4px }
+  .cashbook-daily { padding: 4px }
+  .cashbook-daily-grid { gap: 2px }
+  .cashbook-daily-card { padding: 10px 6px }
+  .cashbook-daily-label { font-size: .75rem }
+  .cashbook-daily-label svg { display: none }
+  .cashbook-daily-card strong { font-size: clamp(.875rem, 4vw, 1.2rem); white-space: normal }
+  .cashbook-daily-card [data-long=true] { font-size: .8125rem }
+  .cashbook-entry-fields { gap: 10px 8px }
+  .cashbook-entry-fields :is(label,.cashbook-field) { font-size: .8125rem; gap: 4px }
+  .app-shell .cashbook-entry-fields :is(input,.cashbook-custom-control) { padding-inline: 8px; font-size: .875rem }
+  .app-shell .cashbook-entry-fields input[data-cashbook-field] { font-size: 1rem }
+  .cashbook-amount-input { height: 52px }
+  .cashbook-category-track button { padding-inline: 9px }
+  .cashbook-entry-types button { gap: 3px; font-size: .8125rem }
 }
-@media(max-width:480px){
-  .cashbook-record--posted{grid-template-columns:34px minmax(0,1fr) auto;column-gap:8px}
-  .cashbook-record-icon{width:34px;height:34px}
-  .cashbook-record--posted .cashbook-record-amount{font-size:.85rem;max-width:15ch}
+@media (max-height: 800px) {
+  .cashbook-ledger-grid { --entry-gap: 9px }
+  .cashbook-daily-card { padding-block: 8px; gap: 3px }
+  .cashbook-amount-input { height: 50px }
+  .cashbook-register { --cashbook-row-height: 54px }
+  .cashbook-entry-fields { row-gap: 9px }
+  .cashbook-submit .button { min-height: 44px }
 }
-
-
-/* Compact daily metrics above the entry form. Keep inputs a consistent size at every viewport. */
-.cashbook-form-panel{gap:14px}
-.cashbook-daily{flex:none;min-width:0}
-.cashbook-daily-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.cashbook-daily-card{display:grid;gap:6px;align-content:center;min-width:0;min-height:88px;padding:10px 12px;border:0;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle)}
-.cashbook-daily-label{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:.76rem;font-weight:600;color:var(--sp-text-secondary)}
-.cashbook-daily-label svg{flex:none}
-.cashbook-daily-card>strong{font-size:clamp(1rem,1.6vw,1.4rem);font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.cashbook-daily-card>small{font-size:.7rem;color:var(--sp-text-secondary)}
-.cashbook-daily-card[data-kind=income]>strong{color:var(--sp-income)}
-.cashbook-daily-card[data-kind=expense]>strong{color:var(--sp-expense)}
-.cashbook-daily-card[data-kind=net]{background:var(--sp-balance-surface);color:var(--sp-balance-text)}
-.cashbook-daily-card[data-kind=net]>strong{font-weight:800}
-.cashbook-daily-card[data-kind=net] :is(.cashbook-daily-label,small){color:var(--sp-balance-muted)}
-.cashbook-daily-card[data-kind=net][data-negative=true]{background:var(--sp-expense-subtle)}
-.cashbook-daily-card[data-kind=net][data-negative=true] :is(strong,.cashbook-daily-label,small){color:var(--sp-expense)}
-.cashbook-daily-error{font-size:.75rem;color:var(--sp-text-secondary)}
-.cashbook-form-panel .cashbook-section-head{min-height:28px;margin:0}
-.cashbook-form-panel .cashbook-direct-form{display:flex;flex-direction:column;flex:1;gap:12px;min-height:0}
-.cashbook-form-panel .cashbook-direct-form fieldset{display:flex;flex:0 0 auto;flex-direction:column;justify-content:flex-start;gap:14px;min-width:0;margin:0;padding:0;border:0}
-.cashbook-form-panel .cashbook-entry-fields{flex:0 0 auto;align-content:start;align-items:start;gap:13px 12px}
-.cashbook-form-panel .cashbook-entry-fields :is(label,.cashbook-field){display:grid;min-width:0;gap:6px;font-size:.84rem;font-weight:650}
-.cashbook-entry-fields .cashbook-field>span:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
-.app-shell .cashbook-form-panel .cashbook-entry-fields :is(input,.cashbook-custom-control){box-sizing:border-box;width:100%;height:46px;min-height:46px;padding-block:0;padding-inline:12px;border:0;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle);box-shadow:none;font-size:.875rem;font-weight:450}
-.app-shell .cashbook-form-panel .cashbook-entry-fields .sp-date-input{height:46px;min-height:46px;padding-inline-end:44px}
-.cashbook-form-panel .cashbook-amount-input{height:58px;min-height:58px}
-.app-shell .cashbook-form-panel .cashbook-entry-fields .cashbook-amount-input input{height:100%;min-height:0;font-size:1.75rem;font-weight:650;background:transparent;padding:0}
-.app-shell .cashbook-form-panel .cashbook-entry-fields :is(input,.cashbook-custom-control):is(:focus,:focus-visible){outline:none;box-shadow:none;background:var(--sp-surface-selected)}
-.app-shell .cashbook-form-panel .cashbook-entry-fields .cashbook-amount-input input:is(:focus,:focus-visible){outline:none;box-shadow:none}
-.cashbook-form-panel .cashbook-amount-input:focus-within{box-shadow:none;background:var(--sp-surface-selected)}
-.app-shell .cashbook-form-panel .cashbook-entry-fields [aria-invalid=true]:is(:focus,:focus-visible){box-shadow:none;background:var(--sp-expense-subtle)}
-.cashbook-form-panel .cashbook-entry-types button{min-height:40px}
-.cashbook-form-panel .cashbook-submit{margin-top:auto;display:flex;flex-direction:column;align-items:stretch;padding-top:6px}
-.cashbook-form-panel .cashbook-submit>.button{width:100%;justify-content:center;min-height:46px}
-.cashbook-form-panel .cashbook-submit>.cashbook-link{text-align:center}
-.cashbook-record--posted{width:100%;text-align:start;border-radius:var(--sp-radius-control)}
-button.cashbook-record--posted:hover{background:var(--sp-surface-subtle)}
-.cashbook-category-loop{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
-.cashbook-category-shortcuts{display:flex;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-inline:contain;padding-block:3px}
-.cashbook-category-shortcuts::-webkit-scrollbar{display:none}
-.cashbook-category-track{display:flex;flex:0 0 auto;align-items:center;width:max-content;gap:6px;padding-inline-end:6px}
-.cashbook-category-track button{flex:none;white-space:nowrap}
-.cashbook-category-track button:focus-visible{outline:none;box-shadow:none;background:var(--sp-surface-selected)}
-.cashbook-category-shortcuts button{min-height:34px;padding:6px 10px;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle);font-size:.75rem}
-.cashbook-category-shortcuts button[aria-pressed=true]{background:var(--sp-surface-selected);color:var(--sp-primary)}
-@media(min-width:1001px) and (min-height:620px){
-  .cashbook-ledger-grid{max-height:700px}
+@media (max-height: 700px) {
+  .cashbook-ledger-grid { --entry-gap: 6px }
+  .cashbook-entry-fields { row-gap: 6px }
+  .cashbook-entry-fields :is(label,.cashbook-field) { gap: 2px }
+  .cashbook-form-panel > .cashbook-section-head { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .cashbook-amount-field { position: relative }
+  .cashbook-amount-field > span:first-child { position: absolute; top: 50%; transform: translateY(-50%); inset-inline-end: 12px; color: var(--sp-text-secondary); pointer-events: none }
+  .cashbook-amount-input { padding-inline-end: 76px }
 }
-@media(min-width:1001px) and (min-height:620px) and (max-height:800px){
-  .cashbook-form-panel{gap:10px}
-  .cashbook-daily-card{min-height:72px;padding:8px 10px;gap:4px}
-  .cashbook-form-panel .cashbook-direct-form,.cashbook-form-panel .cashbook-direct-form fieldset{gap:10px}
-  .cashbook-form-panel .cashbook-entry-fields{gap:10px 12px}
-  .cashbook-form-panel .cashbook-amount-input{height:52px;min-height:52px}
-  .cashbook-form-panel .cashbook-entry-types button{min-height:38px}
+@media (max-width: 380px) {
+  .cashbook-entry-types svg { display: none }
+  .cashbook-entry-fields small { font-size: .6875rem }
+  .cashbook-entry-fields :is(label,.cashbook-field) { font-size: .75rem }
+  .cashbook-category-track button { font-size: .75rem; padding-inline: 7px }
 }
-@media(max-width:1000px),(max-height:619px){
-  .cashbook-form-panel .cashbook-submit{margin-top:0}
+@media (max-width: 767px) and (max-height: 700px) {
+  .cashbook-entry-fields :is(label,.cashbook-field) { align-content: start }
+  .cashbook-daily-card { padding-block: 6px }
+  .cashbook-amount-input { height: 44px }
+  .cashbook-entry-types { padding-block: 2px }
+  .app-shell .cashbook-entry-fields :is(input,.cashbook-custom-control) { height: 44px }
 }
-@media(max-width:767px){
-  .cashbook-category-shortcuts button{min-height:44px}
-  .cashbook-form-panel .cashbook-entry-types button{min-height:44px}
-  .cashbook-daily-card>strong{font-size:clamp(.95rem,3.5vw,1.25rem)}
+@media (max-width: 767px) and (max-height: 625px) {
+  .cashbook-ledger-grid { display: contents }
+  .cashbook-daily { order: 2 }
+  .cashbook-register { order: 3 }
 }
-@media(max-width:420px){
-  .cashbook-daily-grid{gap:5px}
-  .cashbook-daily-card{min-height:74px;padding:8px 7px;gap:4px}
-  .cashbook-daily-label{font-size:.69rem}
-  .cashbook-daily-label svg{display:none}
+@media (max-width: 899px) {
+  .cashbook-direct-form:has(input:focus,button:focus-visible) .cashbook-submit { position: static }
 }
-
-.cashbook-form-panel .cashbook-entry-types button[aria-pressed=true]{background:var(--sp-surface-selected);box-shadow:none;font-weight:700}
-.cashbook-form-panel .cashbook-category-shortcuts button[aria-pressed=true]{box-shadow:none;font-weight:650}
-.cashbook-register .cashbook-record--posted{padding-inline:6px}
-.cashbook-register .cashbook-record-amount{font-weight:650}
-@media(max-height:800px) and (min-width:1001px){.cashbook-form-panel,.cashbook-register{padding:14px}.cashbook-form-panel .cashbook-direct-form fieldset{gap:10px}}
-
-/* Single surface focus: no decorative underline or doubled focus ring. */
-.app-shell .cashbook-form-panel .cashbook-entry-fields .cashbook-amount-input input:is(:focus,:focus-visible){background:transparent;outline:none;box-shadow:none}
-.cashbook-form-panel .cashbook-entry-types button:is(:focus,:focus-visible){outline:none;box-shadow:none;background:var(--sp-surface-selected)}
-.cashbook-form-panel .cashbook-entry-types button:focus-visible{background:color-mix(in srgb,var(--sp-primary) 22%,var(--sp-surface-selected))}
-.cashbook-form-panel .cashbook-category-shortcuts button:focus-visible{background:color-mix(in srgb,var(--sp-primary) 22%,var(--sp-surface-selected))}
+@media (max-height: 520px) {
+  .cashbook-submit { position: static }
+}

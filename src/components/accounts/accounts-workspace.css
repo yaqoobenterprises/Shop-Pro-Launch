@@ -1,0 +1,132 @@
+/* The balance and its two related actions share a single surface. */
+.accounts-page.sp-workspace-page .accounts-summary-row {
+  padding: clamp(18px,2.1vw,30px);
+  border-radius: 18px;
+  background: var(--sp-balance-surface);
+  color: var(--sp-balance-text);
+  gap: 16px;
+}
+.accounts-page.sp-workspace-page .accounts-summary-row .balance-total {
+  padding: 0; flex: 1 1 270px; min-width: 0; background: transparent;
+}
+.accounts-page .accounts-summary-row .balance-total small { font-size: .875rem }
+.accounts-page.sp-workspace-page .accounts-summary-row .balance-total strong {
+  font-size: clamp(1.875rem, 2.65vw, 2.5rem); font-weight: 650; letter-spacing: -.04em;
+}
+.accounts-page.sp-workspace-page .accounts-summary-row .balance-total strong[data-long=true] { font-size: clamp(1.25rem, 2vw, 1.625rem) }
+.accounts-page .accounts-quick-actions > button { background: color-mix(in srgb, currentColor 13%, transparent); color: var(--sp-balance-text) }
+.accounts-page .accounts-quick-actions > button:first-child { background: var(--sp-brand-100); color: var(--sp-brand-900) }
+.accounts-page .accounts-quick-actions > button:is(:hover,:focus-visible) { background: var(--sp-brand-200); color: var(--sp-brand-900) }
+.workspace .accounts-page .account-grid {
+  display: grid; gap: var(--page-space); align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 292px), 1fr));
+}
+.accounts-page.sp-workspace-page .account-card {
+  display: grid;
+  grid-template-columns: 46px minmax(0,1fr) auto;
+  grid-template-rows: auto auto 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 0;
+  padding: var(--panel-pad);
+  border-radius: 16px;
+  box-shadow: none;
+}
+.accounts-page .account-card .account-top { display: contents }
+.accounts-page .account-card .account-brand {
+  grid-row: 1/3; width: 46px; height: 46px; border-radius: 13px;
+  background: color-mix(in srgb,var(--account-accent) 13%,var(--sp-surface));
+}
+.accounts-page .account-brand:has(img) { background: white }
+.accounts-page .account-card .account-actions { grid-column: 3; grid-row: 1/3; display: flex; align-items: center; gap: 0 }
+.accounts-page .account-action-button { border-radius: 10px; color: var(--sp-text-secondary) }
+.accounts-page .account-action-button:hover { background: var(--sp-surface-subtle); color: var(--sp-text) }
+.accounts-page .account-card h2 {
+  grid-column: 2; grid-row: 1; align-self: end; font-size: 1rem; font-weight: 700;
+  white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin: 0;
+}
+.accounts-page .account-card__meta {
+  grid-row: 2; grid-column: 2; align-self: start;
+  margin: 3px 0 0; gap: 6px; flex-wrap: wrap; font-size: .8125rem;
+}
+.accounts-page .account-card__primary { padding: 1px 6px; font-size: .75rem }
+.accounts-page .account-card .account-name-editor { grid-column: 1/-1; margin-block: 10px; min-width: 0 }
+.accounts-page .account-card:has(.account-name-editor) .account-card__meta { grid-row: 1/3; align-self: center }
+.accounts-page .account-card .metric-amount {
+  grid-column: 1/-1; margin: 22px 0 12px; letter-spacing: -.04em; font-size: clamp(1.5rem,2vw,1.875rem); line-height: 1.2;
+}
+.accounts-page .account-card > small { grid-column: 1/-1; margin-bottom: 6px; color: var(--sp-text-secondary) }
+.accounts-page .account-links { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 6px }
+.accounts-page .account-card .account-history-link {
+  flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 7px; border-radius: 10px;
+  font-size: .875rem; font-weight: 600; background: var(--sp-surface-subtle); text-decoration: none;
+}
+.accounts-page .account-card .account-history-link:hover { background: var(--sp-surface-selected) }
+.accounts-page .account-card__help { grid-column: 1/-1 }
+.sp-dialog .account-tool-panel .form-grid { gap: 12px; grid-template-columns: repeat(2,minmax(0,1fr)) }
+.sp-dialog .account-tool-panel label { display: grid; align-content: start; gap: 6px; font-size: .875rem }
+.sp-dialog :is(#aq-account-create,#aq-account-transfer) input[type=text] {
+  background-color: var(--sp-surface-subtle); color: var(--sp-text); border-radius: 10px;
+  font-size: 1rem; font-variant-numeric: tabular-nums; border: 0; box-shadow: none;
+}
+.sp-dialog :is(#aq-account-create,#aq-account-transfer) input[type=text]:focus { background-color: var(--sp-surface-selected); outline: none }
+.sp-dialog .account-tool-panel .workspace-control[role=combobox] {
+  padding: 8px 10px; gap: 6px; height: auto; line-height: 1.35; font-size: .875rem;
+}
+.sp-dialog .account-tool-panel [role=combobox] > span { white-space: normal; overflow-wrap: anywhere }
+.sp-dialog .account-tool-panel .full { grid-column: 1/-1 }
+.sp-dialog .account-tool-panel .modal-actions { margin-top: 14px; padding-top: 0; border: 0 }
+.sp-dialog .account-tool-panel .account-tool-submit { width: 100% }
+.sp-dialog .transfer-preview { padding: 12px; margin-top: 12px; animation: none }
+.sp-dialog:has(.account-tool-panel) .account-form-error:focus, .accounts-page .account-read-feedback:focus { outline: none; background-color: var(--sp-expense-subtle) }
+.sp-dialog .transfer-preview__heading { margin-bottom: 8px }
+.sp-dialog .transfer-preview__arrow { margin: 3px 0 }
+.sp-dialog .transfer-preview__account { gap: 8px; line-height: 1.35 }
+.sp-dialog .transfer-preview__account strong { flex: none; max-width: 51%; font-variant-numeric: tabular-nums; text-wrap: balance }
+@media (max-width: 767px) {
+  .accounts-page.sp-workspace-page .accounts-summary-row { padding: 16px; gap: 12px }
+  .accounts-page .accounts-summary-row .accounts-quick-actions { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .accounts-page .accounts-summary-row .accounts-quick-actions > button { padding-inline: 6px; min-width: 0; font-size: .8125rem; gap: 5px }
+  .accounts-page.sp-workspace-page .account-card { grid-template-columns: 40px minmax(0,1fr) 24px 88px; column-gap: 8px; padding: 12px }
+  .accounts-page .account-card .account-brand { width: 40px; height: 40px }
+  .accounts-page .account-card .metric-amount { grid-column: 1/3; margin: 8px 0 0; font-size: clamp(1.125rem, 5vw, 1.375rem) }
+  .accounts-page .account-card .account-history-link {
+    padding: 0; white-space: nowrap; justify-content: flex-end; font-size: .8125rem; background: transparent; gap: 3px;
+  }
+  .accounts-page .account-card .metric-amount[data-long=true] { grid-column: 1/-1; font-size: 1.125rem }
+  .accounts-page .account-links { margin-top: 8px; justify-content: space-between }
+  .accounts-page .account-links:has(:only-child) { grid-column: 3/5 }
+  .accounts-page .account-card .account-links:has(:nth-child(2)) button { flex: 0 1 auto }
+  .accounts-page .account-card:has(.account-links > :nth-child(2), > small) .metric-amount,
+  .accounts-page .account-card :is(.metric-amount[data-long=true],small) + .account-links { grid-column: 1/-1 }
+  .accounts-page .account-card h2 { font-size: .9375rem }
+}
+@media (max-width: 600px) {
+  .sp-dialog .account-tool-panel .form-grid { grid-template-columns: minmax(0,1fr); gap: 8px }
+  .sp-dialog .account-tool-panel :is(input,.workspace-control) { font-size: 1rem }
+  .sp-dialog .account-tool-panel label { gap: 3px }
+}
+@media (max-width: 380px) {
+  .accounts-page .accounts-summary-row .accounts-quick-actions > button { font-size: .75rem }
+  .accounts-page .account-card .account-history-link { font-size: .75rem; padding: 0 }
+  .accounts-page .account-card .metric-amount { font-size: 1rem }
+}
+@media (max-width: 767px) {
+  .accounts-page .account-card .account-actions { grid-column: 4 }
+  .accounts-page .account-card .account-brand { grid-column: 1 }
+  .accounts-page .account-card h2, .accounts-page .account-card__meta { grid-column: 2/4 }
+
+}
+
+.sp-dialog .account-statement { table-layout: fixed; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+.sp-dialog .account-statement tr { border: 0 }
+.sp-dialog .account-statement tbody tr:nth-child(odd) { background: var(--sp-surface-subtle) }
+.sp-dialog .account-statement :is(th,td) { padding: 8px; white-space: normal }
+.sp-dialog .account-statement summary { cursor: pointer; padding-block: 6px }
+.sp-dialog .account-statement summary:focus-visible { background: var(--sp-surface-selected); outline: none }
+@media (max-width: 560px) {
+  .sp-dialog .account-statement thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .sp-dialog .account-statement tbody tr { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,40%); padding-block: 6px }
+  .sp-dialog .account-statement td { padding-block: 2px }
+  .sp-dialog .account-statement td:last-child { grid-column: 2; grid-row: 1/3; align-self: center }
+}
