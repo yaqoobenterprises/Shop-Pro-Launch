@@ -64,7 +64,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
         {canManage && !isVoided && onEdit && <button type="button" onClick={() => { onClose(); onEdit(transaction); }}>
           <Edit2 size={16} aria-hidden="true" />Edit</button>}
         {canManage && !isVoided && onVoid && <button type="button" className="sp-receipt-actions__void"
-          title="Remove this entry from active cashbook (audit history is retained)"
+          aria-label="Void entry (audit history is retained)"
           onClick={() => { onClose(); onVoid(transaction); }}><Ban size={16} aria-hidden="true" />Void entry</button>}
         {canManage && isVoided && onRestore && <button type="button" onClick={() => { onClose(); onRestore(transaction); }}>
           <RotateCcw size={16} aria-hidden="true" />Restore</button>}
