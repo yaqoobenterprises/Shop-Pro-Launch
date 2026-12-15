@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { LedgerDashboardView } from '../src/components/dashboard/LedgerDashboardView';
 import { ledgerService } from '../src/services/ledgerService';
-import type { Transaction } from '../src/types/ledger';
+import type { LedgerAccount, Transaction } from '../src/types/ledger';
 import { getKarachiBusinessDate } from '../src/lib/dates';
 
 vi.mock('../src/context/AppContext', () => ({
@@ -37,7 +37,7 @@ function mockReport(records: Transaction[]) {
 }
 describe('real-data dashboard charts', () => {
   it('shows expense categories, not income categories', async () => {
-    vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([{
+    const cachedAccount: LedgerAccount = {
       id: 'account-cash',
       organization_id: 'shop-1',
       name: 'Till Cash',
@@ -48,6 +48,10 @@ describe('real-data dashboard charts', () => {
       is_active: true,
       is_default: true,
       created_at: '',
+      balance_source: 'cached',
+    };
+    vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([cachedAccount, {
+      ...cachedAccount, id: 'account-pending', name: 'Pending bank', balance_source: 'pending', is_default: false,
     }]);
     const today = getKarachiBusinessDate();
     const read = mockReport([
@@ -64,7 +68,10 @@ describe('real-data dashboard charts', () => {
     expect(screen.getByRole('region', { name: 'Account balances' })).toBeInTheDocument();
     expect(expenses.querySelectorAll('li')).toHaveLength(1);
     expect(read).toHaveBeenCalledTimes(1);
-    expect(await screen.findByRole('list', { name: 'Current balances by account' })).toHaveTextContent('Till Cash');
+    const balances = await screen.findByRole('list', { name: 'Current balances by account' });
+    expect(balances).toHaveTextContent('Till Cash');
+    expect(balances).not.toHaveTextContent('Pending bank');
+    expect(screen.getByText('Last saved account balances')).toBeInTheDocument();
   });
 
   it('shows an explicit empty state instead of drawing a zero-filled expense chart', async () => {
@@ -122,9 +129,12 @@ describe('real-data dashboard charts', () => {
 });
 
 describe('One month-to-date source for all Overview financial cards', () => {
-  it.each([4, 5])('shows the top %i categories per viewport while keeping full monthly totals', async limit => {
+  it.each([
+    { viewport: 'phone', roomy: false },
+    { viewport: 'desktop', roomy: true },
+  ])('shows the top five categories on $viewport while keeping full monthly totals', async ({ roomy }) => {
     vi.stubGlobal('matchMedia', (media: string) => ({
-      media, matches: media === '(min-width: 1200px) and (min-height: 900px)' && limit === 5,
+      media, matches: media === '(min-width: 1200px) and (min-height: 900px)' && roomy,
       addEventListener: vi.fn(), removeEventListener: vi.fn(),
       addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(), onchange: null,
     }));
@@ -148,13 +158,13 @@ describe('One month-to-date source for all Overview financial cards', () => {
     for (const [listName, prefix] of [['Income totals by category', 'Income'], ['Expense breakdown by category', 'Expense']]) {
       const list = within(await screen.findByRole('list', { name: listName }));
       const items = list.getAllByRole('listitem');
-      expect(items).toHaveLength(limit);
+      expect(items).toHaveLength(5);
       expect(items[0]).toHaveTextContent(prefix + ' category 5');
       expect(items[0]).toHaveTextContent('28.6%');
       expect(items[1]).toHaveTextContent('23.8%');
       expect(list.queryByText(prefix + ' category 0')).toBeNull();
-      if (limit === 4) expect(list.queryByText(prefix + ' category 1')).toBeNull();
-      else expect(list.getByText(prefix + ' category 1')).toBeInTheDocument();
+      expect(items[4]).toHaveTextContent(prefix + ' category 1');
+      expect(items[4]).toHaveTextContent('9.5%');
     }
     expect(screen.queryByText(/more categories/i)).toBeNull();
     expect(read).toHaveBeenCalledTimes(1);

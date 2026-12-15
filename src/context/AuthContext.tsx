@@ -9,7 +9,9 @@ import { setSecurityPrincipal } from "../lib/security";
 import { setupDemoWorkspace, cleanupDemoWorkspace, resumeDemoWorkspace } from "../services/demoModeService";
 import { hashPassword, hashPin, MIN_PIN_LENGTH, verifyPassword, verifyPin } from "../lib/authCredentials";
 import { getErrorMessage } from "../lib/authErrors";
-import { saveProfileUpdates } from "../services/profileService";
+import { saveProfileUpdates, syncVerifiedAuthProfile } from "../services/profileService";
+import { saveBusinessFields, type BusinessFields } from "../services/businessProfileService";
+import { BusinessIdentityContext } from "./BusinessIdentityContext";
 
 import { isExpectedOAuthMessage } from "../lib/oauthMessages";
 const VERIFIED_WORKSPACE = "shop-pro:verified-device-workspace";
@@ -92,6 +94,7 @@ interface AuthContextType {
   cancelPasswordReset: () => void;
   resetConnectionAndSession: () => Promise<void>;
   signOut: () => Promise<void>;
+  saveBusinessProfile: (fields: BusinessFields) => Promise<{success:boolean;error?:string;warning?:string}>;
   updateOrganization: (org: Partial<Organization>) => void;
   completeOnboarding: (orgData: Partial<Organization>) => void;
   isDemoMode: boolean;
@@ -405,7 +408,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           throw new Error("Shop Pro could not verify your profile and shop.");
         }
         if (!current()) return "failed";
-        const profile: UserProfile = { ...profileResult.data, role: membership.organization_role };
+        const profile = await syncVerifiedAuthProfile(client,
+          { ...profileResult.data, role: membership.organization_role }, auth.user);
+        if (!current()) return "failed";
         const shop = shopResult.data as Organization;
         let localPassword = false;
         try {
@@ -720,23 +725,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     };
     void sqliteRepository.updateOrganization(updated);
     setOrganization(updated);
-    if (
-      user &&
-      (Object.prototype.hasOwnProperty.call(orgData, "owner_name") ||
-        Object.prototype.hasOwnProperty.call(orgData, "email"))
-    ) {
-      const updatedUser = {
-        ...user,
-        ...(Object.prototype.hasOwnProperty.call(orgData, "owner_name")
-          ? { full_name: updated.owner_name }
-          : {}),
-        ...(Object.prototype.hasOwnProperty.call(orgData, "email")
-          ? { email: updated.email || user.email }
-          : {}),
-      };
-      setUser(updatedUser);
-      setSecurityPrincipal(updatedUser);
-    }
+  };
+  const saveBusinessProfile = async (fields: BusinessFields) => {
+    if (!user || isDemoMode) return { success: false, error: "Sign in to your business account." };
+    const result = await saveBusinessFields(user, organization.id, isCloudAccount, fields);
+    if (result.success) setOrganization(current => current.id === organization.id ? { ...current, ...result.fields } : current);
+    return result;
   };
 
   const completeOnboarding = (orgData: Partial<Organization>) => {
@@ -1303,6 +1297,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         cancelPasswordReset,
         resetConnectionAndSession,
         signOut,
+        saveBusinessProfile,
         updateOrganization,
         completeOnboarding,
         isDemoMode,
@@ -1312,7 +1307,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         clearError: () => setError(null),
       }}
     >
-      {children}
+      <BusinessIdentityContext.Provider value={user && organization.id === user.organization_id ? organization : null}>{children}</BusinessIdentityContext.Provider>
     </AuthContext.Provider>
   );
 };

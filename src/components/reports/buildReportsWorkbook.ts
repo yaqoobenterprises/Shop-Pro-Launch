@@ -18,6 +18,7 @@ export interface ReportsWorkbookInput {
   accountLabel?: string;
   summaryOnly?: boolean;
   totals?: ReturnType<typeof calculateReportTotals>;
+  business?: { name: string; email?: string; phone?: string; address?: string };
 }
 
 // Preserve amounts beyond Excel’s 15-digit numeric precision as exact text.
@@ -41,6 +42,7 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
     ? "All categories"
     : categories.find((item) => item.id === categoryId)?.name || "Selected category";
   const metadata = [
+    ...(input.business ? [input.business.name,input.business.address,input.business.phone,input.business.email].filter(Boolean) : []),
     `Type: ${typeLabel(type)}`,
     `Category: ${categoryLabel}`,
     ...(input.accountLabel ? [`Account: ${input.accountLabel}`] : []),
@@ -76,7 +78,7 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
   const sheets: WorkbookSheet[] = [
     {
       name: "Executive Summary",
-      title: "SHOP PRO | FINANCIAL REPORT",
+      title: input.business?.name ? input.business.name + " | Financial report" : "SHOP PRO | FINANCIAL REPORT",
       subtitle: `Reporting period: ${rangeLabel}`,
       metadata: `${metadata} · Generated ${getKarachiBusinessDate()}`,
       columns: [{ header: "Metric", width: 29 }, { header: "Amount (Rs)", width: 20, kind: "money" }, { header: "Entries", width: 13, kind: "number" }, { header: "Context", width: 42 }],

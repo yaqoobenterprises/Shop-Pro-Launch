@@ -1,8 +1,9 @@
 import { LoadingShape } from "../common/LoadingShape";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { ArrowUpRight, Banknote, Landmark, WalletCards } from "lucide-react";
 import type { CategoryBreakdown, LedgerAccount } from "../../types/ledger";
 import { formatPaisa } from "../../lib/money";
+import { countPaisa, useOverviewEntrance } from "./overviewPresentation";
 import { CategoryDonut } from "../charts/CategoryDonut";
 import { overviewMovements, type OverviewMovementTotals } from "./OverviewMovement";
 
@@ -64,22 +65,10 @@ function AccountBalances({ items, label }: { items: LedgerAccount[]; label: stri
   })}</ul>;
 }
 
-const roomyCategoryViewport = "(min-width: 1200px) and (min-height: 900px)";
-function categoryCapacity() {
-  return typeof window !== "undefined" && window.matchMedia?.(roomyCategoryViewport)?.matches ? 5 : 4;
-}
-function subscribeCategoryCapacity(notify: () => void) {
-  if (typeof window === "undefined") return () => {};
-  const media = window.matchMedia?.(roomyCategoryViewport);
-  media?.addEventListener?.("change", notify);
-  return () => media?.removeEventListener?.("change", notify);
-}
-
 export function OverviewCategories({ type, rows, total, loading, error, onRetry, animateEntrance = true }: {
   type: "income" | "expense"; rows: CategoryBreakdown[]; total?: number; animateEntrance?: boolean;
   loading: boolean; error: string | null; onRetry: () => void;
 }) {
-  const limit = useSyncExternalStore(subscribeCategoryCapacity, categoryCapacity, () => 4);
   const income = type === "income";
   const name = income ? "Income" : "Expense";
   const relevant = rows.filter(row => row.type === type);
@@ -94,31 +83,26 @@ export function OverviewCategories({ type, rows, total, loading, error, onRetry,
       : error || !correct ? <p className="overview-state" role="alert">Categories unavailable. <button className="overview-link" type="button" onClick={onRetry}>Retry categories</button></p>
       : !ordered.length ? <p className="overview-state">{complete ? `No ${income ? "income" : "expenses"} for this period.` : "Category breakdown unavailable."}</p>
       : <>
-        <CategoryRows animateEntrance={animateEntrance} rows={ordered.slice(0, limit)} total={complete ? sum : undefined} type={type} label={income ? "Income totals by category" : "Expense breakdown by category"} />
+        <CategoryRows animateEntrance={animateEntrance} rows={ordered.slice(0, 5)} total={complete ? sum : undefined} label={income ? "Income totals by category" : "Expense breakdown by category"} />
         {!complete && <p className="overview-state" role="status">Category totals are incomplete. <button type="button" className="overview-link" onClick={onRetry}>Retry categories</button></p>}
       </>}
   </section>;
 }
 
-function CategoryRows({ rows, total, type, label, offset = 0, animateEntrance }: {
-  rows: CategoryBreakdown[]; total?: number; type: "income" | "expense"; label: string; offset?: number; animateEntrance: boolean;
+function CategoryRows({ rows, total, label, animateEntrance }: {
+  rows: CategoryBreakdown[]; total?: number; label: string; animateEntrance: boolean;
 }) {
   const list = useRef<HTMLUListElement>(null);
-  const [motion, setMotion] = useState<"static" | "pending" | "enter">(() => !animateEntrance || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "static" : typeof IntersectionObserver === "undefined" ? "enter" : "pending");
-  useEffect(() => {
-    if (motion !== "pending" || !list.current) return;
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); setMotion("enter"); }
-    }, { threshold: 0.1 });
-    observer.observe(list.current);
-    return () => observer.disconnect();
-  }, [motion]);
+  const { motion, progress } = useOverviewEntrance(list, true, 900, animateEntrance);
   return <ul ref={list} className="overview-category-rows" data-motion={motion} aria-label={label}>{rows.map((row, index) => {
     const share = total ? row.total_paisa / total * 100 : undefined;
-    return <li key={`${row.category_id}:${row.category_name}`} data-kind={type}>
-      <div><span>{row.category_name}</span><strong>{formatPaisa(row.total_paisa)}</strong></div>
+    return <li key={`${row.category_id}:${row.category_name}`}>
+      <span className="overview-category-name" title={row.category_name}>{row.category_name}</span>
+      <strong aria-label={formatPaisa(row.total_paisa)}>{formatPaisa(countPaisa(row.total_paisa, progress))}</strong>
       {share !== undefined && <div className="overview-category-share">
-        <span className="overview-track" aria-hidden="true"><i style={{ width: `${share}%`, background: `var(--sp-chart-${(index + offset) % 6 + 1})` }} /></span>
+        <span className="overview-track" aria-hidden="true">
+          <i style={{ width: `${share}%`, background: `var(--b${index})`, animationDelay: `${index * 90}ms` }} />
+        </span>
         <small>{share > 0 && share < .1 ? "<0.1" : share.toFixed(1)}%</small>
       </div>}
     </li>;

@@ -2,6 +2,7 @@ import { minorUnitsToDecimal } from "../../lib/decimalMoney";
 import { verifyCashbookRevision } from "../../services/cashbookReadService";
 import { postedAccountChange } from "../../lib/receiptPresentation";
 import { useEffect,useRef,useState } from "react";
+import { useBusinessIdentity } from "../../context/BusinessIdentityContext";
 import { Download } from "lucide-react";
 import { Select } from "../common/Select";
 import { Modal } from "../common/Modal";
@@ -13,8 +14,10 @@ import type { Category,LedgerAccount } from "../../types/ledger";
 import { formatKarachiTime } from "../../lib/dates";
 import { printReport } from "./reportPrint";
 export function ReportsExport({scope,grouping,snapshot,disabled,categories,accounts}:{scope:ReportScope;grouping:ReportGrouping;snapshot:ReportSnapshot|null;disabled:boolean;categories:Category[];accounts:LedgerAccount[]}) {
+  const business = useBusinessIdentity();
   const [open,setOpen]=useState(false),[format,setFormat]=useState("xlsx"),[detail,setDetail]=useState("detailed"),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  const trigger=useRef<HTMLButtonElement>(null),active=useRef(true),scopeKey=JSON.stringify([scope,grouping,snapshot?.revision,snapshot?.asOf]);
+  const trigger=useRef<HTMLButtonElement>(null),active=useRef(true),scopeKey=JSON.stringify([scope,grouping,snapshot?.revision,snapshot?.asOf,
+    business?.name,business?.address,business?.phone,business?.email]);
   const latest=useRef(scopeKey);latest.current=scopeKey;
   useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
   const exportReport=async()=>{
@@ -38,6 +41,7 @@ export function ReportsExport({scope,grouping,snapshot,disabled,categories,accou
         return canDownload();
       };
       const input = {
+        business: business ? { name: business.name, address: business.address, phone: business.phone, email: business.email } : undefined,
         transactions: fresh, categories, ...report.range, type: scope.type, categoryId: scope.categoryId,
         trend: report.trend, grouping: report.grouping, totals: report.totals, summaryOnly,
         accountLabel: scope.accountId === "all" ? "All accounts" : accounts.find(a => a.id === scope.accountId)?.name || "Selected account",
@@ -46,9 +50,9 @@ export function ReportsExport({scope,grouping,snapshot,disabled,categories,accou
       else {
         if (!(await verifyDownload())) throw new Error("Report scope or session changed. Please retry.");
         if (format === "csv") exportToCSV("Shop-Pro-Transactions-" + report.range.fromDate + "-to",
-          ["Date","Time","Type","Category","Account","Amount (PKR)","Adjustment Direction","Description","Notes","Transaction ID","Posted Account Change (Paisa)"],
+          ["Date","Time","Type","Category","Account","Amount (PKR)","Adjustment Direction","Description","Notes","Transaction ID","Posted Account Change (Paisa)","Business"],
           fresh.map(row => [row.business_date,formatKarachiTime(row.device_entry_time),row.type,row.category_name||"Uncategorised",
-            row.account_name||"Unspecified account",minorUnitsToDecimal(row.amount_paisa),row.adjustment_dir||"",row.raw_text||"",row.note||"",row.id,postedAccountChange(row)??""]),report.range.toDate);
+            row.account_name||"Unspecified account",minorUnitsToDecimal(row.amount_paisa),row.adjustment_dir||"",row.raw_text||"",row.note||"",row.id,postedAccountChange(row)??"",business?.name||"Shop Pro"]),report.range.toDate);
         else if (printTarget) printReport(printTarget, input);
       }
       if(active.current)setOpen(false);

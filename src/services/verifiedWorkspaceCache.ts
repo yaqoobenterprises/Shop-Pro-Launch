@@ -9,7 +9,8 @@ export async function cacheVerifiedWorkspace(shop: Organization, profile: UserPr
   const member = { email: profile.email, full_name: profile.full_name, role: profile.role,
     organization_id: id, is_active: 1, avatar_url: profile.avatar_url ?? null };
   const organization = { name, owner_name, currency, currency_symbol, country, timezone, business_category,
-    tax_rate, tax_enabled: Number(tax_enabled), invoice_prefix, next_invoice_number, region_configured: Number(region_configured ?? true) };
+    tax_rate, tax_enabled: Number(tax_enabled), invoice_prefix, next_invoice_number, region_configured: Number(region_configured ?? true),
+    ...(profile.role === "OWNER" ? { email: shop.email, phone: shop.phone, address: shop.address } : {}) };
   await db.execute("BEGIN;");
   try {
     for (const [table, key, created, fields] of [

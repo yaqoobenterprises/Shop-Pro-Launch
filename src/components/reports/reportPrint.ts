@@ -8,7 +8,7 @@ export function printReport(target:Window,input:ReportsWorkbookInput) {
   style.textContent="@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:11px system-ui,sans-serif;color:#173528;margin:0}h1{font-size:23px;margin:0 0 8px}h2{font-size:16px;margin:20px 0 6px}p{margin:4px 0 12px}table{border-collapse:collapse;width:100%;table-layout:auto;margin-bottom:16px}thead{display:table-header-group}th,td{padding:7px 5px;text-align:left;border-bottom:1px solid #dce4df;overflow-wrap:anywhere}th{background:#e8f0eb;font-weight:650}tr{break-inside:avoid}.numeric{text-align:right;font-variant-numeric:tabular-nums}.total{font-weight:700}section{break-inside:auto}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}";
   doc.head.replaceChildren(style);
   const root=doc.createElement("main");doc.body.replaceChildren(root);
-  const heading=doc.createElement("h1");heading.textContent="Shop Pro | Financial report";root.append(heading);
+  const heading=doc.createElement("h1");heading.textContent=(input.business?.name||"Shop Pro")+" | Financial report";root.append(heading);
   const workbook=buildReportsWorkbook(input);
   for(const sheet of workbook.sheets){
     const section=doc.createElement("section");const h=doc.createElement("h2");h.textContent=sheet.name;section.append(h);
