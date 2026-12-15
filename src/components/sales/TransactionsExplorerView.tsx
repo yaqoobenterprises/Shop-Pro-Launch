@@ -220,7 +220,7 @@ export const TransactionsExplorerView: React.FC = () => {
   useLedgerRefresh(loadData);
 
   return (
-    <div className="sp-workspace-page transactions-page">
+    <div className="sp-workspace-page transactions-page" data-filters-open={filtersExpanded}>
       <WorkspacePageHeader view="sales" headingRef={entriesHeading} actions={
           <button
             type="button"
@@ -248,15 +248,16 @@ export const TransactionsExplorerView: React.FC = () => {
         </div>
       )}
 
-      {/* Filter Panel */}
-      <section className="transactions-toolbar">
+      <TransactionRegister transactions={transactions} total={totalCount} page={page} pageSize={pageSize}
+        loading={!loadError && resultKey !== filterKey} error={loadError} onView={viewEntry} onRetry={() => void loadData()}
+        onPageChange={setPage} toolbar={<section className="transactions-toolbar" aria-label="Search and filter transactions">
         <form onSubmit={handleSearchSubmit} className="transactions-search">
           <Search className="h-4 w-4" aria-hidden="true" />
           <input
             ref={searchInput}
             value={searchQuery}
             onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
-            placeholder="Search"
+            placeholder="Search transactions"
             aria-label="Search transactions"
           />
         </form>
@@ -329,18 +330,14 @@ export const TransactionsExplorerView: React.FC = () => {
             setEndDate("");
             setPage(0);
           }}
-          className="button button-ghost"
-          style={{ minHeight: 38, padding: "0 10px" }}
+          className="button button-ghost transactions-reset"
         >
           Reset
         </button>
         </div>
-      </section>
+      </section>} />
 
       {isLoading && resultKey === filterKey && <span className="sr-only" role="status">Updating previously loaded transactions.</span>}
-      <TransactionRegister transactions={transactions} total={totalCount} page={page} pageSize={pageSize}
-        loading={!loadError && resultKey !== filterKey} error={loadError} onView={viewEntry} onRetry={() => void loadData()}
-        onPageChange={setPage} />
 
       {/* Real modals preserved */}
       {voidingTx && (
