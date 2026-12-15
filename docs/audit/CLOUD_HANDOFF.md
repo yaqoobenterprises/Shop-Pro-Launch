@@ -1,6 +1,6 @@
 # Continue the Shop Pro audit in Codex Cloud
 
-The owner resumed this audit in Cloud on 15 December 2026. The original Windows checkpoint was cloned and verified against PR #175 at `6ab1d84894c0566d08e807aaeac1c0f5cc680e7a`. Cloud source fixes are committed locally at `c8a591782c36721cab1c0dd63585f23e51565511`; documentation may follow. Publication is pending explicit approval after automatic approval review rejected uploading source changes to this public repository. Do not assume the remote branch contains these local fixes. No credentials or business exports were transferred. Do not change paid/security settings without authorization.
+The owner resumed this audit in Cloud on 15 December 2026 and explicitly approved publishing the tested continuation to the existing audit branch. Application changes are published as `c23b499b068b6e5308cf7600d40fcbf94f718330`; the audit checkpoint is `ed67bc39d3b845c15532a0229332323572bc2970`. Their trees exactly match local approval commits `c8a5917` and `15e2442`, respectively. Later documentation may follow. PR #175 remains draft. Publication approval does not authorize merge, deployment, production exports or hosted setting changes. No credentials or business exports were transferred.
 
 ## Start from the preserved work
 
@@ -9,7 +9,7 @@ The owner resumed this audit in Cloud on 15 December 2026. The original Windows 
 - Draft review: https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/175
 - Audit implementation commit: `f0c31e9bfd80e1cd3048e39ae3a1b6b2f798e5f0`; later documentation checkpoints may follow it.
 - Base/observed production commit: `6ea7085f1e56e6106a3289cf6a57ae81bec6c79d`.
-- Original Windows source/checkpoint changes are committed and pushed. The Cloud continuation is committed locally and supplied as a reviewable patch pending publication approval. No local .env files, credentials or business exports were uploaded.
+- The Windows checkpoint and approved Cloud continuation are published to the audit branch. No local .env files, credentials or business exports were uploaded.
 
 Clone/fetch the branch explicitly; do not start from main or merge other draft PRs. Use Node 24 and `npm ci`. Read `docs/audit/2026-12-15.md`, `2026-12-15-plan.md` and `2026-12-15-verification.md` before further changes.
 
@@ -31,17 +31,16 @@ Complete the in-depth technical/product/security/financial audit, prepare a prio
 
 - Node **24.22.3** and clean `npm ci`; final source run **801 tests / 116 files passed** in 146.25 seconds. Four affected boundary files passed **58 tests**. Existing non-failing React act warnings remain.
 - TypeScript/strict, lint, token/file-size checks, production build/budget, dependency audit and diff whitespace checks passed. Final public shell: **201.0 KiB gzip JS / 225 KiB** and **36.7 KiB CSS / 45 KiB**. Zero known dependency vulnerabilities.
-- Both required GitHub jobs passed on the resumed remote head in [run 49612337128](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/49612337128). Final continuation GitHub CI requires publication first; do not substitute the resumed-head result.
+- Both required GitHub jobs passed on published continuation checkpoint `ed67bc39d3b845c15532a0229332323572bc2970` in [run 49618427969](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/49618427969). CI passed 801 tests / 116 files and the new real PostgREST catalog/count/other-shop assertions. The earlier resumed-head run is retained in the verification record. Later documentation-only commits still require their own green checks.
 - Added mandatory exact-count inventory catalog/history pagination, malformed/changed-count rejection, checked device-summary arithmetic and validated cloud-summary shape/period/operating result. API assertions include each catalog shape and other-shop count denial. Inventory navigation stays retired.
 - Browser and local isolated-API outcomes are recorded in [verification](2026-12-15-verification.md). No production sign-in or write test was used.
 - Recovery proposals #134/#136 and #152 were inspected. They target incompatible schema/APIs and cannot be merged wholesale. [Remaining gates](2026-12-15-release-gates.md) records concrete requirements.
 
 ## Next actions
 
-1. Obtain explicit approval to publish the concrete local continuation commits/patch to `codex/audit-20261215`. The environment terminal credential `aqvoraofficial` cannot push (HTTP 403); the connected owner account has verified write permission. Automatic approval review nevertheless requires explicit public-source publication approval. Do not bypass that rejection.
-2. After approval, publish the exact reviewed tree through the owner GitHub connection, keep PR #175 draft, publish the prepared PR description, and require both exact-head GitHub jobs. Reconcile concurrent branch changes instead of overwriting them.
-3. Complete owner-controlled recovery, hosted security/approval/header acceptance, representative workload measurements and real-device/accessibility gates. No production exports or configuration changes are authorized by this checkpoint.
-4. Keep production unchanged. Publishing the audit branch is separate from final owner approval to merge or deploy.
+1. Verify both exact-head GitHub jobs before accepting any subsequent commit. The environment terminal credential `aqvoraofficial` cannot push (HTTP 403); use the connected owner account, whose write permission was verified, with a lease on the observed branch head. Reconcile concurrent changes instead of overwriting them.
+2. Keep the draft PR description and this verification record current. Application source and browser checks are complete; owner-controlled recovery, hosted security/approval/header acceptance, representative workload measurements and real-device/accessibility gates remain open. See [remaining gates](2026-12-15-release-gates.md).
+3. Keep production unchanged. Final owner approval is still required before merge or deployment. No production exports or configuration changes are authorized by this checkpoint.
 
 ## Connected service facts
 
