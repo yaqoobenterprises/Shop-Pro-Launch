@@ -506,7 +506,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="aq-auth__form">
-          <div className="aq-auth__fields">
+          <div className={mode === "signUp" ? "aq-auth__fields aq-auth__fields--signup" : "aq-auth__fields"}>
             {mode === "signUp" && (
               <>
                 <div className="aq-auth__field">
@@ -553,7 +553,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                   </button>
                 </div>
-                {mode === "signUp" && <p className="aq-auth__field-note" id="aq-password-hint">Use at least 8 characters.</p>}
+                {mode === "signUp" && <p className="sr-only" id="aq-password-hint">Use at least 8 characters.</p>}
               </div>
             )}
           </div>
@@ -567,6 +567,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 {feedback.text}
               </span>
               {feedback.details && <details><summary>Technical details</summary><p>{feedback.details}</p></details>}
+              {feedback.type === "error" && (
+                <button type="button" className="aq-auth__inline" disabled={isSubmitting}
+                  onClick={async () => {
+                    if (!window.confirm("Clear cached session data and reset the connection on this device?")) return;
+                    setIsSubmitting(true);
+                    setFeedback({ type: "info", text: "Resetting your saved connection…" });
+                    try { await resetConnectionAndSession(); }
+                    catch { setFeedback({ type: "error", text: "Connection reset failed. Please try again." }); }
+                    finally { setIsSubmitting(false); }
+                  }}>
+                  Reset connection on this device
+                </button>
+              )}
               {feedback.authUrl && (
                 <span>
                   <a href={feedback.authUrl} target="_blank" rel="noopener noreferrer" className="aq-auth__inline">
@@ -609,34 +622,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </>
         )}
 
-        <footer className="aq-auth__form-footer">
-          {mode === "forgotPassword" ? (
+        {mode === "forgotPassword" && (
+          <footer className="aq-auth__form-footer">
             <button type="button" className="aq-auth__inline"
               onClick={() => { setMode("signIn"); setFeedback(null); }}>
               <ArrowLeft size={14} aria-hidden="true" /> Back to sign in
             </button>
-          ) : mode === "signIn" ? (
-            <span>New here? <button type="button" className="aq-auth__inline"
-              onClick={() => { setMode("signUp"); setFeedback(null); }}>Create an account</button></span>
-          ) : (
-            <span>Already registered? <button type="button" className="aq-auth__inline"
-              onClick={() => { setMode("signIn"); setFeedback(null); }}>Sign in</button></span>
-          )}
-          <details className="aq-auth__support">
-            <summary className="aq-auth__field-note">Having trouble signing in?</summary>
-            <button type="button" className="aq-auth__inline" disabled={isSubmitting}
-              onClick={async () => {
-                if (!window.confirm("Clear cached session data and reset the connection on this device?")) return;
-                setIsSubmitting(true);
-                setFeedback({ type: "info", text: "Resetting your saved connection…" });
-                try { await resetConnectionAndSession(); }
-                catch { setFeedback({ type: "error", text: "Connection reset failed. Please try again." }); }
-                finally { setIsSubmitting(false); }
-              }}>
-              Reset connection on this device
-            </button>
-          </details>
-        </footer>
+          </footer>
+        )}
       </main>
     </AuthFrame>
   );

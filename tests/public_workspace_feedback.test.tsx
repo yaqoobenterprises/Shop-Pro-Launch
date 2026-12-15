@@ -2,6 +2,8 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LandingPage } from '../src/components/landing/LandingPage';
+import { AuthScreen } from '../src/components/auth/LockScreen';
+import { MfaChallengeScreen } from '../src/components/auth/MfaChallengeScreen';
 import { WorkspaceErrorBoundary } from '../src/components/common/WorkspaceErrorBoundary';
 import { WorkspaceOpening } from '../src/components/common/WorkspaceOpening';
 import App from '../src/App';
@@ -11,6 +13,8 @@ const auth = vi.hoisted(() => ({
   mfaChallengeRequired: false, isDemoMode: false,
   organization: { id: 'test-shop', currency: 'PKR', currency_symbol: 'Rs', timezone: 'Asia/Karachi', country: 'PK' },
   enterDemoMode: vi.fn(), clearError: vi.fn(),
+  verifyMfaChallenge: vi.fn(), cancelMfaChallenge: vi.fn(),
+  resetConnectionAndSession: vi.fn(),
 }));
 vi.mock('../src/context/AuthContext', () => ({
   AuthProvider: ({ children }: React.PropsWithChildren) => children,
@@ -94,6 +98,35 @@ describe('public entry', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
     expect(screen.getByRole('button', { name: 'Try demo' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('keeps essential account access controls without redundant support copy', () => {
+    render(<AuthScreen initialMode="signUp" />);
+    expect(screen.getByRole('heading', { name: 'Create account' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Full name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Business name')).toBeInTheDocument();
+    expect(screen.queryByText('Having trouble signing in?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeInTheDocument();
+  });
+
+  it('preserves MFA validation, verification and error feedback with minimal copy', async () => {
+    auth.verifyMfaChallenge.mockResolvedValueOnce({ success: false, error: 'Invalid code' });
+    render(<MfaChallengeScreen />);
+    const code = screen.getByRole('textbox', { name: 'Verification code' });
+    const submit = screen.getByRole('button', { name: 'Verify and continue' });
+    expect(code).toHaveAccessibleDescription('Enter the 6-digit code from your authenticator app.');
+    expect(screen.queryByText('Use the latest code.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Open your authenticator app for a sign-in code.')).not.toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    fireEvent.change(code, { target: { value: '123456' } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(auth.verifyMfaChallenge).toHaveBeenCalledWith('123456'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid code');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel and sign out' }));
+    expect(auth.cancelMfaChallenge).toHaveBeenCalled();
   });
 
   it('announces session restoration without a fake percentage or app controls', () => {

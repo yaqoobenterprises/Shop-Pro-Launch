@@ -44,7 +44,7 @@
 .aq-auth__feedback details { font-size:.8125rem; }.aq-auth__feedback summary { padding-block:8px;cursor:pointer; }.aq-auth__feedback details p { margin-top:4px;line-height:1.6; }
 @media (prefers-reduced-motion:no-preference) { .auth-cashbook { animation:cashbook-arrive 600ms cubic-bezier(.2,.7,.2,1) both; } @keyframes cashbook-arrive { from { opacity:0;transform:translateY(12px) rotate(-8deg); } to { opacity:1;transform:rotate(-4deg); } } }
 @media(max-width:999px) { .settings-page .settings-layout { grid-template-columns:1fr;gap:0; }.settings-page .settings-nav { display:none; }.settings-mobile-nav { display:grid;gap:8px;font-size:.8125rem;font-weight:600;max-width:400px; }.settings-mobile-nav select { width:100%; }.aq-auth__story-inner { padding:32px; }.auth-cashbook { margin-top:36px; } }
-@media(max-width:479px) { .theme-choices { gap:12px; }.theme-choice__preview { height:100px;padding:10px;gap:8px; }.recovery-tool { grid-template-columns:1fr;gap:12px; }.recovery-tool__actions { align-items:stretch; }.recovery-tool__actions .button { flex:1 1 auto; }.aq-auth__main { justify-content:flex-start;padding-top:32px; }.aq-auth__mobile-brand { align-self:flex-start;margin-bottom:36px; } }
+@media(max-width:479px) { .theme-choices { gap:12px; }.theme-choice__preview { height:100px;padding:10px;gap:8px; }.recovery-tool { grid-template-columns:1fr;gap:12px; }.recovery-tool__actions { align-items:stretch; }.recovery-tool__actions .button { flex:1 1 auto; } }
 @media(prefers-reduced-motion:reduce) { .settings-section .theme-choice { transition:none; }.settings-section .theme-choice:hover { transform:none; } }
 
 /* Settings 2.0 — dedicated shell, readable measure, shared theme tokens. */
