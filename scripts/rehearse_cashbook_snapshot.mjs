@@ -109,6 +109,8 @@ try {
   const { id } = (await source.query('SELECT pg_export_snapshot() AS id')).rows[0];
   const before = (await source.query(fingerprintQuery)).rows[0].result;
   const auditBefore = (await source.query(auditQuery)).rows[0].audit_counts;
+  const hostedRoles = (await source.query("SELECT rolname FROM pg_roles WHERE left(rolname, 3) <> 'pg_' ORDER BY rolname"))
+    .rows.map(row => row.rolname);
   await pgTool('pg_dump', ['--format=custom', '--no-password', '--lock-wait-timeout=5s', `--snapshot=${id}`], db, { output: archive, caFile });
   const file = await open(archive);
   try { assert.equal((await file.read(Buffer.alloc(5), 0, 5, 0)).buffer.toString(), 'PGDMP'); }
@@ -125,6 +127,15 @@ try {
   }
   stage = 'create an empty database inside the disconnected PostgreSQL instance';
   await docker(['exec', container, 'createdb', '-U', 'supabase_admin', '--template=template0', isolatedDatabase]);
+  stage = 'prepare local placeholders for hosted ownership and grants';
+  const localRoles = new Set(JSON.parse(await psql(['-c', "SELECT coalesce(json_agg(rolname), '[]') FROM pg_roles"])));
+  const missingRoles = hostedRoles.filter(role => !localRoles.has(role));
+  if (missingRoles.length) {
+    const rolesFile = join(directory, 'local-roles.sql');
+    const commands = missingRoles.map(role => `CREATE ROLE "${role.replaceAll('"', '""')}" NOLOGIN;`);
+    await writeFile(rolesFile, commands.join('\n'), { mode: 0o600 });
+    await psql(['--single-transaction', '-f', '-'], rolesFile);
+  }
   stage = 'restore the database archive in the disconnected PostgreSQL instance';
   await docker(['cp', archive, `${container}:/tmp/cashbook-rehearsal.dump`]);
   try {
