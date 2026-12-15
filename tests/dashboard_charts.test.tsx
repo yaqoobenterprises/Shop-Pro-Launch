@@ -94,11 +94,11 @@ describe('real-data dashboard charts', () => {
     expect(screen.queryByText('Chart data')).toBeNull();
     const start = `${today.slice(0, 7)}-01`;
 
-    await waitFor(() => expect(screen.getByTitle('Income: Rs 300')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Rs 300', { selector: 'td:nth-child(2)' })).toBeTruthy());
     expect(screen.getByRole('button', { name: 'Bars' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Lines' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Next chart date' })).toBeNull();
-    expect(screen.getByTitle('Expenses: Rs 100')).toBeTruthy();
+    expect(screen.getByText('Rs 100', { selector: 'td:nth-child(3)' })).toBeTruthy();
     expect(allTransactions).toHaveBeenCalledTimes(1);
     expect(allTransactions).toHaveBeenCalledWith({
       startDate: start,
