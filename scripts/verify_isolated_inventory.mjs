@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
@@ -28,6 +28,9 @@ async function signInOwner(name) {
   const profile = expectData(await client.from('profiles').select('organization_id,role').eq('id', user.id).single());
   assert.equal(profile.role, 'OWNER');
   assert.ok(profile.organization_id);
+  assert.deepEqual(expectData(await client.rpc('cashbook_workspace')), [{
+    organization_id: profile.organization_id, organization_role: 'OWNER',
+  }]);
   return { client, userId: user.id, shop: profile.organization_id };
 }
 
@@ -104,4 +107,46 @@ assert.deepEqual(expectData(await other.client.from('inventory_document_balances
 const denied = await other.client.rpc('record_inventory_payment', { target_shop: shop, ...receipt });
 assert.equal(denied.error?.code, '42501');
 
-console.log('Verified real sign-in, shop isolation, Cash Book posting, stock costing, partial payments and balance reconciliation.');
+const filters = { startDate: day, endDate: day, status: 'active' };
+const initial = expectData(await client.rpc('cashbook_read_report', { p_filters: filters }));
+const batch = expectData(await client.rpc('prepare_paper_register', {
+  p_account: account, p_rows: [{ date: day, type: 'expense', amountPaisa: 199, description: 'Synthetic supplies' }],
+}));
+const commit = () => client.rpc('commit_paper_register', { p_batch: batch.id, p_expected: 0 });
+assert.equal(expectData(await commit()).posted, 1);
+assert.equal(expectData(await commit()).posted, 1);
+assert.equal((await client.rpc('cashbook_read_page',{ p_filters: filters, p_revision: initial.revision })).error?.code, 'PT409');
+const report = expectData(await client.rpc('cashbook_read_report',{ p_filters: filters }));
+assert.equal(report.organizationId, shop);
+assert.equal(report.report.totals.net_profit_paisa, 801);
+const statement = expectData(await client.rpc('cashbook_account_statement',{ p_account: account, p_revision: report.revision }));
+assert.equal(statement.balancePaisa, 1001);
+assert.equal(statement.movementTotal, '1001');
+
+const beforeEnrollment = expectData(await other.client.auth.getSession()).session;
+assert.ok(beforeEnrollment?.access_token);
+const factor = expectData(await other.client.auth.mfa.enroll({ factorType: 'totp' }));
+const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const bytes = [];
+let remainder = 0, bits = 0;
+for (const character of factor.totp.secret.toUpperCase().replace(/=+$/, '')) {
+  remainder = (remainder << 5) | alphabet.indexOf(character);
+  bits += 5;
+  if (bits >= 8) { bytes.push((remainder >>> (bits - 8)) & 255); bits -= 8; }
+}
+const step = Buffer.alloc(8);
+step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+const signature = createHmac('sha1',Buffer.from(bytes)).update(step).digest();
+const offset = signature.at(-1) & 15;
+const code = ((signature.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6,'0');
+expectData(await other.client.auth.mfa.challengeAndVerify({ factorId: factor.id, code }));
+assert.equal(expectData(await other.client.auth.mfa.getAuthenticatorAssuranceLevel()).currentLevel,'aal2');
+assert.equal(expectData(await other.client.rpc('cashbook_workspace'))[0].organization_id, other.shop);
+const unverified = await fetch(apiUrl + '/rest/v1/rpc/cashbook_workspace', {
+  method: 'POST', headers: { apikey: publicKey, Authorization: 'Bearer ' + beforeEnrollment.access_token,
+    'Content-Type': 'application/json' }, body: '{}',
+});
+assert.equal(unverified.status, 200);
+assert.deepEqual(await unverified.json(), []);
+
+console.log('Verified sign-in, enrolled MFA, shop isolation, Cash Book posting, stock costing, settlements, paper-register retry and statement reconciliation.');

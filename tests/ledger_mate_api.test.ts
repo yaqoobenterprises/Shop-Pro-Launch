@@ -1,137 +1,90 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import handler from "../api/ai-chat.js";
 
 function responseStub() {
   const headers: Record<string, string> = {};
   return {
-    headers,
-    statusCode: 0,
-    headersSent: false,
-    output: "",
-    setHeader(name: string, value: string) { headers[name] = value; },
+    headers, statusCode: 0, headersSent: false, output: "",
+    setHeader(key: string, value: string) { headers[key] = value; },
     write(value: string) { this.output += value; this.headersSent = true; },
     end(value = "") { this.output += value; this.headersSent = true; },
   };
 }
-
-function authenticatedFetch(groqResponse?: Response) {
-  return vi.fn(async (input: RequestInfo | URL) => {
-    if (String(input).endsWith("/auth/v1/user")) return new Response("{}", { status: 200 });
-    return groqResponse || new Response("provider down", { status: 503 });
-  });
+const upstream = (provider?: Response) => vi.fn(async (url: string, _options?: RequestInit) => {
+  if (url.endsWith("/auth/v1/user")) return Response.json({});
+  if (url.endsWith("/ledgermate_available")) return Response.json(true);
+  if (url.endsWith("/begin_ledgermate_request")) {
+    return Response.json({ requestId: "verified-lease", context: { periods: [{ totals: { income_paisa: "125000" } }] } });
+  }
+  if (url.endsWith("/finish_ledgermate_request")) return new Response(null, { status: 204 });
+  return provider ?? new Response(null, { status: 503 });
+});
+const body = { messages: [{ role: "user", content: "Income?" }], periods: [{ startDate: "2026-12-01", endDate: "2026-12-01" }] };
+async function run(method: string, payload?: unknown) {
+  const res = responseStub();
+  await handler({ method, headers: { authorization: "Bearer session" }, body: payload } as never, res as never);
+  return res;
 }
 
-describe("LedgerMate Groq API boundary", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
-  });
-
-  it("rejects invalid sessions before accessing Groq", async () => {
-    vi.stubEnv("SUPABASE_URL", "https://tenant.supabase.co");
-    vi.stubEnv("SUPABASE_ANON_KEY", "public-key");
-    vi.stubEnv("GROQ_API_KEY", "server-only-key");
-    const fetchMock = vi.fn(async () => new Response("unauthorized", { status: 401 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const res = responseStub();
-
-    await handler({ method: "POST", headers: { authorization: "Bearer expired" }, body: { messages: [{ role: "user", content: "Hi" }], context: "" } } as never, res as never);
-
-    expect(res.statusCode).toBe(401);
-    expect(JSON.parse(res.output).error).toContain("session is invalid");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("validates chat input before sending a provider request", async () => {
-    vi.stubEnv("SUPABASE_URL", "https://tenant.supabase.co");
-    vi.stubEnv("SUPABASE_ANON_KEY", "public-key");
-    vi.stubEnv("GROQ_API_KEY", "server-only-key");
-    const fetchMock = authenticatedFetch();
-    vi.stubGlobal("fetch", fetchMock);
-    const res = responseStub();
-
-    await handler({ method: "POST", headers: { authorization: "Bearer valid" }, body: { messages: [{ role: "system", content: "bad role" }], context: "" } } as never, res as never);
-
-    expect(res.statusCode).toBe(400);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("streams authenticated Groq output and exposes the configured model", async () => {
-    vi.stubEnv("SUPABASE_URL", "https://tenant.supabase.co");
-    vi.stubEnv("SUPABASE_ANON_KEY", "public-key");
+describe("LedgerMate server boundary", () => {
+  beforeEach(() => {
+    vi.stubEnv("LEDGERMATE_ENABLED", "true");
+    vi.stubEnv("SUPABASE_URL", "https://shop.example.test");
+    vi.stubEnv("SUPABASE_ANON_KEY", "publishable-key");
     vi.stubEnv("GROQ_API_KEY", "server-only-key");
     vi.stubEnv("GROQ_MODEL", "openai/gpt-oss-20b");
-    const encoder = new TextEncoder();
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"Rs 1,250.00"}}]}\n\ndata: [DONE]\n\n'));
-        controller.close();
-      },
-    });
-    const fetchMock = authenticatedFetch(new Response(body, { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const res = responseStub();
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-    await handler({ method: "POST", headers: { authorization: "Bearer valid" }, body: { messages: [{ role: "user", content: "Income?" }], context: "verified data" } } as never, res as never);
+  it("keeps inference off before explicit release enablement", async () => {
+    vi.stubEnv("LEDGERMATE_ENABLED","false");
+    const fetch = upstream();
+    vi.stubGlobal("fetch", fetch);
+    expect((await run("POST",body)).statusCode).toBe(503);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
+  it("checks the authentication claim before reserving a lease", async () => {
+    const fetch = upstream().mockResolvedValueOnce(new Response(null,{ status: 401 }));
+    vi.stubGlobal("fetch",fetch);
+    expect((await run("POST",body)).statusCode).toBe(401);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("validates the message shape before reserving a lease", async () => {
+    const fetch = upstream();
+    vi.stubGlobal("fetch",fetch);
+    expect((await run("POST",{ ...body, messages: [{ role: "system", content: "Invalid role" }] })).statusCode).toBe(400);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("streams a reply grounded in server totals and releases the lease", async () => {
+    const fetch = upstream(new Response('data: {"choices":[{"delta":{"content":"Rs 1,250.00"}}]}\n\ndata: [DONE]\n\n'));
+    vi.stubGlobal("fetch",fetch);
+    const res = await run("POST",{ ...body, context: "client-only amount" });
     expect(res.statusCode).toBe(200);
-    expect(res.headers["Content-Type"]).toContain("text/event-stream");
     expect(res.output).toContain('event: delta\ndata: {"delta":"Rs 1,250.00"}');
-    expect(res.output).toContain('event: done\ndata: {"done":true,"model":"openai/gpt-oss-20b"}');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const providerRequest = fetchMock.mock.calls[1][1] as RequestInit;
-    expect((providerRequest.headers as Record<string, string>).Authorization).toBe("Bearer server-only-key");
+    expect(res.output).toContain("event: done");
+    const [,reserve,provider,release] = fetch.mock.calls;
+    expect(JSON.parse(String(reserve[1]?.body))).toMatchObject({ p_periods: body.periods });
+    expect(provider[1]?.body).toContain("125000");
+    expect(provider[1]?.body).not.toContain("client-only amount");
+    expect(provider[1]?.headers).toMatchObject({ Authorization: "Bearer server-only-key" });
+    expect(release[0]).toContain("/finish_ledgermate_request");
   });
 
-  it("reports ready only when the configured model is available", async () => {
-    vi.stubEnv("SUPABASE_URL", "https://tenant.supabase.co");
-    vi.stubEnv("SUPABASE_ANON_KEY", "public-key");
-    vi.stubEnv("GROQ_API_KEY", "server-only-key");
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).endsWith("/auth/v1/user")) return new Response("{}", { status: 200 });
-      return new Response(JSON.stringify({ data: [{ id: "openai/gpt-oss-20b", active: true }] }), { status: 200 });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    const res = responseStub();
-
-    await handler({ method: "GET", headers: { authorization: "Bearer valid" } } as never, res as never);
-
-    expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.output)).toMatchObject({ status: "ready", model: "openai/gpt-oss-20b", provider: "Groq" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1][0]).toBe("https://api.groq.com/openai/v1/models");
-    expect((fetchMock.mock.calls[1][1] as RequestInit).headers).toMatchObject({ Authorization: "Bearer server-only-key" });
+  it("uses entitlement for status without calling the provider", async () => {
+    const fetch = upstream();
+    vi.stubGlobal("fetch",fetch);
+    expect(JSON.parse((await run("GET")).output)).toMatchObject({ status: "ready", model: "openai/gpt-oss-20b" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[1][0]).toContain("/ledgermate_available");
   });
 
-  it("reports offline when Groq does not list the configured model", async () => {
-    vi.stubEnv("SUPABASE_URL", "https://tenant.supabase.co");
-    vi.stubEnv("SUPABASE_ANON_KEY", "public-key");
-    vi.stubEnv("GROQ_API_KEY", "server-only-key");
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).endsWith("/auth/v1/user")) return new Response("{}", { status: 200 });
-      return new Response(JSON.stringify({ data: [{ id: "openai/gpt-oss-120b", active: true }] }), { status: 200 });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    const res = responseStub();
-
-    await handler({ method: "GET", headers: { authorization: "Bearer valid" } } as never, res as never);
-
-    expect(res.statusCode).toBe(503);
-    expect(JSON.parse(res.output).error).toContain("configured model");
-  });
-
-  it("returns a clear temporary rate-limit error without claiming a response", async () => {
-    vi.stubEnv("SUPABASE_URL", "https://tenant.supabase.co");
-    vi.stubEnv("SUPABASE_ANON_KEY", "public-key");
-    vi.stubEnv("GROQ_API_KEY", "server-only-key");
-    const fetchMock = authenticatedFetch(new Response("rate limited", { status: 429 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const res = responseStub();
-
-    await handler({ method: "POST", headers: { authorization: "Bearer valid" }, body: { messages: [{ role: "user", content: "Income?" }], context: "verified data" } } as never, res as never);
-
-    expect(res.statusCode).toBe(429);
-    expect(JSON.parse(res.output).error).toContain("rate limit");
-    expect(res.headers["Content-Type"]).toContain("application/json");
+  it.each([403,429])("blocks the provider for server response %s", async status => {
+    const fetch = upstream().mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(new Response(null,{ status }));
+    vi.stubGlobal("fetch",fetch);
+    expect((await run("POST",body)).statusCode).toBe(status);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

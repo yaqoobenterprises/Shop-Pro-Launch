@@ -1,264 +1,128 @@
-import React, { useEffect, useState } from "react";
-import { Select } from "../common/Select";
-import { parseInputToPaisa, formatPaisa } from "../../lib/money";
-import { getKarachiBusinessDate } from "../../lib/dates";
-import { ledgerService } from "../../services/ledgerService";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { LedgerAccount } from "../../types/ledger";
-import { useI18n } from "../../i18n";
-import { Upload, X } from "lucide-react";
-import { getProfileDisplayName } from "../../lib/profileDisplay";
+import { getKarachiBusinessDate } from "../../lib/dates";
+import { formatPaisa } from "../../lib/money";
+import { previewPaperRegister, type PaperRegisterRow, type RegisterPreview } from "../../lib/paperRegisterCsv";
+import { getSecurityPrincipal } from "../../lib/security";
+import { cashbookRpc } from "../../services/cashbookRpc";
+import { requireAuthoritativeCloudRead } from "../../services/ledgerReadPolicy";
+import { ledgerService } from "../../services/ledgerService";
+import type { Category, LedgerAccount } from "../../types/ledger";
+import { Modal } from "../common/Modal";
+import { Select } from "../common/Select";
 
-interface ParsedRegisterRow {
-  date: string;
-  categoryName: string;
-  type: "income" | "expense";
-  amountPaisa: number;
-  rawText: string;
-  isValid: boolean;
-  error?: string;
+interface Progress { id: string; accountId: string; organizationId: string; posted: number; total: number }
+
+async function postBatch(accountId: string, rows: PaperRegisterRow[], update: (progress: Progress) => void) {
+  const principal = getSecurityPrincipal();
+  await requireAuthoritativeCloudRead(principal, "paper register imports");
+  function confirmed(data: unknown, previous?: Progress) {
+    const batch = data as Progress | null;
+    if (!batch || getSecurityPrincipal() !== principal || batch.organizationId !== principal?.organizationId ||
+        batch.accountId !== accountId || batch.total !== rows.length || !batch.id || !Number.isSafeInteger(batch.posted) ||
+        batch.posted < 0 || batch.posted > batch.total ||
+        (previous && (batch.id !== previous.id || batch.posted <= previous.posted))) {
+      throw new Error("Import progress could not be verified. Retry the same register.");
+    }
+    update(batch);
+    return batch;
+  }
+  const prepared = await cashbookRpc("prepare_paper_register", { p_account: accountId, p_rows: rows });
+  if (prepared.error) throw new Error(prepared.error.message);
+  let batch = confirmed(prepared.data);
+  while (batch.posted < batch.total) {
+    if (getSecurityPrincipal() !== principal) throw new Error("Session changed. Reopen the same register to resume.");
+    const next = await cashbookRpc("commit_paper_register", { p_batch: batch.id, p_expected: batch.posted });
+    if (next.error) throw new Error(next.error.message);
+    batch = confirmed(next.data, batch);
+  }
 }
 
-interface PaperRegisterImportModalProps {
-  onClose: () => void;
-  onImportComplete: () => void;
-}
-
-export const PaperRegisterImportModal: React.FC<
-  PaperRegisterImportModalProps
-> = ({ onClose, onImportComplete }) => {
-  const { t } = useI18n();
-  const { user } = useAuth();
-  const currentUserId = user?.id || "offline-user";
-  const currentUserName = getProfileDisplayName(user, "Shop Brother");
-
-  const [csvText, setCsvText] = useState("");
-  const [previewRows, setPreviewRows] = useState<ParsedRegisterRow[]>([]);
-  const [isImporting, setIsImporting] = useState(false);
-  const [importSummary, setImportSummary] = useState<string | null>(null);
+export function PaperRegisterImportModal({ onClose, onImportComplete }: { onClose: () => void; onImportComplete: () => void }) {
+  const { user, isCloudAccount } = useAuth();
+  const mayPost = isCloudAccount && (user?.role === "OWNER" || user?.role === "MANAGER");
+  const [text, setText] = useState("");
+  const [preview, setPreview] = useState<RegisterPreview[]>([]);
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
-  const [selectedAccountId, setSelectedAccountId] = useState("");
-
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [account, setAccount] = useState("");
+  const [progress, setProgress] = useState<Progress>();
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const running = useRef(false);
+  const complete = progress && progress.total === progress.posted;
+  const valid = preview.length > 0 && preview.every(item => item.row);
   useEffect(() => {
-    ledgerService
-      .getPaymentAccounts()
-      .then(setAccounts)
-      .catch((err) => console.error("Could not load import accounts:", err));
-  }, []);
-
-  const parseCSV = () => {
-    if (!csvText.trim()) return;
-
-    const lines = csvText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const parsed: ParsedRegisterRow[] = [];
-
-    // Format expected: Date, Category/Note, Amount, Type (optional: income/expense or minus sign)
-    // Example: 2026-09-15, PRINTING, 300, income
-    // Example: 2026-09-15, PAPER STOCK, -2000, expense
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      // Skip header if line starts with date or "Date"
-      if (i === 0 && line.toLowerCase().startsWith("date")) continue;
-
-      const cols = line
-        .split(",")
-        .map((c) => c.trim().replace(/^["']|["']$/g, ""));
-      if (cols.length < 3) continue;
-
-      const dateStr = cols[0] || getKarachiBusinessDate();
-      const catOrNote = cols[1];
-      const rawAmt = cols[2];
-      const explicitType = cols[3]?.toLowerCase();
-
-      const isMinus = rawAmt.startsWith("-") || explicitType === "expense";
-      const parsedAmt = parseInputToPaisa(rawAmt.replace("-", ""));
-
-      parsed.push({
-        date: dateStr,
-        categoryName: catOrNote,
-        type: isMinus ? "expense" : "income",
-        amountPaisa: parsedAmt.paisa,
-        rawText: line,
-        isValid: parsedAmt.isValid && parsedAmt.paisa > 0,
-        error: parsedAmt.isValid ? undefined : "Invalid amount",
-      });
-    }
-
-    setPreviewRows(parsed);
-  };
-
-  const handleCommitImport = async () => {
-    const validRows = previewRows.filter((r) => r.isValid);
-    if (validRows.length === 0 || !selectedAccountId) return;
-
-    setIsImporting(true);
-    let imported = 0;
-
+    let active = true;
+    void Promise.all([ledgerService.getPaymentAccounts(), ledgerService.getCategories()]).then(([accounts, cats]) => {
+      if (!active) return;
+      setAccounts(accounts);
+      setCategories(cats);
+      setAccount(accounts.find(item => item.is_default)?.id || accounts[0]?.id || "");
+    }).catch(() => { if (active) setError("Could not load accounts and categories."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [retry]);
+  async function post() {
+    if (running.current || !mayPost || !valid || !account || complete) return;
+    running.current = true;
+    setBusy(true);
+    setError("");
     try {
-      for (const row of validRows) {
-        await ledgerService.recordTransaction(
-          {
-            type: row.type,
-            categoryId: null,
-            categoryName: row.categoryName,
-            accountId: selectedAccountId,
-            amountPaisa: row.amountPaisa,
-            businessDate: row.date,
-            rawText: `[Paper Register] ${row.rawText}`,
-            createdByName: currentUserName,
-            note: "Imported from historical paper register CSV",
-          },
-          currentUserId,
-        );
-        imported++;
-      }
-
-      setImportSummary(
-        `Successfully imported ${imported} entries into the ledger!`,
-      );
+      await postBatch(account, preview.flatMap(item => item.row ?? []), setProgress);
       onImportComplete();
-    } catch (err: any) {
-      setImportSummary(
-        `Import error: ${err?.message || "Failed to import all records"}`,
-      );
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "The import is paused. Retry with the same register.");
     } finally {
-      setIsImporting(false);
+      running.current = false;
+      setBusy(false);
     }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="workspace-panel max-w-2xl w-full rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-        {/* Header */}
-        <div className="px-5 py-4 bg-surface-container-low border-b border-border-standard flex items-center justify-between">
-          <div className="flex items-center gap-2 text-on-surface">
-            <Upload className="w-5 h-5 text-primary" />
-            <h3 className="font-semibold text-base">
-              Paper Register CSV Import
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-lg text-text-muted hover:text-on-surface"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-5 overflow-y-auto space-y-4 text-xs text-on-surface">
-          <p className="text-text-muted">
-            Paste your historical paper register CSV below to preview before
-            committing. Format:{" "}
-            <code className="bg-surface-container-high px-1 py-0.5 rounded">
-              YYYY-MM-DD, Category/Details, Amount
-            </code>
-            .
-          </p>
-
-          <label className="block space-y-1.5 text-xs font-semibold text-secondary">
-            <span>{t("import.account")}</span>
-            <Select
-              value={selectedAccountId}
-              onChange={(event) => setSelectedAccountId(event.target.value)}
-              className="workspace-control min-h-10 w-full px-2.5 text-xs font-normal focus:border-primary focus:outline-none"
-            >
-              <option value="">{t("import.selectAccount")}</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-
-          <textarea
-            rows={5}
-            value={csvText}
-            onChange={(e) => setCsvText(e.target.value)}
-            placeholder={`2026-09-01, PRINTING, 450
-2026-09-01, PAPER STOCK, -1500
-2026-09-02, LAMINATION, 200`}
-            className="workspace-control w-full p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-          />
-
-          <button
-            onClick={parseCSV}
-            disabled={!csvText.trim()}
-            className="px-3.5 py-1.5 bg-primary hover:bg-primary-hover disabled:opacity-40 text-on-primary rounded-xl font-semibold"
-          >
-            Preview Entries ({previewRows.length} ready)
-          </button>
-
-          {/* Preview Table */}
-          {previewRows.length > 0 && (
-            <div className="border border-border-standard rounded-xl overflow-hidden">
-              <div className="px-3 py-2 bg-surface-container-low border-b border-border-standard font-semibold text-[11px] text-text-muted uppercase">
-                Preview Before Commit (
-                {previewRows.filter((r) => r.isValid).length} valid,{" "}
-                {previewRows.filter((r) => !r.isValid).length} invalid)
-              </div>
-              <div className="max-h-48 overflow-y-auto divide-y divide-border-standard">
-                {previewRows.map((r, idx) => (
-                  <div
-                    key={idx}
-                    className="p-2.5 flex items-center justify-between font-mono text-xs"
-                  >
-                    <div>
-                      <span className="font-semibold text-on-surface">
-                        {r.date}
-                      </span>{" "}
-                      • {r.categoryName} ({r.type})
-                    </div>
-                    <div className="font-bold">
-                      {r.isValid ?
-                        formatPaisa(r.amountPaisa)
-                      : <span className="text-danger">{r.error}</span>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {importSummary && (
-            <div
-              role={importSummary.startsWith("Import error:") ? "alert" : "status"}
-              className={`p-3 rounded-xl font-medium ${
-                importSummary.startsWith("Import error:")
-                  ? "bg-danger-bg border border-danger-border text-danger"
-                  : "bg-success-bg border border-success-border text-success"
-              }`}
-            >
-              {importSummary}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-3.5 bg-surface-container-low border-t border-border-standard flex items-center justify-between">
-          <button
-            onClick={onClose}
-            className="text-text-muted hover:text-on-surface font-medium"
-          >
-            Close
-          </button>
-          <button
-            onClick={handleCommitImport}
-            disabled={
-              isImporting ||
-              !selectedAccountId ||
-              previewRows.filter((r) => r.isValid).length === 0
-            }
-            className="px-4 py-2 bg-primary hover:bg-primary-hover disabled:opacity-40 text-on-primary font-semibold text-xs rounded-xl shadow-xs"
-          >
-            {isImporting ? "Importing..." : "Commit Import"}
-          </button>
-        </div>
-      </div>
+  }
+  return <Modal isOpen isBusy={busy} onClose={onClose} title="Paper Register CSV Import"
+    description="Review the rows and the selected account before posting." maxWidth="2xl">
+    <div className="space-y-4" aria-busy={busy}>
+      <p>Paste date, description, amount in rupees, and optional income or expense type. Negative amounts are expenses.</p>
+      {!mayPost && <p>Preview is available. Posting requires an online shop owner or manager.</p>}
+      {error && <p role="alert">{error}</p>}
+      {!loading && !accounts.length && <button type="button" className="button button-secondary"
+        onClick={() => { setLoading(true); setError(""); setRetry(retry + 1); }}>Retry accounts</button>}
+      <label className="block">Payment account
+        <Select aria-label="Import payment account" disabled={loading || busy || Boolean(progress)} value={account}
+          onChange={event => setAccount(event.target.value)}>
+          {!accounts.length && <option value="">No accounts loaded</option>}
+          {accounts.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+        </Select>
+      </label>
+      <label className="block">Register CSV
+        <textarea className="input min-h-28 w-full" value={text} disabled={busy || Boolean(progress)}
+          onChange={event => { setText(event.target.value); setPreview([]); setError(""); }} />
+      </label>
+      <button type="button" className="button button-secondary" disabled={!text.trim() || loading || busy || Boolean(progress)}
+        onClick={() => {
+          setError("");
+          try {
+            const rows = previewPaperRegister(text, getKarachiBusinessDate(), categories);
+            if (!rows.length) setError("No register rows found.");
+            setPreview(rows);
+          } catch (failure) {
+            setPreview([]);
+            setError(failure instanceof Error ? failure.message : "The CSV could not be read.");
+          }
+        }}>Preview entries</button>
+      {preview.length > 0 && <div>
+        <p role="status">{preview.length} rows · {preview.filter(item => !item.row).length} need correction</p>
+        <ul className="max-h-48 overflow-auto" aria-label="Register preview">
+          {(valid ? preview.slice(0, 50) : preview.filter(item => !item.row).slice(0, 50)).map(item =>
+            <li key={item.rowNumber}>{item.row ? [item.row.date,item.row.description,item.row.type,formatPaisa(item.row.amountPaisa)].join(" · ")
+              : "Row " + item.rowNumber + " · " + item.error}</li>)}
+        </ul>
+        {preview.length > 50 && <p>Showing up to the first 50 matching preview rows.</p>}
+      </div>}
+      {progress && <p role="status">{progress.posted.toLocaleString()} of {progress.total.toLocaleString()} entries posted.</p>}
+      <button type="button" className="button button-primary" disabled={!mayPost || !valid || !account || busy || Boolean(complete)}
+        onClick={() => void post()}>{busy ? "Posting register…" : complete ? "Register posted" : progress ? "Resume import" : "Post register"}</button>
     </div>
-  );
-};
+  </Modal>;
+}

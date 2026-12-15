@@ -31,7 +31,7 @@ export type CashbookEntryType = typeof types[number]["value"];
 type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["type"] };
 
 export function CashbookView() {
-  const { user } = useAuth();
+  const { user, isDemoMode } = useAuth();
   const { setCurrentView, newEntryRequestId, newEntryKind } = useApp();
   const today = useBusinessDate();
   const [date, setDate] = useState(today);
@@ -178,7 +178,7 @@ export function CashbookView() {
             <button type="button" className="cashbook-link" onClick={() => setCurrentView("accounts")}>Set up an account</button>}
           {error && <p className="cashbook-inline-error" role="alert">{error}</p>}
           {feedback && <div className="cashbook-inline-status" role="status"><span>{feedback}</span>
-            {lastPost?.updated_at && canVoidExpense(user?.role) && <button type="button" disabled={busy} onClick={() => void run(async () => {
+            {!isDemoMode && lastPost?.updated_at && canVoidExpense(user?.role) && <button type="button" disabled={busy} onClick={() => void run(async () => {
               try {
                 await ledgerService.voidTransaction(lastPost.id, "Immediate undo from Cashbook", lastPost.updated_at);
                 setFeedback("Entry undone.");

@@ -10,7 +10,7 @@ export async function activateProfileAfterPinUnlock<TProfile extends { id: strin
   if (await hasMatchingSession(profile.id)) {
     const status = await activateSession(profile.id);
     if (status === "ready") return true;
-    if (status === "mfa_required") return false;
+    return false;
   }
   activateLocally(profile, organization);
   return true;

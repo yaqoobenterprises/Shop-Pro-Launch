@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { buildPremiumXlsx } from "../src/lib/premiumXlsx";
 import { buildReportCategoryBreakdown, buildReportTrend, calculateReportTotals } from "../src/lib/reportAnalytics";
@@ -82,8 +83,9 @@ describe("premium Excel workbook", () => {
     }]);
 
     expect(Array.from(workbook.slice(0, 4))).toEqual([0x50, 0x4b, 0x03, 0x04]);
-    const payload = new TextDecoder().decode(workbook);
-    expect(payload).toContain("xl/workbook.xml");
+    const files = unzipSync(workbook);
+    const payload = Object.values(files).map(bytes => strFromU8(bytes)).join("");
+    expect(files).toHaveProperty("xl/workbook.xml");
     expect(payload).toContain("SHOP PRO | FINANCIAL REPORT");
     expect(payload).toContain('autoFilter ref="A5:B6"');
     expect(payload).toContain('ySplit="5"');

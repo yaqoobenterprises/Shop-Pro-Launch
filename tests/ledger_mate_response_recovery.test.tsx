@@ -2,12 +2,10 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiAccountantPanel } from '../src/components/chat/AiAccountantPanel';
-import { buildLedgerMateContext } from '../src/services/ledgerMateContext';
 import { checkLedgerMateHealth, sendLedgerMateMessage } from '../src/services/ledgerMateAiService';
 import { prepareLedgerMateAction } from '../src/services/ledgerMateActionService';
 
 vi.mock('../src/context/AppContext', () => ({ useApp: () => ({ showToast: vi.fn() }) }));
-vi.mock('../src/services/ledgerMateContext', () => ({ buildLedgerMateContext: vi.fn() }));
 vi.mock('../src/services/ledgerMateActionService', () => ({ prepareLedgerMateAction: vi.fn() }));
 vi.mock('../src/services/ledgerMateAiService', () => ({ checkLedgerMateHealth: vi.fn(), sendLedgerMateMessage: vi.fn() }));
 const summary = { business_date: '2026-12-03', income_paisa: 0, expense_paisa: 0, net_profit_paisa: 0,
@@ -24,7 +22,6 @@ async function send() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(checkLedgerMateHealth).mockResolvedValue({ status: 'ready', model: 'test-model', provider: 'Test' });
-  vi.mocked(buildLedgerMateContext).mockResolvedValue('Exact verified context');
   vi.mocked(prepareLedgerMateAction).mockResolvedValue(null);
   vi.mocked(sendLedgerMateMessage).mockImplementation(async (_messages, _context, delta) => {
     delta('Complete answer'); return { reply: 'Complete answer', model: 'test-model' };
@@ -32,17 +29,16 @@ beforeEach(() => {
 });
 
 describe('LedgerMate response recovery', () => {
-  it('retries context failure without duplicating the question or calling the provider early', async () => {
-    vi.mocked(buildLedgerMateContext).mockRejectedValueOnce(new Error('Ledger context unavailable.'));
+  it('retries a server context failure without duplicating the question', async () => {
+    vi.mocked(sendLedgerMateMessage).mockRejectedValueOnce(new Error('Ledger context unavailable.'));
     render(<AiAccountantPanel {...props} />);
     await send();
     expect(await screen.findByRole('alert')).toHaveTextContent('Ledger context unavailable.');
-    expect(sendLedgerMateMessage).not.toHaveBeenCalled();
+    expect(sendLedgerMateMessage).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Retry response' }));
     await screen.findByText('Complete answer');
     expect(document.querySelectorAll('.lm-message-row.user')).toHaveLength(1);
-    expect(buildLedgerMateContext).toHaveBeenCalledTimes(2);
-    expect(sendLedgerMateMessage).toHaveBeenCalledTimes(1);
+    expect(sendLedgerMateMessage).toHaveBeenCalledTimes(2);
   });
 
   it('marks streamed output incomplete and replaces it on direct retry', async () => {
@@ -64,16 +60,16 @@ describe('LedgerMate response recovery', () => {
     expect(screen.getByRole('button', { name: 'Copy response' })).toBeEnabled();
   });
 
-  it('stops immediately during a blocked context read and never sends its later result', async () => {
-    let finish!: (value: string) => void;
-    vi.mocked(buildLedgerMateContext).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  it('stops immediately while the server prepares a response', async () => {
+    let finish!: (value: { reply: string; model: string }) => void;
+    vi.mocked(sendLedgerMateMessage).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
     render(<AiAccountantPanel {...props} />);
     await send();
     fireEvent.click(await screen.findByRole('button', { name: 'Stop response' }));
     await screen.findByText('Response stopped. Your question is retained.');
     expect(input()).toBeEnabled();
-    await act(async () => finish('Late context'));
-    expect(sendLedgerMateMessage).not.toHaveBeenCalled();
+    await act(async () => finish({ reply: 'Late response', model: 'test-model' }));
+    expect(screen.queryByText('Late response')).toBeNull();
   });
 
   it('aborts the provider signal, discards late deltas and retains stopped output as incomplete', async () => {

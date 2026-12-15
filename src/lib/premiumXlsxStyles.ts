@@ -108,7 +108,7 @@ export const buildWorksheet = (sheet: WorkbookSheet): string => {
     const height = row.kind === "title" ? 32 : row.kind === "header" ? 26 : row.kind === "blank" ? 8 : 22;
     const cells = row.values.map((value, colIndex) => {
       const columnKind = sheet.columns[colIndex]?.kind || "text";
-      const cellValue = columnKind === "date" && typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+      const cellValue = columnKind === "date" && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
         ? excelDateSerial(value)
         : value;
       const alternate = row.kind === "data" && rowNumber % 2 === 0;

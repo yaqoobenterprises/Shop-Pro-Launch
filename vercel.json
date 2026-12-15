@@ -13,6 +13,15 @@
   ],
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+      ]
+    },
+    {
       "source": "/assets/(.*)",
       "headers": [
         {
@@ -43,7 +52,8 @@
       "ui/overview-entrance-motion": false,
       "ui/reports-2": false,
       "ui/profile-2": false,
-      "maintenance/github-hygiene": false
+      "maintenance/github-hygiene": false,
+      "release/cashbook-current": false
     }
   }
 }

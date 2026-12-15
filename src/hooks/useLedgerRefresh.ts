@@ -18,11 +18,13 @@ export function useLedgerRefresh(refresh: () => Promise<unknown>, scope?: string
     };
     const schedule = () => { cache?.invalidate(); clearTimeout(timer); timer = setTimeout(() => { void run(); }, 120); };
     const foreground = () => { if (document.visibilityState === "visible") schedule(); };
-    const stop = ledgerService.subscribeToLiveTransactions(schedule);
+    let stop = ledgerService.subscribeToLiveTransactions(schedule);
+    const reconnect = () => { stop(); stop = ledgerService.subscribeToLiveTransactions(schedule); schedule(); };
+    window.addEventListener("shop-pro:cloud-session-ready", reconnect);
     window.addEventListener("online", schedule);
     window.addEventListener(OFFLINE_SYNC_COMPLETE_EVENT, schedule);
     window.addEventListener(LOCAL_LEDGER_CHANGE_EVENT, schedule);
     document.addEventListener("visibilitychange", foreground);
-    return () => { active = false; clearTimeout(timer); stop(); window.removeEventListener("online", schedule); window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, schedule); window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, schedule); document.removeEventListener("visibilitychange", foreground); };
+    return () => { active = false; clearTimeout(timer); stop(); window.removeEventListener("shop-pro:cloud-session-ready", reconnect); window.removeEventListener("online", schedule); window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, schedule); window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, schedule); document.removeEventListener("visibilitychange", foreground); };
   }, [scope, cache]);
 }

@@ -27,7 +27,7 @@ const OTHER_ID = "other-positive-balances";
 function accountDistribution(accounts: LedgerAccount[], limit: number) {
   const slots = accountColorSlots(accounts.map(account => account.id));
   const color = (id: string) => `var(--s${slots.get(id) ?? accountColorIndex(id)})`;
-  const active = accounts.filter(account => account.is_active);
+  const active = accounts.filter(account => account.is_active && account.balance_source !== "pending");
   const valid = active.every(account => Number.isSafeInteger(account.balance_paisa));
   const ordered = [...active].sort((a, b) => b.balance_paisa - a.balance_paisa
     || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -48,7 +48,8 @@ function accountDistribution(accounts: LedgerAccount[], limit: number) {
   if (hasChart && other > 0n) {
     slices.push({ id: OTHER_ID, name: "Other accounts", value: Number(other), color: "var(--muted)", formatted: formatPaisa(Number(other)) });
   }
-  return { visible, remaining, net, positive, other, safe, hasChart, hasNegative, slices, count: active.length };
+  return { visible, remaining, net, positive, other, safe, hasChart, hasNegative, slices, count: active.length,
+    hasCachedBalances: active.some(account => account.balance_source === "cached") };
 }
 
 export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen, onAccount }: {
@@ -57,7 +58,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
   const limit = useSyncExternalStore(subscribe, capacity, () => 3);
   const [hovered, setHovered] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
-  const { visible, remaining, net, positive, other, safe, hasChart, hasNegative, slices, count } =
+  const { visible, remaining, net, positive, other, safe, hasChart, hasNegative, slices, count, hasCachedBalances } =
     useMemo(() => accountDistribution(accounts, limit), [accounts, limit]);
   const chart = useRef<HTMLDivElement>(null);
   const { progress } = useOverviewEntrance(chart, !loading && !error && hasChart, 1300);
@@ -101,6 +102,7 @@ export function OverviewAccountChart({ accounts, loading, error, onRetry, onOpen
         Accounts <ArrowUpRight size={13} aria-hidden="true" />
       </button>
     </header>
+    {!loading && !error && hasCachedBalances && <p role="status" className="ab-note">Last saved account balances</p>}
     {loading ? <LoadingShape kind="donut" label="Loading accounts…" />
       : error || !safe ? <p className="overview-state" role="alert">{error || "Account balances unavailable."} <button type="button" className="overview-link" onClick={onRetry}>Retry accounts</button></p>
       : !count ? <div className="clarity-chart-empty"><WalletCards size={28} aria-hidden="true" /><strong>No active accounts.</strong></div>

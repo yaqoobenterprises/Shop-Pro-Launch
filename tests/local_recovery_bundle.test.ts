@@ -1,3 +1,4 @@
+import type { OfflineAccountOperation } from "../src/services/offlineAccountStore";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import {
@@ -126,10 +127,10 @@ describe("local recovery bundle", () => {
 
     await expect(
       restoreLocalRecoveryBundle(bundle, "shop-1", dependencies),
-    ).resolves.toEqual({ queuedTransactions: 1, offlineDrafts: 1 });
+    ).resolves.toEqual({ queuedTransactions: 1, offlineDrafts: 1, accountOperations: 0, legacy: false });
     await expect(
       restoreLocalRecoveryBundle(bundle, "shop-1", dependencies),
-    ).resolves.toEqual({ queuedTransactions: 0, offlineDrafts: 0 });
+    ).resolves.toEqual({ queuedTransactions: 0, offlineDrafts: 0, accountOperations: 0, legacy: false });
     expect(queue).toHaveLength(1);
     expect(drafts).toHaveLength(1);
   });
@@ -178,5 +179,43 @@ describe("local recovery bundle", () => {
       }),
     ).rejects.toThrow("not authorized to restore the SQLite backup");
     expect(saveQueueItem).not.toHaveBeenCalled();
+  });
+
+  it("replays account operations with their original identity and ordering", async () => {
+    const operation: OfflineAccountOperation = {
+      id: "transfer-intent", kind: "TRANSFER", organizationId: "shop-1", createdBy: "owner-1",
+      createdAt: "2026-10-11T00:00:00.000Z", attempts: 1, amountPaisa: 1205,
+      fromAccountId: "cash", toAccountId: "bank", businessDate: "2026-10-11",
+    };
+    const bundle = await createLocalRecoveryBundle("shop-1",[],[],null,false,operation.createdAt,[operation],"owner-1");
+    const operations: OfflineAccountOperation[] = [];
+    const dependencies = {
+      actorId: "owner-1",
+      getQueue: async () => [], getDrafts: async () => [],
+      saveQueueItem: async () => {}, saveDraft: async () => {},
+      getAccountOperations: async () => operations,
+      saveAccountOperation: async (value: OfflineAccountOperation) => { operations.push(value); },
+    };
+    await expect(restoreLocalRecoveryBundle(bundle,"shop-1",dependencies)).resolves.toMatchObject({ accountOperations: 1 });
+    operations[0] = { ...operation, attempts: 2 };
+    await expect(restoreLocalRecoveryBundle(bundle,"shop-1",dependencies)).resolves.toMatchObject({ accountOperations: 0 });
+    await expect(restoreLocalRecoveryBundle(bundle,"shop-1",{ ...dependencies, actorId: "other" }))
+      .rejects.toThrow("invalid or duplicate account operation");
+    expect(operations).toHaveLength(1);
+    expect(operations[0]).toMatchObject({ id: operation.id, amountPaisa: 1205 });
+  });
+
+  it("still validates and restores a V1 file", async () => {
+    const bundle = await createLocalRecoveryBundle("shop-1",[queuedTransaction("shop-1","local-1")],[],null);
+    const { integrity: _integrity, ...original } = bundle;
+    const { accountOperations: _operations, ...indexedDb } = original.indexedDb;
+    const v1 = { ...original, format: "SHOP_PRO_LOCAL_RECOVERY_BUNDLE_V1", indexedDb };
+    const bytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(v1)));
+    const digest = Array.from(new Uint8Array(bytes)).map(byte => byte.toString(16).padStart(2,"0")).join("");
+    const save = vi.fn(async () => {});
+    await expect(restoreLocalRecoveryBundle({ ...v1, integrity: { algorithm: "SHA-256", digest } },"shop-1",{
+      getQueue: async () => [], getDrafts: async () => [], saveQueueItem: save, saveDraft: async () => {},
+    })).resolves.toMatchObject({ legacy: true, queuedTransactions: 1, accountOperations: 0 });
+    expect(save).toHaveBeenCalledOnce();
   });
 });

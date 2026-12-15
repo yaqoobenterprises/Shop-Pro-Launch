@@ -8,75 +8,7 @@ import {
 } from "./premiumXlsxStyles";
 import { stylesXml } from "./premiumXlsxTheme";
 
-const encoder = new TextEncoder();
-
-const crc32 = (bytes: Uint8Array): number => {
-  let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-};
-
-const zipStore = (files: Array<{ name: string; content: string }>): Uint8Array => {
-  const localParts: Uint8Array[] = [];
-  const centralParts: Uint8Array[] = [];
-  let offset = 0;
-  for (const file of files) {
-    const name = encoder.encode(file.name);
-    const data = encoder.encode(file.content);
-    const checksum = crc32(data);
-    const local = new Uint8Array(30 + name.length);
-    const localView = new DataView(local.buffer);
-    localView.setUint32(0, 0x04034b50, true);
-    localView.setUint16(4, 20, true);
-    localView.setUint16(6, 0x0800, true);
-    localView.setUint16(8, 0, true);
-    localView.setUint32(14, checksum, true);
-    localView.setUint32(18, data.length, true);
-    localView.setUint32(22, data.length, true);
-    localView.setUint16(26, name.length, true);
-    local.set(name, 30);
-    localParts.push(local, data);
-
-    const central = new Uint8Array(46 + name.length);
-    const centralView = new DataView(central.buffer);
-    centralView.setUint32(0, 0x02014b50, true);
-    centralView.setUint16(4, 20, true);
-    centralView.setUint16(6, 20, true);
-    centralView.setUint16(8, 0x0800, true);
-    centralView.setUint16(10, 0, true);
-    centralView.setUint32(16, checksum, true);
-    centralView.setUint32(20, data.length, true);
-    centralView.setUint32(24, data.length, true);
-    centralView.setUint16(28, name.length, true);
-    centralView.setUint32(42, offset, true);
-    central.set(name, 46);
-    centralParts.push(central);
-    offset += local.length + data.length;
-  }
-  const centralDirectory = concatenate(centralParts);
-  const localDirectory = concatenate(localParts);
-  const end = new Uint8Array(22);
-  const view = new DataView(end.buffer);
-  view.setUint32(0, 0x06054b50, true);
-  view.setUint16(8, files.length, true);
-  view.setUint16(10, files.length, true);
-  view.setUint32(12, centralDirectory.length, true);
-  view.setUint32(16, localDirectory.length, true);
-  return concatenate([localDirectory, centralDirectory, end]);
-};
-
-const concatenate = (parts: Uint8Array[]): Uint8Array => {
-  const output = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let offset = 0;
-  for (const part of parts) {
-    output.set(part, offset);
-    offset += part.length;
-  }
-  return output;
-};
+import { strToU8, zipSync } from "fflate";
 
 export const buildPremiumXlsx = (sheets: WorkbookSheet[]): Uint8Array => {
   if (sheets.length === 0) throw new Error("Add at least one worksheet to export.");
@@ -142,24 +74,5 @@ export const buildPremiumXlsx = (sheets: WorkbookSheet[]): Uint8Array => {
     },
     ...sheetFiles,
   ];
-  return zipStore(files);
-};
-
-export const downloadPremiumXlsx = (sheets: WorkbookSheet[], fileName: string): void => {
-  const bytes = buildPremiumXlsx(sheets);
-  const safeName = fileName.replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/\.xlsx?$/i, "");
-  const outputBuffer = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(outputBuffer).set(bytes);
-  const blob = new Blob([outputBuffer], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${safeName || "shop-pro-report"}.xlsx`;
-  anchor.style.display = "none";
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return zipSync(Object.fromEntries(files.map(file => [file.name, strToU8(file.content)])), { level: 3 });
 };

@@ -1,3 +1,6 @@
+import { getSecurityPrincipal } from "../../lib/security";
+import { isDemoOrganization } from "../../services/ledgerReadPolicy";
+import { postedAccountChange } from "../../lib/receiptPresentation";
 import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceReadCache";
 import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
@@ -91,6 +94,7 @@ export const TransactionsExplorerView: React.FC = () => {
   const [seed] = useState(() => cache?.get<{ transactions: Transaction[]; count: number }>(`transactions:${filterKey}`));
   const [transactions, setTransactions] = useState<Transaction[]>(() => seed?.transactions || []);
   const [resultKey, setResultKey] = useState(() => seed ? filterKey : "");
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [totalCount, setTotalCount] = useState(() => seed?.count || 0);
   useEffect(() => {
     let active = true;
@@ -128,6 +132,7 @@ export const TransactionsExplorerView: React.FC = () => {
       const lastPage = Math.max(0, Math.ceil(res.count / pageSize) - 1);
       if (requestedPage > lastPage) { setPage(lastPage); return; }
       setTransactions(res.transactions); setResultKey(key);
+      setPendingOnly(res.source === "pending");
       setTotalCount(res.count);
     } catch (err) {
       if (request !== requestId.current) return;
@@ -172,10 +177,12 @@ export const TransactionsExplorerView: React.FC = () => {
       "Account ID",
       "Account",
       "Adjustment Direction",
+      "Posted Account Change (Paisa)",
     ];
     try {
       const exportedTransactions = await ledgerService.getAllFilteredTransactions(
         getCurrentFilter(),
+        isDemoOrganization(getSecurityPrincipal()?.organizationId) ? {} : { requireCloudSource: true },
       );
       if (exportedTransactions.length === 0) {
         setExportFeedback("No matching entries were found for this export. Refresh the list and try again.");
@@ -195,6 +202,7 @@ export const TransactionsExplorerView: React.FC = () => {
         tx.account_id || "",
         tx.account_name || "",
         tx.adjustment_dir || "",
+        postedAccountChange(tx) ?? "",
       ]);
       downloadCSV(
         "shop_pro_ledger_export",
@@ -218,13 +226,14 @@ export const TransactionsExplorerView: React.FC = () => {
             type="button"
             className="button button-secondary"
             onClick={handleExportCSV}
-            disabled={isExporting || isLoading || resultKey !== filterKey || Boolean(loadError) || searchQuery !== debouncedSearch || totalCount === 0}
+            disabled={pendingOnly || transactions.some(row => row.posting_state) || isExporting || isLoading || resultKey !== filterKey || Boolean(loadError) || searchQuery !== debouncedSearch || totalCount === 0}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             {isExporting ? "Preparing CSV…" : "Export CSV"}
           </button>
       } />
 
+      {pendingOnly && <p role="status" className="toast-note">Cloud history is unavailable. This list shows work pending on this device.</p>}
       {exportError && (
         <div role="alert" className="toast-note" style={{ background: "var(--danger-bg)", borderColor: "var(--danger)", color: "var(--danger)" }}>
           {exportError}
@@ -353,7 +362,7 @@ export const TransactionsExplorerView: React.FC = () => {
         transaction={selectedDetailTx}
         isOpen={Boolean(selectedDetailTx)}
         onClose={() => setSelectedDetailTx(null)}
-        canManage={canManage}
+        canManage={canManage && String(selectedDetailTx?.type) !== "investment"}
         onVoid={(tx) => {
           setSelectedDetailTx(null);
           setVoidingTx(tx);
