@@ -1,4 +1,5 @@
 import React from "react";
+import { useBusinessIdentity } from "../../context/BusinessIdentityContext";
 import { Transaction } from "../../types/ledger";
 import { receiptAmount, receiptRecordedAt } from "../../lib/receiptPresentation";
 import { formatBusinessDateTime } from "../../regional/format";
@@ -15,8 +16,10 @@ export const TransactionPrintReceipt: React.FC<TransactionPrintReceiptProps> = (
   typeLabel,
   isVoided,
   receiptDescription,
-}) => (
-  <>
+}) => {
+  const business=useBusinessIdentity();
+  return <>
+
   <style>{`
     .transaction-receipt-print { display: none; }
     @media print {
@@ -62,7 +65,9 @@ export const TransactionPrintReceipt: React.FC<TransactionPrintReceiptProps> = (
   <div className="transaction-receipt-print" aria-hidden="true">
     <div style={{ maxWidth: 640, margin: "0 auto", fontFamily: '"SP Manrope", sans-serif', fontSize: 13, lineHeight: 1.5 }}>
       <header style={{ textAlign: "center", paddingBottom: 16, marginBottom: 16, borderBottom: "2px solid #222" }}>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Shop Pro</h1>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>{business?.name || "Shop Pro"}</h1>
+        {business?.address && <p style={{whiteSpace:"pre-wrap",margin:"4px 0"}}>{business.address}</p>}
+        {(business?.phone||business?.email)&&<p style={{margin:"4px 0"}}>{[business.phone,business.email].filter(Boolean).join(" · ")}</p>}
         <p style={{ margin: "4px 0 0", fontSize: 14 }}>Entry receipt</p>
         <p style={{ margin: "4px 0 0", fontSize: 11 }}>Receipt ID: {transaction.id}</p>
       </header>
@@ -112,5 +117,5 @@ export const TransactionPrintReceipt: React.FC<TransactionPrintReceiptProps> = (
       </footer>
     </div>
   </div>
-  </>
-);
+  </>;
+};

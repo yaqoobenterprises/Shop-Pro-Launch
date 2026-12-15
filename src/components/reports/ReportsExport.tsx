@@ -1,4 +1,5 @@
 import { useEffect,useRef,useState } from "react";
+import { useBusinessIdentity } from "../../context/BusinessIdentityContext";
 import { Download } from "lucide-react";
 import { Select } from "../common/Select";
 import { Modal } from "../common/Modal";
@@ -10,8 +11,9 @@ import type { Category,LedgerAccount,Transaction } from "../../types/ledger";
 import { formatKarachiTime } from "../../lib/dates";
 import { printReport } from "./reportPrint";
 export function ReportsExport({scope,grouping,records,disabled,categories,accounts}:{scope:ReportScope;grouping:ReportGrouping;records:Transaction[]|null;disabled:boolean;categories:Category[];accounts:LedgerAccount[]}) {
+  const business=useBusinessIdentity();
   const [open,setOpen]=useState(false),[format,setFormat]=useState("xlsx"),[detail,setDetail]=useState("detailed"),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  const trigger=useRef<HTMLButtonElement>(null),active=useRef(true),scopeKey=JSON.stringify([scope,grouping]);
+  const trigger=useRef<HTMLButtonElement>(null),active=useRef(true),scopeKey=JSON.stringify([scope,grouping,business?.name,business?.address,business?.phone,business?.email]);
   const latest=useRef(scopeKey);latest.current=scopeKey;
   useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
   const exportReport=async()=>{
@@ -27,9 +29,9 @@ export function ReportsExport({scope,grouping,records,disabled,categories,accoun
       if(!canDownload())throw new Error("Report scope or session changed. Please retry.");
       assertSameRecords(records,fresh);
       const report=summarizeReport(fresh,scope,grouping);
-      const input={transactions:fresh,categories,...report.range,type:scope.type,categoryId:scope.categoryId,trend:report.trend,grouping:report.grouping,summaryOnly:detail==="summary"&&format!=="csv",accountLabel:scope.accountId==="all"?"All accounts":accounts.find(a=>a.id===scope.accountId)?.name||"Selected account"};
+      const input={business:business?{name:business.name,address:business.address,phone:business.phone,email:business.email}:undefined,transactions:fresh,categories,...report.range,type:scope.type,categoryId:scope.categoryId,trend:report.trend,grouping:report.grouping,summaryOnly:detail==="summary"&&format!=="csv",accountLabel:scope.accountId==="all"?"All accounts":accounts.find(a=>a.id===scope.accountId)?.name||"Selected account"};
       if(format==="xlsx")await exportReportsWorkbook(input,canDownload);
-      else if(format==="csv")exportToCSV("Shop-Pro-Transactions-"+report.range.fromDate+"-to",["Date","Time","Type","Category","Account","Amount (PKR)","Description","Notes","Transaction ID"],fresh.map(r=>[r.business_date,formatKarachiTime(r.device_entry_time),r.type,r.category_name||"Uncategorised",r.account_name||"Unspecified account",r.amount_paisa/100,r.raw_text||"",r.note||"",r.id]),report.range.toDate);
+      else if(format==="csv")exportToCSV("Shop-Pro-Transactions-"+report.range.fromDate+"-to",["Date","Time","Type","Category","Account","Amount (PKR)","Description","Notes","Transaction ID","Business"],fresh.map(r=>[r.business_date,formatKarachiTime(r.device_entry_time),r.type,r.category_name||"Uncategorised",r.account_name||"Unspecified account",r.amount_paisa/100,r.raw_text||"",r.note||"",r.id,business?.name||"Shop Pro"]),report.range.toDate);
       else if(printTarget)printReport(printTarget,input);
       if(active.current)setOpen(false);
     }catch(e){printTarget?.close();if(active.current)setError(e instanceof Error?e.message:"Export failed.");}

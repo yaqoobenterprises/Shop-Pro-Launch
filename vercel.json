@@ -42,6 +42,7 @@
       "ui/overview-compact-batch": false,
       "ui/overview-entrance-motion": false,
       "ui/reports-2": false,
+      "ui/profile-2": false,
       "maintenance/github-hygiene": false
     }
   }
