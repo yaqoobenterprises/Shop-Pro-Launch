@@ -139,7 +139,7 @@ describe('account recovery and keyboard editing', () => {
     await waitFor(() => expect(ledgerService.updatePaymentAccount).toHaveBeenCalledWith('bank', { is_active: true }));
     expect(await screen.findByText('Account reactivated.')).toBeInTheDocument();
     await waitFor(() => expect(reactivate).toHaveFocus());
-    expect(ledgerService.getPaymentAccounts).toHaveBeenLastCalledWith({ includeInactive: true });
+    expect(ledgerService.getPaymentAccounts).toHaveBeenLastCalledWith({ includeInactive: true, requireCloudSource: true });
   });
   it('locks submitted account fields and preserves them if creation fails', async () => {
     await ready();
