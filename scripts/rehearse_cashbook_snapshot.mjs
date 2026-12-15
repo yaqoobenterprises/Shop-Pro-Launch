@@ -81,6 +81,8 @@ try {
     '-e', `POSTGRES_PASSWORD=${randomBytes(24).toString('hex')}`, image]);
   started = true;
   process.env.SHOP_PRO_PG_CLIENT_IMAGE = image;
+  // Production roots from the official Supabase CLI at 18b385dfd89c0c54bf5a3518636c82c65e1f9d87.
+  process.env.SUPABASE_DB_CA_CERT ||= await readFile(new URL('./recovery/supabase-production-ca.pem', import.meta.url), 'utf8');
   const db = databaseConfig(input);
   const caFile = process.env.SUPABASE_DB_CA_CERT ? join(directory, 'source-ca.pem') : undefined;
   if (caFile) await writeFile(caFile, process.env.SUPABASE_DB_CA_CERT, { mode: 0o600 });
