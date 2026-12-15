@@ -8,6 +8,7 @@ import { formatTime, type ChatMessage, type LocalThread } from "../../services/l
 interface LedgerMateSurfaceProps {
   activeThread: LocalThread | null; threads: LocalThread[]; messages: ChatMessage[]; error: string | null;
   online: boolean; checking: boolean; sending: boolean; actionBusy: boolean;
+  cloudAvailable?: boolean;
   syncStatus: "loading" | "synced" | "local" | "error"; healthModel: string; input: string;
   pendingAction: PendingAction | null; historyOpen: boolean; showActionDetails: boolean;
   endRef: MutableRefObject<HTMLDivElement | null>; textareaRef: MutableRefObject<HTMLTextAreaElement | null>;
@@ -33,7 +34,7 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
   setInput, setError, setHistoryOpen, setShowActionDetails, onCreateThread, onChooseThread,
   onClearHistory, onSend, onCopy, onRegenerate, onConfirmAction, onCancelAction, onRefresh, onConversationScroll,
   listLoading, listError, historyError, onRetryThreads, onRetryHistory,
-  canRetryResponse, onRetryResponse, onStop, canStop,
+  canRetryResponse, onRetryResponse, onStop, canStop, cloudAvailable = true,
 }) => {
   const closeHistory = useRef<HTMLButtonElement>(null);
   const historyTrigger = useRef<HTMLButtonElement>(null);
@@ -95,7 +96,8 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
       {error && <div ref={errorRef} tabIndex={-1} className="lm-error" role="alert"><span>{error}</span><button type="button" aria-label="Dismiss error" onClick={() => setError(null)}><X size={16} /></button></div>}
       {canRetryResponse && <div className="lm-response-recovery"><span>Your question is retained.</span><button type="button" onClick={onRetryResponse} disabled={sending || !online || checking || Boolean(historyError)}>Retry response</button></div>}
       {sending && canStop && <div className="lm-response-recovery" role="status"><span>Preparing your response…</span><button type="button" onClick={onStop}>Stop response</button></div>}
-      {!online && !checking && <div className="lm-offline-banner"><span>Draft a question while reconnecting.</span><button type="button" onClick={onRefresh}><RefreshCw size={14} />Retry connection</button></div>}
+      {!cloudAvailable ? <div className="lm-offline-banner" role="status">Sign in to your cloud shop to use LedgerMate.</div>
+        : !online && !checking && <div className="lm-offline-banner"><span>Draft a question while reconnecting.</span><button type="button" onClick={onRefresh}><RefreshCw size={14} />Retry connection</button></div>}
       <form className="lm-composer-wrap" onSubmit={event => onSend(event)}>
         <div className="lm-composer"><textarea ref={textareaRef} value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask LedgerMate…" rows={1} maxLength={12000} disabled={sending || syncStatus === "loading" || Boolean(pendingAction) || Boolean(historyError)} aria-label="Message LedgerMate AI" />
           <button className="lm-send-button" type="submit" aria-label="Send message" disabled={!input.trim() || !online || checking || sending || syncStatus === "loading" || Boolean(pendingAction) || Boolean(historyError)}>{sending ? <LoaderCircle className="lm-spin" size={19} /> : <ArrowUp size={20} />}</button>

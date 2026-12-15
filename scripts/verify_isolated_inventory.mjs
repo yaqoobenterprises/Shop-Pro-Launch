@@ -96,6 +96,17 @@ assert.equal(await rpc('record_inventory_payment', receipt), receipt.payment_key
 assert.equal(await rpc('record_inventory_payment', receipt), receipt.payment_key);
 await documentAmounts(sale, { paid_paisa: 700, due_paisa: 1500, cogs_paisa: 1200 });
 
+// Match the application's document-scoped embedded query, including exact counts.
+const detailMovements = await client.from('inventory_movements')
+  .select('id,line_id,item_id,quantity_change::text,value_change_paisa,reverses_movement_id,inventory_lines!inner(document_id)', { count: 'exact' })
+  .eq('organization_id', shop).eq('inventory_lines.document_id', sale).order('id').range(0,499);
+assert.equal(expectData(detailMovements).length, 2);
+assert.equal(detailMovements.count, 2);
+const privateDetail = await other.client.from('inventory_movements')
+  .select('id,inventory_lines!inner(document_id)', { count: 'exact' }).eq('inventory_lines.document_id',sale);
+assert.deepEqual(expectData(privateDetail), []);
+assert.equal(privateDetail.count, 0);
+
 const funds = expectData(await client.from('payment_accounts').select('balance_paisa').eq('id', account).single());
 const movements = expectData(await client.from('account_ledger_entries').select('amount_paisa').eq('account_id', account));
 assert.deepEqual(movements.map(row => row.amount_paisa).sort((a, b) => a - b), [-500, 700, 1000]);

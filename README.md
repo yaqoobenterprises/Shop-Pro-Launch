@@ -7,7 +7,7 @@ Shop Pro is an actively developed **React 19 + TypeScript progressive web app (P
 > [!IMPORTANT]
 > **Current product: cashbook, not a complete double-entry ERP.** General Journal, General Ledger, Trial Balance, Balance Sheet, customer/vendor subledgers, inventory, purchases, sales invoicing, and broader ERP capabilities are **planned**, not features available in the current production application.
 >
-> **Current review:** The [2 December audit](docs/audit/2026-12-02.md) records the verified live state, first reliability fixes, and remaining release blockers. Recovery, legacy expense/import paths, identity lifecycle, and AI authorization still need work before the broader redesign is released. See [Security](SECURITY.md), [Database](DATABASE.md), and [Rollout](docs/ROLLOUT.md).
+> **Current review:** The [15 December audit](docs/audit/2026-12-15.md), [prioritized plan](docs/audit/2026-12-15-plan.md) and [verification record](docs/audit/2026-12-15-verification.md) record the current evidence and release gates. Database/Auth/Storage recovery, hosted security controls and final approval remain required. See [Security](SECURITY.md), [Database](DATABASE.md), and [Rollout](docs/ROLLOUT.md).
 
 [Getting started](#getting-started) · [Current features](#current-features) · [Architecture](#architecture) · [AI and privacy](#ledgermate-ai-and-privacy) · [Engineering checks](#engineering-checks) · [Roadmap](#product-direction)
 
@@ -31,7 +31,7 @@ Shop Pro's current operating result is **active income minus active operating ex
 
 ### Requirements
 
-- **Node.js 22+** and npm (use the checked-in `package-lock.json`).
+- **Node.js 24 LTS** and npm (match `.node-version`, CI and the Vercel runtime; use the checked-in `package-lock.json`).
 - A Supabase project **only if you need authenticated cloud features**.
 - No paid AI API is needed for the basic cashbook UI. LedgerMate Cloud AI requires separately configured server-side credentials.
 
@@ -138,7 +138,7 @@ The web app deploys from `main` to Vercel as a **Vite** application (`npm run bu
 
 **Database migrations are not applied by importing the Vercel project.** Check the connected migration ledger, effective permissions, and staging results before any schema rollout; pending authorization and AI-chat migrations require separate review.
 
-The on-demand workflow exports the public application tables, including Inventory documents, payments and reversals. It requires protected GitHub Actions secrets and a separate private repository. Archive validation checks table coverage, counts, checksums and application relationships. The export reads tables separately. Use a PostgreSQL snapshot with Auth coverage for database-level recovery and rehearse the restore in isolation. [Database backup workflow](.github/workflows/daily-backup.yml)
+The on-demand workflow exports all 52 current public application tables, including retained accounting/party records and Inventory documents, payments and reversals. Version 5 validates complete composite keys; versions 2–4 remain readable. It requires protected GitHub Actions secrets and a separate private repository. Archive validation checks table coverage, counts, checksums and application relationships. This export reads tables separately and excludes private state, Auth and Storage. Use a consistent PostgreSQL snapshot plus Auth/Storage coverage for disaster recovery and rehearse the restore in isolation. [Application archive workflow](.github/workflows/daily-backup.yml)
 
 ## Repository layout
 

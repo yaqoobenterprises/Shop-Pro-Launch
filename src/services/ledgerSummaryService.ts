@@ -7,7 +7,10 @@ export async function getMonthlyLedgerSummary(year: number, month: number, optio
     const principal = getSecurityPrincipal();
     const isDemo = isDemoOrganization(principal?.organizationId);
     if (options.requireCloudSource) await requireAuthoritativeCloudRead(principal, 'monthly ledger summaries');
+    if (!principal) return null;
+    const verify = () => { if (principal !== getSecurityPrincipal()) throw new Error('Your workspace changed while loading the monthly summary.'); };
     if (!isDemo && principal && await hasConfiguredCloudSession(principal.id)) {
+      verify();
       try {
         const supabase = getSupabaseClient();
         const { data, error } = await supabase
@@ -16,6 +19,7 @@ export async function getMonthlyLedgerSummary(year: number, month: number, optio
           .eq('year', year)
           .eq('month', month)
           .maybeSingle();
+        verify();
         if (!error && data) {
           return {
             month_start: data.month_start,
@@ -42,9 +46,9 @@ export async function getMonthlyLedgerSummary(year: number, month: number, optio
     if (options.requireCloudSource) return null;
 
     const queue = (await getOfflineQueue()).filter((tx) =>
-      !principal ||
-      (tx.organizationId === principal.organizationId && tx.createdBy === principal.id),
+      tx.organizationId === principal.organizationId && tx.createdBy === principal.id,
     );
+    verify();
     const prefix = `${year}-${String(month).padStart(2, '0')}`;
     const monthlyTxs = queue.filter((tx) => tx.businessDate.startsWith(prefix));
     if (!monthlyTxs.length) return null;
@@ -81,7 +85,10 @@ export async function getYearlyLedgerSummary(year: number, options: LedgerReadOp
     const principal = getSecurityPrincipal();
     const isDemo = isDemoOrganization(principal?.organizationId);
     if (options.requireCloudSource) await requireAuthoritativeCloudRead(principal, 'yearly ledger summaries');
+    if (!principal) return [];
+    const verify = () => { if (principal !== getSecurityPrincipal()) throw new Error('Your workspace changed while loading yearly summaries.'); };
     if (!isDemo && principal && await hasConfiguredCloudSession(principal.id)) {
+      verify();
       try {
         const supabase = getSupabaseClient();
         const { data, error } = await supabase
@@ -89,6 +96,7 @@ export async function getYearlyLedgerSummary(year: number, options: LedgerReadOp
           .select('*')
           .eq('year', year)
           .order('month', { ascending: true });
+        verify();
         if (!error && data && (data.length > 0 || options.requireCloudSource)) {
           return data.map((row: any) => ({
             month_start: row.month_start,
@@ -118,6 +126,7 @@ export async function getYearlyLedgerSummary(year: number, options: LedgerReadOp
         transaction.createdBy === principal.id &&
         transaction.businessDate.startsWith(`${year}-`),
       );
+      verify();
       const months = new Map<number, MonthlySummary>();
       for (const transaction of queue) {
         const month = Number(transaction.businessDate.slice(5, 7));

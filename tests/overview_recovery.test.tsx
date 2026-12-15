@@ -158,7 +158,7 @@ describe('Overview source recovery', () => {
     act(() => window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT)));
     await waitFor(() => expect(ledgerService.getDailySummary).toHaveBeenCalledTimes(2));
     expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(2);
-    expect(result.current.comparisonVersion).toBeGreaterThan(previousVersion);
+    await waitFor(() => expect(result.current.comparisonVersion).toBeGreaterThan(previousVersion));
   });
 });
 

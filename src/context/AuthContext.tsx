@@ -12,6 +12,7 @@ import { getErrorMessage } from "../lib/authErrors";
 import { saveProfileUpdates, syncVerifiedAuthProfile } from "../services/profileService";
 import { saveBusinessFields, type BusinessFields } from "../services/businessProfileService";
 import { BusinessIdentityContext } from "./BusinessIdentityContext";
+import { updateCloudPassword } from "../services/cloudCredentialService";
 
 import { isExpectedOAuthMessage } from "../lib/oauthMessages";
 const VERIFIED_WORKSPACE = "shop-pro:verified-device-workspace";
@@ -623,7 +624,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     newPassword: string,
     currentPassword?: string,
   ): Promise<{ success: boolean; error?: string }> => {
-    const cleanPass = newPassword.trim();
+    const cleanPass = newPassword;
     if (cleanPass.length < 8) {
       return {
         success: false,
@@ -632,32 +633,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     try {
+      const target = user;
+      const epoch = activation.current;
+      if (!target) return { success: false, error: "Sign in to update your password." };
       if (isCloudAccount) {
-        const client = getSupabaseClient();
-        const { data: authUserData, error: authUserError } = await client.auth.getUser();
-        if (authUserError || !authUserData.user) {
-          return { success: false, error: authUserError?.message || "Sign in again to update your password." };
-        }
-        const { error: supaErr } = await client.auth.updateUser({
-          password: cleanPass,
-          ...(currentPassword ? { current_password: currentPassword } : {}),
-          data: {
-            ...(authUserData.user.user_metadata || {}),
-            password_login_enabled: true,
-          },
-        });
-        if (supaErr) {
-          return { success: false, error: supaErr.message };
-        }
+        await updateCloudPassword(target.id, cleanPass, currentPassword, () => epoch === activation.current);
+        setUser(prev => prev?.id === target.id && prev.organization_id === target.organization_id
+          ? { ...prev, password_hash: undefined } : prev);
+        if (epoch === activation.current) setHasPasswordAccount(true);
+        return { success: true };
       }
-      if (user) {
+      if (target) {
         const newHash = await hashPassword(cleanPass);
+        if (epoch !== activation.current) throw new Error("Your account changed. Try again.");
         await sqliteRepository.updateProfile({
-          id: user.id,
+          id: target.id,
           password_hash: newHash,
         });
-        setUser((prev) => (prev ? { ...prev, password_hash: newHash } : null));
-        setHasPasswordAccount(true);
+        setUser(prev => prev?.id === target.id && prev.organization_id === target.organization_id ? { ...prev, password_hash: newHash } : prev);
+        if (epoch === activation.current) setHasPasswordAccount(true);
       }
       return { success: true };
     } catch (err: any) {
@@ -1138,21 +1132,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const completePasswordReset = async (
     newPassword: string,
   ): Promise<{ error?: string }> => {
-    const cleanPass = newPassword.trim();
+    const cleanPass = newPassword;
     if (cleanPass.length < 8) {
       return { error: "Password must be at least 8 characters long." };
     }
     try {
-      const { error: supaErr } = await getSupabaseClient().auth.updateUser({
-        password: cleanPass,
-      });
-      if (supaErr) {
-        return { error: supaErr.message };
-      }
-      setIsPasswordRecovery(false);
-      if (typeof window !== "undefined") {
-        window.history.replaceState(null, "", window.location.pathname);
-      }
+      const epoch = activation.current;
+      await updateCloudPassword(user?.id, cleanPass, undefined, () => epoch === activation.current);
+      if (epoch === activation.current) setIsPasswordRecovery(false);
+      try { window.history.replaceState(null, "", window.location.pathname); } catch { /* Auth already acknowledged the change. */ }
       return {};
     } catch (e: any) {
       return {
@@ -1173,14 +1161,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     activating.current = null;
     deviceLocked.current = false;
     setSecurityPrincipal(null);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("yaqoob_signed_out", "true");
-      localStorage.removeItem(ACTIVE_PROFILE_KEY);
-    }
-    if (isSupabaseReady)
-      await getSupabaseClient()
-        .auth.signOut()
-        .catch(() => {});
+    // Render the signed-out state before any network or browser-storage work.
     setUser(null);
     setRole(null);
     setLocalAccount(null);
@@ -1193,6 +1174,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setOrganization(EMPTY_ORGANIZATION);
     setSecurityPrincipal(null);
     setIsLocked(true);
+    try {
+      localStorage.setItem("yaqoob_signed_out", "true");
+      localStorage.removeItem(ACTIVE_PROFILE_KEY);
+      localStorage.removeItem(VERIFIED_WORKSPACE);
+    } catch { /* Blocked device storage must not retain the visible workspace. */ }
+    if (isSupabaseReady) await getSupabaseClient().auth.signOut().catch(() => {});
   };
 
   const verifyMfaChallenge = async (code: string): Promise<{ success: boolean; error?: string }> => {

@@ -7,6 +7,8 @@ export default defineConfig({
   envDir: false,
   plugins: [react() as any],
   test: {
+    // Local archives can contain complete historical repositories and tests.
+    include: ['tests/**/*.{test,spec}.{ts,tsx,js,jsx}'],
     env: {
       VITE_SUPABASE_URL: 'https://supabase-ci.invalid',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ci_test',

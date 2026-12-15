@@ -1,4 +1,6 @@
 import type { Transaction } from "../types/ledger";
+import { addMinorUnits, positiveMinorUnits } from "./checkedMoney";
+export { calculateReportTotals } from './reportTotals';
 export interface ReportTrendBucket {
   key: string;
   label: string;
@@ -100,7 +102,9 @@ export const buildReportTrend = (
     }
   }
   for (const transaction of transactions) {
+    if (transaction.status !== "active") continue;
     if (transaction.business_date < startDate || transaction.business_date > endDate) continue;
+    const amount = positiveMinorUnits(transaction.amount_paisa);
     const key = bucketStart(transaction.business_date, grouping);
     let bucket = buckets.get(key);
     if (!bucket) {
@@ -120,11 +124,11 @@ export const buildReportTrend = (
     }
     bucket.transaction_count += 1;
     if (transaction.type === "income") {
-      bucket.income_paisa += Number(transaction.amount_paisa) || 0;
-      bucket.net_profit_paisa += Number(transaction.amount_paisa) || 0;
+      bucket.income_paisa = addMinorUnits(bucket.income_paisa, amount);
+      bucket.net_profit_paisa = addMinorUnits(bucket.net_profit_paisa, amount);
     } else if (transaction.type === "expense") {
-      bucket.expense_paisa += Number(transaction.amount_paisa) || 0;
-      bucket.net_profit_paisa -= Number(transaction.amount_paisa) || 0;
+      bucket.expense_paisa = addMinorUnits(bucket.expense_paisa, amount);
+      bucket.net_profit_paisa = addMinorUnits(bucket.net_profit_paisa, -amount);
     }
   }
   return [...buckets.values()].sort((left, right) => left.key.localeCompare(right.key));
@@ -134,6 +138,8 @@ export const buildReportCategoryBreakdown = (
 ): ReportCategoryBucket[] => {
   const grouped = new Map<string, ReportCategoryBucket>();
   for (const transaction of transactions) {
+    if (transaction.status !== "active") continue;
+    const amount = positiveMinorUnits(transaction.amount_paisa);
     const categoryId = transaction.category_id || null;
     const categoryName = transaction.category_name || (
       transaction.type === "income" ? "General Income" :
@@ -142,7 +148,7 @@ export const buildReportCategoryBreakdown = (
     const key = `${categoryId || "uncategorised"}:${transaction.type}`;
     const existing = grouped.get(key);
     if (existing) {
-      existing.total_paisa += Number(transaction.amount_paisa) || 0;
+      existing.total_paisa = addMinorUnits(existing.total_paisa, amount);
       existing.entry_count += 1;
     } else {
       grouped.set(key, {
@@ -150,46 +156,10 @@ export const buildReportCategoryBreakdown = (
         category_id: categoryId,
         category_name: categoryName,
         type: transaction.type,
-        total_paisa: Number(transaction.amount_paisa) || 0,
+        total_paisa: amount,
         entry_count: 1,
       });
     }
   }
   return [...grouped.values()].sort((left, right) => right.total_paisa - left.total_paisa);
-};
-export const calculateReportTotals = (transactions: Transaction[]) => {
-  return transactions.reduce((totals, transaction) => {
-    const amount = Number(transaction.amount_paisa) || 0;
-    totals.transaction_count += 1;
-    switch (transaction.type) {
-      case "income":
-        totals.income_paisa += amount;
-        totals.net_profit_paisa += amount;
-        break;
-      case "expense":
-        totals.expense_paisa += amount;
-        totals.net_profit_paisa -= amount;
-        break;
-      case "capital_in":
-        totals.capital_in_paisa += amount;
-        break;
-      case "withdrawal":
-        totals.withdrawal_paisa += amount;
-        break;
-      case "adjustment":
-        if (transaction.adjustment_dir === "in") totals.adjustment_in_paisa += amount;
-        else if (transaction.adjustment_dir === "out") totals.adjustment_out_paisa += amount;
-        break;
-    }
-    return totals;
-  }, {
-    income_paisa: 0,
-    expense_paisa: 0,
-    net_profit_paisa: 0,
-    capital_in_paisa: 0,
-    withdrawal_paisa: 0,
-    adjustment_in_paisa: 0,
-    adjustment_out_paisa: 0,
-    transaction_count: 0,
-  });
 };

@@ -1,0 +1,37 @@
+import type { Transaction } from '../types/ledger';
+import { addMinorUnits, positiveMinorUnits } from './checkedMoney';
+
+/** Active cashbook operating result; capital and drawings remain separate. */
+export const calculateReportTotals = (transactions: Transaction[]) => {
+  return transactions.reduce((totals, transaction) => {
+    if (transaction.status !== 'active') return totals;
+    const amount = positiveMinorUnits(transaction.amount_paisa);
+    totals.transaction_count += 1;
+    switch (transaction.type) {
+      case 'income':
+        totals.income_paisa = addMinorUnits(totals.income_paisa, amount);
+        totals.net_profit_paisa = addMinorUnits(totals.net_profit_paisa, amount);
+        break;
+      case 'expense':
+        totals.expense_paisa = addMinorUnits(totals.expense_paisa, amount);
+        totals.net_profit_paisa = addMinorUnits(totals.net_profit_paisa, -amount);
+        break;
+      case 'capital_in':
+        totals.capital_in_paisa = addMinorUnits(totals.capital_in_paisa, amount);
+        break;
+      case 'withdrawal':
+        totals.withdrawal_paisa = addMinorUnits(totals.withdrawal_paisa, amount);
+        break;
+      case 'adjustment':
+        if (transaction.adjustment_dir === 'in') totals.adjustment_in_paisa = addMinorUnits(totals.adjustment_in_paisa, amount);
+        else if (transaction.adjustment_dir === 'out') totals.adjustment_out_paisa = addMinorUnits(totals.adjustment_out_paisa, amount);
+        else throw new Error('Adjustment direction could not be verified.');
+        break;
+      default: throw new Error('Transaction type could not be verified.');
+    }
+    return totals;
+  }, {
+    income_paisa: 0, expense_paisa: 0, net_profit_paisa: 0, capital_in_paisa: 0,
+    withdrawal_paisa: 0, adjustment_in_paisa: 0, adjustment_out_paisa: 0, transaction_count: 0,
+  });
+};
