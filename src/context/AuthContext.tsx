@@ -10,6 +10,8 @@ import { isPlaceholderProfileName } from "../lib/profileDisplay";
 import { hashPassword, hashPin, MIN_PIN_LENGTH, verifyPassword, verifyPin } from "../lib/authCredentials";
 import { getErrorMessage } from "../lib/authErrors";
 import { saveProfileUpdates } from "../services/profileService";
+import { saveBusinessFields, type BusinessFields } from "../services/businessProfileService";
+import { BusinessIdentityContext } from "./BusinessIdentityContext";
 
 import { isExpectedOAuthMessage } from "../lib/oauthMessages";
 const ACTIVE_PROFILE_KEY = "yaqoob_active_profile";
@@ -89,6 +91,7 @@ interface AuthContextType {
   cancelPasswordReset: () => void;
   resetConnectionAndSession: () => Promise<void>;
   signOut: () => Promise<void>;
+  saveBusinessProfile: (fields: BusinessFields) => Promise<{success:boolean;error?:string;warning?:string}>;
   updateOrganization: (org: Partial<Organization>) => void;
   completeOnboarding: (orgData: Partial<Organization>) => void;
   isDemoMode: boolean;
@@ -242,7 +245,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             if (typeof window !== "undefined") {
               localStorage.removeItem("yaqoob_signed_out");
             }
-            await activateSession(session.user.id);
+            const id = session.user.id;
+            window.setTimeout(() => { if (!cancelled) void activateSession(id); }, 0);
           }
         },
       );
@@ -431,7 +435,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       let needUpdate = false;
       const updates: any = {};
       if (profileData) {
-        if (googleAvatar && !profileData.avatar_url) {
+        if (googleAvatar && profileData.avatar_url == null) {
           updates.avatar_url = googleAvatar;
           profileData.avatar_url = googleAvatar;
           needUpdate = true;
@@ -441,6 +445,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           profileData.full_name = googleName;
           needUpdate = true;
         }
+        if (authUser.email && authUser.email !== profileData.email) { updates.email = authUser.email; profileData.email = authUser.email; needUpdate = true; }
         if (needUpdate) {
           try {
             const { error: updateError } = await client
@@ -478,6 +483,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     }
 
+    const verifiedOrganization = organizationData;
     // Fallback: If organization was not fetched directly via Supabase query, construct safe defaults
     if (!organizationData) {
       const meta = authUser?.user_metadata || {};
@@ -498,7 +504,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         id: profileData?.organization_id || crypto.randomUUID(),
         name: shopName,
         owner_name: ownerName,
-        email: profileData?.email || authUser?.email,
+        email: undefined,
         created_at: new Date().toISOString(),
       };
     }
@@ -547,6 +553,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     activate(profileData as UserProfile, organizationData, true);
+    if (verifiedOrganization && profileData.role === "OWNER") { const { name,email,phone,address } = verifiedOrganization; void sqliteRepository.updateOrganization({id:verifiedOrganization.id,name,email:email||"",phone:phone||"",address:address||""}).catch(() => console.warn("Could not refresh business contact cache.")); }
     setHasPasswordAccount(
       (Array.isArray(authUser?.identities) && authUser.identities.some((identity: { provider?: string }) => identity.provider === "email")) ||
         authUser?.user_metadata?.password_login_enabled === true ||
@@ -825,23 +832,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     };
     void sqliteRepository.updateOrganization(updated);
     setOrganization(updated);
-    if (
-      user &&
-      (Object.prototype.hasOwnProperty.call(orgData, "owner_name") ||
-        Object.prototype.hasOwnProperty.call(orgData, "email"))
-    ) {
-      const updatedUser = {
-        ...user,
-        ...(Object.prototype.hasOwnProperty.call(orgData, "owner_name")
-          ? { full_name: updated.owner_name }
-          : {}),
-        ...(Object.prototype.hasOwnProperty.call(orgData, "email")
-          ? { email: updated.email || user.email }
-          : {}),
-      };
-      setUser(updatedUser);
-      setSecurityPrincipal(updatedUser);
-    }
+  };
+  const saveBusinessProfile = async (fields: BusinessFields) => {
+    if (!user || isDemoMode) return { success: false, error: "Sign in to your business account." };
+    const result = await saveBusinessFields(user, organization.id, isCloudAccount, fields);
+    if (result.success) setOrganization(current => current.id === organization.id ? { ...current, ...result.fields } : current);
+    return result;
   };
 
   const completeOnboarding = (orgData: Partial<Organization>) => {
@@ -1455,6 +1451,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         cancelPasswordReset,
         resetConnectionAndSession,
         signOut,
+        saveBusinessProfile,
         updateOrganization,
         completeOnboarding,
         isDemoMode,
@@ -1464,7 +1461,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         clearError: () => setError(null),
       }}
     >
-      {children}
+      <BusinessIdentityContext.Provider value={user && organization.id === user.organization_id ? organization : null}>{children}</BusinessIdentityContext.Provider>
     </AuthContext.Provider>
   );
 };

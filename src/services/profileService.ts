@@ -1,6 +1,7 @@
 import { UserProfile } from "../types";
 import { getSupabaseClient, hasActiveSupabaseSession, isSupabaseConfigured } from "../lib/supabase";
 import { sqliteRepository } from "./sqliteRepository";
+import { validAvatarChoice } from "../lib/avatarLibrary";
 import { getErrorMessage } from "../lib/authErrors";
 
 export type ProfileUpdates = {
@@ -13,8 +14,9 @@ export async function saveProfileUpdates(
   isCloudAccount: boolean,
   updates: ProfileUpdates,
 ): Promise<{ success: true; user: UserProfile } | { success: false; error: string }> {
+  if (updates.avatar_url !== undefined && updates.avatar_url !== user.avatar_url && !validAvatarChoice(updates.avatar_url)) return { success:false,error:"Choose a supported avatar or photo." };
   const cleanName = updates.full_name?.trim();
-  if (updates.full_name !== undefined && !cleanName) {
+  if (updates.full_name !== undefined && (!cleanName || cleanName.length > 80)) {
     return { success: false, error: "Enter your name." };
   }
 
