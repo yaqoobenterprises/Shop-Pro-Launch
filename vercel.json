@@ -14,6 +14,7 @@
       "destination": "/index.html"
     }
   ],
+  "git": { "deploymentEnabled": { "codex/cashbook-backup-activation": false } },
   "headers": [
     {
       "source": "/(.*)",
