@@ -1,6 +1,6 @@
 # Continue the Shop Pro audit in Codex Cloud
 
-The owner resumed this audit in Cloud on 15 December 2026 and explicitly approved publishing the tested continuation to the existing audit branch. Application changes are published as `c23b499b068b6e5308cf7600d40fcbf94f718330`; the audit checkpoint is `ed67bc39d3b845c15532a0229332323572bc2970`. Their trees exactly match local approval commits `c8a5917` and `15e2442`, respectively. Later documentation may follow. PR #175 remains draft. Publication approval does not authorize merge, deployment, production exports or hosted setting changes. No credentials or business exports were transferred.
+The owner resumed this audit in Cloud on 15 December 2026 and explicitly approved publishing the tested continuation to the existing audit branch. Application changes are published as `c23b499b068b6e5308cf7600d40fcbf94f718330`; the audit checkpoint is `ed67bc39d3b845c15532a0229332323572bc2970`. Their trees exactly match local approval commits `c8a5917` and `15e2442`, respectively. Later documentation may follow. The owner subsequently approved merge and deployment of PR #175 on the existing project, deferred encrypted recovery and paid leaked-password protection, and prohibited spending. Production exports and hosted security changes remain outside this release. This file records the pre-merge handoff; final merge/deployment results belong to PR #175. No credentials or business exports were transferred.
 
 ## Start from the preserved work
 
@@ -39,8 +39,8 @@ Complete the in-depth technical/product/security/financial audit, prepare a prio
 ## Next actions
 
 1. Verify both exact-head GitHub jobs before accepting any subsequent commit. The environment terminal credential `aqvoraofficial` cannot push (HTTP 403); use the connected owner account, whose write permission was verified, with a lease on the observed branch head. Reconcile concurrent changes instead of overwriting them.
-2. Keep the draft PR description and this verification record current. Application source and browser checks are complete; owner-controlled recovery, hosted security/approval/header acceptance, representative workload measurements and real-device/accessibility gates remain open. See [remaining gates](2026-12-15-release-gates.md).
-3. Keep production unchanged. Final owner approval is still required before merge or deployment. No production exports or configuration changes are authorized by this checkpoint.
+2. Keep PR #175 and this verification record current. Application source and browser checks are complete. Encrypted recovery and paid leaked-password protection are deferred by the owner; workload measurements and physical-device/screen-reader certification remain follow-up work. Verify public headers/demo after the production rollout. See [release decisions](2026-12-15-release-gates.md).
+3. The owner authorized merge/deployment using the existing Vercel project. Complete both current CI jobs, merge through the protected branch and verify the resulting production deployment. Do not apply SQL, export business data, purchase/upgrade services or change Auth settings. Retain previous production deployment `dpl_FgAnsZbqiU1MUy7W9z2UJodvu9U4` for application rollback if rollout checks fail.
 
 ## Connected service facts
 

@@ -16,7 +16,7 @@ Baseline production commit: `6ea7085f1e56e6106a3289cf6a57ae81bec6c79d`. Audit br
 - Tests verify exact password input, current-password rejection, changed-user rejection and acknowledged Auth success despite failed device cache cleanup.
 - Provider-level tests verify immediate removal of user/workspace state while remote sign-out is pending, even when browser storage throws. Recovery uses exact password input and clears the previous local verifier on a best-effort basis.
 - Live inspected authorization helpers use active canonical memberships/profiles. MFA policies are restrictive, exposed views are security invokers, and no public security-definer function grants anonymous execution.
-- Hosted leaked-password protection remains disabled and is a release gate. Review [Supabase password security](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection) and plan availability before enabling it. Password minimums were not silently changed by this branch.
+- Hosted leaked-password protection remains disabled. The owner explicitly deferred its paid plan upgrade for this release. Review [Supabase password security](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection) and plan availability before enabling it. Password minimums were not silently changed by this branch.
 
 ## Browser and experience
 
@@ -52,14 +52,14 @@ The published continuation checkpoint `ed67bc39d3b845c15532a0229332323572bc2970`
 
 Cloud administrative recheck: main protection reads returned HTTP 403 using the environment credential and owner connector; the earlier main settings remain dated evidence. The production-backups environment still lists branch policy only, with no reviewer rule. No hosted policy was changed.
 
-The owner explicitly approved publishing the continuation after the initial public-source publication hold. Source is published as `c23b499b068b6e5308cf7600d40fcbf94f718330`; the documentation checkpoint is `ed67bc39d3b845c15532a0229332323572bc2970`. Their trees exactly match local approval commits `c8a5917` and `15e2442`; GitHub-created commit metadata accounts for the different commit IDs. PR #175 remains draft. Publication used the connected owner account after verifying write access; the environment terminal credential's HTTP 403 was not retried. The audit branch explicitly disables Vercel Git deployment. No merge, backup activation, hosted setting change or deployment occurred.
+The owner explicitly approved publishing the continuation after the initial public-source publication hold. Source is published as `c23b499b068b6e5308cf7600d40fcbf94f718330`; the documentation checkpoint is `ed67bc39d3b845c15532a0229332323572bc2970`. Their trees exactly match local approval commits `c8a5917` and `15e2442`; GitHub-created commit metadata accounts for the different commit IDs. At the publication checkpoint PR #175 remained draft; the owner subsequently approved merge/deployment using existing services. Publication used the connected owner account after verifying write access; the environment terminal credential's HTTP 403 was not retried. The audit branch explicitly disables Vercel Git deployment. At that checkpoint no merge, backup activation, hosted setting change or deployment had occurred. The later release authorization is recorded below.
 
-## Remaining release gates
+## Final release scope and follow-up
 
 1. Require both GitHub jobs on the exact final head after every subsequent change. Publication is approved and complete; retain final-head CI links in the PR.
-2. Production-derived encrypted consistent database backup, private operational state, Auth and Storage coverage, independent key custody, isolated restore and measured recovery objectives. Public REST archives do not satisfy this gate. [PostgreSQL consistent backup](https://www.postgresql.org/docs/17/app-pgdump.html).
-3. Owner review of leaked-password protection, required approval policy, hosted headers, production environment settings and rollback procedure.
-4. Representative staging query/load measurements, triaged FK indexes, real-device/accessibility acceptance and privacy-safe monitoring.
-5. Final owner approval before production release. No new SQL migrations are included in this branch.
+2. Deferred by owner: production-derived encrypted consistent database backup, private operational state, Auth and Storage coverage, independent key custody, isolated restore and measured recovery objectives. Public REST archives do not satisfy this gate. [PostgreSQL consistent backup](https://www.postgresql.org/docs/17/app-pgdump.html).
+3. Paid leaked-password protection is deferred because the owner has zero budget. Preserve existing Auth/hosting settings. Verify hosted headers and the deployed revision after release; retain the existing READY production deployment as rollback target.
+4. Follow-up, not claimed complete: representative staging query/load measurements, triaged FK indexes, physical-device/screen-reader acceptance and new monitoring. Current automated authorization, financial, browser and bundle checks remain the release evidence.
+5. The owner explicitly approved merge and deployment on 15 December 2026, directed that recovery be left out here, and prohibited spending. No new SQL migrations are included. Production deployment/headers/demo/error checks must be recorded in PR #175 after rollout.
 
 Recovery drafts #134/#136 and #152 were inspected without merging; schema/API mismatches prevent wholesale reuse. Concrete evidence requirements and blockers are in [remaining release gates](2026-12-15-release-gates.md).
