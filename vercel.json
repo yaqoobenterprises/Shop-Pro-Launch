@@ -43,7 +43,8 @@
       "ui/overview-entrance-motion": false,
       "ui/reports-2": false,
       "ui/profile-2": false,
-      "maintenance/github-hygiene": false
+      "maintenance/github-hygiene": false,
+      "ui/next-polish-batch": false
     }
   }
 }

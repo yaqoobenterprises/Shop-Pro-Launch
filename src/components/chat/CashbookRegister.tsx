@@ -22,7 +22,7 @@ function PendingEntry({ draft, accounts, busy, onPost }: {
   const [choice, setChoice] = useState("");
   const account = draft.pending_account_id || choice;
   return <li className="cashbook-record cashbook-record--draft">
-    <span><strong title={description(draft)}>{description(draft)}</strong><small>{draft.pending_account_id ? "Pending" : "Draft"}{draft.business_date && ` · ${draft.business_date}`}</small></span>
+    <span><strong>{description(draft)}</strong><small>{draft.pending_account_id ? "Pending" : "Draft"}{draft.business_date && ` · ${draft.business_date}`}</small></span>
     <strong className="cashbook-record-amount">{formatPaisa(draft.amount_paisa)}</strong>
     <div className="cashbook-pending-action">
       {draft.pending_account_id ? <small>{accounts.find(item => item.id === account)?.name || "Original account"}</small> :
@@ -101,7 +101,7 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
             const Row = onView ? "button" : "div";
             return <li key={entry.id}><Row {...(onView ? { type: "button" as const, onClick: () => onView(entry), "aria-label": `View receipt for ${title}` } : {})} className="cashbook-record cashbook-record--posted" data-voided={entry.status === "voided"}>
               <span className="cashbook-record-icon" data-kind={entry.type} role="img" aria-label={ENTRY_TYPE_LABELS[entry.type]}><Icon size={19} aria-hidden="true" /></span>
-              <span><strong title={title}>{title}</strong><small>{entry.created_at ? formatKarachiTime(entry.created_at) : "—"}{entry.status === "voided" && <span className="sr-only"> · Voided</span>}</small></span>
+              <span><strong>{title}</strong><small>{entry.created_at ? formatKarachiTime(entry.created_at) : "—"}{entry.status === "voided" && <span className="sr-only"> · Voided</span>}</small></span>
               <strong className="cashbook-record-amount" data-outflow={outflow}>{outflow ? "−" : "+"}{formatPaisa(entry.amount_paisa)}</strong>
             </Row></li>;
           })}

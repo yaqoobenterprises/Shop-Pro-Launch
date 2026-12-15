@@ -11,7 +11,7 @@ export function transactionColumns(onView?: (tx: Transaction) => void, onVoid?: 
   const columns: ColumnDef<Transaction>[] = [
     { accessorKey: "raw_text", header: "Description", size: 260, cell: ({ row: { original: tx } }) => {
       const fixture = tx.raw_text?.match(/^SHOP_PRO_PAGINATION_TEST \| (income|expense) \| (\d{4})$/);
-      return <div className="sp-table-cell"><strong title={tx.raw_text}>{fixture ? `Pagination test entry #${fixture[2]}` : tx.raw_text || "—"}</strong><small>{tx.category_name || "Uncategorized"}{fixture ? " · Test data" : tx.note ? ` · ${tx.note}` : ""}</small></div>;
+      return <div className="sp-table-cell"><strong>{fixture ? `Pagination test entry #${fixture[2]}` : tx.raw_text || "—"}</strong><small>{tx.category_name || "Uncategorized"}{fixture ? " · Test data" : tx.note ? ` · ${tx.note}` : ""}</small></div>;
     } },
     { accessorKey: "business_date", header: "Date", size: 130, cell: ({ row: { original: tx } }) => <div className="sp-table-cell"><span>{tx.business_date}</span><small>{formatKarachiTime(tx.created_at)}</small></div> },
     { accessorKey: "type", header: "Type", size: 100, cell: ({ row: { original: tx } }) => <span className={`reports-modern__type-badge type-${tx.type}`}>{receiptTypeLabel(tx)}</span> },

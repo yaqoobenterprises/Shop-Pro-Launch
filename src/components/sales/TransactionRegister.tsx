@@ -24,8 +24,8 @@ function TransactionRow({ tx, onView }: { tx: Transaction; onView: (transaction:
       onClick={event => { event.currentTarget.focus(); onView(tx); }}>
       <span className="transaction-register-icon" data-kind={tx.type}><Icon size={20} aria-hidden="true" /></span>
       <span className="transaction-register-description">
-        <strong title={title}>{title}</strong>
-        {category && category !== title && <small title={category}>{category}</small>}
+        <strong>{title}</strong>
+        {category && category !== title && <small>{category}</small>}
         {voided && <small className="transaction-register-voided">Voided</small>}
       </span>
       <span className="transaction-register-date">
