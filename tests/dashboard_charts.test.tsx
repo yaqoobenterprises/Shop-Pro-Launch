@@ -109,9 +109,12 @@ describe('real-data dashboard charts', () => {
 });
 
 describe('One month-to-date source for all Overview financial cards', () => {
-  it.each([4, 5])('shows the top %i categories per viewport while keeping full monthly totals', async limit => {
+  it.each([
+    { viewport: 'phone', roomy: false },
+    { viewport: 'desktop', roomy: true },
+  ])('shows the top five categories on $viewport while keeping full monthly totals', async ({ roomy }) => {
     vi.stubGlobal('matchMedia', (media: string) => ({
-      media, matches: media === '(min-width: 1200px) and (min-height: 900px)' && limit === 5,
+      media, matches: media === '(min-width: 1200px) and (min-height: 900px)' && roomy,
       addEventListener: vi.fn(), removeEventListener: vi.fn(),
       addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(), onchange: null,
     }));
@@ -135,13 +138,13 @@ describe('One month-to-date source for all Overview financial cards', () => {
     for (const [listName, prefix] of [['Income totals by category', 'Income'], ['Expense breakdown by category', 'Expense']]) {
       const list = within(await screen.findByRole('list', { name: listName }));
       const items = list.getAllByRole('listitem');
-      expect(items).toHaveLength(limit);
+      expect(items).toHaveLength(5);
       expect(items[0]).toHaveTextContent(prefix + ' category 5');
       expect(items[0]).toHaveTextContent('28.6%');
       expect(items[1]).toHaveTextContent('23.8%');
       expect(list.queryByText(prefix + ' category 0')).toBeNull();
-      if (limit === 4) expect(list.queryByText(prefix + ' category 1')).toBeNull();
-      else expect(list.getByText(prefix + ' category 1')).toBeInTheDocument();
+      expect(items[4]).toHaveTextContent(prefix + ' category 1');
+      expect(items[4]).toHaveTextContent('9.5%');
     }
     expect(screen.queryByText(/more categories/i)).toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
