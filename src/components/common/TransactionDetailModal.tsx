@@ -60,11 +60,12 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
       <TransactionReceiptDetails transaction={transaction} />
       <TransactionReceiptAudit key={transaction.id} transaction={transaction} />
       <div className="sp-receipt-actions">
+        {canManage && !isVoided && onVoid && <span id="receipt-void-description" className="sr-only">Remove this entry from active cashbook; audit history is retained.</span>}
         <button type="button" onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Print</button>
         {canManage && !isVoided && onEdit && <button type="button" onClick={() => { onClose(); onEdit(transaction); }}>
           <Edit2 size={16} aria-hidden="true" />Edit</button>}
         {canManage && !isVoided && onVoid && <button type="button" className="sp-receipt-actions__void"
-          aria-label="Void entry (audit history is retained)"
+          aria-describedby="receipt-void-description"
           onClick={() => { onClose(); onVoid(transaction); }}><Ban size={16} aria-hidden="true" />Void entry</button>}
         {canManage && isVoided && onRestore && <button type="button" onClick={() => { onClose(); onRestore(transaction); }}>
           <RotateCcw size={16} aria-hidden="true" />Restore</button>}

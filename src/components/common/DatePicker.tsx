@@ -1,3 +1,4 @@
+import { getKarachiBusinessDate } from "../../lib/dates";
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui/popover";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
@@ -60,8 +61,8 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [isInvalid, setIsInvalid] = useState(false);
   const [month, setMonth] = useState(() => {
-    const selected = parseDate(value);
-    return selected ? new Date(selected.getFullYear(), selected.getMonth(), 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    const day = parseDate(value) ?? parseDate(getKarachiBusinessDate()) ?? new Date();
+    return new Date(day.getFullYear(), day.getMonth(), 1);
   });
   const [position, setPosition] = useState({ top: 0, left: 0, width: 292 });
 
@@ -151,7 +152,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   const openCalendar = () => {
     if (disabled) return;
     const selected = parseDate(value);
-    const currentMonth = selected ?? new Date();
+    const currentMonth = selected ?? parseDate(getKarachiBusinessDate()) ?? new Date();
     setMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1));
     setIsOpen((open) => !open);
   };
@@ -251,7 +252,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             <button
               type="button"
               onClick={() => {
-                const today = isoDate(new Date());
+                const today = getKarachiBusinessDate();
                 if ((min && today < min) || (max && today > max)) return;
                 onChange(today);
                 setIsOpen(false);

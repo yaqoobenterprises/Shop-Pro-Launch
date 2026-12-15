@@ -85,16 +85,16 @@ describe('public entry', () => {
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
   });
 
-  it('returns from sign-in and account creation through the actual application gate', () => {
+  it('returns from sign-in and account creation through the actual application gate', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
-    expect(screen.getByRole('heading', { name: 'Sign in' })).toHaveFocus();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
     expect(screen.getByRole('button', { name: 'Try demo' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
     expect(screen.queryByLabelText('Email address')).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: 'Create account', exact: true })[0]);
-    expect(screen.getByRole('heading', { name: 'Create account' })).toHaveFocus();
+    expect(await screen.findByRole('heading', { name: 'Create account' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
     expect(screen.getByRole('button', { name: 'Try demo' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();

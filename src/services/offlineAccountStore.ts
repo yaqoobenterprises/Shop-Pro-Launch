@@ -10,7 +10,7 @@ interface BaseAccountOperation {
 
 export type OfflineAccountOperation =
   | (BaseAccountOperation & { kind: 'CREATE'; account: LedgerAccount })
-  | (BaseAccountOperation & { kind: 'UPDATE'; accountId: string; changes: { name?: string; is_active?: boolean } })
+  | (BaseAccountOperation & { kind: 'UPDATE'; accountId: string; changes: { name?: string; is_active?: boolean }; expected?: { name?: string; is_active?: boolean } })
   | (BaseAccountOperation & { kind: 'TRANSFER'; fromAccountId: string; toAccountId: string; amountPaisa: number; businessDate: string; notes?: string });
 
 const DB_NAME = 'shop-pro-offline-accounts';
@@ -192,11 +192,12 @@ function orderedAccountOperation(operation: OfflineAccountOperation, pending: It
 export async function enqueueOfflineAccountOperation(
   operation: OfflineAccountOperation,
   accountToCache?: LedgerAccount,
+  preserveOrder = false,
 ): Promise<void> {
   const db = await openDB();
   if (!db) {
     if (accountToCache) memoryAccounts.set(accountToCache.id, accountToCache);
-    memoryOperations.set(operation.id, orderedAccountOperation(operation, memoryOperations.values()));
+    memoryOperations.set(operation.id, preserveOrder ? operation : orderedAccountOperation(operation, memoryOperations.values()));
     return;
   }
 
@@ -208,7 +209,7 @@ export async function enqueueOfflineAccountOperation(
     if (accountToCache) transaction.objectStore(ACCOUNT_STORE).put(accountToCache);
     const operationStore = transaction.objectStore(OPERATION_STORE);
     const pending = operationStore.getAll();
-    pending.onsuccess = () => operationStore.put(orderedAccountOperation(operation, pending.result));
+    pending.onsuccess = () => operationStore.put(preserveOrder ? operation : orderedAccountOperation(operation, pending.result));
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error);

@@ -47,6 +47,7 @@ describe('Unauthenticated Security Access Control', () => {
 
     const mockClient = {
       from: vi.fn().mockReturnValue(mockQueryBuilder),
+      rpc: vi.fn().mockResolvedValue({ data: null, error: permissionDeniedError }),
       channel: vi.fn().mockReturnValue({
         on: vi.fn().mockReturnThis(),
         subscribe: vi.fn().mockReturnThis(),
@@ -56,20 +57,15 @@ describe('Unauthenticated Security Access Control', () => {
 
     vi.spyOn(supabaseLib, 'getSupabaseClient').mockReturnValue(mockClient as never);
     vi.spyOn(supabaseLib, 'isSupabaseConfigured').mockReturnValue(true);
+    vi.spyOn(supabaseLib, 'hasConfiguredCloudSession').mockResolvedValue(true);
 
-    // 1. getDailySummary should not throw and return daily summary
-    const summary = await ledgerService.getDailySummary('2026-10-05');
-    expect(summary).toBeDefined();
-    expect(summary.business_date).toBe('2026-10-05');
-    expect(summary.income_paisa).toBe(0);
+    await expect(ledgerService.getDailySummary('2026-10-05')).rejects.toThrow(/could not verify the report/);
 
     // 2. getReviewQueue should not throw and return array
     const reviewQueue = await ledgerService.getReviewQueue();
     expect(Array.isArray(reviewQueue)).toBe(true);
 
-    // 3. getTransactionsForDate should not throw and return array
-    const transactions = await ledgerService.getTransactionsForDate('2026-10-05');
-    expect(Array.isArray(transactions)).toBe(true);
+    await expect(ledgerService.getTransactionsForDate('2026-10-05')).rejects.toThrow(/could not verify complete/);
 
     // Empty local setup must not turn sample Cash/Bank records into real accounts.
     const accounts = await ledgerService.getPaymentAccounts();

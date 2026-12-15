@@ -95,6 +95,7 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
       await Promise.all([
         ledgerService.getDailySummary(start).then(summary => {
           verifySummary(summary);
+          if (summary.is_partial) throw new Error("Posted daily totals are unavailable. Reconnect to refresh.");
           if (request === periodRequest.current) setPeriod(state => ({ ...state, summary, loading: false }));
         }).catch(error => {
           if (request === periodRequest.current) setPeriod(state => ({ ...state, error: message(error), loading: false }));

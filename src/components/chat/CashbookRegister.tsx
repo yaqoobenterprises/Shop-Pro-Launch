@@ -7,7 +7,7 @@ import { formatPaisa } from "../../lib/money";
 import type { LedgerAccount, Transaction, TransactionDraft } from "../../types/ledger";
 
 const description = (entry: Transaction | TransactionDraft) =>
-  entry.note?.trim() || entry.category_name || ENTRY_TYPE_LABELS[entry.type];
+  entry.note?.trim() || entry.category_name || ENTRY_TYPE_LABELS[entry.type] || "Investment (legacy)";
 
 const activityTitle = (entry: Transaction) => entry.category_name?.trim() || description(entry);
 const activityIcons = {
@@ -96,11 +96,11 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
         {visible.entries.length > 0 && <ul className="cashbook-records" aria-label="Cash Book entries">
           {visible.entries.map(entry => {
             const outflow = entry.type === "expense" || entry.type === "withdrawal" || entry.adjustment_dir === "out";
-            const Icon = activityIcons[entry.type];
+            const Icon = activityIcons[entry.type] || ArrowLeftRight;
             const title = activityTitle(entry);
             const Row = onView ? "button" : "div";
             return <li key={entry.id}><Row {...(onView ? { type: "button" as const, onClick: () => onView(entry), "aria-label": `View receipt for ${title}` } : {})} className="cashbook-record cashbook-record--posted" data-voided={entry.status === "voided"}>
-              <span className="cashbook-record-icon" data-kind={entry.type} role="img" aria-label={ENTRY_TYPE_LABELS[entry.type]}><Icon size={19} aria-hidden="true" /></span>
+              <span className="cashbook-record-icon" data-kind={entry.type} role="img" aria-label={ENTRY_TYPE_LABELS[entry.type] || "Investment (legacy)"}><Icon size={19} aria-hidden="true" /></span>
               <span><strong>{title}</strong><small>{entry.created_at ? formatKarachiTime(entry.created_at) : "—"}{entry.status === "voided" && <span className="sr-only"> · Voided</span>}</small></span>
               <strong className="cashbook-record-amount" data-outflow={outflow}>{outflow ? "−" : "+"}{formatPaisa(entry.amount_paisa)}</strong>
             </Row></li>;

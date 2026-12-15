@@ -103,7 +103,7 @@ LedgerMate's current cloud path uses **Groq** behind the authenticated Vercel fu
 
 Cloud AI sends selected chat messages and financial context to the inference provider. Do not include passwords, API keys, identity-document numbers, or unrelated personal information. Groq plan limits apply.
 
-Set `GROQ_API_KEY` as a **server-only** Vercel environment variable, optionally `GROQ_MODEL`; never `VITE_GROQ_API_KEY`. Consult [Groq setup](docs/GROQ_AI_SETUP.md) for details. The separate [local AI scaffold](local-ai/README.md) uses an Ollama bridge and is **not** a finished replacement for the cloud integration.
+Set `GROQ_API_KEY` and the optional `GROQ_MODEL` as server-only Vercel variables. Enable `LEDGERMATE_ENABLED=true` after the hosted entitlement, usage limits and provider checks pass. See [Groq setup](docs/GROQ_AI_SETUP.md).
 
 ## Engineering checks
 

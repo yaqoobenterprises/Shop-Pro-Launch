@@ -35,6 +35,7 @@ export interface LedgerAccount {
   name: string;
   type: 'CASH' | 'BANK' | 'DIGITAL_WALLET' | 'OTHER';
   balance_paisa: number;
+  balance_source?: "posted" | "cached" | "demo" | "pending";
   current_balance: number;
   opening_balance: number;
   is_active: boolean;
@@ -57,6 +58,8 @@ export interface AccountLedgerEntry {
 }
 
 export interface Transaction {
+  organization_id?: string;
+  posting_state?: "pending" | "failed";
   id: string;
   type: TransactionType;
   amount_paisa: number; // BigInt in DB, number in JS (safe up to 90 trillion paisa / 900 billion rupees)

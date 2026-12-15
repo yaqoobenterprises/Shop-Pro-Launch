@@ -1,9 +1,12 @@
+import * as supabase from "../src/lib/supabase";
+import { getSecurityPrincipal } from "../src/lib/security";
+import { summarizeReport } from "../src/services/reportsV2Service";
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { LedgerDashboardView } from '../src/components/dashboard/LedgerDashboardView';
 import { ledgerService } from '../src/services/ledgerService';
-import type { Transaction } from '../src/types/ledger';
+import type { LedgerAccount, Transaction } from '../src/types/ledger';
 import { getKarachiBusinessDate } from '../src/lib/dates';
 
 vi.mock('../src/context/AppContext', () => ({
@@ -20,9 +23,21 @@ const makeTransaction = (id: string, type: Transaction['type'], amountPaisa: num
   idempotency_key: id, created_by: 'owner', created_by_name: 'Owner',
   created_at: `${date}T12:00:00.000Z`, updated_at: `${date}T12:00:00.000Z`,
 });
+function mockReport(records: Transaction[]) {
+  vi.spyOn(supabase, "isSupabaseConfigured").mockReturnValue(true);
+  vi.spyOn(supabase, "hasConfiguredCloudSession").mockResolvedValue(true);
+  const today = getKarachiBusinessDate();
+  const report = summarizeReport(records, {
+    fromDate: today.slice(0,8)+"01", toDate: today, type: "all", categoryId: "all", accountId: "all",
+  }, "auto");
+  return vi.spyOn(supabase.getSupabaseClient(),"rpc").mockResolvedValue({
+    data: { organizationId: getSecurityPrincipal()?.organizationId, revision: "7", asOf: new Date().toISOString(), report, comparison: null },
+    error: null,
+  } as never);
+}
 describe('real-data dashboard charts', () => {
   it('shows expense categories, not income categories', async () => {
-    vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([{
+    const cachedAccount: LedgerAccount = {
       id: 'account-cash',
       organization_id: 'shop-1',
       name: 'Till Cash',
@@ -33,9 +48,13 @@ describe('real-data dashboard charts', () => {
       is_active: true,
       is_default: true,
       created_at: '',
+      balance_source: 'cached',
+    };
+    vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([cachedAccount, {
+      ...cachedAccount, id: 'account-pending', name: 'Pending bank', balance_source: 'pending', is_default: false,
     }]);
     const today = getKarachiBusinessDate();
-    const read = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([
+    const read = mockReport([
       { ...makeTransaction('expense', 'expense', 10000, today), category_name: 'Store Supplies' },
       { ...makeTransaction('income', 'income', 20000, today), category_name: 'Service Income' },
     ]);
@@ -49,7 +68,10 @@ describe('real-data dashboard charts', () => {
     expect(screen.getByRole('region', { name: 'Account balances' })).toBeInTheDocument();
     expect(expenses.querySelectorAll('li')).toHaveLength(1);
     expect(read).toHaveBeenCalledTimes(1);
-    expect(await screen.findByRole('list', { name: 'Current balances by account' })).toHaveTextContent('Till Cash');
+    const balances = await screen.findByRole('list', { name: 'Current balances by account' });
+    expect(balances).toHaveTextContent('Till Cash');
+    expect(balances).not.toHaveTextContent('Pending bank');
+    expect(screen.getByText('Last saved account balances')).toBeInTheDocument();
   });
 
   it('shows an explicit empty state instead of drawing a zero-filled expense chart', async () => {
@@ -67,7 +89,7 @@ describe('real-data dashboard charts', () => {
     });
     vi.spyOn(ledgerService, 'getCategoryBreakdown').mockResolvedValue([]);
 
-    vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([]);
+    mockReport([]);
     render(<LedgerDashboardView />);
 
     await waitFor(() => expect(
@@ -80,7 +102,7 @@ describe('real-data dashboard charts', () => {
   it('plots the current month and removes the overview period toolbar', async () => {
     const today = getKarachiBusinessDate();
     vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([]);
-    const allTransactions = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([
+    const allTransactions = mockReport([
       makeTransaction('income-month', 'income', 30_000, today),
       makeTransaction('expense-month', 'expense', 10_000, today),
     ]);
@@ -100,11 +122,9 @@ describe('real-data dashboard charts', () => {
     expect(screen.queryByRole('button', { name: 'Next chart date' })).toBeNull();
     expect(screen.getByText('Rs 100', { selector: 'td:nth-child(3)' })).toBeTruthy();
     expect(allTransactions).toHaveBeenCalledTimes(1);
-    expect(allTransactions).toHaveBeenCalledWith({
-      startDate: start,
-      endDate: today,
-      status: 'active',
-    }, { requireCloudSource: true });
+    expect(allTransactions).toHaveBeenCalledWith("cashbook_read_report", expect.objectContaining({
+      p_filters: expect.objectContaining({ startDate: start, endDate: today, status: "active" }),
+    }));
   });
 });
 
@@ -129,7 +149,7 @@ describe('One month-to-date source for all Overview financial cards', () => {
       category_id: 'expense-' + i, category_name: 'Expense category ' + i,
     }));
     vi.spyOn(ledgerService, 'getPaymentAccounts').mockResolvedValue([]);
-    const read = vi.spyOn(ledgerService, 'getAllFilteredTransactions').mockResolvedValue([...income, ...expenses]);
+    const read = mockReport([...income, ...expenses]);
     render(<LedgerDashboardView />);
     const kpis = within(screen.getByRole('region', { name: 'Current month Cash Book totals' }));
     expect(await kpis.findByText('Rs 2,100')).toBeInTheDocument();
@@ -148,6 +168,8 @@ describe('One month-to-date source for all Overview financial cards', () => {
     }
     expect(screen.queryByText(/more categories/i)).toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
-    expect(read).toHaveBeenCalledWith(expect.objectContaining({ startDate: start, endDate: today, status: 'active' }), { requireCloudSource: true });
+    expect(read).toHaveBeenCalledWith("cashbook_read_report", expect.objectContaining({
+      p_filters: expect.objectContaining({ startDate: start, endDate: today, status: "active" }),
+    }));
   });
 });

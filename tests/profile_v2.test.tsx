@@ -4,6 +4,8 @@ import { cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react"
 import { AVATARS,randomAvatar,validAvatarChoice } from "../src/lib/avatarLibrary";
 import { cropRectangle } from "../src/lib/avatarCrop";
 import { saveBusinessFields,requestLoginEmailChange,validateBusiness } from "../src/services/businessProfileService";
+import { syncVerifiedAuthProfile } from "../src/services/profileService";
+import { getSupabaseClient } from "../src/lib/supabase";
 import { setSecurityPrincipal } from "../src/lib/security";
 import { ProfileSettingsSection } from "../src/components/settings/ProfileSettingsSection";
 import { BusinessIdentityContext } from "../src/context/BusinessIdentityContext";
@@ -55,6 +57,21 @@ describe("Profile 2.0",()=>{
     mock.assurance.mockResolvedValue({data:{currentLevel:"aal1",nextLevel:"aal2"},error:null});
     expect((await requestLoginEmailChange(owner,"other@example.com",true)).success).toBe(false);
     expect(mock.updateUser).not.toHaveBeenCalled();
+  });
+  it("syncs a verified login email without restoring a cleared avatar or overwriting a chosen name", async () => {
+    const profile = { ...owner, avatar_url: "" };
+    const auth = { email: "new-login@example.com", user_metadata: { name: "Provider Name", picture: "https://example.com/avatar" } };
+    const query = {
+      eq: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { email: auth.email }, error: null }),
+    };
+    const update = vi.fn().mockReturnValue(query);
+    mock.from.mockReturnValue({ update });
+    expect(await syncVerifiedAuthProfile(getSupabaseClient(), profile, auth)).toEqual({ ...profile, email: auth.email });
+    expect(update).toHaveBeenCalledWith({ email: auth.email });
+    expect(query.eq).toHaveBeenCalledWith("organization_id", owner.organization_id);
+    expect(query.eq).toHaveBeenCalledWith("email", owner.email);
   });
   it("offers 24 distinct local avatars, excludes the current random choice, and crops within source bounds",()=>{
     expect(new Set(AVATARS).size).toBe(24);

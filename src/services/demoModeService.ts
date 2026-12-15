@@ -1,7 +1,7 @@
 import { Organization, UserProfile } from "../types";
 import { LedgerAccount } from "../types/ledger";
 import { getKarachiBusinessDate } from "../lib/dates";
-import { replaceCachedAccounts } from "./offlineAccountStore";
+import { getCachedAccounts, replaceCachedAccounts } from "./offlineAccountStore";
 import { enqueueOfflineTransaction, getOfflineQueue, dequeueOfflineTransaction } from "./offlineQueue";
 import { SEED_CATEGORIES } from "../parser/matcher";
 import { sqliteRepository } from "./sqliteRepository";
@@ -106,6 +106,13 @@ export function setupDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
     });
   }
   return demoWorkspaceSetup;
+}
+
+export async function resumeDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
+  const [accounts, queue] = await Promise.all([getCachedAccounts(DEMO_ORGANIZATION_ID), getOfflineQueue()]);
+  if (!accounts.length) return setupDemoWorkspace();
+  return { organization: DEMO_ORGANIZATION, profile: DEMO_PROFILE, user: DEMO_PROFILE,
+    accounts, transactions: queue.filter(row => row.organizationId === DEMO_ORGANIZATION_ID) };
 }
 
 async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {

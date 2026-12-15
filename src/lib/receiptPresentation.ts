@@ -11,7 +11,7 @@ export function receiptAmount(transaction: Transaction): string {
 }
 
 export function receiptTypeLabel(transaction: Transaction): string {
-  const label = ENTRY_TYPE_LABELS[transaction.type];
+  const label = String(transaction.type) === "investment" ? "Investment (legacy)" : ENTRY_TYPE_LABELS[transaction.type] ?? "Unclassified entry";
   if (transaction.type !== 'adjustment') return label;
   return `${label} · ${transaction.adjustment_dir === 'in' ? 'Increase'
     : transaction.adjustment_dir === 'out' ? 'Decrease' : 'Direction unavailable'}`;
@@ -20,4 +20,17 @@ export function receiptTypeLabel(transaction: Transaction): string {
 export function receiptRecordedAt(timestamp: string): string {
   return timestamp && Number.isFinite(new Date(timestamp).getTime())
     ? formatBusinessDateTime(timestamp) : 'Not recorded';
+}
+
+/** Signed effect of an active Cash Book entry on its account. */
+export function postedAccountChange(transaction: Transaction): number | null {
+  if (transaction.status === "voided") return 0;
+  switch (String(transaction.type)) {
+    case "income": case "capital_in": case "investment": return transaction.amount_paisa;
+    case "expense": case "withdrawal": return -transaction.amount_paisa;
+    case "adjustment":
+      if (transaction.adjustment_dir === "in") return transaction.amount_paisa;
+      if (transaction.adjustment_dir === "out") return -transaction.amount_paisa;
+  }
+  return null;
 }

@@ -55,7 +55,7 @@ describe('AQVORA PWA production service worker: public-only caching', () => {
     expect(code).not.toContain('self.skipWaiting()');
     expect(code).not.toContain('self.clients.claim()');
     expect(code).toContain('OLD_AQVORA_PREFIXES.some');
-    expect(code).toContain("const CACHE_NAME = 'shop-pro-shell-v2'");
+    expect(code).toContain("const CACHE_NAME = 'shop-pro-shell-__SHOP_PRO_BUILD__'");
   });
 
   it('never intercepts financial, auth, report or API GET requests', async () => {
@@ -77,7 +77,7 @@ describe('AQVORA PWA production service worker: public-only caching', () => {
   it('caches only same-origin static public assets without private cache headers', async () => {
     const worker = makeWorker();
     await runFetch(worker, request(origin + '/assets/app-abc.js'));
-    expect(worker.browserCaches.open).toHaveBeenCalledWith('shop-pro-shell-v2');
+    expect(worker.browserCaches.open).toHaveBeenCalledWith('shop-pro-shell-__SHOP_PRO_BUILD__');
     expect(worker.fetcher).toHaveBeenCalledTimes(1);
     expect(worker.cache.put).toHaveBeenCalledTimes(1);
 
@@ -98,10 +98,10 @@ describe('AQVORA PWA production service worker: public-only caching', () => {
 
     const offline = makeWorker();
     offline.fetcher.mockRejectedValueOnce(new Error('offline'));
-    offline.browserCaches.match.mockResolvedValueOnce('cached public app shell');
+    offline.cache.match.mockResolvedValueOnce('cached public app shell');
     const body = await runFetch(offline, request(origin + '/reports', 'navigate'));
     expect(body).toBeDefined();
-    expect(offline.browserCaches.match).toHaveBeenCalledWith('/index.html');
+    expect(offline.cache.match).toHaveBeenCalledWith('/index.html');
     expect(offline.cache.put).not.toHaveBeenCalled();
   });
 

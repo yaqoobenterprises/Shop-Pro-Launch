@@ -1,6 +1,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import { FEATURES } from './src/config/features';
@@ -34,6 +36,19 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_ENABLE_INVENTORY': JSON.stringify(inventoryEnabled),
     },
     plugins: [
+      {
+        name: 'version-offline-shell',
+        apply: 'build',
+        async writeBundle(options) {
+          if (!options.dir) return;
+          const output = path.resolve(options.dir);
+          const worker = path.join(output, 'sw.js');
+          const files = await Promise.all(['sw.js','index.html','manifest.json'].map(name => readFile(path.join(output, name))));
+          const digest = createHash('sha256');
+          for (const file of files) digest.update(file);
+          await writeFile(worker, files[0].toString().replace('__SHOP_PRO_BUILD__', digest.digest('hex').slice(0, 20)));
+        },
+      },
       react(),
       tailwindcss(),
       {

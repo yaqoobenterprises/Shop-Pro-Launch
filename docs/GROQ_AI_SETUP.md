@@ -8,16 +8,17 @@ Add these variables in the Vercel project's Settings → Environment Variables, 
 
 - `GROQ_API_KEY` — create a key in the Groq Console. Keep it secret; never add it to a `VITE_` variable or commit it to Git.
 - `VITE_SUPABASE_URL` — existing Supabase project URL (or configure the server-only alias `SUPABASE_URL`).
-- `VITE_SUPABASE_PUBLISHABLE_KEY` — existing browser-safe Supabase publishable key (or server-only alias `SUPABASE_ANON_KEY`). The API uses it only to validate the user's access token.
+- `VITE_SUPABASE_PUBLISHABLE_KEY` — existing browser-safe Supabase publishable key (or server-only alias `SUPABASE_ANON_KEY`). The API sends it with the signed-in user's access token to Auth and the scoped LedgerMate routines.
+- `LEDGERMATE_ENABLED=true` enables the endpoint after the hosted security and provider checks pass.
 - Optional: `GROQ_MODEL` — defaults to `openai/gpt-oss-20b`.
 
 After saving environment variables, redeploy the Vercel project so the function receives them.
 
 ## Runtime behavior
 
-- The endpoint accepts only authenticated Supabase sessions and uses no service-role key.
+- The endpoint requires an active owner or manager membership and the account's required authenticator assurance level. The backend runs under the signed-in user's Supabase identity.
 - The Groq key is used only in the server function and is never returned to the browser.
-- Ledger context is retrieved through existing Shop Pro ledger services under the signed-in user's organization and current RLS rules. Date-range totals use the existing monthly report services; transaction detail and service keyword searches use the existing paginated ledger query.
+- The server calculates date-range totals and optional aggregate account balances for the selected shop. Browser-supplied financial context is ignored. A database lease permits one active request per user, with 10 requests per minute per user and 200 per shop-local day.
 - Chat history is kept in the RLS-protected Supabase chat tables and a browser-local cache. The API function does not persist chat messages.
 - The model has no tools or database connection. Shop Pro may prepare income, expense, amount-edit, or void actions; each requires a field preview and an explicit confirmation before calling the existing ledger service. Voids retain audit history.
 - Groq's Free plan is rate-limited, not unlimited. When the account reaches a limit, the endpoint returns a temporary limit message; no paid fallback is configured.

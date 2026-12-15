@@ -1,3 +1,5 @@
+import { getOfflineAccountOperations, enqueueOfflineAccountOperation } from "../../services/offlineAccountStore";
+import { withDeviceLedgerLock } from "../../services/deviceLedgerLock";
 import { LoadingShape } from "../common/LoadingShape";
 import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceReadCache";
 import { LOCAL_LEDGER_CHANGE_EVENT } from "../../lib/ledgerRefresh";
@@ -409,10 +411,11 @@ export const LedgerSettingsView: React.FC = () => {
 
     setIsExportingLocalData(true);
     try {
-      const [queue, drafts] = await Promise.all([
+      const [queue, drafts, operations] = await withDeviceLedgerLock(principal.organizationId, () => Promise.all([
         getOfflineQueue(),
         getOfflineDrafts(principal.organizationId),
-      ]);
+        getOfflineAccountOperations(principal.organizationId),
+      ]));
       let sqliteBackup: unknown = null;
       if (isTauriEnvironment() && canRestoreDatabase(user?.role)) {
         const sqliteJson = await sqliteRepository.exportDatabaseBackup(principal.organizationId);
@@ -432,6 +435,7 @@ export const LedgerSettingsView: React.FC = () => {
         drafts,
         sqliteBackup,
         isTauriEnvironment() && !sqliteBackup,
+        undefined, operations, principal.id,
       );
       const blob = new Blob([JSON.stringify(bundle, null, 2)], {
         type: "application/json",
@@ -447,7 +451,7 @@ export const LedgerSettingsView: React.FC = () => {
       showToast(
         "success",
         "Device recovery file downloaded",
-        `${bundle.indexedDb.queuedTransactions.length} queued transaction(s) and ${bundle.indexedDb.offlineDrafts.length} offline draft(s) included. Store the file securely; it contains business data.`,
+        `${bundle.indexedDb.queuedTransactions.length} queued transaction(s) and ${bundle.indexedDb.offlineDrafts.length} offline draft(s) and ${bundle.indexedDb.accountOperations?.length ?? 0} pending account operation(s) included. Store the file securely; it contains business data.`,
       );
     } catch (err) {
       console.error("Error exporting local recovery data:", err);
@@ -480,10 +484,13 @@ export const LedgerSettingsView: React.FC = () => {
     setIsRestoringLocalData(true);
     try {
       const bundle = JSON.parse(await file.text());
-      const restored = await restoreLocalRecoveryBundle(
+      const restored = await withDeviceLedgerLock(principal.organizationId, () => restoreLocalRecoveryBundle(
         bundle,
         principal.organizationId,
         {
+          actorId: principal.id,
+          getAccountOperations: getOfflineAccountOperations,
+          saveAccountOperation: operation => enqueueOfflineAccountOperation(operation, operation.kind === "CREATE" ? operation.account : undefined, true),
           getQueue: getOfflineQueue,
           getDrafts: getOfflineDrafts,
           saveQueueItem: enqueueOfflineTransaction,
@@ -508,11 +515,11 @@ export const LedgerSettingsView: React.FC = () => {
               }
             : {}),
         },
-      );
+      ));
       showToast(
         "success",
         "Device recovery restored",
-        `${restored.queuedTransactions} pending transaction(s) and ${restored.offlineDrafts} draft(s) added. Existing identical entries were left unchanged.`,
+        `${restored.queuedTransactions} pending transaction(s) and ${restored.offlineDrafts} draft(s) restored with ${restored.accountOperations} pending account operation(s).`,
       );
     } catch (error) {
       console.error("Error restoring local recovery data:", error);
@@ -536,6 +543,7 @@ export const LedgerSettingsView: React.FC = () => {
           onClose={() => setShowPaperImport(false)}
           onImportComplete={() => {
             setShowPaperImport(false);
+            window.dispatchEvent(new Event("shop-pro:local-ledger-change"));
             loadData();
           }}
         />
