@@ -2,10 +2,6 @@ import React from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  BarChart3,
-  Building2,
-  MoreHorizontal,
-  ReceiptText,
   Wallet,
 } from "lucide-react";
 
@@ -21,26 +17,13 @@ const MONTHS = [
 const formatSample = (amount: number) =>
   "Rs " + new Intl.NumberFormat("en-PK", { maximumFractionDigits: 0 }).format(amount);
 
-/** A clearly marked illustrative interface, never connected to customer data. */
+/** An illustrative interface, never connected to customer data. */
 export const LandingPreview: React.FC = () => (
-  <section className="aq-preview" aria-label="Sample accounting workspace">
-    <div className="aq-preview__top">
-      <div className="aq-preview__identity">
-        <span className="aq-preview__company-icon"><Building2 size={17} aria-hidden="true" /></span>
-        <div>
-          <strong>Sample shop</strong>
-          <span>Overview · October</span>
-        </div>
-      </div>
-      <span className="aq-preview__sample">Sample data</span>
-    </div>
-
+  <section className="aq-preview" aria-label="Sample accounting workspace" aria-describedby="landing-preview-description">
+    <p id="landing-preview-description" className="sr-only">Illustrative figures, not live transactions.</p>
     <div className="aq-preview__body">
       <div className="aq-preview__section-title">
-        <div>
-          <h2>Overview</h2>
-        </div>
-        <span className="aq-preview__more" aria-hidden="true"><MoreHorizontal size={18} /></span>
+        <h2>Overview</h2>
       </div>
 
       <div className="aq-preview__metrics">
@@ -58,11 +41,7 @@ export const LandingPreview: React.FC = () => (
 
       <div className="aq-preview__chart-panel">
         <div className="aq-preview__chart-heading">
-          <div>
-            <h3>Income & expenses</h3>
-            <span>Sample monthly Cash Book activity</span>
-          </div>
-          <span className="aq-preview__chart-icon"><BarChart3 size={17} aria-hidden="true" /></span>
+          <h3>Income & expenses</h3>
         </div>
         <div className="aq-preview__legend" aria-hidden="true">
           <span><i className="aq-preview__legend-income" /> Income</span>
@@ -97,7 +76,6 @@ export const LandingPreview: React.FC = () => (
       <div className="aq-preview__recent">
         <div className="aq-preview__recent-heading">
           <h3>Recent activity</h3>
-          <span>Sample entries</span>
         </div>
         <div className="aq-preview__transaction">
           <span className="aq-preview__tx-icon aq-preview__tx-icon--income"><ArrowDownLeft size={15} aria-hidden="true" /></span>
@@ -111,6 +89,5 @@ export const LandingPreview: React.FC = () => (
         </div>
       </div>
     </div>
-    <div className="aq-preview__bottom"><ReceiptText size={14} aria-hidden="true" /> Illustration only · no live transactions</div>
   </section>
 );

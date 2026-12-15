@@ -32,11 +32,27 @@ describe('public entry', () => {
   it('routes sign-in and account creation to their intended modes', () => {
     const open = vi.fn();
     render(<LandingPage onOpenAuth={open} onTryDemo={vi.fn()} />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Sign in', exact: true })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Create account', exact: true })[0]);
     expect(open.mock.calls).toEqual([['signIn'], ['signUp']]);
-    expect(screen.getByRole('region', { name: 'Sample accounting workspace' })).toHaveTextContent('Sample data');
+    expect(screen.getByRole('region', { name: 'Sample accounting workspace' })).toHaveAccessibleDescription('Illustrative figures, not live transactions.');
     expect(screen.getByRole('table', { name: /Illustrative monthly/ })).toBeInTheDocument();
+  });
+
+  it('removes redundant landing copy while preserving the public actions', () => {
+    render(<LandingPage onOpenAuth={vi.fn()} onTryDemo={vi.fn()} />);
+    for (const label of [
+      'Inside Shop Pro', 'Income, expenses and balances, together.',
+      'Sample shop. No account needed.', 'Sample shop', 'Overview · October',
+      'Sample data', 'Sample monthly Cash Book activity', 'Sample entries',
+      'Illustration only · no live transactions',
+    ]) {
+      expect(screen.queryByText(label, { exact: true })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText(/©.*Shop Pro/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign in', exact: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try demo' })).not.toHaveAttribute('aria-describedby');
   });
 
   it('prevents duplicate demo setup while pending, then allows retry after failure', async () => {
@@ -67,7 +83,7 @@ describe('public entry', () => {
 
   it('returns from sign-in and account creation through the actual application gate', () => {
     render(<App />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Sign in', exact: true })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
     expect(screen.getByRole('heading', { name: 'Sign in' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
     expect(screen.getByRole('button', { name: 'Try demo' })).toBeInTheDocument();

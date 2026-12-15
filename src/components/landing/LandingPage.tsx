@@ -82,10 +82,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
             <Wordmark />
           </a>
 
-          <nav className="aq-landing__navlinks" aria-label="Page navigation">
-            <a href="#platform">Inside Shop Pro</a>
-          </nav>
-
           <div className="aq-landing__nav-actions">
             <button
               type="button"
@@ -110,20 +106,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
           <div className="aq-landing__container aq-landing__hero-grid">
             <div className="aq-landing__hero-content">
               <h1 id="landing-title" ref={headingRef} tabIndex={-1}>Your shop.<span>In clear view.</span></h1>
-              <p className="aq-landing__intro">
-                Income, expenses and balances, together.
-              </p>
               <div className="aq-landing__hero-actions">
                 <button type="button" className="aq-landing__button aq-landing__button--primary" onClick={() => onOpenAuth("signUp")}>
                   Create account <ArrowRight size={17} aria-hidden="true" />
                 </button>
-                <button type="button" className="aq-landing__button aq-landing__button--secondary" onClick={() => void openDemo()} disabled={isDemoLoading} aria-busy={isDemoLoading} aria-describedby="landing-demo-note">
+                <button type="button" className="aq-landing__button aq-landing__button--secondary" onClick={() => void openDemo()} disabled={isDemoLoading} aria-busy={isDemoLoading}>
                   {isDemoLoading ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
                   {isDemoLoading ? "Opening demo…" : "Try demo"}
                 </button>
               </div>
               {demoError && <p role="alert" className="aq-landing__error">{demoError}</p>}
-              <p className="aq-landing__reassurance" id="landing-demo-note">Sample shop. No account needed.</p>
             </div>
             <div className="aq-landing__preview-wrap">
               <LandingPreview />
@@ -149,12 +141,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
         </section>
       </main>
 
-      <footer className="aq-landing__footer">
-        <div className="aq-landing__container aq-landing__footer-inner">
-          <span>© {new Date().getFullYear()} {APP_NAME}</span>
-          <button type="button" onClick={() => onOpenAuth("signIn")}>Sign in</button>
-        </div>
-      </footer>
     </div>
   );
 };
