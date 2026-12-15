@@ -2,6 +2,10 @@
 
 The current evidence and remediation plan are in the [2 December 2026 audit](docs/audit/2026-12-02.md). A passing automated suite or empty advisor result is not a full security certification.
 
+## Report a vulnerability
+
+Use **Report a vulnerability** in GitHub Security when available, or contact the repository owner privately. Include the affected feature, version or commit, and potential impact. Use synthetic data in supporting evidence. Keep credentials and real shop data private.
+
 ## Credentials
 
 `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are public browser configuration. The legacy `VITE_SUPABASE_ANON_KEY` remains a compatibility alias. Never put a database password, Supabase secret/service-role key, backup token, or Groq key in a `VITE_` variable or browser bundle.
@@ -22,9 +26,7 @@ Leaked-password protection remains disabled. Check plan support and [Supabase pa
 - Fail closed when authoritative cloud profile, membership, or organization cannot be verified. Do not synthesize an OWNER workspace from missing query results.
 - Cover sign-out, in-flight activation, multiple tabs, token refresh, offline return, and MFA with provider-level integration tests.
 - Require active shop/MFA authorization and bounded per-user usage at the AI endpoint. Browser-supplied financial context is not independently verified by the server.
-- Require CI before production merges and rehearse encrypted database recovery.
-
-Keep exploit payloads, user identifiers, tokens, and production data out of public issue discussions. Report suspected vulnerabilities privately to the repository owner.
+- Maintain the required GitHub checks and rehearse encrypted database recovery before release.
 
 ## Changes and recovery
 
