@@ -250,7 +250,7 @@ export const TransactionsExplorerView: React.FC = () => {
 
       <TransactionRegister transactions={transactions} total={totalCount} page={page} pageSize={pageSize}
         loading={!loadError && resultKey !== filterKey} error={loadError} onView={viewEntry} onRetry={() => void loadData()}
-        onPageChange={setPage} toolbar={<section className="transactions-toolbar" aria-label="Search and filter transactions">
+        onPageChange={setPage} toolbar={<>
         <form onSubmit={handleSearchSubmit} className="transactions-search">
           <Search className="h-4 w-4" aria-hidden="true" />
           <input
@@ -335,7 +335,7 @@ export const TransactionsExplorerView: React.FC = () => {
           Reset
         </button>
         </div>
-      </section>} />
+      </>} />
 
       {isLoading && resultKey === filterKey && <span className="sr-only" role="status">Updating previously loaded transactions.</span>}
 

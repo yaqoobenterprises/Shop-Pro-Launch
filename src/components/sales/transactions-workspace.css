@@ -17,14 +17,14 @@
 .transactions-page .sp-page-actions .button:is(:hover,:focus-visible) { background: var(--sp-surface-selected) }
 .transactions-toolbar {
   display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,min(52%,420px)) auto minmax(0,1fr);
   align-items: center;
   gap: 12px;
   padding: var(--register-pad) var(--register-pad) 12px;
   flex: none;
 }
 .transactions-search {
-  display: flex; align-items: center; gap: 10px; padding-inline: 12px;
+  grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 10px; padding-inline: 12px;
   min-width: 0; min-height: 44px; border-radius: 9px;
   background: var(--sp-surface-subtle); color: var(--sp-text-secondary);
 }
@@ -34,10 +34,10 @@
   width: 100%; min-width: 0; min-height: 44px; padding: 0 !important; border: 0;
   font-size: 1rem; outline: none; box-shadow: none; background: transparent !important; color: var(--sp-text);
 }
-.transactions-page .transactions-filter-toggle { min-height: 44px; white-space: nowrap; background: var(--sp-surface-subtle) }
+.transactions-page .transactions-filter-toggle { grid-column: 2; grid-row: 1; min-height: 44px; white-space: nowrap; background: var(--sp-surface-subtle) }
 .transactions-filter-toggle[aria-expanded=true] { color: var(--sp-primary); background: var(--sp-surface-selected) }
 .transactions-filter-options {
-  grid-column: 1/-1;
+  grid-column: 1/-1; grid-row: 2;
   display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px;
   padding: 12px; border-radius: 10px; background: color-mix(in srgb,var(--sp-surface-subtle) 45%,var(--sp-surface));
 }
@@ -54,7 +54,7 @@
   padding: 0 0 8px;
 }
 .transaction-register-head {
-  flex: none; padding: 2px var(--register-pad) 12px;
+  grid-column: 3; grid-row: 1; justify-self: end; min-width: 0; text-align: end;
   font-size: .8125rem; font-weight: 600; color: var(--sp-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -120,7 +120,9 @@
   .transaction-register-description .transaction-mobile-type { display: block }
 }
 @container (max-width: 560px) {
-  .transactions-toolbar { gap: 8px }
+  .transactions-toolbar { grid-template-columns: minmax(0,1fr) auto; gap: 8px }
+  .transaction-register-head { grid-column: 1/-1; grid-row: 2; justify-self: start; text-align: start; padding-block: 3px }
+  .transactions-filter-options { grid-row: 3 }
   .transactions-filter-options { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding: 8px }
   .transaction-columns, .transaction-register-date, .transaction-register-arrow { display: none }
   .transaction-register-row {
@@ -150,7 +152,7 @@
   .transaction-register-icon svg { width: 15px; height: 15px }
 }
 /* Fit the list to the usable screen. Expanded mobile filters and landscape
-   phones fall back to ordinary page scrolling so controls can't get trapped. */
+   phones can also scroll the page to reach controls, with a bounded list. */
 @media (min-height: 560px) {
   .workspace .sp-workspace-page.transactions-page { flex: 1 0 auto; height: 100% }
   .transaction-register { flex: 1 1 0; min-height: 240px }
@@ -159,13 +161,13 @@
 @media (max-width: 1099px) {
   .workspace .sp-workspace-page.transactions-page[data-filters-open=true] { flex: none; height: auto }
   .transactions-page[data-filters-open=true] .transaction-register { flex: none; min-height: 0 }
-  .transactions-page[data-filters-open=true] .transaction-register-scroll { overflow-y: visible; scrollbar-gutter: auto }
+  .transactions-page[data-filters-open=true] .transaction-register-scroll { max-height: max(240px,50svh); overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior-y: auto }
 }
 @media (max-width: 767px) {
   .workspace .sp-workspace-page.transactions-page { --register-pad: 10px; gap: 12px; padding-block: 6px 10px; padding-inline: 12px }
 }
 @media (max-height: 559px) {
-  .transaction-columns { scrollbar-gutter: auto }
+  .transaction-register-scroll { max-height: max(240px,55svh); overflow-y: auto; scrollbar-gutter: stable }
 }
 /* Receipts opened from Transactions are centered, with a single scrollable
    body that can contain long descriptions, audit details and void reasons. */
