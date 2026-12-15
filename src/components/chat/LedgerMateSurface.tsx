@@ -43,11 +43,11 @@ export const LedgerMateSurface: React.FC<LedgerMateSurfaceProps> = ({
   useEffect(() => { if (historyOpen) closeHistory.current?.focus(); }, [historyOpen]);
   const dismissHistory = () => { setHistoryOpen(false); requestAnimationFrame(() => historyTrigger.current?.focus()); };
   return <section className="sp-workspace-page ledgermate" aria-label="LedgerMate AI">
-    <WorkspacePageHeader view="ai" description={activeThread && <span title={activeThread.title}>{activeThread.title}</span>} actions={
+    <WorkspacePageHeader view="ai" description={activeThread && <span>{activeThread.title}</span>} actions={
       <div className="lm-header-actions">
         <button type="button" className={`lm-action-button ${historyOpen ? "is-selected" : ""}`} ref={historyTrigger} aria-label="Conversation history" aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}><History size={18} /><span>History</span></button>
         <button type="button" className="lm-action-button" aria-label="New chat" onClick={onCreateThread} disabled={sending || actionBusy}><MessageSquarePlus size={18} /><span>New chat</span></button>
-        {messages.length > 0 && <button type="button" className="icon-button" onClick={onClearHistory} disabled={sending || actionBusy || syncStatus === "loading"} aria-label="Clear current chat" title="Clear conversation"><Trash2 size={17} /></button>}
+        {messages.length > 0 && <button type="button" className="icon-button" onClick={onClearHistory} disabled={sending || actionBusy || syncStatus === "loading"} aria-label="Clear current chat"><Trash2 size={17} /></button>}
       </div>
     } />
     <div className="lm-workspace" data-history-open={historyOpen}>

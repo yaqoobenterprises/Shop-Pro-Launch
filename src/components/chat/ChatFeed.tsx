@@ -190,7 +190,6 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
                 type="button"
                 onClick={() => setSelectedDetailTx(tx)}
                 aria-label={`Open receipt for ${description}, ${formatPaisa(tx.amount_paisa)}`}
-                title="View transaction receipt"
                 className="group flex w-full items-center justify-between gap-3 rounded-lg px-1 py-3.5 text-left transition-colors hover:bg-surface-container-low/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-2"
               >
                 <span className="flex min-w-0 items-center gap-3">

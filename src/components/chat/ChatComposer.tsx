@@ -91,7 +91,6 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           <button
             key={category.id}
             type="button"
-            title={category.name}
             onClick={() =>
               insertChip(
                 `${category.name}${category.kind === "expense" ? " - " : " "}`,
@@ -145,7 +144,6 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           type="submit"
           disabled={!text.trim() || disabled || isSubmitting}
           className="ledger-composer__send flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
-          title={t("chat.sendHotkey")}
           aria-label={t("chat.sendEntry")}
           aria-busy={isSubmitting || undefined}
         >
