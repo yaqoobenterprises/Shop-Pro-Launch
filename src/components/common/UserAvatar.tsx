@@ -62,7 +62,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   className,
   showBorder = false,
 }) => {
-  const [imageError, setImageError] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | undefined>();
 
   const effectiveUrl =
     src !== undefined ? src
@@ -72,7 +72,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   const initials = getInitials(effectiveName);
   const sizeConfig = sizeClasses[size];
 
-  if (effectiveUrl && !imageError) {
+  if (effectiveUrl && failedUrl !== effectiveUrl) {
     return (
       <div
         className={cn(
@@ -87,7 +87,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
           alt={effectiveName}
           referrerPolicy="no-referrer"
           className="h-full w-full object-cover"
-          onError={() => setImageError(true)}
+          onError={() => setFailedUrl(effectiveUrl)}
         />
       </div>
     );
