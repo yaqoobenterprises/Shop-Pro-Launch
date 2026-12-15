@@ -2,8 +2,9 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountsView } from '../src/components/accounts/AccountsView';
-import { ledgerService } from '../src/services/ledgerService';
+import { ledgerService, OFFLINE_SYNC_COMPLETE_EVENT } from '../src/services/ledgerService';
 import type { LedgerAccount } from '../src/types/ledger';
+import { LOCAL_LEDGER_CHANGE_EVENT } from '../src/lib/ledgerRefresh';
 
 vi.mock('../src/services/ledgerService', () => ({
   OFFLINE_SYNC_COMPLETE_EVENT: 'sample-sync',
@@ -24,6 +25,22 @@ async function ready() {
   return screen.findByRole('article', { name: 'Counter cash' });
 }
 describe('account recovery and keyboard editing', () => {
+  it('retains balances when the connection returns without any posted changes', async () => {
+    await ready();
+    vi.mocked(ledgerService.getPaymentAccounts).mockRejectedValue(new Error('Should not reload'));
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('shop-pro:cloud-session-ready'));
+      window.dispatchEvent(new CustomEvent(OFFLINE_SYNC_COMPLETE_EVENT, { detail: { syncedCount: 0, errors: [] } }));
+      window.dispatchEvent(new Event(OFFLINE_SYNC_COMPLETE_EVENT));
+      await new Promise(resolve => setTimeout(resolve, 150));
+    });
+    expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('article', { name: 'Counter cash' })).toHaveTextContent('Rs 1,250.50');
+    expect(screen.queryByRole('button', { name: 'Retry loading' })).toBeNull();
+  });
+
   it('groups a compact active balance and both account actions below the heading', async () => {
     const records = sampleAccounts();
     records.push({ ...records[0], id: 'old', name: 'Archived cash', balance_paisa: 99900, is_active: false, is_default: false });
@@ -77,12 +94,12 @@ describe('account recovery and keyboard editing', () => {
     expect(edit).toHaveFocus();
     expect(ledgerService.updatePaymentAccount).not.toHaveBeenCalled();
   });
-  it('keeps old cards visibly stale and offers retry after automatic refresh fails', async () => {
+  it('keeps old cards visibly stale and offers retry when a read after a local change fails', async () => {
     await ready();
     vi.mocked(ledgerService.getPaymentAccounts).mockRejectedValueOnce(new Error('sample refresh failure'));
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(screen.queryByRole('button', { name: 'Refresh payment-account balances' })).toBeNull();
-    act(() => { window.dispatchEvent(new Event('online')); });
+    act(() => { window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT)); });
     const retry = await screen.findByRole('button', { name: 'Retry loading' });
     expect(screen.getByRole('article', { name: 'Counter cash' })).toHaveTextContent('Rs 1,250.50');
     expect(screen.getByText('Previously loaded accounts may be out of date.')).toBeInTheDocument();

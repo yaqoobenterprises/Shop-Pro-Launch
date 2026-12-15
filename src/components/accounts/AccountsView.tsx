@@ -9,7 +9,7 @@ import "./accounts-workspace.css";
 import { accountColorSlots } from "../../lib/accountColors";
 import { PaymentAccountCard } from "./PaymentAccountCard";
 import { Button } from "../common/Button";
-import { LOCAL_LEDGER_CHANGE_EVENT } from "../../lib/ledgerRefresh";
+import { hasSyncedLedgerChanges, LOCAL_LEDGER_CHANGE_EVENT } from "../../lib/ledgerRefresh";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "../common/Modal";
 import { useConfirmation } from "../common/useConfirmation";
@@ -131,10 +131,11 @@ export const AccountsView: React.FC = () => {
 
   useEffect(() => {
     void loadAccounts();
-    const handleOnline = () => {
+    const handleLocalChange = () => {
       void loadAccounts();
     };
     const handleOfflineSyncComplete = (event: Event) => {
+      if (!hasSyncedLedgerChanges(event)) return;
       const syncResult = (event as CustomEvent<{
         syncedCount: number;
         errors: unknown[];
@@ -147,12 +148,10 @@ export const AccountsView: React.FC = () => {
         }
       });
     };
-    window.addEventListener("online", handleOnline);
-    window.addEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
+    window.addEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleLocalChange);
     window.addEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
     return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleOnline);
+      window.removeEventListener(LOCAL_LEDGER_CHANGE_EVENT, handleLocalChange);
       window.removeEventListener(OFFLINE_SYNC_COMPLETE_EVENT, handleOfflineSyncComplete);
     };
   }, [loadAccounts]);

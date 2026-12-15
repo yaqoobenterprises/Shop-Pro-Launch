@@ -4,11 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider, useApp } from '../src/context/AppContext';
 import { useLedgerRefresh } from '../src/hooks/useLedgerRefresh';
 import { LOCAL_LEDGER_CHANGE_EVENT } from '../src/lib/ledgerRefresh';
+import { ledgerService, OFFLINE_SYNC_COMPLETE_EVENT } from '../src/services/ledgerService';
+import { WorkspaceReadProvider, useWorkspaceReadCache } from '../src/context/WorkspaceReadCache';
 
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'sample-owner' } }) }));
 vi.mock('../src/services/ledgerService', () => ({
   OFFLINE_SYNC_COMPLETE_EVENT: 'sample-sync-complete',
-  ledgerService: { subscribeToLiveTransactions: () => () => {} },
+  ledgerService: { subscribeToLiveTransactions: vi.fn(() => () => {}) },
 }));
 function View({ read }: { read: () => Promise<unknown> }) {
   const { refreshData } = useApp();
@@ -17,6 +19,54 @@ function View({ read }: { read: () => Promise<unknown> }) {
 }
 afterEach(() => vi.useRealTimers());
 describe('local posting refresh contract', () => {
+  it('keeps the open page and its cached data stable on tab return, reconnect and idle time', async () => {
+    vi.useFakeTimers();
+    const read = vi.fn().mockResolvedValue(undefined);
+    let cache!: NonNullable<ReturnType<typeof useWorkspaceReadCache>>;
+    function Workspace() {
+      cache = useWorkspaceReadCache()!;
+      return <View read={read} />;
+    }
+    render(<WorkspaceReadProvider><AppProvider><Workspace /></AppProvider></WorkspaceReadProvider>);
+    await cache.fetch('loaded-entries', async () => ['saved entry']);
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event('pageshow'));
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('shop-pro:cloud-session-ready'));
+      window.dispatchEvent(new CustomEvent(OFFLINE_SYNC_COMPLETE_EVENT, { detail: { syncedCount: 0, errors: [] } }));
+      window.dispatchEvent(new CustomEvent(OFFLINE_SYNC_COMPLETE_EVENT, { detail: { syncedCount: 0, errors: ['unavailable'] } }));
+      window.dispatchEvent(new Event(OFFLINE_SYNC_COMPLETE_EVENT));
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(read).not.toHaveBeenCalled();
+      expect(cache.get('loaded-entries')).toEqual(['saved entry']);
+      expect(ledgerService.subscribeToLiveTransactions).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60 * 1000); });
+      expect(read).not.toHaveBeenCalled();
+    } finally { visibility.mockRestore(); }
+  });
+
+  it('updates the page and invalidates snapshots when queued work actually posts', async () => {
+    vi.useFakeTimers();
+    const read = vi.fn().mockResolvedValue(undefined);
+    let cache!: NonNullable<ReturnType<typeof useWorkspaceReadCache>>;
+    function Workspace() {
+      cache = useWorkspaceReadCache()!;
+      return <View read={read} />;
+    }
+    render(<WorkspaceReadProvider><AppProvider><Workspace /></AppProvider></WorkspaceReadProvider>);
+    await cache.fetch('accounts', async () => 100);
+    window.dispatchEvent(new CustomEvent(OFFLINE_SYNC_COMPLETE_EVENT, { detail: { syncedCount: 1, errors: [] } }));
+    expect(cache.get('accounts')).toBeUndefined();
+    await act(async () => { await vi.advanceTimersByTimeAsync(121); });
+    expect(read).toHaveBeenCalledOnce();
+  });
+
   it('refreshes a mounted ledger view after local acknowledgement and coalesces rapid signals', async () => {
     vi.useFakeTimers();
     const read = vi.fn().mockResolvedValue(undefined);
