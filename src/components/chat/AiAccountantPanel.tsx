@@ -19,14 +19,15 @@ export const AiAccountantPanel: React.FC<{
   userId: string;
   organizationId: string;
   isCloudAccount: boolean;
-}> = ({ summary, userId, organizationId, isCloudAccount }) => {
+  isDemoMode?: boolean;
+}> = ({ summary, userId, organizationId, isCloudAccount, isDemoMode = false }) => {
   const { showToast } = useApp();
   const { confirm, confirmationDialog } = useConfirmation();
   const reduced = useReducedMotion();
   const followLatest = useRef(true);
   const chat = useLedgerMateChatHistory({ userId, organizationId, isCloudAccount });
   const [input, setInput] = useState("");
-  const { health, setHealth, checking, refreshHealth } = useLedgerMateHealth(userId, organizationId);
+  const { health, setHealth, checking, refreshHealth } = useLedgerMateHealth(userId, organizationId, !isDemoMode);
   const [sending, setSending] = useState(false);
   const [canStop, setCanStop] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
@@ -37,7 +38,7 @@ export const AiAccountantPanel: React.FC<{
   const endRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const workRef = useRef(false);
-  const online = health?.status === "ready";
+  const online = !isDemoMode && health?.status === "ready";
   const request = useRef<AbortController | null>(null);
   const epoch = useRef(0);
   const [failedResponse, setFailedResponse] = useState<{ question: string; base: ChatMessage[]; index?: number } | null>(null);
@@ -270,6 +271,7 @@ export const AiAccountantPanel: React.FC<{
     canRetryResponse={Boolean(failedResponse)} onRetryResponse={() => { if (failedResponse) void runAssistant(failedResponse.question, failedResponse.base, failedResponse.index); }}
     onStop={() => request.current?.abort()} canStop={canStop}
     healthModel={health?.model || "openai/gpt-oss-20b"}
+    cloudAvailable={!isDemoMode}
     input={input}
     pendingAction={pendingAction}
     historyOpen={historyOpen}

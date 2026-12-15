@@ -2,9 +2,13 @@
 
 The Cash Book remediation candidate and its release gates are documented in [Cash Book release implementation](CASHBOOK_RELEASE_READINESS.md).
 
-**Current candidate review:** [3 December release review](RELEASE_REVIEW_2026-12-03.md). Preview preparation is in progress; production release remains blocked by recorded visual, hosted, financial, authorization and recovery gates. The live metadata below retains its stated 2 December verification date.
+**Current release review:** [15 December audit](audit/2026-12-15.md), [verification](audit/2026-12-15-verification.md) and [release decisions](audit/2026-12-15-release-gates.md). The owner approved merging PR #175 and deploying on the existing project, with encrypted recovery and paid leaked-password protection deferred and no spending authorized. Final CI, merge revision, deployment URL/status, hosted-header/demo checks and runtime error scan are recorded in [PR #175](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/175).
 
-**Latest read-only verification:** 2 December 2026. See the [audit](audit/2026-12-02.md) and historical [28 November release record](design/REFINEMENT_ROLLOUT.md). The December audit branch has not been released to production.
+**Pre-release production/rollback verified 15 December:** main commit `6ea7085f1e56e6106a3289cf6a57ae81bec6c79d`; Vercel READY deployment `dpl_FgAnsZbqiU1MUy7W9z2UJodvu9U4`; public URL `https://shop-pro-launch.vercel.app`. No migrations are included. Restore this application deployment if rollout checks regress; application rollback does not restore business data.
+
+The older metadata below is historical evidence from 2 December and does not describe the current release.
+
+**Latest read-only verification:** 2 December 2026. See the [audit](audit/2026-12-02.md) and historical [28 November release record](design/REFINEMENT_ROLLOUT.md). This older checkpoint predates the 15 December release authorization.
 
 ## Production baseline
 

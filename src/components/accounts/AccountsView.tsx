@@ -28,6 +28,7 @@ import {
 } from "../../services/ledgerService";
 import { formatPaisa, parseInputToPaisa } from "../../lib/money";
 import { AnimatedAmount } from "../common/AnimatedAmount";
+import { sumMinorUnits } from "../../lib/checkedMoney";
 import { LedgerAccount } from "../../types/ledger";
 import {
   PAKISTAN_ACCOUNT_PROVIDERS,
@@ -274,7 +275,10 @@ export const AccountsView: React.FC = () => {
     });
   };
 
-  const totalBalancePaisa = accounts.reduce((sum, account) => sum + (account.is_active ? Number(account.balance_paisa) || 0 : 0), 0);
+  const totalBalancePaisa = (() => {
+    try { return sumMinorUnits(activeAccounts.map(account => account.balance_paisa)); }
+    catch { return NaN; }
+  })();
 
   return (
     <div className="sp-workspace-page accounts-page">
@@ -314,6 +318,7 @@ export const AccountsView: React.FC = () => {
         </button>
         </div>
       </section>
+      {!Number.isSafeInteger(totalBalancePaisa) && !isLoading && !loadError && <p role="status">The combined balance could not be verified. Review individual accounts.</p>}
       {/* Account Grid */}
       {loadError && accounts.length > 0 && <p className="account-refresh-note">Previously loaded accounts may be out of date.</p>}
       {isLoading && accounts.length > 0 && <span className="sr-only" role="status">Refreshing accounts…</span>}
