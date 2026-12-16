@@ -11,11 +11,12 @@ if ($configurationFile.StartsWith($checkout+'\',[StringComparison]::OrdinalIgnor
 $launcher=Join-Path (Split-Path -Parent $configurationFile) 'run-backup-task.ps1'
 if (Test-Path -LiteralPath $launcher) { throw 'An existing launcher will not be overwritten.' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'run-backup-task.ps1') -Destination $launcher
-$shell=(Get-Command pwsh -ErrorAction Stop).Source
+$shell=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+if (!(Test-Path -LiteralPath $shell -PathType Leaf)) { throw 'The stable Windows PowerShell host is unavailable.' }
 $arguments='-NoProfile -NonInteractive -WindowStyle Hidden -File "'+$launcher+'" -ConfigurationPath "'+$configurationFile+'"'
 $action=New-ScheduledTaskAction -Execute $shell -Argument $arguments -WorkingDirectory $checkout
 $trigger=New-ScheduledTaskTrigger -Daily -At '03:00'
 $settings=New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 15)
 $principal=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description 'Read-only snapshot, age encryption, private upload/download and isolated restore. Requires this user, Drive, internet and AC power. No production writes.' | Out-Null
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description 'Read-only snapshot, age encryption, private upload/download and isolated restore. Requires this user, an available local identity, internet and AC power. No production writes.' | Out-Null
 Write-Output 'Daily 03:00 local recovery task installed with catch-up/retries, no stored password and no elevated privileges. The laptop/user session must be available; independent freshness monitoring is still required.'

@@ -65,7 +65,9 @@ jobs:
         run: node scripts/check_build_budget.mjs
 
       - name: Install isolated Chromium
-        run: npx --no-install playwright install --with-deps chromium
+        # The hosted desktop image already supplies browser libraries. Avoid an
+        # unrelated vendor apt repository outage; download the locked browser only.
+        run: npx --no-install playwright install chromium
 
       - name: Verify mobile, desktop, accessibility and offline workflows
         run: node scripts/verify_browser_ci.mjs
