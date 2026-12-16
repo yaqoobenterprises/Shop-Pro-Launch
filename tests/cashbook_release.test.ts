@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { BACKUP_TABLES, backupPrimaryKeys } from "../scripts/backup_format";
 
 const migrations = new URL("../supabase/migrations/", import.meta.url);
 const db = new PGlite({ extensions: { uuid_ossp } });
@@ -51,6 +52,19 @@ beforeAll(async () => {
 afterAll(async () => { await db.close(); });
 
 describe("Cash Book release database contracts", () => {
+  it("covers every migrated public table and its complete primary key in the archive manifest", async () => {
+    const { rows } = await db.query<{ name: string; keys: string[] }>(`
+      SELECT c.relname AS name, json_agg(a.attname ORDER BY k.ord) AS keys
+      FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      JOIN pg_constraint p ON p.conrelid=c.oid AND p.contype='p'
+      CROSS JOIN LATERAL unnest(p.conkey) WITH ORDINALITY k(attnum,ord)
+      JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.attnum
+      WHERE n.nspname='public' AND c.relkind='r'
+      GROUP BY c.relname ORDER BY c.relname
+    `);
+    expect(BACKUP_TABLES.map(table => ({ name: table.name, keys: backupPrimaryKeys(table) }))
+      .sort((a,b) => a.name.localeCompare(b.name))).toEqual(rows);
+  });
   it("checks generated TypeScript signatures against the migrated catalog", async () => {
     const sql = readFileSync(new URL("../scripts/cashbook_rpc_catalog.sql", import.meta.url),"utf8");
     const { rows } = await db.query<{ jsonb_agg: string }>(sql);

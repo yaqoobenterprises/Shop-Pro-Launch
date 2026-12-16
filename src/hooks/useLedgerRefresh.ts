@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { WorkspaceRefreshCoordinator } from "../services/workspaceRefreshCoordinator";
 const coordinators = new WeakMap<WorkspaceReadCache, WorkspaceRefreshCoordinator>();
 const fallback = new WorkspaceRefreshCoordinator();
-/** Coalesce realtime, reconnect and foreground signals without resetting the active filters. */
+/** Reflect acknowledged changes while preserving main's stable tab-return policy. */
 export function useLedgerRefresh(refresh: () => Promise<unknown>, scope?: string) {
   const cache = useWorkspaceReadCache();
   const callback = useRef(refresh); callback.current = refresh;

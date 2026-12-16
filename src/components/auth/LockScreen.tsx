@@ -543,7 +543,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </div>
                 <div className="aq-auth__input-wrap">
                   <input id="aq-password" type={showPassword ? "text" : "password"}
-                    required minLength={8} autoComplete={mode === "signIn" ? "current-password" : "new-password"}
+                    required minLength={mode === "signUp" ? 8 : undefined} autoComplete={mode === "signIn" ? "current-password" : "new-password"}
                     value={form.password} placeholder={mode === "signUp" ? "8 characters minimum" : "Enter your password"}
                     aria-describedby={mode === "signUp" ? "aq-password-hint" : undefined}
                     onChange={(event) => update("password", event.target.value)} />

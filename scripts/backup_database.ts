@@ -9,6 +9,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   BACKUP_TABLES,
+  backupPrimaryKeys,
   assertUniquePrimaryKeys,
   createBackupArchive,
   validateBackupArchive,
@@ -30,7 +31,8 @@ export async function runBackup(): Promise<string> {
   const tables = {} as Record<BackupTableName, BackupRows>;
   console.log('--- Starting Shop Pro Supabase Backup ---');
 
-  for (const { name: tableName, primaryKey } of BACKUP_TABLES) {
+  for (const definition of BACKUP_TABLES) {
+    const { name: tableName } = definition;
     const { count, error: countError } = await supabase
       .from(tableName)
       .select('*', { count: 'exact', head: true });
@@ -39,25 +41,17 @@ export async function runBackup(): Promise<string> {
 
     if (count === null) throw new Error(`Missing row count for ${tableName}`);
     const rows: BackupRows = [];
-    let lastKey: string | undefined;
-
     while (rows.length < count) {
-      const query = supabase
+      let query = supabase
         .from(tableName)
-        .select('*')
-        .order(primaryKey, { ascending: true })
-        .limit(PAGE_SIZE);
-      const { data, error } = await (lastKey === undefined ? query : query.gt(primaryKey, lastKey));
+        .select('*');
+      for (const key of backupPrimaryKeys(definition)) query = query.order(key, { ascending: true });
+      const { data, error } = await query.range(rows.length, rows.length + PAGE_SIZE - 1);
 
       if (error) throw new Error(`Failed to fetch ${tableName} after ${rows.length} rows: ${error.message}`);
       if (!data?.length) break;
 
-      const nextKey = data.at(-1)?.[primaryKey];
-      if (typeof nextKey !== 'string' || nextKey === lastKey) {
-        throw new Error(`Invalid backup pagination key in ${tableName}`);
-      }
       rows.push(...data);
-      lastKey = nextKey;
     }
 
     if (rows.length !== count) {
@@ -83,7 +77,7 @@ export async function runBackup(): Promise<string> {
   }
   console.log(`Backup created: ${backupFile}`);
   console.log(`SHA-256: ${archive.metadata.sha256}`);
-  console.log('--- Backup Completed Successfully ---');
+  console.log('--- Application archive completed; this is not a consistent database/Auth/Storage backup. ---');
   return backupFile;
 }
 

@@ -7,6 +7,7 @@
 
 import { formatMoney } from '../regional/format';
 import { decimalToMinorUnits } from './decimalMoney';
+import { addMinorUnits } from './checkedMoney';
 
 /** Convert Rupee number (e.g. 300 or 300.50) to integer paisa (30000 or 30050) */
 export function rupeesToPaisa(rupees: number): number {
@@ -62,5 +63,5 @@ export function parseInputToPaisa(input: string, options: { allowZero?: boolean 
 
 /** Calculate Net Profit strictly as Income - Expense */
 export function calculateNetProfitPaisa(incomePaisa: number, expensePaisa: number): number {
-  return incomePaisa - expensePaisa;
+  return addMinorUnits(incomePaisa, -expensePaisa);
 }

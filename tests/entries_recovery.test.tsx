@@ -35,6 +35,31 @@ async function ready() {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled());
 }
 describe('Entries recovery, pagination and export', () => {
+  it('paginates a 668-entry history and exports all rows while retaining exact money and search scope', async () => {
+    const records = Array.from({ length: 668 }, (_, i) => entry({ id: `entry-${i}`, raw_text: `Receipt ${i}`,
+      amount_paisa: i === 2 ? Number.MAX_SAFE_INTEGER : 50, business_date: i < 12 ? '2026-12-15' : '2026-12-14' }));
+    const matching = (query?: string) => records.filter(row => !query || row.raw_text.includes(query));
+    vi.mocked(ledgerService.getFilteredTransactions).mockImplementation(async filter => {
+      const rows = matching(filter?.searchQuery);
+      return { transactions: rows.slice(filter?.offset || 0, (filter?.offset || 0) + 25), count: rows.length };
+    });
+    vi.mocked(ledgerService.getAllFilteredTransactions).mockImplementation(async filter => matching(filter?.searchQuery));
+    await ready();
+    expect(within(screen.getByRole('list', { name: 'Transaction records' })).getAllByRole('button')).toHaveLength(25);
+    expect(screen.getByText('Page 1 of 27')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => expect(utils.exportToCSV).toHaveBeenCalledOnce());
+    const rows = vi.mocked(utils.exportToCSV).mock.calls[0][2];
+    expect(rows).toHaveLength(668);
+    expect(rows[2][5]).toBe('90071992547409.91');
+    fireEvent.click(screen.getByRole('button', { name: 'Next transaction page' }));
+    await screen.findByText('Page 2 of 27');
+    expect(ledgerService.getFilteredTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 25 }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'Receipt 667' } });
+    await screen.findByText('Page 1 of 1');
+    expect(within(screen.getByRole('list', { name: 'Transaction records' })).getAllByRole('button')).toHaveLength(1);
+    expect(ledgerService.getFilteredTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ searchQuery: 'Receipt 667', offset: 0 }));
+  });
   it('keeps entries usable when category filters fail, and retries only the supporting read', async () => {
     vi.mocked(ledgerService.getCategories).mockRejectedValueOnce(new Error('Synthetic category failure'));
     await ready();

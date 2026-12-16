@@ -129,12 +129,41 @@ describe('database backup archive integrity', () => {
 
   it('validates older v3 backups with their original table set and checksum', () => {
     const full = createBackupArchive(emptyTables(), 'https://source.example.supabase.co');
-    const inV3 = (name: string) => !/^(inventory_|ai_accountant_|user_preferences$)/.test(name);
+    const inV3 = (name: string) => !/^(inventory_|ai_accountant_|accounting_|party_|user_preferences$)/.test(name);
     const tables = Object.fromEntries(Object.entries(full.tables).filter(([name]) => inV3(name)));
     const legacy = { ...full, tables, metadata: { ...full.metadata, version: '3.0.0', schemaVersion: '20261004007000',
       tableCounts: Object.fromEntries(Object.entries(full.metadata.tableCounts).filter(([name]) => inV3(name))),
       sha256: hashBackupTables(tables) } };
     expect(validateBackupArchive(legacy)).toEqual(legacy);
+  });
+
+  it('continues to validate v4 archives without requiring newly covered tables', () => {
+    const full = createBackupArchive(emptyTables(), 'https://source.example.supabase.co');
+    const inV4 = (name: string) => !/^(accounting_|party_)/.test(name);
+    const tables = Object.fromEntries(Object.entries(full.tables).filter(([name]) => inV4(name)));
+    const archive = { ...full, tables, metadata: { ...full.metadata, version: '4.0.0', schemaVersion: '20261210073959',
+      tableCounts: Object.fromEntries(Object.entries(full.metadata.tableCounts).filter(([name]) => inV4(name))),
+      sha256: hashBackupTables(tables) } };
+    expect(validateBackupArchive(archive)).toEqual(archive);
+  });
+
+  it('preserves composite accounting identities and numeric audit keys', () => {
+    const tables = emptyTables();
+    tables.accounting_books = [{ id: 'book-a' }, { id: 'book-b' }];
+    tables.accounting_accounts = [{ book_id: 'book-a', id: 'cash' }, { book_id: 'book-b', id: 'cash' }];
+    tables.accounting_audit = [{ book_id: 'book-a', id: 1 }];
+    expect(validateBackupArchive(createBackupArchive(tables, 'https://source.example.supabase.co'))).toBeTruthy();
+    tables.accounting_accounts.push({ book_id: 'book-a', id: 'cash' });
+    expect(() => createBackupArchive(tables, 'https://source.example.supabase.co')).toThrow(/duplicate/);
+  });
+
+  it('rejects cross-book references even when the target ID exists in another book', () => {
+    const tables = emptyTables();
+    tables.accounting_books = [{ id: 'book-a' }, { id: 'book-b' }];
+    tables.accounting_accounts = [{ book_id: 'book-a', id: 'cash' }];
+    tables.accounting_journals = [{ book_id: 'book-b', id: 'journal' }];
+    tables.accounting_lines = [{ book_id: 'book-b', id: 'line', journal_id: 'journal', account_id: 'cash' }];
+    expect(() => createBackupArchive(tables, 'https://source.example.supabase.co')).toThrow(/missing accounting_accounts/);
   });
 
   it('includes paid inventory documents and rejects an incomplete payment or reversal chain', () => {

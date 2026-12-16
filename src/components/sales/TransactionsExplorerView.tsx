@@ -15,6 +15,7 @@ import { Select } from "../common/Select";
 import { ledgerService } from "../../services/ledgerService";
 import { SupabaseSessionRequiredError } from "../../lib/supabase";
 import { Transaction, Category, LedgerAccount } from "../../types/ledger";
+import { TransactionFilters } from "./TransactionFilters";
 import { TransactionRegister } from "./TransactionRegister";
 import "./transactions-workspace.css";
 import { DatePicker } from "../common/DatePicker";
@@ -25,7 +26,6 @@ import { exportToCSV as downloadCSV } from "../../lib/utils";
 import {
   Download,
   Search,
-  SlidersHorizontal,
 } from "lucide-react";
 import { VoidModal } from "../chat/VoidModal";
 import { TransactionDetailModal } from "../common/TransactionDetailModal";
@@ -222,12 +222,13 @@ export const TransactionsExplorerView: React.FC = () => {
       <WorkspacePageHeader view="sales" headingRef={entriesHeading} actions={
           <button
             type="button"
-            className="button button-secondary"
+            className="button button-secondary transactions-export"
+            aria-label={isExporting ? "Preparing CSV…" : "Export CSV"}
             onClick={handleExportCSV}
             disabled={pendingOnly || transactions.some(row => row.posting_state) || isExporting || isLoading || resultKey !== filterKey || Boolean(loadError) || searchQuery !== debouncedSearch || totalCount === 0}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            <span>{isExporting ? "Preparing CSV…" : "Export CSV"}</span>
+            <span className="transaction-export-full" aria-hidden="true">{isExporting ? "Preparing CSV…" : "Export CSV"}</span><span className="transaction-export-short" aria-hidden="true">{isExporting ? "Preparing…" : "Export"}</span>
           </button>
       } />
 
@@ -259,8 +260,7 @@ export const TransactionsExplorerView: React.FC = () => {
             aria-label="Search transactions"
           />
         </form>
-        <button type="button" className="transactions-filter-toggle button button-secondary" aria-expanded={filtersExpanded} aria-controls="entries-filter-options" onClick={() => setFiltersExpanded(value => !value)}><SlidersHorizontal size={17} aria-hidden="true" /><span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span></button>
-        <div id="entries-filter-options" className="transactions-filter-options" hidden={!filtersExpanded}>
+        <TransactionFilters open={filtersExpanded} onOpenChange={setFiltersExpanded} count={activeFilterCount}>
         <DatePicker value={startDate} onChange={v => { setStartDate(v); setPage(0); }} ariaLabel="Transactions start date" placeholder="From date" max={endDate || undefined} />
         <DatePicker value={endDate} onChange={v => { setEndDate(v); setPage(0); }} ariaLabel="Transactions end date" placeholder="To date" min={startDate || undefined} />
         <Select
@@ -332,7 +332,7 @@ export const TransactionsExplorerView: React.FC = () => {
         >
           Reset
         </button>
-        </div>
+        </TransactionFilters>
       </>} />
 
       {isLoading && resultKey === filterKey && <span className="sr-only" role="status">Updating previously loaded transactions.</span>}

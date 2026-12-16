@@ -12,6 +12,12 @@ const base = () => ({ activeThread: null, threads: [], messages: [], error: null
   onCopy: vi.fn(), onRegenerate: vi.fn(), onConfirmAction: vi.fn(), onCancelAction: vi.fn(), onRefresh: vi.fn(),
 });
 describe('LedgerMate history recovery surface', () => {
+  it('explains cloud availability without offering a demo reconnect loop', () => {
+    render(<LedgerMateSurface {...base()} online={false} cloudAvailable={false} historyOpen={false} />);
+    expect(screen.getByText('Sign in to your cloud shop to use LedgerMate.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry connection' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
+  });
   it('keeps loading and failed list states distinct from an empty history', () => {
     const props = base(), retry = vi.fn();
     const { rerender } = render(<LedgerMateSurface {...props} listLoading />);

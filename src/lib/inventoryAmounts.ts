@@ -17,6 +17,8 @@ export function inventoryMoney(value: string): number | null {
 }
 
 export function inventoryLineAmount(quantity: bigint, unitPrice: number): number | null {
+  if (typeof quantity !== 'bigint' || quantity < 0n || quantity > BigInt(maxAmount) * quantityScale ||
+      !Number.isSafeInteger(unitPrice) || unitPrice < 0 || unitPrice > maxAmount) return null;
   const total = (quantity * BigInt(unitPrice) + quantityScale / 2n) / quantityScale;
   return total > BigInt(maxAmount) ? null : Number(total);
 }

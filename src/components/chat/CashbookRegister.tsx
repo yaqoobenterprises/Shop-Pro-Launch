@@ -78,7 +78,7 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
   const inventoryOpen = showInventory && Boolean(inventoryActivity);
   return <section className="cashbook-register" aria-labelledby="cashbook-activity">
     <div className="cashbook-section-head">
-      <h2 id="cashbook-activity">Activity <small className="cashbook-muted">Today</small></h2>
+      <h2 id="cashbook-activity">Activity</h2>
       <div className="cashbook-activity-actions">
         {inventoryActivity && <button type="button" className="cashbook-link" aria-pressed={inventoryOpen} onClick={() => setShowInventory(value => !value)}>{inventoryOpen ? "Cash Book" : "Inventory payments"}</button>}
         <button type="button" className="cashbook-link" onClick={onEntries}>All transactions</button>

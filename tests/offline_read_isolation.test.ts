@@ -27,5 +27,7 @@ describe('local historical read scope', () => {
     expect((await ledgerService.getFilteredTransactions()).transactions.map(row => row.id)).toEqual(['owned']);
     setSecurityPrincipal(null);
     expect((await ledgerService.getFilteredTransactions()).transactions).toEqual([]);
+    expect(await ledgerService.getMonthlySummary(2026, 12)).toBeNull();
+    expect(await ledgerService.getMonthlyReport(2026)).toEqual([]);
   });
 });
