@@ -84,7 +84,7 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
         <button type="button" className="cashbook-link" onClick={onEntries}>All transactions</button>
       </div>
     </div>
-    {!inventoryOpen && error && <div className="cashbook-inline-error" role="alert"><span>{transactions.length || drafts.length ? "Showing last loaded entries." : "Activity could not load."}</span><button type="button" onClick={onRetry}>Retry activity</button></div>}
+    {!inventoryOpen && error && <div className="cashbook-inline-error"><span aria-label="Activity unavailable">—</span><button type="button" aria-label="Retry activity" onClick={onRetry}>Retry</button></div>}
     {!inventoryOpen && loading && (transactions.length > 0 || drafts.length > 0) && <span className="sr-only" role="status">Updating entries…</span>}
     <div className="cashbook-activity-body" ref={body}>
       {inventoryOpen ? inventoryActivity : <>

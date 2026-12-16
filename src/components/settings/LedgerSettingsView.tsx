@@ -23,6 +23,7 @@ import {
 import { Category } from "../../types/ledger";
 import { getKarachiBusinessDate } from "../../lib/dates";
 import { getSecurityPrincipal } from "../../lib/security";
+import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import { isPermissionOrAuthError } from "../../services/ledgerService";
 import { canRestoreDatabase } from "../../lib/permissions";
 import {
@@ -140,11 +141,10 @@ export const LedgerSettingsView: React.FC = () => {
   const [editName, setEditName] = useState("");
   const visibleCategories = filterSettingsCategories(categories, categoryTab, categoryQuery, editingCatId);
 
+  const readRequest = useRef(0);
   const loadData = useCallback(async () => {
+    const request = ++readRequest.current;
     setIsLoading(true);
-    setCategoriesLoadError(false);
-    setCategoriesLoadMessage("");
-    setCategoriesReadOnly(false);
     const principal = getSecurityPrincipal();
     if (!principal) {
       setCategoriesReadOnly(true);
@@ -181,8 +181,13 @@ export const LedgerSettingsView: React.FC = () => {
       if (categoriesError) throw categoriesError;
       return (cats || []) as Category[];
       });
+      if (request !== readRequest.current) return;
       setCategories(loaded);
+      setCategoriesLoadError(false);
+      setCategoriesLoadMessage("");
+      setCategoriesReadOnly(false);
     } catch (err) {
+      if (request !== readRequest.current) return;
       console.error("Error fetching settings data:", err);
       setCategoriesReadOnly(true);
       setCategoriesLoadError(true);
@@ -197,13 +202,16 @@ export const LedgerSettingsView: React.FC = () => {
       if (err instanceof SupabaseSessionRequiredError || isPermissionOrAuthError(err)) setCategories([]);
       // A temporary network failure may leave this session's already-rendered list read-only.
     } finally {
-      setIsLoading(false);
+      if (request === readRequest.current) setIsLoading(false);
     }
   }, [cache]);
 
+  const cancelRead = useCallback(() => { readRequest.current++; }, []);
   useEffect(() => {
     void loadData();
-  }, [loadData]);
+    return cancelRead;
+  }, [loadData, cancelRead]);
+  useLedgerRefresh(loadData);
 
   const handleSaveCategory = async (id: string) => {
     if (categoriesReadOnly || isLoading) return;
@@ -624,7 +632,7 @@ export const LedgerSettingsView: React.FC = () => {
 
         {categoriesLoadError && (
           <div role="alert" className="flex flex-col gap-2 rounded-xl border border-warning-border bg-warning-bg px-3.5 py-3 text-xs text-warning sm:flex-row sm:items-center sm:justify-between">
-            <span>
+            <span className="sr-only">
               {categoriesLoadMessage}
             </span>
             <button

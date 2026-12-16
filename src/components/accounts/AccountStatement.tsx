@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDisplayDate, formatKarachiTime } from "../../lib/dates";
 import { formatPaisa } from "../../lib/money";
-import { getSecurityPrincipal } from "../../lib/security";
+import { getSecurityPrincipal, isCurrentSecurityPrincipal } from "../../lib/security";
 import { cashbookRpc } from "../../services/cashbookRpc";
 import { requireAuthoritativeCloudRead } from "../../services/ledgerReadPolicy";
 import type { CashbookCursor } from "../../services/cashbookReadService";
@@ -29,7 +29,6 @@ export function AccountStatement({ account, onClose }: { account: LedgerAccount;
   const cancel = useCallback(() => { request.current++; }, []);
   const load = useCallback(async (previous?: Page) => {
     const epoch = ++request.current;
-    setError("");
     setLoading(true);
     try {
       const principal = getSecurityPrincipal();
@@ -39,7 +38,7 @@ export function AccountStatement({ account, onClose }: { account: LedgerAccount;
       });
       if (error?.code === "PT409") throw new Error("The account changed. Refresh to load a new statement.");
       const result = data as Page | null;
-      if (error || !result || principal !== getSecurityPrincipal() || result.organizationId !== principal?.organizationId ||
+      if (error || !result || !isCurrentSecurityPrincipal(principal) || result.organizationId !== principal?.organizationId ||
           (previous && result.revision !== previous.revision) || !Number.isSafeInteger(result.balancePaisa) ||
           !Array.isArray(result.records) || result.records.some(row => row.account_id !== account.id ||
             row.organization_id !== result.organizationId || !Number.isSafeInteger(row.amount_paisa))) {
@@ -48,8 +47,9 @@ export function AccountStatement({ account, onClose }: { account: LedgerAccount;
       if (request.current !== epoch) return;
       if (!previous) setInitial(result);
       setPage(result);
+      setError("");
     } catch (error) {
-      if (request.current === epoch) setError(error instanceof Error ? error.message : "Statement unavailable.");
+      if (request.current === epoch) { setPage(undefined); setInitial(undefined); setError(error instanceof Error ? error.message : "Statement unavailable."); }
     } finally {
       if (request.current === epoch) setLoading(false);
     }
@@ -64,9 +64,9 @@ export function AccountStatement({ account, onClose }: { account: LedgerAccount;
       {initial.movementTotal !== String(initial.balancePaisa) &&
         <p role="alert">The posted balance and recorded movements differ. Review opening balances and corrections.</p>}
     </div>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p aria-label="Statement unavailable">—</p>}
     <div aria-busy={loading}>
-      {loading && <p role="status">Loading movements…</p>}
+      {loading && <span className="sr-only" role="status">Loading movements…</span>}
       {page?.records.length === 0 && <p>No posted movements for this account.</p>}
       {page && page.records.length > 0 && <table className="account-statement w-full text-sm">
         <caption className="sr-only">Posted account movements</caption>

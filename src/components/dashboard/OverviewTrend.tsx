@@ -1,11 +1,12 @@
 import { LoadingShape } from "../common/LoadingShape";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { ReportTrendBucket } from "../../lib/reportAnalytics";
 import { ChartNoAxesColumn, ChartNoAxesCombined, ChartLine, TrendingUp } from "lucide-react";
 import { exactMoney as exact } from "../charts/echartsOptions";
 import { smoothPath } from "./overviewPresentation";
 import { loadPeriodAnalytics } from "../../services/periodAnalyticsService";
 import { formatDisplayDate } from "../../lib/dates";
+import { useWorkspaceReadCache } from "../../context/WorkspaceReadCache";
 
 export function useDailyOverviewTrend(date: string | null, version: number) {
   const [request, setRequest] = useState(0);
@@ -33,7 +34,7 @@ export function OverviewTrend({ rows, loading, unavailable, onRetry, range, anim
     <div className="overview-panel-head"><h2>Income &amp; expenses</h2></div>
     {loading ? <LoadingShape kind="chart" label="Loading trend…" />
       : unavailable ? <div className="overview-chart-placeholder" role="status">
-        <span>Trend unavailable.</span><button className="overview-link" type="button" onClick={onRetry}>Retry trend</button>
+        <span aria-label="Trend unavailable">—</span><button className="overview-link" type="button" aria-label="Retry trend" onClick={onRetry}>Retry</button>
       </div> : <DailyChart rows={rows} range={range} animate={animateEntrance} />}
   </section>;
 }
@@ -103,12 +104,13 @@ function DailyPlot({ rows, range, mode, animate }: {
   const [selection, select] = useState<Selection | null>(null);
   useLayoutEffect(() => {
     const el = plot.current!;
-    const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    const measure = () => setSize(current => current.width === el.clientWidth && current.height === el.clientHeight
+      ? current : { width: el.clientWidth, height: el.clientHeight });
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(el);
-    window.addEventListener("resize", measure);
-    return () => { observer?.disconnect(); window.removeEventListener("resize", measure); };
+    if (!observer) window.addEventListener("resize", measure);
+    return () => { observer?.disconnect(); if (!observer) window.removeEventListener("resize", measure); };
   }, []);
   useEffect(() => {
     const outside = (event: globalThis.PointerEvent) => {
@@ -118,7 +120,7 @@ function DailyPlot({ rows, range, mode, animate }: {
     return () => document.removeEventListener("pointerdown", outside, true);
   }, []);
   const net = mode === "net", lines = mode === "lines";
-  const { ticks, k, left, right, top, bottom, slot, x, y } = chartScale(rows, net, width, height);
+  const { ticks, k, left, right, top, bottom, slot, x, y } = useMemo(() => chartScale(rows, net, width, height), [rows, net, width, height]);
   const index = selection?.index ?? -1;
   const row = rows[index];
   const stride = Math.max(1, Math.ceil(40 / Math.max(slot, 1)));
@@ -199,12 +201,14 @@ function DailyPlot({ rows, range, mode, animate }: {
 }
 
 function DailyChart({ rows, range, animate }: { rows: ReportTrendBucket[]; range: string; animate: boolean }) {
+  const cache = useWorkspaceReadCache();
   const [mode, setMode] = useState<Mode>("bars");
-  const [entrance, setEntrance] = useState(animate);
+  const [entrance, setEntrance] = useState(() => animate && !cache?.presentation.has(`trend:${range}`));
+  const activity = rows.some(r => r.income_paisa || r.expense_paisa || r.net_profit_paisa);
+  useEffect(() => { if (activity) cache?.presentation.set(`trend:${range}`, true); }, [cache, range, activity]);
   if (rows.some(r => ![r.income_paisa, r.expense_paisa, r.net_profit_paisa].every(Number.isSafeInteger))) {
     return <p role="status">Chart amounts unavailable.</p>;
   }
-  const activity = rows.some(r => r.income_paisa || r.expense_paisa || r.net_profit_paisa);
   return <>
     {!activity ? <div className="clarity-chart-empty"><ChartNoAxesCombined size={28} aria-hidden="true" />
       <strong>No income or expenses for this period.</strong></div> : <>

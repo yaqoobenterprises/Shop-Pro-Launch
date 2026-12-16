@@ -92,7 +92,7 @@ describe('Inline Cash Book posting', () => {
     vi.mocked(ledgerService.getTransactionsForDate).mockReturnValue(new Promise(() => {}));
     await act(async () => finish());
     await waitFor(() => expect(screen.getByText('Entry undone.')).toBeTruthy());
-    expect(screen.getByText('Loading entries…')).toBeTruthy();
+    expect(screen.queryByText('Loading entries…')).toBeNull();
   });
 
   it('surfaces an uncertain Undo with an Entries route and no automatic retry', async () => {

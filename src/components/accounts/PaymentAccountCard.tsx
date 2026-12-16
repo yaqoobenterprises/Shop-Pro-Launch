@@ -12,6 +12,7 @@ interface Props {
   account: LedgerAccount;
   colorIndex?: number;
   busy: boolean;
+  unavailable?: boolean;
   editing: boolean;
   name: string;
   error: string;
@@ -26,7 +27,7 @@ interface Props {
 }
 
 /** Presentation and keyboard editing; account writes remain in AccountsView. */
-export function PaymentAccountCard({ account, colorIndex, busy, editing, name, error, deactivateReason,
+export function PaymentAccountCard({ account, colorIndex, busy, unavailable, editing, name, error, deactivateReason,
   onHistory, onStatement, onEdit, onNameChange, onSave, onCancel, onStatusChange }: Props) {
   const nameInput = useRef<HTMLInputElement>(null);
   const helpId = useId();
@@ -67,7 +68,7 @@ export function PaymentAccountCard({ account, colorIndex, busy, editing, name, e
     </form> : <h2>{accountName}</h2>}
     <div className="account-card__meta"><span>{kind}</span>{account.is_default && <span className="account-card__primary">Primary</span>}{!account.is_active && <span>Inactive</span>}</div>
     <strong className="metric-amount" data-long={Number.isSafeInteger(Number(account.balance_paisa)) && formatPaisa(Number(account.balance_paisa)).length > 18}>
-      <AnimatedAmount amountPaisa={Number(account.balance_paisa)} />
+      <AnimatedAmount amountPaisa={Number(account.balance_paisa)} error={unavailable} />
     </strong>
     {account.balance_source === "cached" && <small>Last saved balance</small>}
     {account.balance_source === "pending" && <small>Pending opening balance</small>}

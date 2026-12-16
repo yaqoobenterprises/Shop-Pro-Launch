@@ -17,7 +17,9 @@ export const CashFlowChart: React.FC<Props> = ({ rows, range, initialMode = "bar
   const index = rows.findIndex(r => r.key === selectedKey);
   const selected = single ? rows[0] : rows[index];
   const pick = (i: number) => setSelectedKey(rows[Math.max(0, Math.min(rows.length - 1, i))]?.key ?? null);
-  const option = useMemo(() => cashFlowOptions(rows, displayMode, colors, referenceStyle), [rows, displayMode, colors, referenceStyle]);
+  const rowsKey = JSON.stringify(rows);
+  const stableRows = useMemo(() => JSON.parse(rowsKey) as ReportTrendBucket[], [rowsKey]);
+  const option = useMemo(() => cashFlowOptions(stableRows, displayMode, colors, referenceStyle), [stableRows, displayMode, colors, referenceStyle]);
   const invalid = rows.some(r => [r.income_paisa, r.expense_paisa, r.net_profit_paisa].some(v => !Number.isSafeInteger(v)));
   const activity = rows.some(r => r.income_paisa || r.expense_paisa || r.net_profit_paisa);
   const labels = displayMode === "result" ? [{ name: "Net result", key: "net_profit_paisa" as const, color: "var(--sp-chart-result)" }] : [{ name: "Income", key: "income_paisa" as const, color: "var(--sp-chart-income)" }, { name: "Expenses", key: "expense_paisa" as const, color: "var(--sp-chart-expense)" }];

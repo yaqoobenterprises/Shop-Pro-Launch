@@ -8,7 +8,7 @@ import { LOCAL_LEDGER_CHANGE_EVENT } from '../src/lib/ledgerRefresh';
 
 vi.mock('../src/services/ledgerService', () => ({
   OFFLINE_SYNC_COMPLETE_EVENT: 'sample-sync',
-  ledgerService: { getPaymentAccounts: vi.fn(), updatePaymentAccount: vi.fn(), createPaymentAccount: vi.fn() },
+  ledgerService: { subscribeToLiveTransactions: vi.fn(() => () => {}), getPaymentAccounts: vi.fn(), updatePaymentAccount: vi.fn(), createPaymentAccount: vi.fn() },
 }));
 const sampleAccounts = () => [
   { id: 'cash', name: 'Counter cash', type: 'CASH', balance_paisa: 125050, is_active: true, is_default: true },
@@ -74,7 +74,7 @@ describe('account recovery and keyboard editing', () => {
     render(<AccountsView />);
     const retry = await screen.findByRole('button', { name: 'Retry loading' });
     expect(screen.getByLabelText('Amount unavailable')).toHaveTextContent('—');
-    expect(screen.getByText('Accounts are unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('Accounts are unavailable')).not.toBeInTheDocument();
     fireEvent.click(retry);
     expect(await screen.findByRole('article', { name: 'Counter cash' })).toHaveTextContent('Rs 1,250.50');
     expect(screen.queryByText('Accounts are unavailable')).not.toBeInTheDocument();
@@ -94,18 +94,18 @@ describe('account recovery and keyboard editing', () => {
     expect(edit).toHaveFocus();
     expect(ledgerService.updatePaymentAccount).not.toHaveBeenCalled();
   });
-  it('keeps old cards visibly stale and offers retry when a read after a local change fails', async () => {
+  it('hides stale amounts and offers only retry when a read after a local change fails', async () => {
     await ready();
     vi.mocked(ledgerService.getPaymentAccounts).mockRejectedValueOnce(new Error('sample refresh failure'));
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(screen.queryByRole('button', { name: 'Refresh payment-account balances' })).toBeNull();
     act(() => { window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT)); });
     const retry = await screen.findByRole('button', { name: 'Retry loading' });
-    expect(screen.getByRole('article', { name: 'Counter cash' })).toHaveTextContent('Rs 1,250.50');
-    expect(screen.getByText('Previously loaded accounts may be out of date.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Amount unavailable')).toHaveTextContent('—');
+    expect(screen.getByRole('article', { name: 'Counter cash' })).not.toHaveTextContent('Rs 1,250.50');
+    expect(screen.queryByText('Previously loaded accounts may be out of date.')).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText('Amount unavailable').every(node => node.textContent === '—')).toBe(true);
     fireEvent.click(retry);
-    await waitFor(() => expect(screen.queryByText('Previously loaded accounts may be out of date.')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('article', { name: 'Counter cash' })).toHaveTextContent('Rs 1,250.50'));
     log.mockRestore();
   });
   it('keeps an unsuccessful rename editable, linked to its error, and safely retries', async () => {
@@ -156,7 +156,7 @@ describe('account recovery and keyboard editing', () => {
     await waitFor(() => expect(ledgerService.updatePaymentAccount).toHaveBeenCalledWith('bank', { is_active: true }));
     expect(await screen.findByText('Account reactivated.')).toBeInTheDocument();
     await waitFor(() => expect(reactivate).toHaveFocus());
-    expect(ledgerService.getPaymentAccounts).toHaveBeenLastCalledWith({ includeInactive: true });
+    expect(ledgerService.getPaymentAccounts).toHaveBeenLastCalledWith({ includeInactive: true, requireCloudSource: true });
   });
   it('locks submitted account fields and preserves them if creation fails', async () => {
     await ready();

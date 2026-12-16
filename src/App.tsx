@@ -8,6 +8,7 @@ import { RegionProvider } from "./regional/region";
 import { LandingPage } from "./components/landing/LandingPage";
 import { isFeatureEnabled } from "./config/features";
 import { getUserPreferences } from "./services/userPreferencesService";
+import { getSecurityGeneration } from "./lib/security";
 
 const MainShell = lazy(() => import("./components/layout/MainShell").then(module => ({ default: module.MainShell })));
 const AuthScreen = lazy(() => import("./components/auth/LockScreen").then(module => ({ default: module.AuthScreen })));
@@ -48,6 +49,12 @@ const WorkspaceGate: React.FC = () => {
   const { t } = useI18n();
   const [authMode, setAuthMode] = React.useState<"signIn" | "signUp" | null>(null);
   const [returnedFromAuth, setReturnedFromAuth] = React.useState(false);
+  useEffect(() => {
+    if (user?.id || (isLoading && localStorage.getItem("yaqoob_active_profile"))) {
+      // Fetch the initial page alongside session restoration, avoiding a second code waterfall.
+      void Promise.allSettled([import("./components/layout/MainShell"), import("./components/dashboard/LedgerDashboardView")]);
+    }
+  }, [isLoading, user?.id]);
 
   if (isLoading) {
     return (
@@ -88,7 +95,7 @@ const WorkspaceGate: React.FC = () => {
     return <LockScreen />;
   }
 
-  return <WorkspaceReadProvider key={JSON.stringify([user?.id, organization.id, user?.role, isDemoMode, isCloudAccount])}><MainShell /></WorkspaceReadProvider>;
+  return <WorkspaceReadProvider key={JSON.stringify([user?.id, organization.id, user?.role, isDemoMode, isCloudAccount, getSecurityGeneration()])}><MainShell /></WorkspaceReadProvider>;
 };
 
 const RegionalWorkspace: React.FC = () => {
