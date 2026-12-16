@@ -73,7 +73,7 @@ async function requireSettingsCloudSession(userId: string): Promise<void> {
 }
 
 export const LedgerSettingsView: React.FC = () => {
-  const { confirm, confirmationDialog } = useConfirmation();
+  const { confirm, confirmationDialog } = useConfirmation(true);
   const { t } = useI18n();
   const { user } = useAuth();
   const { showToast } = useApp();

@@ -1,5 +1,6 @@
 import { getKarachiBusinessDate } from "../../lib/dates";
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ReferenceControlsContext } from "./referenceControls";
+import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui/popover";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -56,6 +57,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
 }) => {
   const generatedId = useId();
   const controlId = id || generatedId;
+  const referenceStyle = useContext(ReferenceControlsContext);
   const inputRef = useRef<HTMLInputElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -200,7 +202,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           ref={popoverRef}
           role="dialog"
           aria-label={`${ariaLabel} calendar`}
-          className="date-picker-popover z-[120] w-[292px] rounded-xl border border-border-standard bg-surface-bright p-3 text-on-surface shadow-level-3"
+          className={cn("date-picker-popover z-[120] w-[292px] rounded-xl border border-border-standard bg-surface-bright p-3 text-on-surface shadow-level-3", referenceStyle && "reference-popup")}
           style={{ width: position.width }}
         >
           <div className="mb-3 flex items-center justify-between gap-2">

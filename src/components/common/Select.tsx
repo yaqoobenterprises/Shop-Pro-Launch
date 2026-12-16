@@ -182,12 +182,16 @@ export const Select: React.FC<SelectProps> = ({
       moveActive(event.key === "ArrowDown" ? 1 : -1);
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
-      const index = event.key === "Home" ? 0 : visibleOptions.length - 1;
-      setActiveIndex(index);
-      if (!searchable) optionRefs.current[index]?.focus();
-    } else if (event.key === "Enter" && visibleOptions[activeIndex]) {
+      const enabled = visibleOptions.map((option, i) => option.disabled ? -1 : i).filter(i => i >= 0);
+      const index = event.key === "Home" ? enabled[0] : enabled[enabled.length - 1];
+      if (index !== undefined) { setActiveIndex(index); if (!searchable) optionRefs.current[index]?.focus(); }
+    } else if ((event.key === "Enter" || (referenceStyle && !searchable && event.key === " ")) && visibleOptions[activeIndex]) {
       event.preventDefault();
       chooseOption(visibleOptions[activeIndex]);
+    } else if (referenceStyle && !searchable && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const order = [...visibleOptions.slice(activeIndex + 1), ...visibleOptions.slice(0, activeIndex + 1)];
+      const match = order.find(option => !option.disabled && option.searchText.startsWith(event.key.toLocaleLowerCase()));
+      if (match) { event.preventDefault(); const index = visibleOptions.indexOf(match); setActiveIndex(index); optionRefs.current[index]?.focus(); }
     }
   };
 

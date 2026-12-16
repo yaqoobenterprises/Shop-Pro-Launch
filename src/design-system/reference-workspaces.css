@@ -163,3 +163,17 @@
 @media(forced-colors:active) {
   :is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog) :focus-visible {background:Highlight!important;color:HighlightText!important;forced-color-adjust:none}
 }
+
+/* Hidden real selects remain the controlled form value, never a second visual control. */
+:is(.reference-settings,.reference-reports,.reference-dialog) select[data-reference-select] {display:none!important}
+.reference-dialog.sp-confirm-dialog {background:var(--ref-pop);border:0!important;outline:0!important;box-shadow:none!important;border-radius:24px}
+.reference-popup.date-picker-popover {padding:12px}
+.reference-popup .border-t {border:0!important}
+.reference-reports .reference-filter-collapse[data-open=false] {visibility:hidden}
+.reference-reports .reference-filter-collapse[data-open=true] {visibility:visible}
+.reference-reports .r2-toolbar .r2-filters .workspace-control {min-width:0}
+@media(max-width:520px) {
+  .reference-reports .r2-controls.r2-filter-buttons {min-width:0}
+  .reference-reports .r2-filter-buttons .button,.reference-reports .r2-compare {padding-inline:10px}
+  .reference-reports .r2-filters .workspace-control {width:100%}
+}
