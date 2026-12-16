@@ -58,7 +58,8 @@
       "maintenance/github-hygiene": false,
       "release/cashbook-current": false,
       "ui/next-polish-batch": false,
-      "feature/settings-reports-reference": false
+      "feature/settings-reports-reference": false,
+      "fix/demo-populated-workspace": false
     }
   }
 }

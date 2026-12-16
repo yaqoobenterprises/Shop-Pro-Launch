@@ -1,12 +1,14 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   setupDemoWorkspace,
+  resumeDemoWorkspace,
   cleanupDemoWorkspace,
   isDemoSessionActive,
   DEMO_ORG,
   DEMO_USER,
 } from "../src/services/demoModeService";
-import { getOfflineQueue } from "../src/services/offlineQueue";
+import { getKarachiBusinessDate } from "../src/lib/dates";
+import { enqueueOfflineTransaction, dequeueOfflineTransaction, getOfflineQueue } from "../src/services/offlineQueue";
 
 describe("Guest Demo Sandbox Isolation & Workspace Lifecycle", () => {
   beforeEach(async () => {
@@ -17,6 +19,7 @@ describe("Guest Demo Sandbox Isolation & Workspace Lifecycle", () => {
   afterEach(async () => {
     await cleanupDemoWorkspace();
     localStorage.clear();
+    vi.useRealTimers();
   });
 
   it("isDemoSessionActive returns false when demo is not initiated", () => {
@@ -42,8 +45,11 @@ describe("Guest Demo Sandbox Isolation & Workspace Lifecycle", () => {
 
     // Transactions seeded
     expect(new Set(demoData.transactions.map(t => t.businessDate)).size).toBe(62);
-    expect(demoData.transactions).toHaveLength(186);
+    expect(demoData.transactions).toHaveLength(496);
     expect(new Set(demoData.transactions.map(t => t.categoryId)).size).toBe(6);
+    const today = demoData.transactions.filter(t => t.businessDate === getKarachiBusinessDate());
+    expect(today).toHaveLength(8);
+    expect(today.every(t => Date.parse(t.deviceEntryTime) <= Date.now())).toBe(true);
     expect(demoData.transactions.every(t => t.organizationId === DEMO_ORG.id)).toBe(true);
     for (const account of demoData.accounts) {
       const movement = demoData.transactions.filter(t => t.accountId === account.id)
@@ -69,6 +75,33 @@ describe("Guest Demo Sandbox Isolation & Workspace Lifecycle", () => {
 
     expect(queuedDemoTransactions).toHaveLength(demo.transactions.length);
     expect(new Set(queuedDemoTransactions.map((transaction) => transaction.id)).size).toBe(demo.transactions.length);
+  });
+
+  it("replaces a legacy cached demo while keeping another shop's pending records", async () => {
+    const initial = await setupDemoWorkspace();
+    const real = { ...initial.transactions[0], id:"real-test-entry", idempotencyKey:"real-test-entry", organizationId:"another-shop" };
+    await enqueueOfflineTransaction(real);
+    try {
+      localStorage.removeItem("yaqoob_demo_seed_version");
+      const resumed = await resumeDemoWorkspace();
+      expect(resumed.transactions).toHaveLength(496);
+      expect(localStorage.getItem("yaqoob_demo_seed_version")).toBe("3");
+      expect((await getOfflineQueue()).find(row=>row.id===real.id)).toEqual(real);
+    } finally { await dequeueOfflineTransaction(real.idempotencyKey); }
+  });
+
+  it("preserves same-day demo activity and populates the next business day", async () => {
+    vi.useFakeTimers({toFake:["Date"]});
+    vi.setSystemTime(new Date("2026-12-15T23:00:00+05:00"));
+    const initial = await setupDemoWorkspace();
+    const extra = {...initial.transactions[0], id:"extra-demo-entry", idempotencyKey:"extra-demo-entry"};
+    await enqueueOfflineTransaction(extra);
+    expect((await resumeDemoWorkspace()).transactions.some(row=>row.id===extra.id)).toBe(true);
+    vi.setSystemTime(new Date("2026-12-16T06:00:00+05:00"));
+    const next = await resumeDemoWorkspace();
+    expect(next.transactions.filter(row=>row.businessDate==="2026-12-16")).toHaveLength(8);
+    expect(next.transactions).toHaveLength(496);
+    expect((await resumeDemoWorkspace()).transactions).toHaveLength(496);
   });
 
   it("cleanupDemoWorkspace thoroughly purges demo state without residual keys", async () => {
