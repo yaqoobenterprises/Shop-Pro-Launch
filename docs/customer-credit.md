@@ -29,10 +29,10 @@ Posting requires an online verified session. Each request is retained in session
 
 ## Database and release
 
-Apply the three `20261216100000`–`20261216100200` migrations before deploying the frontend. They add customer-only RPCs, FIFO allocation, read-only activity projections and report integration. Existing customer IDs, historical inventory/party sources and cash balances are preserved. Only newly marked credit-workspace sales enter the new income projection; historical records are not reclassified.
+The four `20261216100000`–`20261216100300` migrations add customer-only RPCs, FIFO allocation, read-only activity projections, report integration and invoker wrappers around guarded private implementations. Existing customer IDs and historical inventory/party sources are preserved. Only newly marked credit-workspace sales enter the new income projection; historical records are not reclassified.
 
 `customer_credit_write` posts sales, receipts, opening balances, edits, archive/restore and cancellations in a single transaction using the existing shop lock and signed account movement ledger. `customer_credit_read` supplies bounded customer lists and statements. Reads derive shop identity from the verified session; writes require active owner/manager membership and applicable MFA. No new direct financial-table write grants are introduced.
 
 The accounting boundary remains the existing cashbook plus these customer credit sales; this feature does not provide a complete double-entry accounting UI, supplier balances, stock costing or customer cash-refund workflow. The demo does not post customer credit.
 
-Automated coverage lives in `tests/customer_credit_database.test.ts` and `tests/customer_credit_ui.test.tsx`, with the Cash Book release contract suite checking generated RPC signatures. Database tests use disposable PostgreSQL engines and synthetic identities rather than production customer records. Production migration and deployment are separate release steps.
+Automated coverage lives in `tests/customer_credit_database.test.ts` and `tests/customer_credit_ui.test.tsx`, with the Cash Book release contract suite checking generated RPC signatures. Database tests use disposable PostgreSQL engines and synthetic identities rather than production customer records. The production migrations, restore rehearsal and verification boundaries are recorded in the [16 December release evidence](audit/2026-12-16-customer-credit.md).

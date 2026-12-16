@@ -57,6 +57,20 @@ beforeAll(async () => {
 afterAll(async () => { await db.close(); });
 
 describe('Customer credit posting and reporting', () => {
+  it('exposes invoker RPCs with guarded private implementations and no anonymous grants', async () => {
+    const functions = await db.query<{ schema: string; name: string; definer: boolean; authenticated: boolean; anonymous: boolean }>(`
+      SELECT n.nspname AS schema,p.proname AS name,p.prosecdef AS definer,
+        has_function_privilege('authenticated',p.oid,'EXECUTE') AS authenticated,
+        has_function_privilege('anon',p.oid,'EXECUTE') AS anonymous
+      FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname IN ('public','private') AND p.proname IN ('customer_credit_read','customer_credit_write')
+      ORDER BY n.nspname,p.proname`);
+    expect(functions.rows).toEqual(['private','public'].flatMap(schema =>
+      ['customer_credit_read','customer_credit_write'].map(name => ({
+        schema,name,definer:schema==='private',authenticated:true,anonymous:false,
+      }))));
+  });
+
   it('records opening balances without cash or income', async () => {
     const before = await balance();
     const due = await create({ openingMinor:'250000',openingDirection:'DUE',date:day });

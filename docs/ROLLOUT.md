@@ -2,6 +2,8 @@
 
 The Cash Book remediation candidate and its release gates are documented in [Cash Book release implementation](CASHBOOK_RELEASE_READINESS.md).
 
+**Customer Credit, 16 December:** the four credit migrations are applied to the existing Shop Pro Supabase project. A native encrypted snapshot, isolated restore, exact migration rehearsal and live aggregate reconciliation passed. Application publication and final CI are tracked in [PR #181](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/181); see the [Customer Credit release evidence](audit/2026-12-16-customer-credit.md). The 15 December record below remains the preceding application checkpoint.
+
 **Current release review:** [15 December audit](audit/2026-12-15.md), [verification](audit/2026-12-15-verification.md) and [release decisions](audit/2026-12-15-release-gates.md). The owner approved merging PR #175 and deploying on the existing project, with encrypted recovery and paid leaked-password protection deferred and no spending authorized. Final CI, merge revision, deployment URL/status, hosted-header/demo checks and runtime error scan are recorded in [PR #175](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/175).
 
 **Pre-release production/rollback verified 15 December:** main commit `6ea7085f1e56e6106a3289cf6a57ae81bec6c79d`; Vercel READY deployment `dpl_FgAnsZbqiU1MUy7W9z2UJodvu9U4`; public URL `https://shop-pro-launch.vercel.app`. No migrations are included. Restore this application deployment if rollout checks regress; application rollback does not restore business data.
