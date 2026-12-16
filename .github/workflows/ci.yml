@@ -15,7 +15,7 @@ concurrency:
 jobs:
   verify:
     name: Verify application
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
@@ -72,7 +72,7 @@ jobs:
 
   verify-isolated-auth-accounting:
     name: Verify isolated Auth and accounting
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
