@@ -46,11 +46,14 @@ export function assertReportBreakdowns(totals: Totals, trend: ReportTrendBucket[
   let count = 0n, creditSales = 0n;
   seen.clear();
   for (const category of categories) {
-    if (!category || typeof category.key !== 'string' || seen.has(category.key) || !expected.has(category.type)) throw mismatch();
+    // Existing reports retain legacy investment as a separate category. There
+    // is no investment rollup field; never reclassify it as income or capital.
+    const legacyInvestment = category && String(category.type) === 'investment';
+    if (!category || typeof category.key !== 'string' || seen.has(category.key) || (!legacyInvestment && !expected.has(category.type))) throw mismatch();
     seen.add(category.key);
     const value = integer(category.total_paisa), entries = integer(category.entry_count);
     if (value === 0n || entries === 0n) throw mismatch();
-    expected.set(category.type, expected.get(category.type)! - value);
+    if (!legacyInvestment) expected.set(category.type, expected.get(category.type)! - value);
     count += entries;
     if (category.key === 'credit_sale:income') creditSales += value;
   }

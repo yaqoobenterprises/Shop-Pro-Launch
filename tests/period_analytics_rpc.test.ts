@@ -17,7 +17,10 @@ const response = () => ({
     totals: { income_paisa: 30001, expense_paisa: 10000, net_profit_paisa: 20001, transaction_count: 2,
       capital_in_paisa: 0, withdrawal_paisa: 0, adjustment_in_paisa: 0, adjustment_out_paisa: 0 },
     trend: [{ key: "2026-11-02", income_paisa: 30001, expense_paisa: 10000, net_profit_paisa: 20001, transaction_count: 2 }],
-    categories: [],
+    categories: [
+      { key:'income:income',category_id:'income',category_name:'Income',type:'income',total_paisa:30001,entry_count:1 },
+      { key:'category-a:expense',category_id:'category-a',category_name:'Paper',type:'expense',total_paisa:10000,entry_count:1 },
+    ],
   },
 });
 beforeEach(() => { vi.resetAllMocks(); mock.demo.mockReturnValue(false); mock.requireCloud.mockResolvedValue(undefined); });
@@ -33,7 +36,11 @@ describe("revision-aware period analytics", () => {
     expect(mock.rows).not.toHaveBeenCalled();
   });
   it("passes the selected type and category", async () => {
-    mock.rpc.mockResolvedValue({ data: response(), error: null });
+    const data = response();
+    data.report.totals = { ...data.report.totals,income_paisa:0,net_profit_paisa:-10000,transaction_count:1 };
+    data.report.trend = [{ ...data.report.trend[0],income_paisa:0,net_profit_paisa:-10000,transaction_count:1 }];
+    data.report.categories = [data.report.categories[1]];
+    mock.rpc.mockResolvedValue({ data, error: null });
     await loadPeriodAnalytics({ ...range, type: "expense", categoryId: "category-a" });
     expect(mock.rpc).toHaveBeenCalledWith("cashbook_read_report", {
       p_filters: { ...range, type: "expense", categoryId: "category-a", accountId: "all", status: "active" },

@@ -10,8 +10,9 @@ assert.ok(['127.0.0.1', 'localhost'].includes(base.hostname), 'Use an isolated l
 const { chromium } = await import(process.env.SHOP_PRO_PLAYWRIGHT_MODULE || 'playwright');
 const output = resolve('backups/release-audit-browser');
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.SHOP_PRO_CHROMIUM_EXECUTABLE || undefined });
 const results = [], errors = [], external = [];
+let lastPage;
 
 async function visibleButton(page, name) {
   for (const button of await page.getByRole('button', { name, exact: true }).all()) {
@@ -54,9 +55,13 @@ try {
       return route.continue();
     });
     const page = await context.newPage();
+    lastPage = page;
+    page.setDefaultTimeout(20_000);
+    page.setDefaultNavigationTimeout(20_000);
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.goto(base.href);
+    console.log(`Opening ${width}px ${theme} demo`);
     await page.getByRole('button', { name: 'Try demo', exact: true }).click();
     await navigate(page, 'Overview');
     await checkLayout(page, 'Overview', width, theme);
@@ -67,6 +72,7 @@ try {
     await form.getByRole('alert').filter({ hasText: 'Enter a valid amount' }).waitFor();
     const description = `Synthetic release ${width} ${theme}`;
     await form.getByLabel('Amount', { exact: true }).fill('12.34');
+    await form.getByRole('button', { name: 'Add a note', exact: true }).click();
     await form.getByLabel('Description', { exact: true }).fill(description);
     await form.getByRole('button', { name: 'Post entry', exact: true }).click();
     await form.getByRole('status').filter({ hasText: 'Saved on this device. Pending sync.' }).waitFor();
@@ -89,6 +95,12 @@ try {
   assert.deepEqual(errors, [], 'Browser errors occurred.');
   await writeFile(resolve(output, 'results.json'), JSON.stringify({ results, errors, external }, null, 2));
   console.log(`Passed ${results.length} local Chromium checks; evidence: ${output}`);
+} catch (error) {
+  if (lastPage && !lastPage.isClosed()) {
+    console.error((await lastPage.locator('body').innerText()).slice(0, 5000));
+    await lastPage.screenshot({ path: resolve(output, 'failure.png'), fullPage: true });
+  }
+  throw error;
 } finally {
   await browser.close();
 }

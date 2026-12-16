@@ -38,6 +38,14 @@ describe('independent report and export reconciliation', () => {
       saved.report.totals[key] = (saved.report.totals[key] ?? 0) + 1;
       await expect(reportExportRows(scope, saved, false)).rejects.toThrow(/reconcil|changed/i);
     });
+  it('preserves a legacy investment category without reclassifying it as income or capital', async () => {
+    const report = summarizeReport([], scope, 'day');
+    report.totals.transaction_count = 1;
+    report.trend[0].transaction_count = 1;
+    report.categories = [{ key:'uncategorised:investment',type:'investment' as Transaction['type'],
+      category_id:null,category_name:'Uncategorised',total_paisa:123,entry_count:1 }];
+    expect((await load(report)).report.totals).toMatchObject({ income_paisa:0,capital_in_paisa:0,transaction_count:1 });
+  });
   it.each(['trend amount', 'trend net', 'trend count', 'duplicate trend', 'outside trend', 'category amount', 'category count', 'duplicate category', 'negative total'])(
     'rejects an inconsistent %s before display', async defect => {
       const report = snapshot().report;
