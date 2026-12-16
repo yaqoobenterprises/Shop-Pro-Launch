@@ -28,7 +28,7 @@
 .reference-popup :is([role=option],[role=menuitem]) {border-radius:10px;min-height:44px;overflow-wrap:anywhere}
 .reference-popup :is([role=option][aria-selected=true],[role=menuitem][data-highlighted]) {color:var(--ref-accent);background:var(--ref-field)}
 .reference-popup .sp-select-search,.reference-popup .border-b {border:0!important;background:var(--ref-field);border-radius:10px}
-.reference-dialog.sp-dialog {background:var(--ref-pop);border:0!important;outline:0!important;box-shadow:none!important;border-radius:24px;max-width:calc(100vw - 24px)}
+.reference-dialog.sp-dialog {background:var(--ref-pop);border:0!important;outline:0!important;box-shadow:none!important;border-radius:24px}
 .reference-dialog :is(.sp-dialog-heading,.sp-dialog-body) {min-width:0;overflow-wrap:anywhere;border:0}
 .reference-dialog .p2-avatar-grid button[aria-pressed=true] {background:var(--sp-surface-selected);outline:0!important}
 .reference-dialog .p2-avatar-grid button:focus-visible {background:var(--ref-focus)!important}
@@ -177,3 +177,10 @@
   .reference-reports .r2-filter-buttons .button,.reference-reports .r2-compare {padding-inline:10px}
   .reference-reports .r2-filters .workspace-control {width:100%}
 }
+
+/* Reference name/save line: preserve Discard and all validation and save feedback. */
+.reference-settings .reference-personal-fields {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;min-width:0}
+.reference-settings .reference-personal-fields .p2-actions {justify-content:flex-end;align-items:center}
+.reference-settings .reference-personal-fields .p2-actions button {white-space:normal}
+@media(max-width:1100px) { .reference-settings .reference-personal-fields {grid-template-columns:minmax(0,1fr)} }
+@media(max-width:520px) { .reference-settings .reference-personal-fields .p2-actions>* {flex:1 1 auto} }

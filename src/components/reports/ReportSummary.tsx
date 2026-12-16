@@ -8,7 +8,7 @@ interface Props { totals: ReturnType<typeof calculateReportTotals>; loading: boo
 
 export function ReportSummary({ totals, loading, unavailable, previous }: Props) {
   const state = loading ? "loading" : unavailable ? "unavailable" : "ready";
-  const percent=(value:number,prior:number)=>prior===0?(value===0?"0.0%":"No prior activity"):`${value-prior>=0?"+":"−"}${Math.abs((value-prior)/Math.abs(prior)*100).toFixed(1)}%`;
+  const percent=(value:number,prior:number)=>prior===0?(value===0?"0.0%":"No prior baseline"):`${value-prior>=0?"+":"−"}${Math.abs((value-prior)/Math.abs(prior)*100).toFixed(1)}%`;
   const delta=(value:number,prior:number)=>`${percent(value,prior)} · ${value-prior>=0?"+":"−"}${formatPaisa(Math.abs(value-prior))} vs previous`;
   return <section className="sp-financial-summary" aria-label="Cash Book totals for the selected filters" aria-busy={loading}>
     <div className="sp-financial-grid">

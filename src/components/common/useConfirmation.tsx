@@ -1,9 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ReferenceControlsContext } from "./referenceControls";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AlertDialog } from "radix-ui";
 import { Button } from "./Button";
 interface Question { title: string; description: string; action?: string }
 /** A single, accessible destructive confirmation replaces browser-native prompts. */
-export function useConfirmation(referenceStyle = false) {
+export function useConfirmation(referenceOverride?: boolean) {
+  const contextStyle = useContext(ReferenceControlsContext);
+  const referenceStyle = referenceOverride ?? contextStyle;
   const [question, setQuestion] = useState<Question | null>(null);
   const resolver = useRef<((answer: boolean) => void) | null>(null);
   const openingFocus = useRef<HTMLElement | null>(null);

@@ -52,7 +52,7 @@ describe("Reference report presentation", () => {
     expect(screen.getAllByText(/\+20\.0%/)).toHaveLength(2);
     expect(screen.getByText(/\+100\.0% vs previous/)).toBeInTheDocument();
     rerender(<ReportSummary totals={current} previous={zero} loading={false} unavailable={false} />);
-    expect(screen.getAllByText(/No prior activity/)).toHaveLength(3);
+    expect(screen.getAllByText(/No prior baseline/)).toHaveLength(3);
     expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
   });
   it("uses signed net bars and a borderless line pointer in reference reports only", () => {
