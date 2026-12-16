@@ -1,0 +1,94 @@
+// Optional local Chromium smoke. Supply Playwright as a tool dependency, then run
+// SHOP_PRO_BROWSER_URL=http://127.0.0.1:4173 node scripts/verify_release_browser.mjs
+// SHOP_PRO_PLAYWRIGHT_MODULE may point to an existing Playwright index.mjs file URL.
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const base = new URL(process.env.SHOP_PRO_BROWSER_URL || 'http://127.0.0.1:4173');
+assert.ok(['127.0.0.1', 'localhost'].includes(base.hostname), 'Use an isolated local build only.');
+const { chromium } = await import(process.env.SHOP_PRO_PLAYWRIGHT_MODULE || 'playwright');
+const output = resolve('backups/release-audit-browser');
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch({ headless: true });
+const results = [], errors = [], external = [];
+
+async function visibleButton(page, name) {
+  for (const button of await page.getByRole('button', { name, exact: true }).all()) {
+    if (await button.isVisible()) return button;
+  }
+  return null;
+}
+async function navigate(page, name) {
+  let button = await visibleButton(page, name);
+  if (!button) {
+    await page.getByRole('button', { name: 'More navigation options' }).click();
+    button = await visibleButton(page, name);
+  }
+  assert.ok(button, `Missing navigation: ${name}`);
+  await button.click();
+  await page.getByRole('heading', { name, exact: true }).first().waitFor();
+  await page.waitForFunction(() => !document.querySelector('.sp-workspace-page [aria-busy="true"]'));
+}
+async function checkLayout(page, name, width, theme) {
+  const dimensions = await page.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth }));
+  assert.ok(dimensions.content <= dimensions.width + 1, `${name} overflows at ${width}/${theme}: ${JSON.stringify(dimensions)}`);
+  results.push({ name, width, theme, overflow: false });
+  if ((width === 390 && theme === 'light') || (width === 1440 && theme === 'light') || (width === 320 && theme === 'dark')) {
+    if (['Cash Book', 'Transactions', 'Reports', 'Customer Credit'].includes(name)) {
+      await page.screenshot({ path: resolve(output, `${name.toLowerCase().replaceAll(' ', '-')}-${width}-${theme}.png`), fullPage: true });
+    }
+  }
+}
+
+try {
+  for (const width of [320, 390, 1440]) for (const theme of ['light', 'dark']) {
+    const context = await browser.newContext({ viewport: { width, height: width > 1000 ? 1000 : 844 }, colorScheme: theme, reducedMotion: 'reduce', acceptDownloads: true });
+    await context.addInitScript(value => localStorage.setItem('yaqoob-theme', value), theme);
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== base.origin && !['data:', 'blob:'].includes(url.protocol)) {
+        external.push(url.origin);
+        return route.abort();
+      }
+      return route.continue();
+    });
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.goto(base.href);
+    await page.getByRole('button', { name: 'Try demo', exact: true }).click();
+    await navigate(page, 'Overview');
+    await checkLayout(page, 'Overview', width, theme);
+    await navigate(page, 'Cash Book');
+    const form = page.getByRole('form', { name: 'New Cash Book entry' });
+    await form.getByLabel('Amount', { exact: true }).fill('1.005');
+    await form.getByRole('button', { name: 'Post entry', exact: true }).click();
+    await form.getByRole('alert').filter({ hasText: 'Enter a valid amount' }).waitFor();
+    const description = `Synthetic release ${width} ${theme}`;
+    await form.getByLabel('Amount', { exact: true }).fill('12.34');
+    await form.getByLabel('Description', { exact: true }).fill(description);
+    await form.getByRole('button', { name: 'Post entry', exact: true }).click();
+    await form.getByRole('status').filter({ hasText: 'Saved on this device. Pending sync.' }).waitFor();
+    await checkLayout(page, 'Cash Book', width, theme);
+    for (const name of ['Transactions', 'Accounts', 'Reports', 'LedgerMate', 'Customer Credit']) {
+      await navigate(page, name);
+      if (name === 'Transactions') await page.getByText(description, { exact: true }).first().waitFor();
+      if (name === 'LedgerMate') await page.getByText(/Sign in to your cloud shop to use LedgerMate/).waitFor();
+      if (name === 'Customer Credit') await page.getByRole('heading', { name: 'Customer credit is available when you sign in' }).waitFor();
+      await checkLayout(page, name, width, theme);
+    }
+    await navigate(page, 'Cash Book');
+    await context.setOffline(true);
+    await page.reload();
+    await page.getByText(description, { exact: true }).first().waitFor();
+    results.push({ name: 'offline retained entry', width, theme, passed: true });
+    await context.close();
+  }
+  assert.deepEqual(external, [], 'The isolated demo attempted an external request.');
+  assert.deepEqual(errors, [], 'Browser errors occurred.');
+  await writeFile(resolve(output, 'results.json'), JSON.stringify({ results, errors, external }, null, 2));
+  console.log(`Passed ${results.length} local Chromium checks; evidence: ${output}`);
+} finally {
+  await browser.close();
+}
