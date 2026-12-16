@@ -33,13 +33,15 @@ export function LedgerReportsView(){
   const loading=!report&&!unavailable;
   const range=report?formatDisplayDate(report.range.fromDate)+" – "+formatDisplayDate(report.range.toDate):"Selected period";
   return <ReferenceControlsContext.Provider value={true}><div className="sp-workspace-page reports-page reports-modern reports-v2 reference-reports">
+    <div className="reference-report-header">
     <WorkspacePageHeader view="reports" actions={<ReportsExport scope={scope} grouping={grouping} snapshot={data.snapshot} disabled={data.loading||unavailable} categories={data.categories} accounts={data.accounts}/>}/>
     <ReportsToolbar scope={scope} period={period} today={today} accounts={data.accounts} categories={data.categories} compare={compare} onScope={next=>{setScope(next);setFollowToday(next.toDate===today);}} onPeriod={setPeriod} onCompare={setCompare}/>
+    </div>
     {data.metadataError&&<div role="alert">{data.metadataError} <button type="button" onClick={()=>void data.reloadMetadata()}>Retry</button></div>}
     {unavailable&&<div role="alert" className="reports-modern__error">{data.error||"Report amounts unavailable."} <button type="button" onClick={()=>void data.reload()}>Retry</button></div>}
-    {data.snapshot&&<p role="status" className="r2-muted">{data.loading ? "Updating · Last verified report shown" :
+    {data.snapshot&&<p role="status" className={data.loading ? "r2-muted" : "sr-only"}>{data.loading ? "Updating · Last verified report shown" :
       data.snapshot.revision === null ? "Sample shop data" : "Verified at " + formatKarachiTime(data.snapshot.asOf)}</p>}
-    {compare&&previous&&<p className="r2-muted">Compared with {formatDisplayDate(previous.fromDate)} – {formatDisplayDate(previous.toDate)}{comparison?"":unavailable?" · Unavailable":" · Loading"}</p>}
+    {compare&&previous&&<p className={comparison ? "sr-only" : "r2-muted"}>Compared with {formatDisplayDate(previous.fromDate)} – {formatDisplayDate(previous.toDate)}{comparison?"":unavailable?" · Unavailable":" · Loading"}</p>}
     <ReportSummary totals={report?.totals||calculateReportTotals([])} loading={loading} unavailable={unavailable} previous={comparison?.totals}/>
     <div className="r2-analysis">
     <section className="r2-panel report-trend-card"><div className="r2-chart-head"><h2>Income &amp; expenses</h2>

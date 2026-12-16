@@ -138,7 +138,7 @@ export const MainShell: React.FC = () => {
   };
 
   return (
-    <div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface">
+    <div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface" data-report-workspace={!settingsOpen && activeView === "reports" ? "true" : undefined}>
       <div className="sp-main-workspace flex flex-1 min-h-0 w-full overflow-hidden" hidden={settingsOpen} inert={settingsOpen}>
         <a
           href="#main-content"
@@ -159,6 +159,7 @@ export const MainShell: React.FC = () => {
           <main
             key={activeView}
             id="main-content"
+            data-view={activeView}
             tabIndex={-1}
             className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"
           >

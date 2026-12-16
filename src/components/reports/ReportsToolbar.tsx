@@ -59,6 +59,7 @@ export function ReportsToolbar({scope,period,today,accounts,categories,compare,o
       <button className="button button-secondary" type="button" onClick={()=>onScope({...scope,type:"all",categoryId:"all",accountId:"all"})}>Reset filters</button>
     </div></div></div>
     {error&&<p role="alert">{error}</p>}
-    <div className="r2-range"><span>{dateLabel}</span>{applied && <strong>{applied}</strong>}</div>
+    <span className="sr-only">Selected reporting period: {dateLabel}</span>
+    {applied && <div className="r2-range"><strong>{applied}</strong></div>}
   </section>;
 }
