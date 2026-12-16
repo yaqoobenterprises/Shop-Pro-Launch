@@ -27,6 +27,9 @@ function verifyCustomer(customer: CreditCustomer) {
 async function principalForCredit() {
   const principal = getSecurityPrincipal();
   await requireAuthoritativeCloudRead(principal,'customer credit');
+  if (!isCurrentSecurityPrincipal(principal)) {
+    throw new Error('The active workspace changed. Reopen customer credit before continuing.');
+  }
   if (!principal || !['OWNER','MANAGER'].includes(principal.role)) {
     throw new Error('Customer credit requires owner or manager access.');
   }
