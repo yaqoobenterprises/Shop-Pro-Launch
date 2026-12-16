@@ -11,7 +11,7 @@ const { chromium } = await import(process.env.SHOP_PRO_PLAYWRIGHT_MODULE || 'pla
 const output = resolve('backups/release-audit-browser');
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, executablePath: process.env.SHOP_PRO_CHROMIUM_EXECUTABLE || undefined });
-const results = [], errors = [], external = [];
+const results = [], errors = [], external = [], expectedOfflineErrors = [];
 let lastPage;
 
 async function visibleButton(page, name) {
@@ -73,11 +73,17 @@ try {
       return route.continue();
     });
     const page = await context.newPage();
+    let offline = false;
     lastPage = page;
     page.setDefaultTimeout(20_000);
     page.setDefaultNavigationTimeout(20_000);
     page.on('pageerror', error => errors.push(error.message));
-    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('console', message => {
+      if (message.type() !== 'error') return;
+      if (offline && message.text() === 'Failed to load resource: net::ERR_INTERNET_DISCONNECTED') {
+        expectedOfflineErrors.push({ width, theme, url: message.location().url });
+      } else errors.push(message.text());
+    });
     await page.goto(base.href);
     // A newly installed worker deliberately does not claim an existing tab.
     // Reopen online once so offline reload exercises the installed shell.
@@ -129,6 +135,7 @@ try {
       }
     }
     await navigate(page, 'Cash Book');
+    offline = true;
     await context.setOffline(true);
     await page.reload();
     await navigate(page, 'Cash Book');
@@ -139,7 +146,7 @@ try {
   }
   assert.deepEqual(external, [], 'The isolated demo attempted an external request.');
   assert.deepEqual(errors, [], 'Browser errors occurred.');
-  await writeFile(resolve(output, 'results.json'), JSON.stringify({ results, errors, external }, null, 2));
+  await writeFile(resolve(output, 'results.json'), JSON.stringify({ results, errors, external, expectedOfflineErrors }, null, 2));
   console.log(`Passed ${results.length} local Chromium checks; evidence: ${output}`);
 } catch (error) {
   if (lastPage && !lastPage.isClosed()) {
