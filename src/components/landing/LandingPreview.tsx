@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -17,6 +17,28 @@ const MONTHS = [
 const formatSample = (amount: number) =>
   "Rs " + new Intl.NumberFormat("en-PK", { maximumFractionDigits: 0 }).format(amount);
 
+// Animate only the existing illustrative public figures, never financial records.
+function SampleCount({ amount }: { amount: number }) {
+  const [display, setDisplay] = useState(amount);
+  useEffect(() => {
+    const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (media?.matches || typeof requestAnimationFrame === "undefined") return;
+    let frame = 0;
+    let start: number | undefined;
+    const tick = (now: number) => {
+      start ??= now;
+      const progress = Math.min(1, Math.max(0, (now - start - 500) / 1400));
+      setDisplay(Math.round(amount * (1 - Math.pow(1 - progress, 3))));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    const stop = () => { cancelAnimationFrame(frame); setDisplay(amount); };
+    frame = requestAnimationFrame(tick);
+    media?.addEventListener?.("change", stop);
+    return () => { cancelAnimationFrame(frame); media?.removeEventListener?.("change", stop); };
+  }, [amount]);
+  return <strong><span aria-hidden="true">{formatSample(display)}</span><span className="sr-only">{formatSample(amount)}</span></strong>;
+}
+
 /** An illustrative interface, never connected to customer data. */
 export const LandingPreview: React.FC = () => (
   <section className="aq-preview" aria-label="Sample accounting workspace" aria-describedby="landing-preview-description">
@@ -29,12 +51,12 @@ export const LandingPreview: React.FC = () => (
       <div className="aq-preview__metrics">
         <article className="aq-preview__metric aq-preview__metric--primary">
           <div className="aq-preview__metric-label"><span>Cash & bank</span><Wallet size={15} aria-hidden="true" /></div>
-          <strong>{formatSample(268400)}</strong>
+          <SampleCount amount={268400} />
           <small>All accounts</small>
         </article>
         <article className="aq-preview__metric">
           <div className="aq-preview__metric-label"><span>Net result</span><ArrowUpRight size={15} aria-hidden="true" /></div>
-          <strong>{formatSample(49000)}</strong>
+          <SampleCount amount={49000} />
           <small>Income less expenses</small>
         </article>
       </div>

@@ -138,7 +138,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
   }, []);
 
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const update = (key: keyof typeof form, value: string) => {
+    const ids = {fullName:"aq-full-name",shopName:"aq-company-name",email:"aq-email",password:"aq-password"};
+    setFieldErrors(previous => ({...previous,[ids[key]]:""}));
     setForm((prev) => ({ ...prev, [key]: value }));
     setFeedback(null);
   };
@@ -261,6 +264,27 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  const submitWithFieldFeedback = (event: React.FormEvent<HTMLFormElement>) => {
+    const invalid: Record<string,string> = {};
+    const fields = Array.from(event.currentTarget.querySelectorAll<HTMLInputElement>("input"));
+    for (const field of fields) {
+      if (!field.validity.valid || (["aq-full-name","aq-company-name"].includes(field.id) && !field.value.trim())) {
+        invalid[field.id] = field.id === "aq-full-name" ? "Enter your name." :
+          field.id === "aq-company-name" ? "Enter your business name." :
+          field.id === "aq-email" ? "Enter a valid email address." :
+          mode === "signUp" ? "Use at least 8 characters." : "Enter your password.";
+      }
+    }
+    setFieldErrors(invalid);
+    if (Object.keys(invalid).length) {
+      event.preventDefault(); setFeedback(null);
+      fields.find(field => invalid[field.id])?.focus();
+      return;
+    }
+    void handleSubmit(event);
+  };
+  const fieldFeedback = (id: string) => fieldErrors[id] ? <p className="reference-field-error" id={id+"-error"}>{fieldErrors[id]}</p> : null;
 
   const handleGoogleSignIn = async () => {
     setFeedback(null);
@@ -497,67 +521,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </header>
 
         {mode !== "forgotPassword" && (
-          <nav className="aq-auth__switch" aria-label="Account access">
+          <nav className="aq-auth__switch" data-mode={mode} aria-label="Account access"><span className="reference-auth-thumb" aria-hidden="true"/>
             <button type="button" aria-current={mode === "signIn" ? "page" : undefined} disabled={isSubmitting || isGoogleLoading}
-              onClick={() => { setMode("signIn"); setFeedback(null); }}>Sign in</button>
+              onClick={() => { setMode("signIn"); setFeedback(null); setFieldErrors({}); }}>Sign in</button>
             <button type="button" aria-current={mode === "signUp" ? "page" : undefined} disabled={isSubmitting || isGoogleLoading}
-              onClick={() => { setMode("signUp"); setFeedback(null); }}>Create account</button>
+              onClick={() => { setMode("signUp"); setFeedback(null); setFieldErrors({}); }}>Create account</button>
           </nav>
         )}
 
-        <form onSubmit={handleSubmit} className="aq-auth__form">
-          <div className={mode === "signUp" ? "aq-auth__fields aq-auth__fields--signup" : "aq-auth__fields"}>
-            {mode === "signUp" && (
-              <>
-                <div className="aq-auth__field">
-                  <label className="aq-auth__field-label" htmlFor="aq-full-name">Full name</label>
-                  <input id="aq-full-name" required type="text" value={form.fullName}
-                    autoComplete="name" maxLength={120} placeholder="Your name"
-                    onChange={(event) => update("fullName", event.target.value)} />
-                </div>
-                <div className="aq-auth__field">
-                  <label className="aq-auth__field-label" htmlFor="aq-company-name">Business name</label>
-                  <input id="aq-company-name" required type="text" value={form.shopName}
-                    autoComplete="organization" maxLength={160} placeholder="Your shop"
-                    onChange={(event) => update("shopName", event.target.value)} />
-                </div>
-              </>
-            )}
-            <div className="aq-auth__field">
-              <label className="aq-auth__field-label" htmlFor="aq-email">Email address</label>
-              <input id="aq-email" type="email" required autoComplete="email" inputMode="email" spellCheck={false}
-                value={form.email} placeholder="name@company.com"
-                onChange={(event) => update("email", event.target.value)} />
-            </div>
-
-            {mode !== "forgotPassword" && (
-              <div className="aq-auth__field">
-                <div className="aq-auth__field-head">
-                  <label htmlFor="aq-password" className="aq-auth__field-label">Password</label>
-                  {mode === "signIn" && (
-                    <button type="button" className="aq-auth__inline"
-                      onClick={() => { setMode("forgotPassword"); setFeedback(null); }}>
-                      Forgot password?
-                    </button>
-                  )}
-                </div>
-                <div className="aq-auth__input-wrap">
-                  <input id="aq-password" type={showPassword ? "text" : "password"}
-                    required minLength={mode === "signUp" ? 8 : undefined} autoComplete={mode === "signIn" ? "current-password" : "new-password"}
-                    value={form.password} placeholder={mode === "signUp" ? "8 characters minimum" : "Enter your password"}
-                    aria-describedby={mode === "signUp" ? "aq-password-hint" : undefined}
-                    onChange={(event) => update("password", event.target.value)} />
-                  <button type="button" className="aq-auth__show-password"
-                    onClick={() => setShowPassword((value) => !value)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}>
-                    {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-                  </button>
-                </div>
-                {mode === "signUp" && <p className="sr-only" id="aq-password-hint">Use at least 8 characters.</p>}
-              </div>
-            )}
-          </div>
-
+        <form onSubmit={submitWithFieldFeedback} noValidate className="aq-auth__form" data-mode={mode}>
           {feedback && (
             <div className="aq-auth__feedback" data-tone={feedback.type}
               role={feedback.type === "error" ? "alert" : "status"} aria-live={feedback.type === "error" ? "assertive" : "polite"}>
@@ -596,6 +568,66 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
           )}
 
+          <div className={mode === "signUp" ? "aq-auth__fields aq-auth__fields--signup" : "aq-auth__fields"}>
+            {mode === "signUp" && (
+              <>
+                <div className="aq-auth__field">
+                  <label className="aq-auth__field-label" htmlFor="aq-full-name">Full name</label>
+                  <input id="aq-full-name" required type="text" value={form.fullName}
+                    autoComplete="name" maxLength={120} placeholder="Your name"
+                    aria-invalid={Boolean(fieldErrors["aq-full-name"])} aria-describedby={fieldErrors["aq-full-name"] ? "aq-full-name-error" : undefined}
+                    onChange={(event) => update("fullName", event.target.value)} />
+                  {fieldFeedback("aq-full-name")}
+                </div>
+                <div className="aq-auth__field">
+                  <label className="aq-auth__field-label" htmlFor="aq-company-name">Business name</label>
+                  <input id="aq-company-name" required type="text" value={form.shopName}
+                    autoComplete="organization" maxLength={160} placeholder="Your shop"
+                    aria-invalid={Boolean(fieldErrors["aq-company-name"])} aria-describedby={fieldErrors["aq-company-name"] ? "aq-company-name-error" : undefined}
+                    onChange={(event) => update("shopName", event.target.value)} />
+                  {fieldFeedback("aq-company-name")}
+                </div>
+              </>
+            )}
+            <div className="aq-auth__field">
+              <label className="aq-auth__field-label" htmlFor="aq-email">Email address</label>
+              <input id="aq-email" type="email" required autoComplete="email" inputMode="email" spellCheck={false}
+                value={form.email} placeholder="name@company.com"
+                aria-invalid={Boolean(fieldErrors["aq-email"])} aria-describedby={fieldErrors["aq-email"] ? "aq-email-error" : undefined}
+                    onChange={(event) => update("email", event.target.value)} />
+                  {fieldFeedback("aq-email")}
+            </div>
+
+            {mode !== "forgotPassword" && (
+              <div className="aq-auth__field">
+                <div className="aq-auth__field-head">
+                  <label htmlFor="aq-password" className="aq-auth__field-label">Password</label>
+                  {mode === "signIn" && (
+                    <button type="button" className="aq-auth__inline"
+                      onClick={() => { setMode("forgotPassword"); setFeedback(null); setFieldErrors({}); }}>
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <div className="aq-auth__input-wrap">
+                  <input id="aq-password" type={showPassword ? "text" : "password"}
+                    required minLength={mode === "signUp" ? 8 : undefined} autoComplete={mode === "signIn" ? "current-password" : "new-password"}
+                    value={form.password} placeholder={mode === "signUp" ? "8 characters minimum" : "Enter your password"}
+                    aria-invalid={Boolean(fieldErrors["aq-password"])} aria-describedby={[mode === "signUp" ? "aq-password-hint" : "", fieldErrors["aq-password"] ? "aq-password-error" : ""].filter(Boolean).join(" ") || undefined}
+                    onChange={(event) => update("password", event.target.value)} />
+                  <button type="button" className="aq-auth__show-password"
+                    onClick={() => setShowPassword((value) => !value)}
+                    aria-pressed={showPassword} aria-label={showPassword ? "Hide password" : "Show password"}>
+                    {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  </button>
+                </div>
+                {fieldFeedback("aq-password")}
+                {mode === "signUp" && <p className="sr-only" id="aq-password-hint">Use at least 8 characters.</p>}
+              </div>
+            )}
+          </div>
+
+
           <button type="submit" className="aq-auth__submit" disabled={isSubmitting || isGoogleLoading} aria-busy={isSubmitting}>
             {isSubmitting ? <Loader2 size={17} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
               : null}
@@ -625,7 +657,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         {mode === "forgotPassword" && (
           <footer className="aq-auth__form-footer">
             <button type="button" className="aq-auth__inline"
-              onClick={() => { setMode("signIn"); setFeedback(null); }}>
+              onClick={() => { setMode("signIn"); setFeedback(null); setFieldErrors({}); }}>
               <ArrowLeft size={14} aria-hidden="true" /> Back to sign in
             </button>
           </footer>

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { LockKeyhole } from "lucide-react";
+import { Loader2, LockKeyhole } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { AuthFrame } from "./AuthFrame";
 
@@ -40,6 +40,7 @@ export const MfaChallengeScreen: React.FC = () => {
         <form className="aq-auth__form" onSubmit={(event) => void submit(event)} noValidate>
           <div className="aq-auth__field">
             <label className="aq-auth__field-label" htmlFor="aq-mfa-code">Verification code</label>
+            <div className="reference-otp" data-error={Boolean(error)}>
             <input
               id="aq-mfa-code"
               inputMode="numeric"
@@ -56,14 +57,16 @@ export const MfaChallengeScreen: React.FC = () => {
                 setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
                 setError(null);
               }}
-              placeholder="000000"
+              onPaste={event => { event.preventDefault(); setCode(event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6)); setError(null); }}
               className="aq-auth__code-input"
             />
+            {Array.from({length:6}, (_,index) => <span key={index} aria-hidden="true" data-active={index===Math.min(code.length,5)}>{code[index] || ""}</span>)}
+            </div>
             <p id="aq-mfa-hint" className="sr-only">Enter the 6-digit code from your authenticator app.</p>
           </div>
           {error && <p id="aq-mfa-error" role="alert" className="aq-auth__feedback" data-tone="error">{error}</p>}
           <button type="submit" className="aq-auth__submit" aria-busy={isVerifying} disabled={isVerifying || code.length !== 6}>
-            <LockKeyhole size={17} aria-hidden="true" />
+            {isVerifying ? <Loader2 size={17} className="animate-spin motion-reduce:animate-none" aria-hidden="true"/> : <LockKeyhole size={17} aria-hidden="true" />}
             {isVerifying ? "Verifying…" : "Verify and continue"}
           </button>
           <button type="button" disabled={isVerifying}

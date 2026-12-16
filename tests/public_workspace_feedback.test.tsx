@@ -36,7 +36,7 @@ describe('public entry', () => {
   it('routes sign-in and account creation to their intended modes', () => {
     const open = vi.fn();
     render(<LandingPage onOpenAuth={open} onTryDemo={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sign in', exact: true })[0]);
     fireEvent.click(screen.getAllByRole('button', { name: 'Create account', exact: true })[0]);
     expect(open.mock.calls).toEqual([['signIn'], ['signUp']]);
     expect(screen.getByRole('region', { name: 'Sample accounting workspace' })).toHaveAccessibleDescription('Illustrative figures, not live transactions.');
@@ -54,8 +54,8 @@ describe('public entry', () => {
       expect(screen.queryByText(label, { exact: true })).not.toBeInTheDocument();
     }
     expect(screen.queryByText(/©.*Shop Pro/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign in', exact: true })).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Sign in', exact: true })).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Try demo' })).not.toHaveAttribute('aria-describedby');
   });
 
@@ -87,7 +87,7 @@ describe('public entry', () => {
 
   it('returns from sign-in and account creation through the actual application gate', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sign in', exact: true })[0]);
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
     expect(screen.getByRole('button', { name: 'Try demo' })).toBeInTheDocument();
@@ -121,7 +121,9 @@ describe('public entry', () => {
     expect(screen.queryByText('Use the latest code.')).not.toBeInTheDocument();
     expect(screen.queryByText('Open your authenticator app for a sign-in code.')).not.toBeInTheDocument();
     expect(submit).toBeDisabled();
-    fireEvent.change(code, { target: { value: '123456' } });
+    fireEvent.paste(code, { clipboardData: { getData: () => '123 456' } });
+    expect(code).toHaveValue('123456');
+    expect(code.parentElement?.querySelectorAll('span[aria-hidden=true]')).toHaveLength(6);
     fireEvent.click(submit);
     await waitFor(() => expect(auth.verifyMfaChallenge).toHaveBeenCalledWith('123456'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid code');

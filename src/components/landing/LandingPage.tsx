@@ -52,6 +52,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
     if (focusOnReturn) headingRef.current?.focus();
   }, [focusOnReturn]);
 
+  const platformRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nodes = platformRef.current?.querySelectorAll(".reference-reveal");
+    if (!nodes || typeof IntersectionObserver === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (entry.isIntersecting) { entry.target.classList.add("is-revealed"); observer.unobserve(entry.target); }
+    }), { threshold: .15 });
+    nodes.forEach(node => { node.classList.add("will-reveal"); observer.observe(node); });
+    return () => { observer.disconnect(); nodes.forEach(node => node.classList.remove("will-reveal")); };
+  }, []);
   const toggleTheme = () => {
     const next: ThemePreference = theme === "dark" ? "light" : "dark";
     setTheme(next);
@@ -73,7 +83,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
   };
 
   return (
-    <div className="shop-landing-page aq-landing" id="top">
+    <div className="shop-landing-page aq-landing reference-public" id="top">
       <a href="#main-content" className="aq-landing__skip">Skip to content</a>
 
       <header className="aq-landing__header">
@@ -105,7 +115,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
         <section className="aq-landing__hero" aria-labelledby="landing-title">
           <div className="aq-landing__container aq-landing__hero-grid">
             <div className="aq-landing__hero-content">
-              <h1 id="landing-title" ref={headingRef} tabIndex={-1}>Your shop.<span>In clear view.</span></h1>
+              <h1 id="landing-title" ref={headingRef} tabIndex={-1}><span><b>Your shop.</b></span><span><b>In clear view.</b></span></h1>
               <div className="aq-landing__hero-actions">
                 <button type="button" className="aq-landing__button aq-landing__button--primary" onClick={() => onOpenAuth("signUp")}>
                   Create account <ArrowRight size={17} aria-hidden="true" />
@@ -123,14 +133,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
           </div>
         </section>
 
-        <section className="aq-landing__platform" id="platform" aria-labelledby="platform-title">
+        <section ref={platformRef} className="aq-landing__platform" id="platform" aria-labelledby="platform-title">
           <div className="aq-landing__container">
-            <div className="aq-landing__section-head">
+            <div className="aq-landing__section-head reference-reveal">
               <h2 id="platform-title">A place for the day’s numbers.</h2>
             </div>
             <div className="aq-landing__features">
               {CAPABILITIES.map(({ icon: Icon, title, description }) => (
-                <article className="aq-landing__feature" key={title}>
+                <article className="aq-landing__feature reference-reveal" key={title}>
                   <span className="aq-landing__feature-icon"><Icon size={21} strokeWidth={1.75} aria-hidden="true" /></span>
                   <h3>{title}</h3>
                   <p>{description}</p>
@@ -140,7 +150,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
           </div>
         </section>
       </main>
-
+      <footer className="aq-landing__footer aq-landing__container">
+        <a href="#top" aria-label={APP_NAME + " home"}><Wordmark /></a>
+        <button type="button" className="aq-landing__signin" onClick={() => onOpenAuth("signIn")}>{t("landing.signIn")}</button>
+      </footer>
     </div>
   );
 };

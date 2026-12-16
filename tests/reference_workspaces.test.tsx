@@ -38,7 +38,7 @@ describe("Reference workspace controls", () => {
     expect(container.querySelector("select")).toBeNull();
   });
   it("keeps textarea value and removes the resize grip", () => {
-    render(<AutoGrowTextarea aria-label="Business address" value="Line one\nLine two" readOnly />);
+    render(<AutoGrowTextarea aria-label="Business address" value={"Line one\nLine two"} readOnly />);
     expect(screen.getByRole("textbox")).toHaveValue("Line one\nLine two");
     expect(screen.getByRole("textbox")).toHaveStyle({ resize: "none" });
   });
