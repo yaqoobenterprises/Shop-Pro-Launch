@@ -35,6 +35,7 @@ async function checkLayout(page, name, width, theme) {
   const dimensions = await page.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth }));
   assert.ok(dimensions.content <= dimensions.width + 1, `${name} overflows at ${width}/${theme}: ${JSON.stringify(dimensions)}`);
   results.push({ name, width, theme, overflow: false });
+  console.log(`Checked ${name} at ${width}px ${theme}`);
   if ((width === 390 && theme === 'light') || (width === 1440 && theme === 'light') || (width === 320 && theme === 'dark')) {
     if (['Cash Book', 'Transactions', 'Reports', 'Customer Credit'].includes(name)) {
       await page.screenshot({ path: resolve(output, `${name.toLowerCase().replaceAll(' ', '-')}-${width}-${theme}.png`), fullPage: true });
@@ -75,7 +76,7 @@ try {
     await form.getByRole('button', { name: 'Add a note', exact: true }).click();
     await form.getByLabel('Description', { exact: true }).fill(description);
     await form.getByRole('button', { name: 'Post entry', exact: true }).click();
-    await form.getByRole('status').filter({ hasText: 'Saved on this device. Pending sync.' }).waitFor();
+    await form.getByRole('status').filter({ hasText: 'Entry posted.' }).waitFor();
     await checkLayout(page, 'Cash Book', width, theme);
     for (const name of ['Transactions', 'Accounts', 'Reports', 'LedgerMate', 'Customer Credit']) {
       await navigate(page, name);
