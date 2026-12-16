@@ -16,6 +16,7 @@ export type AppView =
   | "ai"
   | "dashboard"
   | "sales"
+  | "credit"
   | "accounts"
   | "inventory"
   | "reports"
@@ -31,6 +32,8 @@ export interface ToastMessage {
 export type InventoryEntryRequest = { kind: "purchase" | "sale"; date: string; accountId?: string };
 
 interface AppContextType {
+  creditCustomerId: string | null;
+  openCustomerCredit: (id: string) => void;
   currentView: AppView;
   settingsOpen: boolean;
   closeSettings: () => void;
@@ -70,6 +73,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [currentView, setWorkspaceView] = useState<AppView>("dashboard");
   const [drilldown, setDrilldown] = useState<Drilldown | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [creditCustomerId, setCreditCustomerId] = useState<string | null>(null);
   const setCurrentView = useCallback((view: AppView) => {
     if (view === "settings") {
       if (isDemoMode) return;
@@ -77,12 +81,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       return;
     }
     setDrilldown(null);
+    setCreditCustomerId(null);
     setWorkspaceView(view);
     setSettingsOpen(false);
   }, [isDemoMode]);
+  const openCustomerCredit = useCallback((id: string) => { setCurrentView('credit'); setCreditCustomerId(id); }, [setCurrentView]);
   const openDrilldown = useCallback((request: Drilldown) => { setDrilldown(request); setWorkspaceView(request.view); setSettingsOpen(false); }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  useEffect(() => { setSettingsOpen(false); setDrilldown(null); }, [user?.id, isDemoMode]);
+  useEffect(() => { setSettingsOpen(false); setDrilldown(null); setCreditCustomerId(null); }, [user?.id, isDemoMode]);
   const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -198,6 +204,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   return (
     <AppContext.Provider
       value={{
+        creditCustomerId, openCustomerCredit,
         currentView,
         settingsOpen: settingsOpen && !isDemoMode,
         closeSettings,

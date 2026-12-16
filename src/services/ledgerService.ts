@@ -1,7 +1,7 @@
-import { readCashbookReport, readCashbookRows } from "./cashbookReadService";
+import { readCashbookActivityPage, readCashbookReport, readCashbookRows } from "./cashbookReadService";
 import { withDeviceLedgerLock } from "./deviceLedgerLock";
 import { coalesceLedgerRead } from "./ledgerReadCoalescer";
-import { transactionSearchFilter, matchesTransactionSearch } from "./ledgerSearch";
+import { matchesTransactionSearch } from "./ledgerSearch";
 /**
  * Ledger Service
  * High-performance data client for modern Yaqoob Enterprises Ledger.
@@ -1222,7 +1222,7 @@ export class LedgerService {
     return categories.filter(c => c.type === "income" || c.type === "expense").map(c => ({
       business_date: dateStr,
       category_id: c.category_id || 'uncategorized',
-      category_name: c.category_id ? c.category_name : 'Uncategorized',
+      category_name: c.category_name || 'Uncategorized',
       type: c.type,
       total_paisa: c.total_paisa,
       entry_count: c.entry_count,
@@ -1259,91 +1259,7 @@ export class LedgerService {
 
     if (!isDemo && isOnline() && isSupabaseConfigured()) {
       if (!(await hasConfiguredCloudSession(principal?.id))) throw new SupabaseSessionRequiredError();
-      try {
-        const supabase = getSupabaseClient();
-        let query = supabase
-          .from('transactions')
-          .select('*, categories(name)', options.totalCount === undefined ? { count: 'exact' } : undefined)
-          .eq('organization_id', principal!.organizationId);
-
-        if (filter.startDate) {
-          query = query.gte('business_date', filter.startDate);
-        }
-        if (filter.endDate) {
-          query = query.lte('business_date', filter.endDate);
-        }
-        if (filter.type && filter.type !== 'all') {
-          query = query.eq('type', filter.type);
-        }
-        if (filter.categoryId && filter.categoryId !== 'all') {
-          query = query.eq('category_id', filter.categoryId);
-        }
-        if (filter.accountId && filter.accountId !== "all") query = query.eq("account_id", filter.accountId);
-        if (filter.status && filter.status !== 'all') {
-          query = query.eq('status', filter.status);
-        }
-        if (filter.searchQuery) {
-          query = query.or(transactionSearchFilter(filter.searchQuery));
-        }
-
-        const limit = filter.limit || 50;
-        const offset = filter.offset || 0;
-
-        query = query
-          .order('device_entry_time', { ascending: false })
-          .order('id', { ascending: false })
-          .range(offset, offset + limit - 1);
-
-        let { data, error, count } = await query;
-        if (error) {
-          let retryQuery = supabase
-            .from('transactions')
-            .select('*', options.totalCount === undefined ? { count: 'exact' } : undefined)
-            .eq('organization_id', principal!.organizationId);
-
-          if (filter.startDate) retryQuery = retryQuery.gte('business_date', filter.startDate);
-          if (filter.endDate) retryQuery = retryQuery.lte('business_date', filter.endDate);
-          if (filter.type && filter.type !== 'all') retryQuery = retryQuery.eq('type', filter.type);
-          if (filter.categoryId && filter.categoryId !== 'all') retryQuery = retryQuery.eq('category_id', filter.categoryId);
-          if (filter.accountId && filter.accountId !== 'all') retryQuery = retryQuery.eq('account_id', filter.accountId);
-          if (filter.status && filter.status !== 'all') retryQuery = retryQuery.eq('status', filter.status);
-          if (filter.searchQuery) retryQuery = retryQuery.or(transactionSearchFilter(filter.searchQuery));
-
-          const retryResult = await retryQuery
-            .order('device_entry_time', { ascending: false })
-            .order('id', { ascending: false })
-            .range(offset, offset + limit - 1);
-          if (!retryResult.error && retryResult.data) {
-            data = retryResult.data;
-            count = retryResult.count;
-            error = null;
-          }
-        }
-
-        if (error) {
-          if (options.requireCloudSource) throw error;
-          if (!isUnavailableOrUnauthorized(error)) {
-            console.error('Error fetching filtered transactions:', error);
-            throw error;
-          }
-        } else {
-          const transactions = (data || []).map((row: any) => ({
-            ...row,
-            category_name: row.categories?.name || undefined,
-            account_name: accounts.find((account) => account.id === row.account_id)?.name,
-          }));
-
-          return { transactions, count: count ?? options.totalCount ?? 0, source: 'cloud' };
-        }
-      } catch (err) {
-        if (options.requireCloudSource) {
-          throw new Error('Shop Pro could not retrieve complete transaction history from the cloud. No cached totals were used.', { cause: err });
-        }
-        if (!isUnavailableOrUnauthorized(err)) {
-          console.error('Error fetching filtered transactions:', err);
-          throw err;
-        }
-      }
+      return readCashbookActivityPage(filter, filter.offset ?? 0, filter.limit ?? 50);
     }
 
     if (options.requireCloudSource) {

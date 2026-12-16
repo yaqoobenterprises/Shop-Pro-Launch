@@ -20,6 +20,19 @@ interface Page extends Freshness { records: Transaction[]; next: CashbookCursor 
 const changed = () => new Error("Cash Book changed while loading. Refresh and try again.");
 export const MAX_DETAILED_ROWS = 100_000;
 
+export async function readCashbookActivityPage(scope: CashbookReadScope, offset = 0, limit = 50) {
+  const principal = getSecurityPrincipal();
+  await requireAuthoritativeCloudRead(principal, 'transaction history');
+  const { data,error } = await cashbookRpc('cashbook_activity_page',{ p_filters:scope,p_offset:offset,p_limit:limit });
+  const result = data as { organizationId:string; records:Transaction[]; count:number } | null;
+  if (error || !result || principal!==getSecurityPrincipal() || result.organizationId!==principal?.organizationId ||
+      !Array.isArray(result.records) || !Number.isSafeInteger(result.count) || result.count<0 ||
+      result.records.some(row=>row.organization_id!==result.organizationId || !Number.isSafeInteger(row.amount_paisa))) {
+    throw new Error('Shop Pro could not verify transaction history.', { cause:error });
+  }
+  return { transactions:result.records,count:result.count,source:'cloud' as const };
+}
+
 export async function verifyCashbookRevision(revision: string) {
   const principal = getSecurityPrincipal();
   await requireAuthoritativeCloudRead(principal, "Cash Book history");
@@ -69,6 +82,11 @@ export async function readCashbookReport(scope: CashbookReadScope, grouping: str
   if (error || !data || !isCurrentSecurityPrincipal(principal) || data.organizationId !== principal?.organizationId ||
       typeof data.revision !== "string" || typeof data.asOf !== "string" || Boolean(data.comparison) !== Boolean(previous)) {
     throw new Error("Shop Pro could not verify the report.", { cause: error });
+  }
+  for (const report of [data.report,data.comparison].filter(Boolean)) {
+    if (Object.entries(report.totals ?? {}).some(([key,value]) => /_(paisa|count)$/.test(key) && !Number.isSafeInteger(value))) {
+      throw new Error('Report totals exceed supported precision. Choose a smaller date range.');
+    }
   }
   return data;
 }

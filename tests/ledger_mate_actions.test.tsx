@@ -98,6 +98,21 @@ describe("LedgerMate transaction confirmation gate", () => {
     expect(mockLedger.createTransactionDraft).not.toHaveBeenCalled();
   });
 
+  it('routes credit sales and customer receipts to the customer workspace instead of preparing cash income', async () => {
+    for (const question of ['record credit sale Rs 5000 for Ali today','record customer payment Rs 2000 today']) {
+      expect(await prepareLedgerMateAction(question,[],testSummary)).toEqual({ clarification:expect.stringContaining('Use Customer Credit') });
+    }
+    expect(mockLedger.createTransactionDraft).not.toHaveBeenCalled();
+  });
+
+  it('keeps generic edit and void actions away from customer-credit source entries', async () => {
+    mockLedger.getAllFilteredTransactions.mockResolvedValue([{ ...transaction('credit','Printing'),source_kind:'credit_sale',customer_id:'ali' }]);
+    const edit=await prepareLedgerMateAction('edit income Rs 500 to Rs 700 on 5 Nov 2026',[],testSummary);
+    expect(edit).toEqual({ clarification:expect.stringContaining('Customer Credit') });
+    const cancel=await prepareLedgerMateAction('void income Rs 500 on 5 Nov 2026',[],testSummary);
+    expect(cancel).toEqual({ clarification:expect.stringContaining('Customer Credit') });
+  });
+
   it("does not claim a queued assistant action changed the cloud ledger", async () => {
     mockLedger.postTransactionDraft.mockResolvedValue({ isQueuedOffline: true });
     mountPanel();

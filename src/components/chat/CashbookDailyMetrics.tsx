@@ -43,6 +43,7 @@ export function CashbookDailyMetrics({ today, revision, refreshing }: {
         <small className="sr-only">Today</small>
       </div>)}
     </div>
+    {totals && Boolean(totals.credit_sales_paisa || totals.customer_receipts_paisa) && <p className="cashbook-muted text-xs mt-2">Income includes {formatPaisa(totals.credit_sales_paisa ?? 0)} in credit sales. Customer payments / advances: {formatPaisa(totals.customer_receipts_paisa ?? 0)}; excluded from income.</p>}
     {current?.error && <p className="cashbook-daily-error">Daily totals unavailable. <button type="button" className="cashbook-link" onClick={() => setRetry(value => value + 1)}>Retry totals</button></p>}
   </section>;
 }

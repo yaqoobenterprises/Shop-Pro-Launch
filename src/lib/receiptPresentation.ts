@@ -11,6 +11,7 @@ export function receiptAmount(transaction: Transaction): string {
 }
 
 export function receiptTypeLabel(transaction: Transaction): string {
+  if (transaction.source_kind === 'credit_sale') return 'Credit sale';
   const label = String(transaction.type) === "investment" ? "Investment (legacy)" : ENTRY_TYPE_LABELS[transaction.type] ?? "Unclassified entry";
   if (transaction.type !== 'adjustment') return label;
   return `${label} · ${transaction.adjustment_dir === 'in' ? 'Increase'
@@ -25,8 +26,9 @@ export function receiptRecordedAt(timestamp: string): string {
 /** Signed effect of an active Cash Book entry on its account. */
 export function postedAccountChange(transaction: Transaction): number | null {
   if (transaction.status === "voided") return 0;
+  if (transaction.source_kind === 'credit_sale') return 0;
   switch (String(transaction.type)) {
-    case "income": case "capital_in": case "investment": return transaction.amount_paisa;
+    case "income": case "capital_in": case "investment": case "customer_receipt": return transaction.amount_paisa;
     case "expense": case "withdrawal": return -transaction.amount_paisa;
     case "adjustment":
       if (transaction.adjustment_dir === "in") return transaction.amount_paisa;

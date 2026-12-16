@@ -9,6 +9,7 @@ FROM (
   FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace
   WHERE ns.nspname='public' AND p.proname IN (
     'cashbook_workspace','cashbook_read_revision','cashbook_read_page','cashbook_read_report',
-    'cashbook_account_statement','prepare_paper_register','commit_paper_register'
+    'cashbook_account_statement','cashbook_activity_page','cashbook_monthly_summary','customer_credit_read','customer_credit_write',
+    'prepare_paper_register','commit_paper_register'
   )
 ) signature;

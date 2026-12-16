@@ -17,11 +17,11 @@ export function transactionColumns(onView?: (tx: Transaction) => void, onVoid?: 
     { accessorKey: "type", header: "Type", size: 100, cell: ({ row: { original: tx } }) => <span className={`reports-modern__type-badge type-${tx.type}`}>{receiptTypeLabel(tx)}</span> },
     { accessorKey: "account_name", header: accountLabel, size: 140, cell: ({ getValue }) => String(getValue() || "Account name unavailable") },
     { accessorKey: "amount_paisa", header: "Amount", size: 140, cell: ({ row: { original: tx } }) => {
-      const incoming = tx.type === "income" || tx.type === "capital_in" || (tx.type === "adjustment" && tx.adjustment_dir === "in");
+      const incoming = tx.type === "income" || tx.type === "customer_receipt" || tx.type === "capital_in" || (tx.type === "adjustment" && tx.adjustment_dir === "in");
       return <strong className={`num ${tx.status === "voided" ? "line-through text-text-muted" : incoming ? "positive" : ""}`}>{incoming ? "+" : ""}{receiptAmount(tx)}</strong>;
     } },
     { accessorKey: "status", header: "Status", size: 90, cell: ({ getValue }) => <span className={`status-badge ${getValue() === "voided" ? "voided" : ""}`}>{getValue() === "voided" ? "Voided" : "Active"}</span> },
   ];
-  if (onView || onVoid) columns.push({ id: "actions", header: "Actions", size: 90, enableHiding: false, enableSorting: false, enableResizing: false, cell: ({ row: { original: tx } }) => <div className="sp-table-actions">{onView && <button type="button" className="icon-button" aria-label={`View receipt for ${tx.raw_text || tx.category_name || labels[tx.type]}, ${formatPaisa(tx.amount_paisa)}`} onClick={() => onView(tx)}><Eye size={16} /></button>}{onVoid && tx.status !== "voided" && <button type="button" className="icon-button" aria-label={`Void entry: ${tx.raw_text || tx.category_name || labels[tx.type]}, ${formatPaisa(tx.amount_paisa)}`} onClick={() => onVoid(tx)}><Ban size={16} /></button>}</div> });
+  if (onView || onVoid) columns.push({ id: "actions", header: "Actions", size: 90, enableHiding: false, enableSorting: false, enableResizing: false, cell: ({ row: { original: tx } }) => <div className="sp-table-actions">{onView && <button type="button" className="icon-button" aria-label={`View receipt for ${tx.raw_text || tx.category_name || labels[tx.type]}, ${formatPaisa(tx.amount_paisa)}`} onClick={() => onView(tx)}><Eye size={16} /></button>}{onVoid && tx.status !== "voided" && (!tx.source_kind || tx.source_kind === 'cashbook') && <button type="button" className="icon-button" aria-label={`Void entry: ${tx.raw_text || tx.category_name || labels[tx.type]}, ${formatPaisa(tx.amount_paisa)}`} onClick={() => onVoid(tx)}><Ban size={16} /></button>}</div> });
   return columns;
 }

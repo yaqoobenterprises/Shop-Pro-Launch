@@ -1,6 +1,7 @@
 import { getSecurityPrincipal, type SecurityPrincipal } from '../lib/security';
-import { getSupabaseClient, hasConfiguredCloudSession } from '../lib/supabase';
+import { hasConfiguredCloudSession } from '../lib/supabase';
 import { readMonthlySummary, summarizeQueuedMonth } from '../lib/ledgerSummary';
+import { cashbookRpc } from './cashbookRpc';
 import type { MonthlySummary } from '../types/ledger';
 import { getOfflineQueue, type QueuedTransaction } from './offlineQueue';
 import { isDemoOrganization, requireAuthoritativeCloudRead, type LedgerReadOptions } from './ledgerReadPolicy';
@@ -11,21 +12,14 @@ async function readCloudSummaries(
   const connected = await hasConfiguredCloudSession(principal.id);
   verify();
   if (!connected) return null;
-  let query = getSupabaseClient().from('view_monthly_summary').select('*').eq('year', year);
-  if (month !== undefined) query = query.eq('month', month);
-  // Only transport/database errors can use the legacy device fallback. Invalid
-  // authoritative money or a changed identity must never become plausible totals.
-  const result = await query.order('month', { ascending: true }).then(
-    response => response,
-    error => ({ data: null, error }),
-  );
+  const result = await cashbookRpc('cashbook_monthly_summary', { p_year: year, p_month: month ?? null });
   verify();
   if (result.error) {
     if (options.requireCloudSource) throw new Error('Shop Pro could not retrieve the summary from the cloud.', { cause: result.error });
     return null;
   }
-  if (!Array.isArray(result.data)) throw new Error('Monthly summaries could not be verified.');
-  const summaries = result.data.map(row => readMonthlySummary(row, year, month));
+  if (!result.data || result.data.organizationId !== principal.organizationId || !Array.isArray(result.data.rows)) throw new Error('Monthly summaries could not be verified.');
+  const summaries = result.data.rows.map(row => readMonthlySummary(row, year, month));
   if (new Set(summaries.map(row => row.month)).size !== summaries.length) throw new Error('Duplicate monthly summaries could not be verified.');
   return summaries.length || options.requireCloudSource ? summaries : null;
 }

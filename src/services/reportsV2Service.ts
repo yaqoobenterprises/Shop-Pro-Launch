@@ -32,7 +32,7 @@ export function summarizeReport(records:Transaction[],scope:ReportScope,requeste
   return {range,grouping,totals,categories,trend};
 }
 export function assertSameRecords(previous:Transaction[],fresh:Transaction[]) {
-  const signature=(r:Transaction)=>JSON.stringify([r.id,r.updated_at,r.business_date,r.device_entry_time,r.type,r.amount_paisa,r.category_id,r.category_name,r.account_id,r.account_name,r.adjustment_dir,r.raw_text,r.note]);
+  const signature=(r:Transaction)=>JSON.stringify([r.id,r.updated_at,r.business_date,r.device_entry_time,r.type,r.amount_paisa,r.category_id,r.category_name,r.account_id,r.account_name,r.adjustment_dir,r.raw_text,r.note,r.source_kind,r.customer_id]);
   const old=new Map(previous.map(r=>[r.id,signature(r)]));
   if(previous.length!==fresh.length||fresh.some(r=>old.get(r.id)!==signature(r))) throw new Error("Report changed during export. Refresh and try again.");
 }

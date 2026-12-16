@@ -126,7 +126,7 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
         summary: totals, trend: trendValid ? trend : [], trendError: trendValid ? null : "Trend totals could not be reconciled.",
         categoriesError: categoriesValid ? null : "Category totals could not be reconciled.", categories: categoriesValid ? categories.map(item => ({
           business_date: start, type: item.type, category_id: item.category_id || "uncategorized",
-          category_name: item.category_id ? item.category_name : "Uncategorized", total_paisa: item.total_paisa, entry_count: item.entry_count,
+          category_name: item.category_name || "Uncategorized", total_paisa: item.total_paisa, entry_count: item.entry_count,
         })) : [] };
       });
       if (request === periodRequest.current) setPeriod(snapshot);

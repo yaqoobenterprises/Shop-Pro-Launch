@@ -4,6 +4,7 @@ export const english = {
   "nav.ledgermate": "LedgerMate",
   "nav.overview": "Overview",
   "nav.entries": "Transactions",
+  "nav.credit": "Customer Credit",
   "nav.reports": "Reports",
   "nav.accounts": "Accounts",
   "nav.settings": "Settings",

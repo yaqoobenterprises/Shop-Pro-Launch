@@ -22,5 +22,8 @@ export function ReportSummary({ totals, loading, unavailable, previous }: Props)
       <FinancialMetric label="Net result" amountPaisa={totals.net_profit_paisa} icon={TrendingUp}
         tone={totals.net_profit_paisa < 0 ? "expense" : totals.net_profit_paisa > 0 ? "income" : "default"} state={state} detail={previous&&state==="ready"?delta(totals.net_profit_paisa,previous.net_profit_paisa):state==="ready"?"This period":undefined} />
     </div>
+    {state==='ready' && Boolean(totals.credit_sales_paisa || totals.customer_receipts_paisa) && <p className="text-sm text-text-muted mt-3">
+      Income includes {formatPaisa(totals.credit_sales_paisa ?? 0)} in credit sales. Customer payments / advances of {formatPaisa(totals.customer_receipts_paisa ?? 0)} are excluded from income.
+    </p>}
   </section>;
 }

@@ -31,6 +31,7 @@ const typeLabel = (type: string): string => ({
   capital_in: "Capital introduced",
   withdrawal: "Owner drawings",
   adjustment: "Cash adjustments",
+  customer_receipt: "Customer payments / advances",
 }[type] || "All transaction types");
 
 export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: WorkbookSheet[]; fileName: string } => {
@@ -73,6 +74,10 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
     { values: ["Owner drawings", rupees(totals.withdrawal_paisa), null, "Non-operating outflow"], kind: "data" as const },
     { values: ["Cash adjustments in", rupees(totals.adjustment_in_paisa), null, "Separate from operating profit"], kind: "data" as const },
     { values: ["Cash adjustments out", rupees(totals.adjustment_out_paisa), null, "Separate from operating profit"], kind: "data" as const },
+    ...(totals.credit_sales_paisa || totals.customer_receipts_paisa ? [
+      { values: ["Credit sales", rupees(totals.credit_sales_paisa ?? 0), null, "Included in income; does not directly post cash"], kind: "data" as const },
+      { values: ["Customer payments / advances", rupees(totals.customer_receipts_paisa ?? 0), null, "Cash received; excluded from income"], kind: "data" as const },
+    ] : []),
     { values: ["Active transactions", null, totals.transaction_count, "Count of filtered active entries"], kind: "total" as const },
   ];
   const sheets: WorkbookSheet[] = [

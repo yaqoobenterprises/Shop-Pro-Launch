@@ -145,7 +145,7 @@ export const buildReportCategoryBreakdown = (
       transaction.type === "income" ? "General Income" :
       transaction.type === "expense" ? "General Expense" : "Uncategorised"
     );
-    const key = `${categoryId || "uncategorised"}:${transaction.type}`;
+    const key = `${categoryId || (transaction.source_kind && transaction.source_kind !== 'cashbook' ? transaction.source_kind : "uncategorised")}:${transaction.type}`;
     const existing = grouped.get(key);
     if (existing) {
       existing.total_paisa = addMinorUnits(existing.total_paisa, amount);

@@ -1,4 +1,5 @@
-import { BookOpenText, ChartNoAxesCombined, LayoutDashboard, ListFilter, MessageCircle, Package, Settings2, WalletCards } from "lucide-react";
+import { BookOpenText, ChartNoAxesCombined, LayoutDashboard, ListFilter, MessageCircle, Package, Settings2, WalletCards, Users } from "lucide-react";
+import { useAuth } from '../../context/AuthContext';
 import type { AppView } from "../../context/AppContext";
 import { isFeatureEnabled } from "../../config/features";
 import { inventoryEnabled } from "../../config/inventory";
@@ -8,6 +9,7 @@ export const workspaceViews = {
   dashboard: { label: "nav.overview", icon: LayoutDashboard, group: "Workspace" },
   chat: { label: "nav.ledger", icon: BookOpenText, group: "Workspace" },
   sales: { label: "nav.entries", icon: ListFilter, group: "Workspace" },
+  credit: { label: "nav.credit", icon: Users, group: "Workspace" },
   inventory: { label: "nav.inventory", icon: Package, group: "Workspace" },
   accounts: { label: "nav.accounts", icon: WalletCards, group: "Workspace" },
   reports: { label: "nav.reports", icon: ChartNoAxesCombined, group: "Insights" },
@@ -21,5 +23,6 @@ const visibleViews = (Object.keys(workspaceViews) as AppView[]).filter(view =>
 
 export function useWorkspaceNavigation() {
   const { t } = useI18n();
-  return visibleViews.map(id => ({ ...workspaceViews[id], id, label: t(workspaceViews[id].label) }));
+  const { user } = useAuth();
+  return visibleViews.filter(id => id !== 'credit' || user?.role !== 'CASHIER').map(id => ({ ...workspaceViews[id], id, label: t(workspaceViews[id].label) }));
 }
