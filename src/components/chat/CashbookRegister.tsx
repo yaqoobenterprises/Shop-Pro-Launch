@@ -9,10 +9,10 @@ import type { LedgerAccount, Transaction, TransactionDraft } from "../../types/l
 const description = (entry: Transaction | TransactionDraft) =>
   entry.note?.trim() || entry.category_name || ENTRY_TYPE_LABELS[entry.type] || "Investment (legacy)";
 
-const activityTitle = (entry: Transaction) => entry.category_name?.trim() || description(entry);
+const activityTitle = (entry: Transaction) => entry.source_kind && entry.source_kind !== 'cashbook' ? entry.raw_text || description(entry) : entry.category_name?.trim() || description(entry);
 const activityIcons = {
   income: ArrowDownLeft, expense: ArrowUpRight, capital_in: CirclePlus,
-  withdrawal: ArrowUpRight, adjustment: ArrowLeftRight,
+  withdrawal: ArrowUpRight, adjustment: ArrowLeftRight, customer_receipt: ArrowDownLeft,
 } as const;
 
 function PendingEntry({ draft, accounts, busy, onPost }: {

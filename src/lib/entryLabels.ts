@@ -1,10 +1,11 @@
-import type { TransactionType } from "../types/ledger";
+import type { LedgerEntryType } from "../types/ledger";
 
 /** User-facing names for ledger classifications; stored values stay unchanged. */
-export const ENTRY_TYPE_LABELS: Record<TransactionType, string> = {
+export const ENTRY_TYPE_LABELS: Record<LedgerEntryType, string> = {
   income: "Income",
   expense: "Expense",
   capital_in: "Capital added",
   withdrawal: "Owner withdrawal",
   adjustment: "Balance adjustment",
+  customer_receipt: "Customer payment / advance",
 };

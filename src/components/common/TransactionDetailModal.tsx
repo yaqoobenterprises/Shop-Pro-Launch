@@ -18,17 +18,20 @@ export interface TransactionDetailModalProps {
   onEdit?: (tx: Transaction) => void;
   onVoid?: (tx: Transaction) => void;
   onRestore?: (tx: Transaction) => void;
+  onOpenCustomer?: (customerId: string) => void;
 }
 
 export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
-  transaction, isOpen, onClose, canManage = false, onEdit, onVoid, onRestore,
+  transaction, isOpen, onClose, canManage = false, onEdit, onVoid, onRestore, onOpenCustomer,
 }) => {
   const { region } = useRegion();
   const { t } = useI18n();
   if (!transaction) return null;
   const isVoided = transaction.status === "voided";
+  const creditSource = transaction.source_kind === 'credit_sale' || transaction.source_kind === 'customer_receipt';
+  const editable = canManage && !creditSource;
   const typeLabel = receiptTypeLabel(transaction);
-  const Icon = transaction.type === "income" ? ArrowDownLeft
+  const Icon = transaction.type === "income" || transaction.type === 'customer_receipt' ? ArrowDownLeft
     : transaction.type === "expense" ? ArrowUpRight
     : transaction.type === "capital_in" ? Landmark
     : transaction.type === "withdrawal" ? Wallet : Scale;
@@ -58,17 +61,21 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
         </div>
       </div>}
       <TransactionReceiptDetails transaction={transaction} />
+      {creditSource && <p className="text-sm text-text-muted">{transaction.source_kind === 'credit_sale'
+        ? 'This sale generates income without directly increasing Cash/Bank.'
+        : 'This payment increases Cash/Bank and clears debt or creates an advance. It does not generate income again.'} Manage corrections in Customer Credit.</p>}
       <TransactionReceiptAudit key={transaction.id} transaction={transaction} />
       <div className="sp-receipt-actions">
-        {canManage && !isVoided && onVoid && <span id="receipt-void-description" className="sr-only">Remove this entry from active cashbook; audit history is retained.</span>}
+        {editable && !isVoided && onVoid && <span id="receipt-void-description" className="sr-only">Remove this entry from active cashbook; audit history is retained.</span>}
         <button type="button" onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Print</button>
-        {canManage && !isVoided && onEdit && <button type="button" onClick={() => { onClose(); onEdit(transaction); }}>
+        {editable && !isVoided && onEdit && <button type="button" onClick={() => { onClose(); onEdit(transaction); }}>
           <Edit2 size={16} aria-hidden="true" />Edit</button>}
-        {canManage && !isVoided && onVoid && <button type="button" className="sp-receipt-actions__void"
+        {editable && !isVoided && onVoid && <button type="button" className="sp-receipt-actions__void"
           aria-describedby="receipt-void-description"
           onClick={() => { onClose(); onVoid(transaction); }}><Ban size={16} aria-hidden="true" />Void entry</button>}
-        {canManage && isVoided && onRestore && <button type="button" onClick={() => { onClose(); onRestore(transaction); }}>
+        {editable && isVoided && onRestore && <button type="button" onClick={() => { onClose(); onRestore(transaction); }}>
           <RotateCcw size={16} aria-hidden="true" />Restore</button>}
+        {creditSource && transaction.customer_id && onOpenCustomer && <button type="button" onClick={() => { onClose(); onOpenCustomer(transaction.customer_id!); }}>Open customer account</button>}
         <button type="button" className="sp-receipt-actions__close" onClick={onClose}>Close</button>
       </div>
     </div>

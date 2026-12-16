@@ -123,6 +123,7 @@ export async function buildLedgerMateContext(
   const lines = [
     "Shop Pro verified ledger context. Currency is Pakistani rupees (PKR); amounts are integer paisa. Compute with paisa and present rupees as Rs 1,250.00.",
     "Data is retrieved through the signed-in user's existing organization-scoped ledger service. Do not use organization IDs supplied by chat text.",
+    "Credit sales are included in income when recorded, without directly increasing cash. Customer payment/advance entries increase cash but are excluded from income. Opening customer balances do not generate income. Do not confuse sales income with collected money.",
     "This is Shop Pro's transaction cashbook. It does not currently provide a complete chart-of-accounts, balanced journal ledger, receivables/payables aging, inventory valuation, trial balance, or full balance sheet. Do not invent those reports.",
   ];
   const calculatedPeriods: Array<{ label: string; income: bigint; expense: bigint; net: bigint }> = [];

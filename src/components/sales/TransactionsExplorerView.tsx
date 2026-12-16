@@ -30,7 +30,7 @@ import {
 import { VoidModal } from "../chat/VoidModal";
 import { TransactionDetailModal } from "../common/TransactionDetailModal";
 
-export const TransactionsExplorerView: React.FC = () => {
+export const TransactionsExplorerView: React.FC<{ onOpenCustomer?: (customerId:string)=>void }> = ({ onOpenCustomer }) => {
   const { user } = useAuth();
   const cache = useWorkspaceReadCache();
   const drilldown = useDrilldown()?.request;
@@ -273,6 +273,7 @@ export const TransactionsExplorerView: React.FC = () => {
         >
           <option value="all">All Types</option>
           <option value="income">Income</option>
+          <option value="customer_receipt">Customer payments / advances</option>
           <option value="expense">Expenses</option>
           <option value="capital_in">{ENTRY_TYPE_LABELS.capital_in}</option>
           <option value="withdrawal">{ENTRY_TYPE_LABELS.withdrawal}</option>
@@ -357,6 +358,7 @@ export const TransactionsExplorerView: React.FC = () => {
         transaction={selectedDetailTx}
         isOpen={Boolean(selectedDetailTx)}
         onClose={() => setSelectedDetailTx(null)}
+        onOpenCustomer={onOpenCustomer}
         canManage={canManage && String(selectedDetailTx?.type) !== "investment"}
         onVoid={(tx) => {
           setSelectedDetailTx(null);

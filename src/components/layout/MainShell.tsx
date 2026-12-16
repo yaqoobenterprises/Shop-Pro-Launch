@@ -47,11 +47,12 @@ const LedgerSettingsView = lazy(() =>
 const AccountsView = lazy(() =>
   import("../../components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
 );
+const CustomerCreditView = lazy(() => import('../credit/CustomerCreditView').then(module => ({ default: module.CustomerCreditView })));
 
 export const MainShell: React.FC = () => {
   useWorkspaceScrollbars();
   useWorkspacePreload();
-  const { currentView, settingsOpen, closeSettings, isShortcutsHelpOpen } = useApp();
+  const { currentView, settingsOpen, closeSettings, isShortcutsHelpOpen, openCustomerCredit } = useApp();
   const { confirm: confirmSettingsExit, confirmationDialog: settingsExitDialog } = useConfirmation();
   const leaveSettings = async () => {
     if (document.querySelector('#settings-main-content [data-settings-unsaved="true"]') && !await confirmSettingsExit({ title: "Discard profile changes?", description: "Your unsaved profile edits will be lost.", action: "Discard changes" })) return;
@@ -127,11 +128,13 @@ export const MainShell: React.FC = () => {
       case "dashboard":
         return <LedgerDashboardView />;
       case "sales":
-        return <TransactionsExplorerView />;
+        return <TransactionsExplorerView onOpenCustomer={openCustomerCredit} />;
       case "reports":
         return <LedgerReportsView />;
       case "accounts":
         return <AccountsView />;
+      case "credit":
+        return <CustomerCreditView />;
       default:
         return <CashbookView />;
     }

@@ -65,6 +65,9 @@ export async function prepareLedgerMateAction(
   const isEdit = /\b(edit|change|update|correct|tabdeel|theek\s*kar|badal)\b/.test(question) || /\b[\d,]+(?:\.\d{1,2})?\s*(?:to|se|ko)\s*[\d,]+(?:\.\d{1,2})?\s*(?:kar\s*do)?\b/.test(question);
   const isVoid = /\b(delete|remove|void|hata|hatao|cancel|mita)\b/.test(question);
   if (!isCreate && !isEdit && !isVoid) return null;
+  if (/\b(udhaar|udhar|credit sale|customer payment|customer advance|customer credit|receivable)\b/.test(question)) {
+    return { clarification: 'Use Customer Credit to record or correct credit sales, customer payments and advances so income, cash and customer balances stay consistent.' };
+  }
   if (Number(isCreate) + Number(isEdit) + Number(isVoid) > 1) {
     return { clarification: "I found more than one possible ledger action. Please send only one request: add, edit, or void." };
   }
@@ -150,6 +153,7 @@ export async function prepareLedgerMateAction(
     );
     if (matches.length !== 1) return { clarification: matches.length ? "Is date par same amount ki multiple entries hain. Category ya note bhi bata dein." : "Is date par ye active transaction nahi mili." };
     const transaction = matches[0];
+    if (transaction.source_kind && transaction.source_kind !== 'cashbook') return { clarification:'Correct this entry from its customer statement in Customer Credit.' };
     return { pending: { kind: "edit", transaction, amountPaisa: newPaisa, preview: [
       `Type: ${transaction.type}`, `Date: ${transaction.business_date}`, `Category: ${transaction.category_name || "Uncategorised"}`,
       `Payment account: ${transaction.account_name || "Unknown"}`, `Amount: ${formatAmount(oldPaisa)} → ${formatAmount(newPaisa)}`,
@@ -173,6 +177,7 @@ export async function prepareLedgerMateAction(
   );
   if (matches.length !== 1) return { clarification: matches.length ? "Is date par multiple transactions hain. Amount, category, ya note bata dein taake ghalat entry void na ho." : "Is date par matching active transaction nahi mili." };
   const transaction = matches[0];
+  if (transaction.source_kind && transaction.source_kind !== 'cashbook') return { clarification:'Cancel this entry from its customer statement in Customer Credit.' };
   return { pending: { kind: "void", transaction, preview: [
     "Action: Void transaction (audit history will be retained)", `Type: ${transaction.type}`,
     `Amount: ${formatAmount(transaction.amount_paisa)}`, `Date: ${transaction.business_date}`,

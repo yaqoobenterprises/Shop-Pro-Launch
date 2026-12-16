@@ -3,6 +3,7 @@ import type { CashbookRpcArguments } from "../types/cashbookRpc.generated";
 
 const reads = new Set<keyof CashbookRpcArguments>([
   'cashbook_workspace', 'cashbook_read_revision', 'cashbook_read_page', 'cashbook_read_report', 'cashbook_account_statement',
+  'cashbook_activity_page', 'cashbook_monthly_summary', 'customer_credit_read',
 ]);
 
 export function cashbookRpc<Name extends keyof CashbookRpcArguments>(

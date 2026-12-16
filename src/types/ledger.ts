@@ -3,6 +3,7 @@
  */
 
 export type TransactionType = 'income' | 'expense' | 'capital_in' | 'withdrawal' | 'adjustment';
+export type LedgerEntryType = TransactionType | 'customer_receipt';
 
 export type TransactionStatus = 'active' | 'voided';
 
@@ -58,10 +59,12 @@ export interface AccountLedgerEntry {
 }
 
 export interface Transaction {
+  source_kind?: 'cashbook' | 'credit_sale' | 'customer_receipt';
+  customer_id?: string;
   organization_id?: string;
   posting_state?: "pending" | "failed";
   id: string;
-  type: TransactionType;
+  type: LedgerEntryType;
   amount_paisa: number; // BigInt in DB, number in JS (safe up to 90 trillion paisa / 900 billion rupees)
   category_id: string | null;
   category_name?: string;
@@ -127,6 +130,8 @@ export interface ReviewQueueItem {
 }
 
 export interface DailySummary {
+  credit_sales_paisa?: number;
+  customer_receipts_paisa?: number;
   is_partial?: boolean;
   business_date: string;
   income_paisa: number;
@@ -154,7 +159,7 @@ export interface MonthlySummary {
 
 export interface CategoryBreakdown {
   business_date: string;
-  type: TransactionType;
+  type: LedgerEntryType;
   category_id: string;
   category_name: string;
   total_paisa: number;

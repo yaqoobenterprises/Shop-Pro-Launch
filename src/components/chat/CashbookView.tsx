@@ -32,7 +32,7 @@ type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["t
 
 export function CashbookView() {
   const { user, isDemoMode } = useAuth();
-  const { setCurrentView, newEntryRequestId, newEntryKind } = useApp();
+  const { setCurrentView, openCustomerCredit, newEntryRequestId, newEntryKind } = useApp();
   const today = useBusinessDate();
   const [date, setDate] = useState(today);
   const previousToday = useRef(today);
@@ -216,6 +216,6 @@ export function CashbookView() {
           catch (failure) { setError(failure instanceof Error ? failure.message : "Draft could not be posted."); }
         })} />
     </div>
-    <TransactionDetailModal transaction={receipt} isOpen={Boolean(receipt)} onClose={() => setReceipt(null)} />
+    <TransactionDetailModal transaction={receipt} isOpen={Boolean(receipt)} onClose={() => setReceipt(null)} onOpenCustomer={openCustomerCredit} />
   </div>;
 }

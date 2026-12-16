@@ -4,6 +4,7 @@ export const urdu = {
   "nav.ledgermate": "LedgerMate",
   "nav.overview": "خلاصہ",
   "nav.entries": "لین دین",
+  "nav.credit": "Customer Credit",
   "nav.reports": "رپورٹس",
   "nav.accounts": "اکاؤنٹس",
   "nav.settings": "سیٹنگز",

@@ -2,8 +2,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const types = new Map([["uuid","string"],["text","string"],["integer","number"],["jsonb","object"]]);
 const signatures = JSON.parse(readFileSync(0, "utf8"));
-if (!Array.isArray(signatures) || signatures.length !== 7 || new Set(signatures.map(item => item.name)).size !== signatures.length) {
-  throw new Error("Expected seven Cash Book RPCs from a disposable migrated database.");
+if (!Array.isArray(signatures) || signatures.length !== 11 || new Set(signatures.map(item => item.name)).size !== signatures.length) {
+  throw new Error("Expected eleven Cash Book and customer credit RPCs from a disposable migrated database.");
 }
 const declarations = signatures.map(({ name, arguments: args }) => {
   if (!/^[a-z_]+$/.test(name)) throw new Error("Invalid routine name in catalog.");

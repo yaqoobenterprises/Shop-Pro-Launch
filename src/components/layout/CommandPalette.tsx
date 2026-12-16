@@ -12,7 +12,7 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 export const CommandPalette: React.FC = () => {
   const navigation = useWorkspaceNavigation();
   const { t } = useI18n();
-  const { isCommandPaletteOpen, setIsCommandPaletteOpen, setCurrentView, startExpenseEntry, setIsShortcutsHelpOpen, startNewEntry } = useApp();
+  const { isCommandPaletteOpen, setIsCommandPaletteOpen, setCurrentView, startExpenseEntry, setIsShortcutsHelpOpen, startNewEntry, openCustomerCredit } = useApp();
   const [query, setQuery] = useState("");
   const [detail, setDetail] = useState<Transaction | null>(null);
   const search = useWorkspaceSearch(query, isCommandPaletteOpen);
@@ -29,5 +29,5 @@ export const CommandPalette: React.FC = () => {
         {search.rows.map(tx => <CommandItem key={tx.id} value={`${query} ${tx.id}`} onSelect={() => run(() => setDetail(tx))}><Receipt /><span className="min-w-0 flex-1 truncate">{tx.raw_text}<small className="block text-xs text-muted-foreground">{tx.business_date} · {tx.category_name || tx.type}</small></span><span className="shrink-0 text-xs tabular-nums">{formatPaisa(tx.amount_paisa, { showPaisaIfFraction: true })}</span></CommandItem>)}
       </CommandGroup></>}
     </CommandList>
-  </CommandDialog><TransactionDetailModal isOpen={Boolean(detail)} transaction={detail} onClose={() => setDetail(null)} /></>;
+  </CommandDialog><TransactionDetailModal isOpen={Boolean(detail)} transaction={detail} onClose={() => setDetail(null)} onOpenCustomer={openCustomerCredit} /></>;
 };

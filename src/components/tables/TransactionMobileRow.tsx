@@ -7,7 +7,7 @@ import { receiptAmount, receiptTypeLabel } from "../../lib/receiptPresentation";
 
 
 export function TransactionMobileRow({ transaction: tx, onView }: { transaction: Transaction; onView: (tx: Transaction) => void }) {
-  const incoming = tx.type === "income" || tx.type === "capital_in" || (tx.type === "adjustment" && tx.adjustment_dir === "in");
+  const incoming = tx.type === "income" || tx.type === "customer_receipt" || tx.type === "capital_in" || (tx.type === "adjustment" && tx.adjustment_dir === "in");
   const voided = tx.status === "voided";
   const outgoing = tx.type === 'expense' || tx.type === 'withdrawal' || tx.type === 'adjustment' && tx.adjustment_dir === 'out';
   const Icon = voided ? Ban : incoming ? ArrowDownLeft : outgoing ? ArrowUpRight : ArrowLeftRight;

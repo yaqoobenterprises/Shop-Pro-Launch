@@ -10,7 +10,7 @@ import type { Transaction } from "../../types/ledger";
 /** Results occupy header space; no modal, popover or body portal. */
 export function WorkspaceSearch() {
   const navigation = useWorkspaceNavigation();
-  const { isCommandPaletteOpen, setIsCommandPaletteOpen, setCurrentView, startNewEntry } = useApp();
+  const { isCommandPaletteOpen, setIsCommandPaletteOpen, setCurrentView, startNewEntry, openCustomerCredit } = useApp();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Transaction | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -42,6 +42,6 @@ export function WorkspaceSearch() {
       {search.rows.map(tx => <button type="button" key={tx.id} className="sp-search-entry" onClick={() => { clear(); setSelected(tx); }}><ReceiptText size={18} /><span><strong>{tx.note || tx.raw_text}</strong><small>{tx.business_date} · {tx.account_name || tx.category_name}</small></span><b className="num">{formatPaisa(tx.amount_paisa, { showPaisaIfFraction: true })}</b></button>)}
       {!routes.length && !search.loading && !search.error && !search.rows.length && <p role="status">No matches. Try a description or note.</p>}
     </div>}
-    <TransactionDetailModal isOpen={Boolean(selected)} transaction={selected} onClose={() => setSelected(null)} />
+    <TransactionDetailModal isOpen={Boolean(selected)} transaction={selected} onClose={() => setSelected(null)} onOpenCustomer={openCustomerCredit} />
   </div>;
 }
