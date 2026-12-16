@@ -65,23 +65,24 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { user } = useAuth();
+  const { user, isDemoMode } = useAuth();
   const entryModesEnabled = isFeatureEnabled("entryModes");
   const [currentView, setWorkspaceView] = useState<AppView>("dashboard");
   const [drilldown, setDrilldown] = useState<Drilldown | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const setCurrentView = useCallback((view: AppView) => {
     if (view === "settings") {
+      if (isDemoMode) return;
       setSettingsOpen(true);
       return;
     }
     setDrilldown(null);
     setWorkspaceView(view);
     setSettingsOpen(false);
-  }, []);
+  }, [isDemoMode]);
   const openDrilldown = useCallback((request: Drilldown) => { setDrilldown(request); setWorkspaceView(request.view); setSettingsOpen(false); }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  useEffect(() => { setSettingsOpen(false); setDrilldown(null); }, [user?.id]);
+  useEffect(() => { setSettingsOpen(false); setDrilldown(null); }, [user?.id, isDemoMode]);
   const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -198,7 +199,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     <AppContext.Provider
       value={{
         currentView,
-        settingsOpen,
+        settingsOpen: settingsOpen && !isDemoMode,
         closeSettings,
         setCurrentView,
         entryMode,
