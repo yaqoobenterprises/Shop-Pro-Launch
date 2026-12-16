@@ -7,6 +7,7 @@ import { ledgerService } from "../../services/ledgerService";
 import type { DailySummary } from "../../types/ledger";
 import { isFeatureEnabled } from "../../config/features";
 import { AiAccountantPanel } from "./AiAccountantPanel";
+import { DemoLedgerMate } from "./DemoLedgerMate";
 
 const emptySummary = (): DailySummary => ({
   business_date: getKarachiBusinessDate(),
@@ -49,6 +50,6 @@ export const LedgerMateView: React.FC = () => {
   return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
     {loading && <span className="sr-only" role="status">Loading Shop Pro ledger context…</span>}
     {loadError && <div className="px-4 py-2"><button type="button" aria-label="Retry ledger context" onClick={() => void load()}>Retry</button></div>}
-    <AiAccountantPanel key={`${organization.id}:${user?.id}:${isCloudAccount}`} summary={summary} userId={user?.id || ""} organizationId={organization.id} isCloudAccount={isCloudAccount} isDemoMode={isDemoMode} />
+    {isDemoMode ? <DemoLedgerMate/> : <AiAccountantPanel key={`${organization.id}:${user?.id}:${isCloudAccount}`} summary={summary} userId={user?.id || ""} organizationId={organization.id} isCloudAccount={isCloudAccount} isDemoMode={isDemoMode} />}
   </div>;
 };

@@ -97,6 +97,10 @@ export interface DemoWorkspaceSetupResult {
   transactions: any[];
 }
 
+// Version the disposable local workspace, not any real-shop records.
+const DEMO_SEED_VERSION = "3";
+const DEMO_SEED_VERSION_KEY = "yaqoob_demo_seed_version";
+const DEMO_SEED_DATE_KEY = "yaqoob_demo_seed_date";
 let demoWorkspaceSetup: Promise<DemoWorkspaceSetupResult> | null = null;
 
 export function setupDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
@@ -110,9 +114,20 @@ export function setupDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
 
 export async function resumeDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
   const [accounts, queue] = await Promise.all([getCachedAccounts(DEMO_ORGANIZATION_ID), getOfflineQueue()]);
-  if (!accounts.length) return setupDemoWorkspace();
+  const transactions = queue.filter(row => row.organizationId === DEMO_ORGANIZATION_ID);
+  const today = getKarachiBusinessDate();
+  let currentSeed: boolean;
+  try {
+    currentSeed = localStorage.getItem(DEMO_SEED_VERSION_KEY) === DEMO_SEED_VERSION &&
+      localStorage.getItem(DEMO_SEED_DATE_KEY) === today;
+  } catch {
+    currentSeed = transactions.some(row => row.id === "demo-history-v3-" + today + "-7");
+  }
+  // Older demo caches and a new business day get a fresh, complete sandbox.
+  // Same-day visits preserve entries and changes made while exploring.
+  if (!accounts.length || !currentSeed || !transactions.some(row => row.businessDate === today)) return setupDemoWorkspace();
   return { organization: DEMO_ORGANIZATION, profile: DEMO_PROFILE, user: DEMO_PROFILE,
-    accounts, transactions: queue.filter(row => row.organizationId === DEMO_ORGANIZATION_ID) };
+    accounts, transactions };
 }
 
 async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
@@ -122,8 +137,16 @@ async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
   // records consumed by the real Cash Book, Accounts and Reports read paths.
   const demoTransactions: QueuedTransaction[] = [];
   const now = Date.now();
-  const descriptions = ["Photocopy and print order", "Legal stamp paper sale", "Document lamination"];
-  const costs = ["A4 paper restock", "Shop supplies and bills", "Stamp paper stock"];
+  const descriptions = [
+    ["Photocopy order", "University notes printing", "Colour document printing", "Office bulk print", "Passport form print"],
+    ["Legal stamp paper sale", "Rent agreement stamp paper", "Affidavit stamp paper", "Agreement paper sale"],
+    ["Document lamination", "ID card lamination", "Certificate lamination", "A4 lamination"],
+  ];
+  const costs = [
+    ["A4 paper restock", "Legal paper purchase", "Photocopy paper cartons"],
+    ["Electricity bill", "Shop refreshments", "Printer maintenance", "Internet bill", "Toner supplies"],
+    ["Stamp paper stock", "Stamp paper supplier payment", "Legal stationery restock"],
+  ];
   const incomeCategories = SEED_CATEGORIES.filter(category => category.kind === "income");
   const expenseCategories = SEED_CATEGORIES.filter(category => category.kind === "expense");
   for (let offset = 61; offset >= 0; offset--) {
@@ -131,15 +154,22 @@ async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
     date.setUTCDate(date.getUTCDate() - offset);
     const day = new Date(date.getTime() + 5 * 3600000).toISOString().slice(0, 10);
     const index = 61 - offset;
-    for (let slot = 0; slot < 3; slot++) {
-      const income = slot !== 2;
+    for (let slot = 0; slot < 8; slot++) {
+      const income = slot < 5;
       const categoryIndex = (index + slot) % 3;
       const category = (income ? incomeCategories : expenseCategories)[categoryIndex];
       const account = DEMO_ACCOUNTS[(index + slot) % DEMO_ACCOUNTS.length];
-      const amount = income ? 450 + ((index * 317 + slot * 149) % 2200) : 250 + ((index * 197) % 2900);
-      const note = (income ? descriptions : costs)[categoryIndex];
-      const time = Math.min(now, date.getTime() + (9 + slot * 3) * 3600000);
-      const id = "demo-history-" + day + "-" + slot;
+      const amount = income
+        ? 50 + ((index * 317 + slot * 593 + categoryIndex * 113) % 160) * 10
+        : 80 + ((index * 197 + slot * 127) % 125) * 10;
+      const labels = (income ? descriptions : costs)[categoryIndex];
+      const note = labels[(index + slot) % labels.length];
+      const nominalTime = date.getTime() + (8 + slot) * 3600000;
+      // Keep today's activity populated even before shop opening, without future timestamps.
+      const time = offset === 0
+        ? Math.max(date.getTime(), Math.min(nominalTime, now - (7 - slot) * 60000))
+        : nominalTime;
+      const id = "demo-history-v3-" + day + "-" + slot;
       demoTransactions.push({ id, idempotencyKey:id, organizationId: DEMO_ORGANIZATION_ID,
         createdBy: DEMO_USER_ID, createdByName: DEMO_PROFILE.full_name, accountId: account.id,
         type: income ? "income" : "expense", amountPaisa: amount * 100, categoryId:category.id,
@@ -182,6 +212,8 @@ async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
     localStorage.setItem("yaqoob_demo_mode", "true");
     localStorage.setItem("yaqoob_demo_accounts", JSON.stringify(accounts));
     localStorage.setItem("yaqoob_demo_transactions", JSON.stringify(demoTransactions));
+    localStorage.setItem(DEMO_SEED_VERSION_KEY, DEMO_SEED_VERSION);
+    localStorage.setItem(DEMO_SEED_DATE_KEY, todayStr);
   } catch {
     // IndexedDB-backed demo data remains available if localStorage is blocked.
   }
@@ -214,6 +246,8 @@ export async function cleanupDemoWorkspace(): Promise<void> {
     localStorage.removeItem("yaqoob_demo_mode");
     localStorage.removeItem("yaqoob_demo_accounts");
     localStorage.removeItem("yaqoob_demo_transactions");
+    localStorage.removeItem(DEMO_SEED_VERSION_KEY);
+    localStorage.removeItem(DEMO_SEED_DATE_KEY);
   } catch {
     // Cleanup continues in memory when localStorage is unavailable.
   }
