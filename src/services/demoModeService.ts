@@ -116,7 +116,7 @@ export async function resumeDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
   const [accounts, queue] = await Promise.all([getCachedAccounts(DEMO_ORGANIZATION_ID), getOfflineQueue()]);
   const transactions = queue.filter(row => row.organizationId === DEMO_ORGANIZATION_ID);
   const today = getKarachiBusinessDate();
-  let currentSeed = false;
+  let currentSeed: boolean;
   try {
     currentSeed = localStorage.getItem(DEMO_SEED_VERSION_KEY) === DEMO_SEED_VERSION &&
       localStorage.getItem(DEMO_SEED_DATE_KEY) === today;
