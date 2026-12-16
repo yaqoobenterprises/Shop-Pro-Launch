@@ -20,6 +20,23 @@ SELECT jsonb_build_object(
     JOIN public.payment_accounts a ON a.id = t.account_id
     WHERE t.organization_id IS DISTINCT FROM a.organization_id
   ),
+  'malformed_transfer_pairs', (
+    SELECT count(*) FROM (
+      SELECT t.id FROM public.account_transfers t
+      LEFT JOIN public.account_ledger_entries l ON l.transfer_id=t.id
+      GROUP BY t.id,t.organization_id,t.from_account_id,t.to_account_id,t.amount
+      HAVING count(l.id)<>2 OR coalesce(sum(l.amount_paisa),0)<>0
+        OR count(*) FILTER (WHERE l.organization_id=t.organization_id AND l.account_id=t.from_account_id
+          AND l.entry_type='TRANSFER_OUT' AND l.amount_paisa=-(t.amount*100))<>1
+        OR count(*) FILTER (WHERE l.organization_id=t.organization_id AND l.account_id=t.to_account_id
+          AND l.entry_type='TRANSFER_IN' AND l.amount_paisa=t.amount*100)<>1
+    ) invalid
+  ),
+  'cross_shop_movement_accounts', (
+    SELECT count(*) FROM public.account_ledger_entries l
+    JOIN public.payment_accounts a ON a.id=l.account_id
+    WHERE l.organization_id IS DISTINCT FROM a.organization_id
+  ),
   'unsafe_transaction_amounts', (
     SELECT count(*) FROM public.transactions WHERE amount_paisa > 9007199254740991
   ),
@@ -57,6 +74,13 @@ SELECT jsonb_build_object(
       WHERE voided_at IS NULL GROUP BY organization_id,payment_id
     ) a ON a.organization_id=p.organization_id AND a.payment_id=p.id
     WHERE p.voided_at IS NULL AND a.allocated>p.amount_minor
+  ),
+  'party_document_overallocations', (
+    SELECT count(*) FROM public.party_documents d JOIN (
+      SELECT organization_id,document_id,sum(amount_minor) AS allocated FROM public.party_allocations
+      WHERE voided_at IS NULL AND document_id IS NOT NULL GROUP BY organization_id,document_id
+    ) a ON a.organization_id=d.organization_id AND a.document_id=d.id
+    WHERE d.voided_at IS NULL AND a.allocated>d.amount_minor
   ),
   'unbalanced_accounting_journals', (
     SELECT count(*) FROM public.accounting_journals j LEFT JOIN (

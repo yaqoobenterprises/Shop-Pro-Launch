@@ -1,110 +1,50 @@
-name: On-demand Application Data Archive
-
+name: Encrypted application and Auth snapshot
 on:
+  schedule:
+    - cron: '17 1 * * *'
   workflow_dispatch:
     inputs:
       confirm_live_backup:
-        description: "Confirm that this run will export live application tables to the configured private archive repository."
+        description: 'Read the approved database and publish an encrypted snapshot to the configured private repository.'
         required: true
         type: boolean
         default: false
-
 permissions:
   contents: read
-
 concurrency:
-  group: shop-pro-daily-database-backup
+  group: shop-pro-encrypted-database-backup
   cancel-in-progress: false
-
 jobs:
-  daily_backup:
-    name: Export, validate, and store the application archive
+  snapshot:
+    if: github.ref == 'refs/heads/main' && vars.SHOP_PRO_BACKUPS_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.confirm_live_backup == true)
     environment: production-backups
-    if: github.ref == 'refs/heads/main' && inputs.confirm_live_backup == true
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      - name: Check out code
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-
-      - name: Set up Node.js 22
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
-
-      - name: Install locked dependencies
-        run: npm ci
-
-      - name: Check required secrets are present
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install checksum-pinned age
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          BACKUP_REPO_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
-          BACKUP_REPO_NAME: ${{ secrets.BACKUP_REPO_NAME }}
-        run: |
-          set -euo pipefail
-          [ -n "$SUPABASE_URL" ] || { echo "::error::Missing repository secret SUPABASE_URL."; exit 1; }
-          [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] || { echo "::error::Missing repository secret SUPABASE_SERVICE_ROLE_KEY."; exit 1; }
-          [ -n "$BACKUP_REPO_TOKEN" ] || { echo "::error::Missing repository secret BACKUP_REPO_TOKEN."; exit 1; }
-          [ -n "$BACKUP_REPO_NAME" ] || { echo "::error::Missing repository secret BACKUP_REPO_NAME."; exit 1; }
-          [[ "$BACKUP_REPO_NAME" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::BACKUP_REPO_NAME must be in owner/repository format."; exit 1; }
-
-      - name: Export public application tables and verify row integrity
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: ./node_modules/.bin/tsx scripts/backup_database.ts
-
-      - name: Validate backup archive offline
-        run: |
-          set -euo pipefail
-          BACKUP_FILE="$(find backups -maxdepth 1 -type f -name 'shop_pro_backup_*.json' -print -quit)"
-          [ -n "$BACKUP_FILE" ] || { echo "::error::Backup script did not create a Shop Pro archive."; exit 1; }
-          ./node_modules/.bin/tsx scripts/restore_database.ts --validate-only "$BACKUP_FILE"
-
-      - name: Confirm backup repository is private
+          SHOP_PRO_SKIP_NATIVE_PG: '1'
+        run: bash scripts/recovery/install-ci-tools.sh
+      - name: Download pinned PostgreSQL client image
+        run: docker pull postgres:18.7@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+      - name: Snapshot, encrypt and verify private upload
         env:
           GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
-          BACKUP_REPO_NAME: ${{ secrets.BACKUP_REPO_NAME }}
-        run: |
-          set -euo pipefail
-          is_private="$(gh api "repos/$BACKUP_REPO_NAME" --jq '.private')"
-          [ "$is_private" = "true" ] || { echo "::error::Backup target repository is not private. Refusing to upload business data."; exit 1; }
-
-      - name: Upload backup to private repository and enforce 90-day retention
-        env:
-          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
-          BACKUP_REPO_NAME: ${{ secrets.BACKUP_REPO_NAME }}
-        run: |
-          set -euo pipefail
-          BACKUP_FILE="$(find backups -maxdepth 1 -type f -name 'shop_pro_backup_*.json' -print -quit)"
-          [ -n "$BACKUP_FILE" ] || { echo "::error::No validated backup archive is available."; exit 1; }
-
-          backup_name="$(basename "$BACKUP_FILE")"
-          tag="shop-pro-backup-${backup_name#shop_pro_backup_}"
-
-          gh release create "$tag" "$BACKUP_FILE" \
-            --repo "$BACKUP_REPO_NAME" \
-            --title "Shop Pro backup $backup_name" \
-            --notes "Automated checksummed application-table export. Validate offline before recovery."
-
-          gh release view "$tag" --repo "$BACKUP_REPO_NAME" --json assets \
-            --jq ".assets | any(.name == \"$backup_name\")" | grep -qx true
-
-          retention_cutoff="$(date -u -d '90 days ago' +%s)"
-          while IFS=$'\t' read -r old_tag created_at; do
-            [ -n "$old_tag" ] || continue
-            created_epoch="$(date -u -d "$created_at" +%s)"
-            if [ "$created_epoch" -lt "$retention_cutoff" ]; then
-              gh release delete "$old_tag" --repo "$BACKUP_REPO_NAME" --cleanup-tag --yes
-              echo "Deleted expired backup release $old_tag."
-            fi
-          done < <(gh api --paginate "repos/$BACKUP_REPO_NAME/releases" \
-            --jq '.[] | select(.tag_name | startswith("shop-pro-backup-")) | [.tag_name, .created_at] | @tsv')
-
-          echo "Uploaded and verified $backup_name in private repository $BACKUP_REPO_NAME; backup retention is 90 days."
+          BACKUP_REPOSITORY: ${{ vars.BACKUP_REPOSITORY }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_DATABASE_PASSWORD: ${{ secrets.BACKUP_DATABASE_PASSWORD }}
+          BACKUP_DATABASE_CA: ${{ secrets.BACKUP_DATABASE_CA }}
+          SHOP_PRO_PG_IMAGE: postgres:18.7@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+        run: node scripts/recovery/upload-snapshot.mjs
+      - name: Explain verification boundary
+        if: always()
+        run: echo 'No plaintext artifacts are uploaded. A checksum-verified upload does not replace a decrypted isolated restore or managed Auth/MFA recovery. Keep notifications enabled and follow docs/recovery.md.' >> "$GITHUB_STEP_SUMMARY"

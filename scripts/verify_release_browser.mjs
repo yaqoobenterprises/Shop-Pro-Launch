@@ -1,17 +1,19 @@
-// Optional local Chromium smoke. Supply Playwright as a tool dependency, then run
+// Isolated local Chromium smoke (also run in CI). Install locked dependencies, then run
 // SHOP_PRO_BROWSER_URL=http://127.0.0.1:4173 node scripts/verify_release_browser.mjs
 // SHOP_PRO_PLAYWRIGHT_MODULE may point to an existing Playwright index.mjs file URL.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
 
 const base = new URL(process.env.SHOP_PRO_BROWSER_URL || 'http://127.0.0.1:4173');
 assert.ok(['127.0.0.1', 'localhost'].includes(base.hostname), 'Use an isolated local build only.');
 const { chromium } = await import(process.env.SHOP_PRO_PLAYWRIGHT_MODULE || 'playwright');
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const output = resolve('backups/release-audit-browser');
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, executablePath: process.env.SHOP_PRO_CHROMIUM_EXECUTABLE || undefined });
-const results = [], errors = [], external = [], expectedOfflineErrors = [];
+const results = [], errors = [], external = [], expectedOfflineErrors = [], accessibilityFailures = [];
 let lastPage;
 
 async function visibleButton(page, name) {
@@ -51,10 +53,16 @@ async function checkLayout(page, name, width, theme) {
   }
   const dimensions = await page.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth }));
   assert.ok(dimensions.content <= dimensions.width + 1, `${name} overflows at ${width}/${theme}: ${JSON.stringify(dimensions)}`);
+  if (!(await page.evaluate(() => Boolean(window.axe)))) await page.addScriptTag({ path: axePath });
+  const accessibility = await page.evaluate(async () => {
+    const { violations } = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] } });
+    return violations.map(item => ({ id: item.id, impact: item.impact, nodes: item.nodes.map(node => node.target) }));
+  });
+  if (accessibility.length) accessibilityFailures.push({ name, width, theme, violations: accessibility });
   results.push({ name, width, theme, overflow: false });
   console.log(`Checked ${name} at ${width}px ${theme}`);
   if ((width === 390 && theme === 'light') || (width === 1440 && theme === 'light') || (width === 320 && theme === 'dark')) {
-    if (['Cash Book', 'Transactions', 'Reports', 'Customer Credit'].includes(name)) {
+    if (['Overview', 'Cash Book', 'Transactions', 'Reports', 'Customer Credit'].includes(name)) {
       await page.screenshot({ path: resolve(output, `${name.toLowerCase().replaceAll(' ', '-')}-${width}-${theme}.png`), fullPage: true });
     }
   }
@@ -77,6 +85,13 @@ try {
     lastPage = page;
     page.setDefaultTimeout(20_000);
     page.setDefaultNavigationTimeout(20_000);
+    if (width === 390 && theme === 'light') {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Network.enable');
+      await cdp.send('Network.emulateNetworkConditions', { offline:false,latency:400,downloadThroughput:160000,uploadThroughput:64000,connectionType:'cellular3g' });
+      page.setDefaultTimeout(60_000); page.setDefaultNavigationTimeout(60_000);
+      results.push({ name:'slow mobile network (400ms, 160KB/s)',width,theme,passed:true });
+    }
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => {
       if (message.type() !== 'error') return;
@@ -95,6 +110,14 @@ try {
     await navigate(page, 'Overview');
     await checkLayout(page, 'Overview', width, theme);
     await navigate(page, 'Cash Book');
+    if (width === 1440 && theme === 'light') {
+      await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      await checkLayout(page, 'Cash Book at 200% text size', width, theme);
+      await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(() => document.activeElement?.matches(':focus-visible')), 'Keyboard focus must be visible.');
+      await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+      results.push({ name: '200% text reflow and keyboard focus', width, theme, passed: true });
+    }
     const form = page.getByRole('form', { name: 'New Cash Book entry' });
     await form.getByLabel('Amount', { exact: true }).fill('1.005');
     await form.getByRole('button', { name: 'Post entry', exact: true }).click();
@@ -146,7 +169,9 @@ try {
   }
   assert.deepEqual(external, [], 'The isolated demo attempted an external request.');
   assert.deepEqual(errors, [], 'Browser errors occurred.');
-  await writeFile(resolve(output, 'results.json'), JSON.stringify({ results, errors, external, expectedOfflineErrors }, null, 2));
+  assert.deepEqual(expectedOfflineErrors, [], 'Packaged offline assets failed to load.');
+  await writeFile(resolve(output, 'results.json'), JSON.stringify({ results, errors, external, expectedOfflineErrors, accessibilityFailures }, null, 2));
+  assert.deepEqual(accessibilityFailures, [], `Accessibility violations: ${JSON.stringify(accessibilityFailures)}`);
   console.log(`Passed ${results.length} local Chromium checks; evidence: ${output}`);
 } catch (error) {
   if (lastPage && !lastPage.isClosed()) {
