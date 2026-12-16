@@ -32,7 +32,7 @@ describe("shared workspace frame", () => {
     expect(screen.getByRole("banner")).toContainElement(input);
   });
   it("keeps settings and the preserved underlying page in separate header slots", () => {
-    render(<><WorkspaceFrame view="dashboard" hidden><WorkspacePageHeader view="dashboard" /></WorkspaceFrame>
+    render(<><div hidden><WorkspaceFrame view="dashboard"><WorkspacePageHeader view="dashboard" /></WorkspaceFrame></div>
       <WorkspaceFrame view="settings"><WorkspacePageHeader view="settings" /></WorkspaceFrame></>);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();

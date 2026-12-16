@@ -65,7 +65,7 @@ export const MainShell: React.FC = () => {
   const wasInSettings = useRef(false);
   useEffect(() => {
     if (settingsOpen) settingsBack.current?.focus();
-    else if (wasInSettings.current) document.getElementById("main-content")?.focus();
+    else if (wasInSettings.current) document.getElementById("main-content")?.focus({ preventScroll: true });
     wasInSettings.current = settingsOpen;
   }, [settingsOpen]);
   const regionSettingsEnabled = isFeatureEnabled("regionSettings");
@@ -139,21 +139,17 @@ export const MainShell: React.FC = () => {
 
   return (
     <div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface">
-      <div className="sp-main-workspace flex flex-1 min-h-0 w-full overflow-hidden">
-        <a
-          href={settingsOpen ? "#settings-main-content" : "#main-content"}
-          className="sr-only z-50 rounded-md bg-white px-4 py-2 text-sm font-semibold text-primary shadow-level-2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
-        >
-          Skip to main content
-        </a>
-        <div className="contents" inert={settingsOpen}><AppSidebar /></div>
+      <a
+        href={settingsOpen ? "#settings-main-content" : "#main-content"}
+        className="sr-only z-50 rounded-md bg-white px-4 py-2 text-sm font-semibold text-primary shadow-level-2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to main content
+      </a>
+      <div className="sp-main-workspace flex flex-1 min-h-0 w-full overflow-hidden" hidden={settingsOpen} inert={settingsOpen}>
+        <AppSidebar />
 
         <div className="workspace flex flex-1 flex-col overflow-hidden min-w-0">
-          <WorkspaceFrame
-            key={activeView}
-            view={activeView}
-            hidden={settingsOpen}
-          >
+          <WorkspaceFrame key={activeView} view={activeView}>
             {syncIssue && <div role="status" className="toast-note mx-4 my-2 flex flex-wrap items-center gap-2">
               <span>Some work is still saved on this device.</span>
               <button type="button" className="button button-secondary" disabled={syncing}
@@ -167,17 +163,17 @@ export const MainShell: React.FC = () => {
               {renderActiveView()}
             </Suspense></WorkspaceErrorBoundary>
           </WorkspaceFrame>
-          {settingsOpen && <WorkspaceFrame view="settings" leading={<>
-            <button ref={settingsBack} type="button" className="sp-settings-back" onClick={() => void leaveSettings()}><ArrowLeft size={19} aria-hidden="true" />{t("header.backToWorkspace")}</button>
-            {hasPinSetup && !isDemoMode && <button type="button" className="sp-settings-lock" onClick={lock}><LockKeyhole size={17} aria-hidden="true" />{t("header.lockRegister")}</button>}
-          </>}>
-            <WorkspaceErrorBoundary><Suspense fallback={<WorkspaceSkeleton view="settings" />}><LedgerSettingsView /></Suspense></WorkspaceErrorBoundary>
-            {settingsExitDialog}
-          </WorkspaceFrame>}
         </div>
-
       </div>
-      <div className="contents" inert={settingsOpen}><MobileNav /></div>
+      {settingsOpen ? (
+        <WorkspaceFrame view="settings" leading={<>
+          <button ref={settingsBack} type="button" className="sp-settings-back" onClick={() => void leaveSettings()}><ArrowLeft size={19} aria-hidden="true" />{t("header.backToWorkspace")}</button>
+          {hasPinSetup && !isDemoMode && <button type="button" className="sp-settings-lock" onClick={lock}><LockKeyhole size={17} aria-hidden="true" />{t("header.lockRegister")}</button>}
+        </>}>
+          <WorkspaceErrorBoundary><Suspense fallback={<WorkspaceSkeleton view="settings" />}><LedgerSettingsView /></Suspense></WorkspaceErrorBoundary>
+          {settingsExitDialog}
+        </WorkspaceFrame>
+      ) : <MobileNav />}
 
       <Suspense fallback={null}>{isShortcutsHelpOpen && <ShortcutsHelpModal />}</Suspense>
       <ToastContainer />
