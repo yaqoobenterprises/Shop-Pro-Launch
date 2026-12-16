@@ -23,12 +23,23 @@ export function databaseConfig(connection, { isolated = false, project = 'xarbza
     throw new Error('Connection does not match the approved project.');
   }
   if (!local && (url.port && url.port !== '5432' || url.searchParams.has('pgbouncer'))) throw new Error('Use the direct connection or session pooler on port 5432.');
+  const database = decodeURIComponent(url.pathname.slice(1));
+  if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(database) || (!local && database !== 'postgres')) throw new Error('Use the explicitly approved database name.');
   return {
     host: url.hostname, port: Number(url.port || 5432), user: decodeURIComponent(url.username),
-    database: decodeURIComponent(url.pathname.slice(1)), password: (local ? '' : process.env.BACKUP_DATABASE_PASSWORD) || decodeURIComponent(url.password),
+    database, password: (local ? '' : process.env.BACKUP_DATABASE_PASSWORD) || decodeURIComponent(url.password),
     ssl: local ? false : { rejectUnauthorized: true, ...(process.env.BACKUP_DATABASE_CA ? { ca: process.env.BACKUP_DATABASE_CA } : {}) },
     connectionTimeoutMillis: 15000, statement_timeout: 60000, application_name: 'shop-pro-readonly-recovery',
   };
+}
+export function pgEnvironment(config, caFile, inherited = process.env) {
+  const env = { ...inherited };
+  // libpq service/options/passfile defaults must not redirect a restore or
+  // silently downgrade the source TLS policy. Supply only our reviewed PG keys.
+  for (const key of Object.keys(env)) if (/^PG/i.test(key)) delete env[key];
+  return { ...env, PGHOST:config.host, PGPORT:String(config.port), PGUSER:config.user,
+    PGDATABASE:config.database, PGPASSWORD:config.password || '', PGCONNECT_TIMEOUT:'15',
+    PGSSLMODE:config.ssl === false ? 'disable' : 'verify-full', ...(caFile ? { PGSSLROOTCERT:caFile } : {}) };
 }
 export async function connect(config) {
   const client = new pg.Client(config);
@@ -43,9 +54,7 @@ export async function pgTool(tool, args, config, { output, input, caFile, diagno
     if (!['localhost','127.0.0.1'].includes(config.host) || !/^shop_pro_restore_[a-f0-9]{8,32}$/.test(config.database)) throw new Error('Restore requires a disposable loopback database.');
     if (!args.includes('--list')) args = ['--dbname',config.database,...args];
   }
-  const env = { ...process.env, PGHOST: config.host, PGPORT: String(config.port), PGUSER: config.user,
-    PGDATABASE: config.database, PGPASSWORD: config.password || '', PGCONNECT_TIMEOUT: '15',
-    PGSSLMODE: config.ssl === false ? 'disable' : 'verify-full', ...(caFile ? { PGSSLROOTCERT: caFile } : {}) };
+  const env = pgEnvironment(config,caFile);
   let command = tool;
   if (process.env.SHOP_PRO_PG_IMAGE && tool === 'pg_dump') {
     if (!caFile) throw new Error('The container client requires an explicit trusted CA bundle.');

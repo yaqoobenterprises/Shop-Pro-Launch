@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import { databaseConfig, invariantCounts, tableFingerprints } from '../scripts/recovery/database.mjs';
+import { databaseConfig, pgEnvironment, invariantCounts, tableFingerprints } from '../scripts/recovery/database.mjs';
 import { backupDirectory } from '../scripts/recovery/snapshot.mjs';
 import { privateRepository } from '../scripts/recovery/archive.mjs';
 import { assertFreshBackup, probePublicApplication } from '../scripts/operations/health.mjs';
@@ -12,6 +12,8 @@ describe('recovery boundaries', () => {
     'postgresql://postgres.wrong@aws-0-region.pooler.supabase.com:5432/postgres',
     'postgresql://postgres.xarbzazjzcaezcpstiga@aws-0-region.pooler.supabase.com:6543/postgres',
     'postgresql://postgres@127.0.0.1/postgres',
+    'postgresql://postgres@db.xarbzazjzcaezcpstiga.supabase.co/other_database',
+    'postgresql://postgres@db.xarbzazjzcaezcpstiga.supabase.co/host%3Devil',
   ])('rejects a wrong source or transaction pooler', value => expect(() => databaseConfig(value)).toThrow());
   it('requires loopback for a restore and verified TLS for a hosted source', () => {
     expect(() => databaseConfig('postgresql://postgres@db.xarbzazjzcaezcpstiga.supabase.co/postgres', { isolated: true })).toThrow();
@@ -23,6 +25,13 @@ describe('recovery boundaries', () => {
     expect(() => privateRepository('owner/recovery', { private: false, full_name: 'owner/recovery' })).toThrow();
     expect(() => privateRepository('owner/recovery', { private: true, full_name: 'other/recovery' })).toThrow();
     expect(() => privateRepository('owner/recovery', { private: true, full_name: 'owner/recovery' })).not.toThrow();
+  });
+  it('does not inherit connection-service overrides or a TLS downgrade into native tools', () => {
+    const config = databaseConfig('postgresql://test@127.0.0.1/shop_pro_restore_12345678', { isolated:true });
+    const env = pgEnvironment(config,undefined,{PATH:'tools',PGSERVICE:'hosted-production',PGSERVICEFILE:'elsewhere',PGOPTIONS:'-c role=postgres',PGSSLMODE:'allow',PGHOST:'wrong',PGPASSFILE:'wrong',pgservice:'case-insensitive-hosted'});
+    expect(env.PGHOST).toBe('127.0.0.1'); expect(env.PGDATABASE).toBe('shop_pro_restore_12345678');
+    expect(env.PGSSLMODE).toBe('disable'); expect(env.PATH).toBe('tools');
+    for (const name of ['PGSERVICE','PGSERVICEFILE','PGOPTIONS','PGPASSFILE','pgservice']) expect(env[name]).toBeUndefined();
   });
   it('fails a nonzero, malformed or absent financial invariant', async () => {
     for (const rows of [[{ audit_counts: { balance_mismatches: 1 } }], [{ audit_counts: { balance_mismatches: '0' } }], []]) {
