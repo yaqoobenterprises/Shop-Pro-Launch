@@ -166,9 +166,9 @@ async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
       const note = labels[(index + slot) % labels.length];
       const nominalTime = date.getTime() + (8 + slot) * 3600000;
       // Keep today's activity populated even before shop opening, without future timestamps.
-      const time = offset === 0 ? Math.min(nominalTime, now - (7 - slot) * 60000) < date.getTime()
-        ? Math.max(date.getTime(), Math.min(nominalTime, now))
-        : Math.min(nominalTime, now - (7 - slot) * 60000) : nominalTime;
+      const time = offset === 0
+        ? Math.max(date.getTime(), Math.min(nominalTime, now - (7 - slot) * 60000))
+        : nominalTime;
       const id = "demo-history-v3-" + day + "-" + slot;
       demoTransactions.push({ id, idempotencyKey:id, organizationId: DEMO_ORGANIZATION_ID,
         createdBy: DEMO_USER_ID, createdByName: DEMO_PROFILE.full_name, accountId: account.id,

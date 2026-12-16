@@ -7,6 +7,9 @@ import {
   DEMO_ORG,
   DEMO_USER,
 } from "../src/services/demoModeService";
+import { readDemoInsight } from "../src/components/chat/DemoLedgerMate";
+import { setSecurityPrincipal } from "../src/lib/security";
+import { formatPaisa } from "../src/lib/money";
 import { getKarachiBusinessDate } from "../src/lib/dates";
 import { enqueueOfflineTransaction, dequeueOfflineTransaction, getOfflineQueue } from "../src/services/offlineQueue";
 
@@ -102,6 +105,20 @@ describe("Guest Demo Sandbox Isolation & Workspace Lifecycle", () => {
     expect(next.transactions.filter(row=>row.businessDate==="2026-12-16")).toHaveLength(8);
     expect(next.transactions).toHaveLength(496);
     expect((await resumeDemoWorkspace()).transactions).toHaveLength(496);
+  });
+
+  it("derives read-only insights from the isolated demo records and rejects non-demo principals", async () => {
+    const demo = await setupDemoWorkspace();
+    setSecurityPrincipal(DEMO_USER);
+    try {
+      const rows = demo.transactions.filter(row=>row.businessDate===getKarachiBusinessDate());
+      const income = rows.filter(row=>row.type==="income").reduce((sum,row)=>sum+row.amountPaisa,0);
+      expect(await readDemoInsight("today")).toContain("Income: "+formatPaisa(income));
+      expect(await readDemoInsight("today")).toContain("Transactions: 8");
+      expect(await readDemoInsight("balances")).toEqual(demo.accounts.map(account=>account.name+": "+formatPaisa(account.balance_paisa)));
+      setSecurityPrincipal({...DEMO_USER,organization_id:"another-shop"});
+      await expect(readDemoInsight("today")).rejects.toThrow("only available");
+    } finally { setSecurityPrincipal(null); }
   });
 
   it("cleanupDemoWorkspace thoroughly purges demo state without residual keys", async () => {
