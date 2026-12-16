@@ -48,9 +48,19 @@ export async function verifyRestore({ connection, directory }) {
     const auditSql = await readFile(new URL('../audit_cashbook_readonly.sql', import.meta.url), 'utf8');
     const currentInvariants = await invariantCounts(client, auditSql);
     for (const [name,count] of Object.entries(manifest.invariants)) assert.equal(currentInvariants[name],count);
+    const security = (await client.query(`SELECT
+      (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='public' AND p.prosecdef AND has_function_privilege('anon',p.oid,'EXECUTE')) AS anonymous_definers,
+      (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='private'
+        AND c.relkind IN ('r','p') AND (has_table_privilege('anon',c.oid,'SELECT') OR has_table_privilege('authenticated',c.oid,'SELECT'))) AS client_private_tables,
+      (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'
+        AND c.relkind='v' AND NOT coalesce(c.reloptions,'{}')@>ARRAY['security_invoker=true']) AS bypass_views,
+      (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND policyname ILIKE '%mfa%'
+        AND permissive<>'RESTRICTIVE') AS permissive_mfa`)).rows[0];
+    assert.ok(Object.values(security).every(value=>value==='0'), 'Restored authorization catalogs failed their boundary checks.');
     await client.query('ROLLBACK');
     return { result: 'VERIFIED_ISOLATED_DATABASE_RESTORE', asOf: manifest.asOf, archiveHash: manifest.dumpSha256,
-      checks: ['all archived table row counts and SHA-256 fingerprints', 'sequence positions', 'financial/security invariants', 'restored schema/RLS/ACL definitions'],
+      checks: ['all archived table row counts and SHA-256 fingerprints', 'sequence positions', 'financial/security invariants', 'anonymous/private/view/MFA authorization catalogs'],
       limitation: 'Managed Auth/MFA sign-in, platform secrets and independently recovered pending device work are not certified by this database rehearsal.' };
   } finally { await client.query('ROLLBACK').catch(() => {}); await client.end(); }
 }

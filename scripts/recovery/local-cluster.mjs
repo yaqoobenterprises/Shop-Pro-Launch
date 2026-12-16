@@ -40,7 +40,7 @@ export async function rehearseLocalRestore(directory) {
   await executeSilent('initdb', ['-D', cluster, '-U', 'recovery_admin', '--auth=trust', '--encoding=UTF8', '--no-locale']);
   let started = false;
   try {
-    await executeSilent('pg_ctl', ['-D', cluster, '-l', join(parent, 'server.log'), '-w', '-o', `-h 127.0.0.1 -p ${port}`, 'start']);
+    await executeSilent('pg_ctl', ['-D', cluster, '-l', join(parent, 'server.log'), '-w', '-o', `-h 127.0.0.1 -p ${port} -c unix_socket_directories=`, 'start']);
     started = true;
     const admin = await connect(databaseConfig(adminUrl, { isolated: true }));
     try { await admin.query(`CREATE DATABASE "${database}" TEMPLATE template0`); }
