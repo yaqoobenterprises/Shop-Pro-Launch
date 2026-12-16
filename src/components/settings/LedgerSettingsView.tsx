@@ -1,3 +1,5 @@
+import { ReferenceControlsContext } from "../common/referenceControls";
+import "../../design-system/reference-workspaces.css";
 import { getOfflineAccountOperations, enqueueOfflineAccountOperation } from "../../services/offlineAccountStore";
 import { withDeviceLedgerLock } from "../../services/deviceLedgerLock";
 import { LoadingShape } from "../common/LoadingShape";
@@ -72,7 +74,7 @@ async function requireSettingsCloudSession(userId: string): Promise<void> {
 }
 
 export const LedgerSettingsView: React.FC = () => {
-  const { confirm, confirmationDialog } = useConfirmation();
+  const { confirm, confirmationDialog } = useConfirmation(true);
   const { t } = useI18n();
   const { user } = useAuth();
   const { showToast } = useApp();
@@ -542,7 +544,7 @@ export const LedgerSettingsView: React.FC = () => {
   };
 
   return (
-    <div className={`sp-workspace-page settings-page settings-v2${mobileDetail ? " settings-v2--detail" : ""}`}>
+    <ReferenceControlsContext.Provider value={true}><div className={`sp-workspace-page settings-page settings-v2 reference-settings${mobileDetail ? " settings-v2--detail" : ""}`}>
       {confirmationDialog}
       <WorkspacePageHeader view="settings" />
 
@@ -665,6 +667,8 @@ export const LedgerSettingsView: React.FC = () => {
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
                       placeholder="Category name"
+                      aria-label="Category name" autoFocus
+                      onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void handleSaveCategory(cat.id); } else if (event.key === "Escape") setEditingCatId(null); }}
                       className="workspace-control px-2.5 py-1.5 text-xs"
                     />
                   </div>
@@ -713,7 +717,7 @@ export const LedgerSettingsView: React.FC = () => {
                     </>
                   : <DropdownMenu>
                       <DropdownMenuTrigger asChild><button type="button" className="settings-icon-action" disabled={isDemo || categoriesReadOnly || isLoading} aria-label={`Actions for ${cat.name}`}><Ellipsis size={18} aria-hidden="true" /></button></DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
+                      <DropdownMenuContent align="end" className="reference-popup">
                         <DropdownMenuItem onSelect={() => { setEditingCatId(cat.id); setEditName(cat.name); }}><Edit2 />Rename</DropdownMenuItem>
                         {cat.is_active ? <DropdownMenuItem onSelect={() => void handleRemoveCategory(cat)}><Trash2 />Remove</DropdownMenuItem>
                           : <DropdownMenuItem onSelect={() => void handleRestoreCategory(cat)}>Restore</DropdownMenuItem>}
@@ -739,6 +743,6 @@ export const LedgerSettingsView: React.FC = () => {
       </div>)}
         </div>
       </div>
-    </div>
+    </div></ReferenceControlsContext.Provider>
   );
 };

@@ -17,6 +17,7 @@ import './design-system/workspace-layout.css';
 import './design-system/financial-summary.css';
 import './design-system/scrollbars.css';
 import './design-system/workspace-pages.css';
+import './design-system/reference-public.css';
 import { applyTheme, getThemePreference } from './lib/theme';
 
 // Handle OAuth popup window callback: notify parent window and auto-close

@@ -10,17 +10,18 @@ export function readChartTheme(): ChartTheme {
   const value = (name: string) => style.getPropertyValue(`--sp-${name}`).trim();
   return { text: value("text"), muted: value("text-secondary"), grid: value("chart-grid"), zero: value("chart-zero"), surface: value("surface-raised"), border: value("border"), income: value("chart-income"), expense: value("chart-expense"), result: value("chart-result"), palette: Array.from({ length: 6 }, (_, i) => value(`chart-${i + 1}`)), font: value("font") };
 }
-export function cashFlowOptions(rows: ReportTrendBucket[], mode: ChartMode, theme: ChartTheme): EChartsCoreOption {
+export function cashFlowOptions(rows: ReportTrendBucket[], mode: ChartMode, theme: ChartTheme, referenceStyle = false): EChartsCoreOption {
   const keys = mode === "result" ? ["net_profit_paisa"] as const : ["income_paisa", "expense_paisa"] as const;
   const labels = { income_paisa: "Income", expense_paisa: "Expenses", net_profit_paisa: "Net result" };
   const colors = { income_paisa: theme.income, expense_paisa: theme.expense, net_profit_paisa: theme.result };
+  const bars = mode === "bars" || (referenceStyle && mode === "result");
   return {
     textStyle: { fontFamily: theme.font, color: theme.muted, fontSize: 12 },
     grid: { left: 4, right: 12, top: 20, bottom: 8, containLabel: true },
-    tooltip: { trigger: "axis", renderMode: "richText", confine: true, backgroundColor: theme.surface, borderColor: theme.border, textStyle: { fontFamily: theme.font, color: theme.text, fontSize: 12 }, valueFormatter: (v: unknown) => exactMoney(Number(v)) },
+    tooltip: { trigger: "axis", renderMode: "richText", confine: true, backgroundColor: theme.surface, borderColor: theme.border, ...(referenceStyle ? { borderWidth: 0, borderRadius: 13, padding: 12, axisPointer: { type: "line", lineStyle: { color: theme.muted, type: "dashed" } }, formatter: (params: unknown) => { const items = Array.isArray(params) ? params : [params]; const row = rows[Number(items[0]?.dataIndex)]; return row ? `${row.title}\nIncome  ${exactMoney(row.income_paisa)}\nExpenses  ${exactMoney(row.expense_paisa)}\nNet  ${exactMoney(row.net_profit_paisa)}` : ""; } } : {}), textStyle: { fontFamily: theme.font, color: theme.text, fontSize: 12 }, valueFormatter: (v: unknown) => exactMoney(Number(v)) },
     xAxis: { type: "category", data: rows.map(r => r.label), boundaryGap: true, axisLine: { lineStyle: { color: theme.zero } }, axisTick: { show: false }, axisLabel: { margin: 16, hideOverlap: true, color: theme.muted } },
     yAxis: { type: "value", scale: false, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { formatter: axisAmount, color: theme.muted }, splitLine: { lineStyle: { color: theme.grid, type: "dashed" } } },
-    series: keys.map(key => ({ name: labels[key], type: mode === "bars" ? "bar" : "line", data: rows.map(r => r[key]), color: colors[key], barMaxWidth: 22, barGap: "35%", itemStyle: { borderRadius: mode === "bars" ? [3, 3, 0, 0] : 0 }, lineStyle: { width: 2.5 }, symbol: "circle", symbolSize: rows.length <= 10 ? 5 : 3, showSymbol: rows.length <= 10, smooth: false, areaStyle: mode === "result" ? { opacity: .08 } : undefined, emphasis: { focus: "series" }, markLine: mode === "result" ? { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: theme.zero, type: "solid" }, data: [{ yAxis: 0 }] } : undefined })),
+    series: keys.map(key => ({ name: labels[key], type: bars ? "bar" : "line", data: rows.map(r => referenceStyle && mode === "result" ? { value: r[key], itemStyle: { color: r[key] < 0 ? theme.expense : theme.income, borderRadius: r[key] < 0 ? [0,0,4,4] : [4,4,0,0] } } : r[key]), color: colors[key], barMaxWidth: 22, barGap: "35%", itemStyle: { borderRadius: bars ? (referenceStyle ? [4, 4, 0, 0] : [3, 3, 0, 0]) : 0 }, lineStyle: { width: 2.5 }, symbol: "circle", symbolSize: rows.length <= 10 ? 5 : 3, showSymbol: rows.length <= 10, smooth: referenceStyle && mode === "lines" ? 0.25 : false, areaStyle: !referenceStyle && mode === "result" ? { opacity: .08 } : undefined, emphasis: { focus: "series" }, markLine: mode === "result" ? { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: theme.zero, type: "solid" }, data: [{ yAxis: 0 }] } : undefined })),
   };
 }
 export interface ChartItem { key: string; label: string; amountPaisa: number }

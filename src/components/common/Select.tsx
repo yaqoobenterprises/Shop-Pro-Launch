@@ -1,5 +1,6 @@
 import React, {
   ReactNode,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -10,6 +11,7 @@ import React, {
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { ReferenceControlsContext } from "./referenceControls";
 import { readSelectOptions, SelectOption } from "./selectOptions";
 import { getSelectPosition } from "./selectPosition";
 
@@ -42,6 +44,8 @@ export const Select: React.FC<SelectProps> = ({
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
 }) => {
+  const referenceStyle = useContext(ReferenceControlsContext);
+  const nativeSelect = useRef<HTMLSelectElement>(null);
   const instanceId = useId();
   const listboxId = `select-listbox-${instanceId}`;
   const errorId = `select-error-${instanceId}`;
@@ -125,7 +129,10 @@ export const Select: React.FC<SelectProps> = ({
 
   const chooseOption = (option: SelectOption) => {
     if (option.disabled) return;
-    onChange?.({ target: { value: option.value } });
+    if (referenceStyle && nativeSelect.current) {
+      nativeSelect.current.value = option.value;
+      nativeSelect.current.dispatchEvent(new Event("change", { bubbles: true }));
+    } else onChange?.({ target: { value: option.value } });
     setIsInvalid(false);
     setIsOpen(false);
     setQuery("");
@@ -175,17 +182,22 @@ export const Select: React.FC<SelectProps> = ({
       moveActive(event.key === "ArrowDown" ? 1 : -1);
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
-      const index = event.key === "Home" ? 0 : visibleOptions.length - 1;
-      setActiveIndex(index);
-      if (!searchable) optionRefs.current[index]?.focus();
-    } else if (event.key === "Enter" && visibleOptions[activeIndex]) {
+      const enabled = visibleOptions.map((option, i) => option.disabled ? -1 : i).filter(i => i >= 0);
+      const index = event.key === "Home" ? enabled[0] : enabled[enabled.length - 1];
+      if (index !== undefined) { setActiveIndex(index); if (!searchable) optionRefs.current[index]?.focus(); }
+    } else if ((event.key === "Enter" || (referenceStyle && !searchable && event.key === " ")) && visibleOptions[activeIndex]) {
       event.preventDefault();
       chooseOption(visibleOptions[activeIndex]);
+    } else if (referenceStyle && !searchable && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const order = [...visibleOptions.slice(activeIndex + 1), ...visibleOptions.slice(0, activeIndex + 1)];
+      const match = order.find(option => !option.disabled && option.searchText.startsWith(event.key.toLocaleLowerCase()));
+      if (match) { event.preventDefault(); const index = visibleOptions.indexOf(match); setActiveIndex(index); optionRefs.current[index]?.focus(); }
     }
   };
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
+      {referenceStyle && <select ref={nativeSelect} value={stringValue} onChange={event => onChange?.(event)} disabled={disabled} hidden tabIndex={-1} aria-hidden="true" data-reference-select>{children}</select>}
       <PopoverTrigger asChild><button
         ref={triggerRef}
         id={id}
@@ -217,7 +229,7 @@ export const Select: React.FC<SelectProps> = ({
       {isInvalid && <span id={errorId} role="alert" className="mt-1 block text-[11px] text-danger">{isUrdu ? "ایک اختیار منتخب کریں" : "Choose an option."}</span>}
       <PopoverContent align="start" sideOffset={6} onOpenAutoFocus={event => event.preventDefault()}
           ref={popupRef}
-          className="custom-select-popover z-[120] overflow-hidden rounded-md border border-border-standard bg-surface-bright p-0 text-on-surface shadow-md"
+          className={cn("custom-select-popover z-[120] overflow-hidden rounded-md border border-border-standard bg-surface-bright p-0 text-on-surface shadow-md", referenceStyle && "reference-popup")}
           style={{ width: position.width, maxHeight: position.maxHeight }}
           onKeyDown={handlePopupKeyDown}
         >

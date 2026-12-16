@@ -1,3 +1,5 @@
+import { ReferenceControlsContext } from "../common/referenceControls";
+import "../../design-system/reference-workspaces.css";
 import { useBusinessDate } from "../../hooks/useBusinessDate";
 import { useMemo,useState } from "react";
 import { useDrilldown } from "../../context/DrilldownContext";
@@ -30,14 +32,16 @@ export function LedgerReportsView(){
   const unavailable=Boolean(data.error);
   const loading=!report&&!unavailable;
   const range=report?formatDisplayDate(report.range.fromDate)+" – "+formatDisplayDate(report.range.toDate):"Selected period";
-  return <div className="sp-workspace-page reports-page reports-modern reports-v2">
+  return <ReferenceControlsContext.Provider value={true}><div className="sp-workspace-page reports-page reports-modern reports-v2 reference-reports">
+    <div className="reference-report-header">
     <WorkspacePageHeader view="reports" actions={<ReportsExport scope={scope} grouping={grouping} snapshot={data.snapshot} disabled={data.loading||unavailable} categories={data.categories} accounts={data.accounts}/>}/>
     <ReportsToolbar scope={scope} period={period} today={today} accounts={data.accounts} categories={data.categories} compare={compare} onScope={next=>{setScope(next);setFollowToday(next.toDate===today);}} onPeriod={setPeriod} onCompare={setCompare}/>
-    {data.metadataError&&<div><button type="button" aria-label="Retry report filters" onClick={()=>void data.reloadMetadata()}>Retry</button></div>}
-    {unavailable&&<div className="reports-modern__error"><button type="button" aria-label="Retry report" onClick={()=>void data.reload()}>Retry</button></div>}
-    {data.snapshot&&<p className="r2-muted">{
+    </div>
+    {data.metadataError&&<div><span className="sr-only" role="alert">{data.metadataError}</span><button type="button" aria-label="Retry report filters" onClick={()=>void data.reloadMetadata()}>Retry</button></div>}
+    {unavailable&&<div className="reports-modern__error"><span className="sr-only" role="alert">{data.error||"Report amounts unavailable."}</span><button type="button" aria-label="Retry report" onClick={()=>void data.reload()}>Retry</button></div>}
+    {data.snapshot&&<p role="status" className="sr-only">{data.loading ? "Updating · Last verified report shown" :
       data.snapshot.revision === null ? "Sample shop data" : "Verified at " + formatKarachiTime(data.snapshot.asOf)}</p>}
-    {compare&&previous&&<p className="r2-muted">Compared with {formatDisplayDate(previous.fromDate)} – {formatDisplayDate(previous.toDate)}{comparison?"":unavailable?" · Unavailable":" · Loading"}</p>}
+    {compare&&previous&&<p className={comparison ? "sr-only" : "r2-muted"}>Compared with {formatDisplayDate(previous.fromDate)} – {formatDisplayDate(previous.toDate)}{comparison?"":unavailable?" · Unavailable":" · Loading"}</p>}
     <ReportSummary totals={report?.totals||calculateReportTotals([])} loading={loading} unavailable={unavailable} previous={comparison?.totals}/>
     <div className="r2-analysis">
     <section className="r2-panel report-trend-card"><div className="r2-chart-head"><h2>Income &amp; expenses</h2>
@@ -46,9 +50,9 @@ export function LedgerReportsView(){
           <option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option>
         </Select>
       </div>
-      {loading?<LoadingShape kind="chart" label="Loading chart…"/>:unavailable?<p aria-label="Chart unavailable">—</p>:report&&<CashFlowChart minimal rows={report.trend} range={range} animateEntrance/>}
+      {loading?<LoadingShape kind="chart" label="Loading chart…"/>:unavailable?<p aria-label="Chart unavailable">—</p>:report&&<CashFlowChart minimal rows={report.trend} range={range} animateEntrance referenceStyle/>}
     </section>
     <ReportBreakdowns rows={report?.categories||[]} loading={loading} error={unavailable}/>
     </div>
-  </div>;
+  </div></ReferenceControlsContext.Provider>;
 }

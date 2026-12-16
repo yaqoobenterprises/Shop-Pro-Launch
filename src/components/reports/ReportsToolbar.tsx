@@ -27,6 +27,7 @@ export function ReportsToolbar({scope,period,today,accounts,categories,compare,o
   const dateLabel = scope.fromDate
     ? scope.fromDate === scope.toDate ? formatDisplayDate(scope.toDate) : formatDisplayDate(scope.fromDate) + " – " + formatDisplayDate(scope.toDate)
     : "All time through " + formatDisplayDate(scope.toDate);
+  const filterCount = [scope.type, scope.accountId, scope.categoryId].filter(value => value !== "all").length;
   const applied = [
     scope.accountId !== "all" && (accounts.find(a=>a.id===scope.accountId)?.name || "Selected account"),
     scope.categoryId !== "all" && (categories.find(c=>c.id===scope.categoryId)?.name || "Selected category"),
@@ -48,16 +49,17 @@ export function ReportsToolbar({scope,period,today,accounts,categories,compare,o
       </form>}
     </div>
     <div className="r2-controls r2-filter-buttons">
-      <button type="button" className="button button-secondary" aria-expanded={open} onClick={()=>setOpen(!open)}><SlidersHorizontal size={16}/>Filters{scope.type!=="all"||scope.accountId!=="all"||scope.categoryId!=="all"?" •":""}</button>
-      <label className="r2-compare"><input type="checkbox" checked={compare} disabled={period==="all"||!scope.fromDate} onChange={e=>onCompare(e.target.checked)}/>Compare</label>
+      <button type="button" className="button button-secondary" aria-expanded={open} aria-controls="r2-reference-filters" onClick={()=>setOpen(!open)}><SlidersHorizontal size={16}/>Filters{filterCount>0&&<b className="reference-filter-count">{filterCount}</b>}</button>
+      <label className="r2-compare"><input type="checkbox" checked={compare} disabled={period==="all"||!scope.fromDate} onChange={e=>onCompare(e.target.checked)}/><span className="reference-switch-track" aria-hidden="true"/>Compare</label>
     </div>
-    {open&&<div className="r2-controls r2-filters">
+    <div className="reference-filter-collapse" id="r2-reference-filters" data-open={open} inert={!open} aria-hidden={!open}><div><div className="r2-controls r2-filters">
       <Select aria-label="Entry type" value={scope.type} onChange={e=>onScope({...scope,type:e.target.value as ReportScope["type"],categoryId:"all"})}>{[["all","All types"],["income","Income"],["expense","Expenses"],["capital_in","Capital introduced"],["withdrawal","Owner withdrawals"],["adjustment","Adjustments"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</Select>
       <Select aria-label="Account" searchable value={scope.accountId} onChange={e=>onScope({...scope,accountId:e.target.value})}><option value="all">All accounts</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}{a.is_active?"":" (Archived)"}</option>)}</Select>
       <Select aria-label="Category" searchable value={scope.categoryId} disabled={scope.type!=="all"&&scope.type!=="income"&&scope.type!=="expense"} onChange={e=>onScope({...scope,categoryId:e.target.value})}><option value="all">All categories</option>{categories.filter(c=>scope.type==="all"||c.kind===scope.type).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</Select>
       <button className="button button-secondary" type="button" onClick={()=>onScope({...scope,type:"all",categoryId:"all",accountId:"all"})}>Reset filters</button>
-    </div>}
+    </div></div></div>
     {error&&<p role="alert">{error}</p>}
-    <div className="r2-range"><span>{dateLabel}</span>{applied && <strong>{applied}</strong>}</div>
+    <span className="sr-only">Selected reporting period: {dateLabel}</span>
+    {applied && <div className="r2-range"><strong>{applied}</strong></div>}
   </section>;
 }

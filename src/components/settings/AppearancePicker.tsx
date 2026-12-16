@@ -10,8 +10,7 @@ interface AppearancePickerProps {
 export function AppearancePicker({ appearance, onChange }: AppearancePickerProps) {
   return (
     <section className="workspace-panel settings-section">
-      <h2>Appearance</h2>
-      <p className="settings-note">Choose how Shop Pro looks on this device.</p>
+      <header className="reference-section-heading"><span className="settings-icon"><Sun size={20} aria-hidden="true"/></span><div><h2>Appearance</h2><p className="settings-note">Choose how Shop Pro looks on this device.</p></div></header>
       <div className="theme-choices">
         {(["light", "dark", "system"] as const).map(theme => (
           <button

@@ -8,17 +8,19 @@ interface Props { totals: ReturnType<typeof calculateReportTotals>; loading: boo
 
 export function ReportSummary({ totals, loading, unavailable, previous }: Props) {
   const state = loading ? "loading" : unavailable ? "unavailable" : "ready";
-  const delta=(value:number,prior:number)=>`${value-prior>=0?"+":"−"}${formatPaisa(Math.abs(value-prior))} vs previous`;
+  const percent=(value:number,prior:number)=>prior===0?(value===0?"0.0%":"No prior baseline"):`${value-prior>=0?"+":"−"}${Math.abs((value-prior)/Math.abs(prior)*100).toFixed(1)}%`;
+  const delta=(value:number,prior:number)=>`${percent(value,prior)} · ${value-prior>=0?"+":"−"}${formatPaisa(Math.abs(value-prior))} vs previous`;
   return <section className="sp-financial-summary" aria-label="Cash Book totals for the selected filters" aria-busy={loading}>
     <div className="sp-financial-grid">
     <div className="sp-financial-summary__header">
       <h2 className="sp-financial-summary__heading">Activity<ReceiptText size={16} aria-hidden="true" /></h2>
       <div className="sp-financial-summary__count">{loading ? <Skeleton className="h-4 w-20" /> : unavailable ? "Entry count unavailable" : `${totals.transaction_count.toLocaleString()} ${totals.transaction_count === 1 ? "entry" : "entries"}`}</div>
+      {state==="ready"&&<small>{previous?`${percent(totals.transaction_count,previous.transaction_count)} vs previous`:"This period"}</small>}
     </div>
-      <FinancialMetric label="Income" amountPaisa={totals.income_paisa} icon={ArrowDownLeft} tone="income" state={state} detail={previous&&state==="ready"?delta(totals.income_paisa,previous.income_paisa):undefined} />
-      <FinancialMetric label="Expenses" amountPaisa={totals.expense_paisa} icon={ArrowUpRight} tone="expense" state={state} detail={previous&&state==="ready"?delta(totals.expense_paisa,previous.expense_paisa):undefined} />
+      <FinancialMetric label="Income" amountPaisa={totals.income_paisa} icon={ArrowDownLeft} tone="income" state={state} detail={previous&&state==="ready"?delta(totals.income_paisa,previous.income_paisa):state==="ready"?"This period":undefined} />
+      <FinancialMetric label="Expenses" amountPaisa={totals.expense_paisa} icon={ArrowUpRight} tone="expense" state={state} detail={previous&&state==="ready"?delta(totals.expense_paisa,previous.expense_paisa):state==="ready"?"This period":undefined} />
       <FinancialMetric label="Net result" amountPaisa={totals.net_profit_paisa} icon={TrendingUp}
-        tone={totals.net_profit_paisa < 0 ? "expense" : totals.net_profit_paisa > 0 ? "income" : "default"} state={state} detail={previous&&state==="ready"?delta(totals.net_profit_paisa,previous.net_profit_paisa):undefined} />
+        tone={totals.net_profit_paisa < 0 ? "expense" : totals.net_profit_paisa > 0 ? "income" : "default"} state={state} detail={previous&&state==="ready"?delta(totals.net_profit_paisa,previous.net_profit_paisa):state==="ready"?"This period":undefined} />
     </div>
   </section>;
 }
