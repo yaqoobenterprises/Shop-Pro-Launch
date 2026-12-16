@@ -1,0 +1,37 @@
+name: Production health and recovery freshness
+on:
+  schedule:
+    - cron: '43 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: shop-pro-production-health
+  cancel-in-progress: false
+jobs:
+  health:
+    name: Check public service and accounting invariants
+    if: github.ref == 'refs/heads/main' && vars.SHOP_PRO_HEALTH_ENABLED == 'true'
+    environment: production-backups
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Read-only health and backup freshness
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_DATABASE_PASSWORD: ${{ secrets.BACKUP_DATABASE_PASSWORD }}
+          BACKUP_DATABASE_CA: ${{ secrets.BACKUP_DATABASE_CA }}
+          SHOP_PRO_LAST_VERIFIED_BACKUP_AT: ${{ vars.SHOP_PRO_LAST_VERIFIED_BACKUP_AT }}
+        run: node scripts/operations/health.mjs
+      - name: Record non-sensitive result
+        if: always()
+        run: |
+          echo 'A failure requires the owner to inspect the operational runbook. Never attach database dumps, SQL output or credentials. GitHub Actions notifications must be enabled in the owner account; schedules can be delayed or disabled by GitHub.' >> "$GITHUB_STEP_SUMMARY"
