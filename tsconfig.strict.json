@@ -13,6 +13,7 @@
     "src/lib/decimalMoney.ts",
     "src/lib/checkedMoney.ts",
     "src/lib/reportAnalytics.ts",
+    "src/lib/reportReconciliation.ts",
     "src/lib/ledgerSummary.ts",
     "src/lib/inventoryAmounts.ts",
     "src/services/inventoryPagination.ts",

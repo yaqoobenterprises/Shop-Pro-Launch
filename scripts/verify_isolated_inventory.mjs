@@ -152,6 +152,45 @@ const statement = expectData(await client.rpc('cashbook_account_statement',{ p_a
 assert.equal(statement.balancePaisa, 1001);
 assert.equal(statement.movementTotal, '1001');
 
+// Actual PostgREST races use one durable transfer identity, not fresh retry IDs.
+const bank = expectData(await client.from('payment_accounts').insert({
+  organization_id: shop, name: 'Synthetic transfer bank', type: 'BANK', opening_balance: 0,
+}).select('id').single()).id;
+const transferId = randomUUID();
+const transferData = { id: transferId, idempotency_key: transferId, organization_id: shop,
+  from_account_id: account, to_account_id: bank, amount: 12.05, date: day, created_by: userId };
+const transferPost = () => client.from('account_transfers').upsert(transferData, { onConflict: 'id', ignoreDuplicates: true }).select('id');
+const transferReplies = await Promise.all([transferPost(), transferPost()]);
+assert.equal(transferReplies.flatMap(expectData).length, 1);
+const transferLegs = expectData(await client.from('account_ledger_entries').select('account_id,amount_paisa').eq('transfer_id', transferId).order('amount_paisa'));
+assert.deepEqual(transferLegs, [{ account_id: account, amount_paisa: -1205 }, { account_id: bank, amount_paisa: 1205 }]);
+assert.deepEqual(expectData(await client.rpc('cashbook_read_report', { p_filters: filters })).report.totals, report.report.totals);
+
+// New credit source paths must reconcile through real Auth/RLS and report RPCs.
+const credit = async (p_action, p_data, p_operation = randomUUID()) => expectData(await client.rpc('customer_credit_write', { p_action, p_data, p_operation }));
+const contact = (await credit('CREATE', { name: 'Synthetic credit customer' })).customer;
+const saleOperation = randomUUID(), paymentOperation = randomUUID();
+const saleData = { customerId: contact.id, amountMinor: '5000', date: day };
+const creditSale = await credit('SALE', saleData, saleOperation);
+assert.deepEqual(await credit('SALE', saleData, saleOperation), creditSale);
+const paymentData = { customerId: contact.id, amountMinor: '2000', accountId: account, date: day };
+const paymentReplies = await Promise.all([credit('RECEIVE', paymentData, paymentOperation), credit('RECEIVE', paymentData, paymentOperation)]);
+assert.deepEqual(paymentReplies[0], paymentReplies[1]);
+const creditFilters = { ...filters, searchQuery: contact.name };
+const creditReport = expectData(await client.rpc('cashbook_read_report', { p_filters: creditFilters }));
+assert.equal(creditReport.report.totals.income_paisa, 5000);
+assert.equal(creditReport.report.totals.customer_receipts_paisa, 2000);
+const creditRows = expectData(await client.rpc('cashbook_read_page', { p_filters: creditFilters, p_revision: creditReport.revision })).records;
+assert.equal(creditRows.length, 2);
+assert.equal(creditRows.filter(row => row.type === 'income').reduce((sum, row) => sum + row.amount_paisa, 0), 5000);
+assert.equal(creditRows.filter(row => row.type === 'customer_receipt').reduce((sum, row) => sum + row.amount_paisa, 0), 2000);
+assert.equal((await other.client.rpc('customer_credit_read', { p_query: { customerId: contact.id } })).error?.code, 'P0001');
+assert.equal((await other.client.rpc('customer_credit_write', { p_action: 'RECEIVE', p_data: paymentData, p_operation: randomUUID() })).error?.code, 'P0001');
+const reconciledAccounts = expectData(await client.from('payment_accounts').select('id,balance_paisa').eq('organization_id', shop));
+const allMovements = expectData(await client.from('account_ledger_entries').select('account_id,amount_paisa').eq('organization_id', shop));
+for (const entry of reconciledAccounts) assert.equal(entry.balance_paisa, allMovements.filter(row => row.account_id === entry.id).reduce((sum, row) => sum + row.amount_paisa, 0));
+assert.equal(reconciledAccounts.reduce((sum, row) => sum + row.balance_paisa, 0), 3001);
+
 const beforeEnrollment = expectData(await other.client.auth.getSession()).session;
 assert.ok(beforeEnrollment?.access_token);
 const factor = expectData(await other.client.auth.mfa.enroll({ factorType: 'totp' }));
@@ -177,5 +216,10 @@ const unverified = await fetch(apiUrl + '/rest/v1/rpc/cashbook_workspace', {
 });
 assert.equal(unverified.status, 200);
 assert.deepEqual(await unverified.json(), []);
+const unverifiedCredit = await fetch(apiUrl + '/rest/v1/rpc/customer_credit_write', {
+  method: 'POST', headers: { apikey: publicKey, Authorization: 'Bearer ' + beforeEnrollment.access_token,
+    'Content-Type': 'application/json' }, body: JSON.stringify({ p_operation: randomUUID(), p_action: 'CREATE', p_data: { name: 'MFA denied' } }),
+});
+assert.equal(unverifiedCredit.status, 403);
 
-console.log('Verified sign-in, enrolled MFA, shop isolation, Cash Book posting, stock costing, settlements, paper-register retry and statement reconciliation.');
+console.log('Verified sign-in, enrolled MFA, shop isolation, Cash Book posting, stock costing, settlements, paper-register retry, concurrent transfer/credit replay and report/account reconciliation.');
