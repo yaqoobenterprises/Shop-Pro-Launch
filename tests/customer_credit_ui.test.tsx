@@ -90,6 +90,21 @@ describe('English customer credit workspace',()=>{
     expect(screen.getByText('Owner or manager access required')).toBeInTheDocument();
   });
 
+  it('provides a named keyboard scrolling target for a nonempty customer statement',async()=>{
+    vi.mocked(readCustomer).mockResolvedValue({ ...detail,history:[{
+      id:'synthetic-sale',kind:'SALE',date:'2026-12-16',createdAt:'2026-12-16T00:00:00Z',
+      amountMinor:'300000',remainingMinor:'300000',runningMinor:'300000',dueDate:null,
+      reference:'Synthetic sale',note:'',accountName:null,voidedAt:null,voidReason:null,manageable:true,
+    }] });
+    render(<CustomerCreditView />);
+    fireEvent.click(await screen.findByRole('button',{ name:/Ali Traders/ }));
+    const history=await screen.findByRole('region',{ name:'Ali Traders account history' });
+    expect(history).toHaveAttribute('tabindex','0');
+    history.focus();
+    expect(history).toHaveFocus();
+    expect(within(history).getByRole('table')).toHaveAccessibleName('Ali Traders account history');
+  });
+
   it('previews overpayments as advances without generating income',()=>{
     const onSubmit=vi.fn();
     render(<CustomerCreditForm form={{ kind:'RECEIVE',customer }} accounts={[account]} accountError="" onRetryAccounts={()=>{}}

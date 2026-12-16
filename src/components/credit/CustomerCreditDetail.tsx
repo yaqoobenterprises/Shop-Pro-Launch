@@ -59,7 +59,7 @@ export function CustomerCreditDetail({ customerId,revision,busy,onBack,onForm,on
       </dl>
       <div className="credit-history-heading"><h3>Account history</h3><p>Newest first. Running balances include active entries; “advance” means the customer has credit.</p></div>
       {detail.history.length===0 ? <div className="credit-empty"><strong>No entries yet</strong><p>Record a credit sale or receive an advance to start this account.</p></div>
-        : <div className="credit-table-scroll"><table className="credit-table">
+        : <div className="credit-table-scroll" role="region" aria-label={`${customer.name} account history`} tabIndex={0}><table className="credit-table">
           <caption className="sr-only">{customer.name} account history</caption>
           <thead><tr><th scope="col">Date / entry</th><th scope="col">Details</th><th scope="col" className="credit-number">Amount</th><th scope="col" className="credit-number">Running balance</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{detail.history.map(entry=>{

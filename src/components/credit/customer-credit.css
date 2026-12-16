@@ -37,6 +37,7 @@
 .credit-history-heading h3 { font-size:1rem; font-weight:650; }
 .credit-history-heading p { color:var(--sp-text-secondary); font-size:.75rem; margin-top:6px; }
 .credit-table-scroll { overflow:auto; }
+.credit-table-scroll:focus-visible { outline:2px solid var(--sp-primary); outline-offset:2px; }
 .credit-table { width:100%; border-collapse:collapse; font-size:.8125rem; min-width:650px; }
 .credit-table th { color:var(--sp-text-secondary); font-weight:500; padding:12px 10px; text-align:left; background:var(--sp-surface-subtle); }
 .credit-table td { border-top:1px solid var(--sp-border); padding:16px 10px; vertical-align:top; max-width:300px; overflow-wrap:anywhere; }
