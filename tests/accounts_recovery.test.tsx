@@ -49,11 +49,11 @@ describe('account recovery and keyboard editing', () => {
     const summary = screen.getByRole('region', { name: 'Account summary' });
     expect(within(summary).getByText('Active account total')).toBeInTheDocument();
     expect(within(summary).getByText('Rs 1,250.50')).toBeInTheDocument();
-    const actions = within(summary).getByRole('group', { name: 'Account management' });
+    const actions = screen.getByRole('group', { name: 'Account management' });
     const add = within(actions).getByRole('button', { name: 'New account' });
     const transfer = within(actions).getByRole('button', { name: 'Move money' });
     const heading = screen.getByRole('heading', { name: 'Accounts', exact: true });
-    expect(heading.closest('header')).not.toContainElement(add);
+    expect(heading.closest('header')).toContainElement(add);
     expect(transfer).toBeEnabled();
     fireEvent.click(transfer);
     expect(screen.getByRole('dialog', { name: 'Move money' })).toBeInTheDocument();

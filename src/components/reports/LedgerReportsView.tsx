@@ -4,6 +4,7 @@ import { useBusinessDate } from "../../hooks/useBusinessDate";
 import { useMemo,useState } from "react";
 import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
+import { WorkspaceToolbar } from "../layout/WorkspaceChrome";
 import { formatKarachiTime,formatDisplayDate } from "../../lib/dates";
 import { periodRange,previousRange,type ReportPeriod } from "../../lib/reportPeriods";
 import { type ReportGrouping,type ReportScope } from "../../services/reportsV2Service";
@@ -33,10 +34,8 @@ export function LedgerReportsView(){
   const loading=!report&&!unavailable;
   const range=report?formatDisplayDate(report.range.fromDate)+" – "+formatDisplayDate(report.range.toDate):"Selected period";
   return <ReferenceControlsContext.Provider value={true}><div className="sp-workspace-page reports-page reports-modern reports-v2 reference-reports">
-    <div className="reference-report-header">
     <WorkspacePageHeader view="reports" actions={<ReportsExport scope={scope} grouping={grouping} snapshot={data.snapshot} disabled={data.loading||unavailable} categories={data.categories} accounts={data.accounts}/>}/>
-    <ReportsToolbar scope={scope} period={period} today={today} accounts={data.accounts} categories={data.categories} compare={compare} onScope={next=>{setScope(next);setFollowToday(next.toDate===today);}} onPeriod={setPeriod} onCompare={setCompare}/>
-    </div>
+    <WorkspaceToolbar className="reference-reports"><ReportsToolbar scope={scope} period={period} today={today} accounts={data.accounts} categories={data.categories} compare={compare} onScope={next=>{setScope(next);setFollowToday(next.toDate===today);}} onPeriod={setPeriod} onCompare={setCompare}/></WorkspaceToolbar>
     {data.metadataError&&<div><span className="sr-only" role="alert">{data.metadataError}</span><button type="button" aria-label="Retry report filters" onClick={()=>void data.reloadMetadata()}>Retry</button></div>}
     {unavailable&&<div className="reports-modern__error"><span className="sr-only" role="alert">{data.error||"Report amounts unavailable."}</span><button type="button" aria-label="Retry report" onClick={()=>void data.reload()}>Retry</button></div>}
     {data.snapshot&&data.snapshot.revision!==null&&<p role="status" className="sr-only">{data.loading ? "Updating · Last verified report shown" :

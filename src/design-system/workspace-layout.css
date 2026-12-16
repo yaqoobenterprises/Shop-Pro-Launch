@@ -85,7 +85,7 @@
   --sp-border: transparent;
   background: var(--sp-canvas);
 }
-.app-shell :is(.sp-sidebar, .sp-topbar, .sp-mobile-nav, .workspace, #main-content, .sp-workspace-page) {
+.app-shell :is(.sp-sidebar, .sp-mobile-nav, .workspace, #main-content, .sp-workspace-page) {
   background: var(--sp-canvas);
   border: 0;
   box-shadow: none;
