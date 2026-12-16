@@ -146,20 +146,19 @@ export const MainShell: React.FC = () => {
         >
           Skip to main content
         </a>
-        <AppSidebar />
+        <div className="contents" inert={settingsOpen}><AppSidebar /></div>
 
         <div className="workspace flex flex-1 flex-col overflow-hidden min-w-0">
-          {syncIssue && <div role="status" className="toast-note mx-4 my-2 flex flex-wrap items-center gap-2">
-            <span>Some work is still saved on this device.</span>
-            <button type="button" className="button button-secondary" disabled={syncing}
-              onClick={() => window.dispatchEvent(new Event("shop-pro:retry-sync"))}>{syncing ? "Syncing…" : "Retry sync"}</button>
-          </div>}
-
           <WorkspaceFrame
             key={activeView}
             view={activeView}
             hidden={settingsOpen}
           >
+            {syncIssue && <div role="status" className="toast-note mx-4 my-2 flex flex-wrap items-center gap-2">
+              <span>Some work is still saved on this device.</span>
+              <button type="button" className="button button-secondary" disabled={syncing}
+                onClick={() => window.dispatchEvent(new Event("shop-pro:retry-sync"))}>{syncing ? "Syncing…" : "Retry sync"}</button>
+            </div>}
             <WorkspaceErrorBoundary><Suspense
               fallback={
                 <WorkspaceSkeleton view={activeView} />
@@ -177,8 +176,8 @@ export const MainShell: React.FC = () => {
           </WorkspaceFrame>}
         </div>
 
-        <MobileNav />
       </div>
+      <div className="contents" inert={settingsOpen}><MobileNav /></div>
 
       <Suspense fallback={null}>{isShortcutsHelpOpen && <ShortcutsHelpModal />}</Suspense>
       <ToastContainer />

@@ -14,20 +14,26 @@ html:has(.app-shell),body:has(.app-shell),body:has(.app-shell) #root{height:100%
 .sp-frame-toolbar:empty{display:none}
 .sp-frame-toolbar>div{min-width:0;width:100%}
 .sp-frame-toolbar .transactions-toolbar{padding:0;gap:10px}
-.sp-frame-toolbar .accounts-summary-row{margin:0}
-.sp-workspace-content{display:flex;flex-direction:column;flex:1 1 0%;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding-block:16px}
+.sp-workspace-content{position:relative;display:flex;flex-direction:column;flex:1 1 0%;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding-block:16px}
 .app-shell .workspace .sp-workspace-content>.sp-workspace-page{max-width:100%;padding:var(--sp-workspace-gap) var(--sp-workspace-gutter);margin-inline:0;box-sizing:border-box}
-.sp-workspace-content .reference-report-header:empty{display:none}
 .sp-frame-title .sp-page-actions :is(button,a){min-height:44px;font-size:.875rem}
 .sp-frame-title .accounts-quick-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}
-.sp-frame-title .accounts-quick-actions>button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding-inline:12px;border-radius:var(--sp-radius-control);background:var(--sp-surface-subtle)}
+.sp-frame-title .accounts-quick-actions>button{padding-inline:12px}
+.sp-frame-title .accounts-quick-actions>button+button{background:var(--sp-surface-subtle)}
+@media(min-width:768px){
+ .sp-frame-title .overview-mobile-entry{display:none}
+}
 @media(max-width:767px){
  .sp-workspace-frame .sp-topbar-inner{padding-block:10px;min-height:64px;gap:8px}
- .sp-frame-title .sp-page-header{gap:8px;align-items:flex-start}
- .sp-frame-title .sp-page-actions{width:100%;gap:6px}
+ .sp-frame-title .sp-page-header{gap:8px}
+ .sp-frame-title .sp-page-actions{gap:6px}
  .sp-frame-title .sp-page-context{font-size:.75rem}
- .sp-workspace-content{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+ .app-shell .sp-mobile-nav{position:static;flex:none}
  .sp-frame-toolbar{max-height:30dvh;padding-bottom:10px}
  .sp-frame-leading .sp-settings-back{font-size:0;padding:8px}
  .sp-frame-leading .sp-settings-back svg{width:20px;height:20px}
+ .sp-workspace-frame[data-view=accounts] .sp-topbar-inner{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .sp-workspace-frame[data-view=accounts] :is(.sp-frame-title,.sp-page-header){display:contents}
+ .sp-workspace-frame[data-view=accounts] .sp-topbar-actions{grid-column:2;grid-row:1}
+ .sp-workspace-frame[data-view=accounts] .sp-page-actions{grid-column:1/-1}
 }
