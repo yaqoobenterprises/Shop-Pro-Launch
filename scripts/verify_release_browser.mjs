@@ -83,10 +83,32 @@ try {
       if (name === 'LedgerMate') await page.getByText(/Sign in to your cloud shop to use LedgerMate/).waitFor();
       if (name === 'Customer Credit') await page.getByRole('heading', { name: 'Customer credit is available when you sign in' }).waitFor();
       await checkLayout(page, name, width, theme);
+      if (name === 'Accounts') {
+        await page.getByRole('button', { name: 'Move money', exact: true }).click();
+        await page.locator('#aq-account-transfer').getByLabel('Amount', { exact: true }).fill('1.23');
+        await page.getByRole('button', { name: 'Post transfer', exact: true }).click();
+        await page.getByText('Transfer pending on this device. It will sync when connected.', { exact: true }).waitFor();
+        results.push({ name: 'local transfer acknowledgement', width, theme, passed: true });
+      }
+      if (name === 'Reports') {
+        const trigger = page.getByRole('button', { name: 'Export', exact: true });
+        await trigger.click();
+        const dialog = page.getByRole('dialog', { name: 'Export report' });
+        const downloaded = page.waitForEvent('download');
+        await dialog.getByRole('button', { name: 'Download', exact: true }).click();
+        const file = await downloaded;
+        assert.ok(file.suggestedFilename().endsWith('.xlsx'));
+        await file.saveAs(resolve(output, `synthetic-report-${width}-${theme}.xlsx`));
+        assert.equal(await file.failure(), null);
+        await dialog.waitFor({ state: 'hidden' });
+        assert.equal(await trigger.evaluate(element => element === document.activeElement), true);
+        results.push({ name: 'workbook download and returned focus', width, theme, passed: true });
+      }
     }
     await navigate(page, 'Cash Book');
     await context.setOffline(true);
     await page.reload();
+    await navigate(page, 'Cash Book');
     await page.getByText(description, { exact: true }).first().waitFor();
     results.push({ name: 'offline retained entry', width, theme, passed: true });
     await context.close();
