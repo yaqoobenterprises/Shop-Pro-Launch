@@ -7,7 +7,7 @@ import { AppSidebar } from "../../components/layout/AppSidebar";
 import { WorkspaceErrorBoundary } from "../../components/common/WorkspaceErrorBoundary";
 import { WorkspaceSkeleton } from "../../components/common/WorkspaceSkeleton";
 import { MobileNav } from "../../components/layout/MobileNav";
-import { Header } from "../../components/layout/Header";
+import { WorkspaceFrame } from "./WorkspaceFrame";
 import { useWorkspacePreload } from "../../hooks/useWorkspacePreload";
 import { useWorkspaceScrollbars } from "../../hooks/useWorkspaceScrollbars";
 import { workspaceViews } from "../../components/layout/navigation";
@@ -138,10 +138,10 @@ export const MainShell: React.FC = () => {
   };
 
   return (
-    <div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface" data-report-workspace={!settingsOpen && activeView === "reports" ? "true" : undefined}>
-      <div className="sp-main-workspace flex flex-1 min-h-0 w-full overflow-hidden" hidden={settingsOpen} inert={settingsOpen}>
+    <div className="app-shell clarity-app flex h-dvh w-full min-w-0 flex-col overflow-hidden font-sans text-on-surface">
+      <div className="sp-main-workspace flex flex-1 min-h-0 w-full overflow-hidden">
         <a
-          href="#main-content"
+          href={settingsOpen ? "#settings-main-content" : "#main-content"}
           className="sr-only z-50 rounded-md bg-white px-4 py-2 text-sm font-semibold text-primary shadow-level-2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
         >
           Skip to main content
@@ -149,19 +149,16 @@ export const MainShell: React.FC = () => {
         <AppSidebar />
 
         <div className="workspace flex flex-1 flex-col overflow-hidden min-w-0">
-          <Header />
           {syncIssue && <div role="status" className="toast-note mx-4 my-2 flex flex-wrap items-center gap-2">
             <span>Some work is still saved on this device.</span>
             <button type="button" className="button button-secondary" disabled={syncing}
               onClick={() => window.dispatchEvent(new Event("shop-pro:retry-sync"))}>{syncing ? "Syncing…" : "Retry sync"}</button>
           </div>}
 
-          <main
+          <WorkspaceFrame
             key={activeView}
-            id="main-content"
-            data-view={activeView}
-            tabIndex={-1}
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"
+            view={activeView}
+            hidden={settingsOpen}
           >
             <WorkspaceErrorBoundary><Suspense
               fallback={
@@ -170,20 +167,18 @@ export const MainShell: React.FC = () => {
             >
               {renderActiveView()}
             </Suspense></WorkspaceErrorBoundary>
-          </main>
+          </WorkspaceFrame>
+          {settingsOpen && <WorkspaceFrame view="settings" leading={<>
+            <button ref={settingsBack} type="button" className="sp-settings-back" onClick={() => void leaveSettings()}><ArrowLeft size={19} aria-hidden="true" />{t("header.backToWorkspace")}</button>
+            {hasPinSetup && !isDemoMode && <button type="button" className="sp-settings-lock" onClick={lock}><LockKeyhole size={17} aria-hidden="true" />{t("header.lockRegister")}</button>}
+          </>}>
+            <WorkspaceErrorBoundary><Suspense fallback={<WorkspaceSkeleton view="settings" />}><LedgerSettingsView /></Suspense></WorkspaceErrorBoundary>
+            {settingsExitDialog}
+          </WorkspaceFrame>}
         </div>
 
         <MobileNav />
       </div>
-
-      {settingsOpen && <main className="workspace sp-settings-screen" id="settings-main-content">
-        <div className="sp-settings-topbar">
-          <button ref={settingsBack} type="button" className="sp-settings-back" onClick={() => void leaveSettings()}><ArrowLeft size={19} aria-hidden="true" />{t("header.backToWorkspace")}</button>
-          {hasPinSetup && !isDemoMode && <button type="button" className="sp-settings-lock" onClick={lock}><LockKeyhole size={17} aria-hidden="true" />{t("header.lockRegister")}</button>}
-        </div>
-        <WorkspaceErrorBoundary><Suspense fallback={<WorkspaceSkeleton view="settings" />}><LedgerSettingsView /></Suspense></WorkspaceErrorBoundary>
-        {settingsExitDialog}
-      </main>}
 
       <Suspense fallback={null}>{isShortcutsHelpOpen && <ShortcutsHelpModal />}</Suspense>
       <ToastContainer />

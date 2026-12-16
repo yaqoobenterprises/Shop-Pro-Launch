@@ -5,6 +5,7 @@ import { formatDisplayDate, formatKarachiTime } from "../../lib/dates";
 import { receiptAmount, receiptTypeLabel } from "../../lib/receiptPresentation";
 import { formatPaisa } from "../../lib/money";
 import { Skeleton } from "../ui/skeleton";
+import { WorkspaceToolbar } from "../layout/WorkspaceChrome";
 
 const icons = { income: ArrowDownLeft, expense: ArrowUpRight, capital_in: CirclePlus,
   withdrawal: ArrowUpRight, adjustment: ArrowLeftRight } as const;
@@ -69,10 +70,10 @@ export function TransactionRegister({ transactions, total, page, pageSize, loadi
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const countText = total === 1 ? "1 transaction" : `${total.toLocaleString()} transactions`;
   return <section className="transaction-register" aria-label="Transactions" aria-busy={loading || undefined}>
-    <div className="transactions-toolbar" role="group" aria-label="Search and filter transactions">
+    <WorkspaceToolbar className="transactions-page"><div className="transactions-toolbar" role="group" aria-label="Search and filter transactions">
     {toolbar}
     <div className="transaction-register-head"><span>{loading || error ? "—" : countText}</span></div>
-    </div>
+    </div></WorkspaceToolbar>
     {!loading && !error && total > 0 && <div className="transaction-columns" aria-hidden="true">
       <span>Date</span><span>Description</span><span>Type</span><span>Amount</span>
     </div>}

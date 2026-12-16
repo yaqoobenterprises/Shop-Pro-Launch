@@ -185,14 +185,6 @@
 @media(max-width:1100px) { .reference-settings .reference-personal-fields {grid-template-columns:minmax(0,1fr)} }
 @media(max-width:520px) { .reference-settings .reference-personal-fields .p2-actions>* {flex:1 1 auto} }
 
-/* Reports owns one scroll region, not the browser document. Keep the existing
-   sidebar and global header intact; constrain their common shell to the viewport. */
-html:has(.app-shell[data-report-workspace=true]),body:has(.app-shell[data-report-workspace=true]) {height:100%;overflow:hidden;overscroll-behavior:none}
-body:has(.app-shell[data-report-workspace=true]) #root {height:100%;min-height:0;overflow:hidden}
-.app-shell[data-report-workspace=true] {height:100vh;height:100dvh;max-height:100dvh;min-height:0;overflow:hidden}
-.app-shell[data-report-workspace=true] .sp-main-workspace {flex:1 1 0%;min-height:0;overflow:hidden}
-.app-shell[data-report-workspace=true] .sp-main-workspace>.workspace {flex:1 1 0%;min-height:0;min-width:0;overflow:hidden}
-.app-shell[data-report-workspace=true] #main-content[data-view=reports] {flex:1 1 0%;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain}
 .workspace .sp-workspace-page.reference-reports {flex:0 0 auto;min-height:0;padding-block:0 20px;gap:16px}
 .reference-reports .reference-report-header {display:grid;gap:12px;min-width:0;background:var(--ref-page);padding-block:12px 4px}
 .reference-reports .reference-report-header .sp-page-header {margin:0}

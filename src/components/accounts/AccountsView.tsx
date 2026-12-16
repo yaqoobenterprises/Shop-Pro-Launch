@@ -4,6 +4,7 @@ import { readWorkspace, useWorkspaceReadCache } from "../../context/WorkspaceRea
 import { LoadingShape } from "../common/LoadingShape";
 import { useDrilldown } from "../../context/DrilldownContext";
 import { WorkspacePageHeader } from "../layout/WorkspacePageHeader";
+
 import { TransferPreview } from "./TransferPreview";
 import "./accounts-workspace.css";
 import { accountColorSlots } from "../../lib/accountColors";
@@ -261,7 +262,16 @@ export const AccountsView: React.FC = () => {
   return (
     <div className="sp-workspace-page accounts-page">
       {confirmationDialog}
-      <WorkspacePageHeader view="accounts" headingRef={pageHeading} />
+      <WorkspacePageHeader view="accounts" headingRef={pageHeading} actions={<div className="accounts-quick-actions" role="group" aria-label="Account management">
+        <button type="button" aria-expanded={activeTool === "add"} aria-controls={activeTool === "add" ? "aq-account-create" : undefined}
+        onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "add" ? null : "add"); }}>
+        <Plus className="h-4 w-4" aria-hidden="true"/> New account
+        </button>
+        <button type="button" aria-expanded={activeTool === "transfer"} aria-controls={activeTool === "transfer" ? "aq-account-transfer" : undefined}
+        disabled={loadError || activeAccounts.length < 2} onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "transfer" ? null : "transfer"); }}>
+        <ArrowLeftRight className="h-4 w-4" aria-hidden="true"/> Move money
+        </button>
+        </div>} />
 
       {message && (
         <div className={`toast-note ${messageQueued ? "account-message--pending" : ""}`} role="status">
@@ -285,16 +295,7 @@ export const AccountsView: React.FC = () => {
             <AnimatedAmount amountPaisa={totalBalancePaisa} loading={isLoading && accounts.length === 0} error={loadError} />
           </strong>
         </div>
-        <div className="accounts-quick-actions" role="group" aria-label="Account management">
-        <button type="button" aria-expanded={activeTool === "add"} aria-controls={activeTool === "add" ? "aq-account-create" : undefined}
-        onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "add" ? null : "add"); }}>
-        <Plus className="h-4 w-4" aria-hidden="true"/> New account
-        </button>
-        <button type="button" aria-expanded={activeTool === "transfer"} aria-controls={activeTool === "transfer" ? "aq-account-transfer" : undefined}
-        disabled={loadError || activeAccounts.length < 2} onClick={event => { toolTrigger.current = event.currentTarget; setError(""); setActiveTool(current => current === "transfer" ? null : "transfer"); }}>
-        <ArrowLeftRight className="h-4 w-4" aria-hidden="true"/> Move money
-        </button>
-        </div>
+        
       </section>
       {!Number.isSafeInteger(totalBalancePaisa) && !isLoading && !loadError && <p role="status">The combined balance could not be verified. Review individual accounts.</p>}
       {/* Account Grid */}
