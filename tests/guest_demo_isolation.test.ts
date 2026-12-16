@@ -28,7 +28,8 @@ describe("Guest Demo Sandbox Isolation & Workspace Lifecycle", () => {
 
     expect(isDemoSessionActive()).toBe(true);
     expect(demoData.organization.id).toBe(DEMO_ORG.id);
-    expect(demoData.organization.name).toContain("Demo");
+    expect(demoData.organization.name).toBe("Maple Print & Stationery");
+    expect(demoData.user.avatar_url).toMatch(/^\/avatars\/avatar-\d{2}\.svg$/);
     expect(demoData.user.id).toBe(DEMO_USER.id);
     expect(demoData.user.role).toBe("OWNER");
 
@@ -40,7 +41,10 @@ describe("Guest Demo Sandbox Isolation & Workspace Lifecycle", () => {
     expect(accountNames).toContain("JazzCash Merchant");
 
     // Transactions seeded
-    expect(new Set(demoData.transactions.map(t => t.businessDate)).size).toBe(7);
+    expect(new Set(demoData.transactions.map(t => t.businessDate)).size).toBe(62);
+    expect(demoData.transactions).toHaveLength(186);
+    expect(new Set(demoData.transactions.map(t => t.categoryId)).size).toBe(6);
+    expect(demoData.transactions.every(t => t.organizationId === DEMO_ORG.id)).toBe(true);
     for (const account of demoData.accounts) {
       const movement = demoData.transactions.filter(t => t.accountId === account.id)
         .reduce((sum, t) => sum + (t.type === "expense" ? -t.amountPaisa : t.amountPaisa), 0);

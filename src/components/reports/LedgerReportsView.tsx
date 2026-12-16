@@ -39,8 +39,8 @@ export function LedgerReportsView(){
     </div>
     {data.metadataError&&<div><span className="sr-only" role="alert">{data.metadataError}</span><button type="button" aria-label="Retry report filters" onClick={()=>void data.reloadMetadata()}>Retry</button></div>}
     {unavailable&&<div className="reports-modern__error"><span className="sr-only" role="alert">{data.error||"Report amounts unavailable."}</span><button type="button" aria-label="Retry report" onClick={()=>void data.reload()}>Retry</button></div>}
-    {data.snapshot&&<p role="status" className="sr-only">{data.loading ? "Updating · Last verified report shown" :
-      data.snapshot.revision === null ? "Sample shop data" : "Verified at " + formatKarachiTime(data.snapshot.asOf)}</p>}
+    {data.snapshot&&data.snapshot.revision!==null&&<p role="status" className="sr-only">{data.loading ? "Updating · Last verified report shown" :
+      "Verified at " + formatKarachiTime(data.snapshot.asOf)}</p>}
     {compare&&previous&&<p className={comparison ? "sr-only" : "r2-muted"}>Compared with {formatDisplayDate(previous.fromDate)} – {formatDisplayDate(previous.toDate)}{comparison?"":unavailable?" · Unavailable":" · Loading"}</p>}
     <ReportSummary totals={report?.totals||calculateReportTotals([])} loading={loading} unavailable={unavailable} previous={comparison?.totals}/>
     <div className="r2-analysis">

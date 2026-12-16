@@ -78,9 +78,9 @@ export const MainShell: React.FC = () => {
 
   useEffect(() => {
     setShowRegionalSetup(Boolean(
-      regionSettingsEnabled && user?.role === "OWNER" && organization.region_configured === false,
+      !isDemoMode && regionSettingsEnabled && user?.role === "OWNER" && organization.region_configured === false,
     ));
-  }, [regionSettingsEnabled, user?.id, user?.role, organization.id, organization.region_configured]);
+  }, [isDemoMode, regionSettingsEnabled, user?.id, user?.role, organization.id, organization.region_configured]);
 
   const [syncIssue, setSyncIssue] = React.useState(false);
   const [syncing, setSyncing] = React.useState(false);

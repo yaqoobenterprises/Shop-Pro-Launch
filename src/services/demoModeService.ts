@@ -2,7 +2,7 @@ import { Organization, UserProfile } from "../types";
 import { LedgerAccount } from "../types/ledger";
 import { getKarachiBusinessDate } from "../lib/dates";
 import { getCachedAccounts, replaceCachedAccounts } from "./offlineAccountStore";
-import { enqueueOfflineTransaction, getOfflineQueue, dequeueOfflineTransaction } from "./offlineQueue";
+import { enqueueOfflineTransaction, getOfflineQueue, dequeueOfflineTransaction, type QueuedTransaction } from "./offlineQueue";
 import { SEED_CATEGORIES } from "../parser/matcher";
 import { sqliteRepository } from "./sqliteRepository";
 
@@ -11,15 +11,15 @@ export const DEMO_USER_ID = "demo-user-0001";
 
 export const DEMO_ORGANIZATION: Organization = {
   id: DEMO_ORGANIZATION_ID,
-  name: "Yaqoob Demo Electronics",
-  owner_name: "Jamal Yaqoob",
-  phone: "+92 300 1234567",
-  address: "Shop # 14, Hall Road, Lahore, Pakistan",
+  name: "Maple Print & Stationery",
+  owner_name: "Ali Ahmed",
+  phone: "",
+  address: "Karachi, Pakistan",
   currency: "PKR",
   currency_symbol: "Rs.",
   country: "Pakistan",
   timezone: "Asia/Karachi",
-  business_category: "Electronics & Mobile Shop",
+  business_category: "Printing & Stationery",
   tax_rate: 0,
   tax_enabled: false,
   invoice_prefix: "DEMO-",
@@ -31,11 +31,11 @@ export const DEMO_ORGANIZATION: Organization = {
 export const DEMO_PROFILE: UserProfile = {
   id: DEMO_USER_ID,
   email: "",
-  full_name: "Jamal Yaqoob",
+  full_name: "Ali Ahmed",
   role: "OWNER",
   organization_id: DEMO_ORGANIZATION_ID,
   is_active: true,
-  avatar_url: "/assets/jamal-yaqoob.webp",
+  avatar_url: "/avatars/avatar-08.svg",
   created_at: new Date().toISOString(),
 };
 
@@ -118,132 +118,55 @@ export async function resumeDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
 async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
   const todayStr = getKarachiBusinessDate();
 
-  // 1. Seed accounts into local cache
-  await replaceCachedAccounts(DEMO_ORGANIZATION_ID, DEMO_ACCOUNTS);
-
-  // 2. Cache categories for demo shop
-  try {
-    localStorage.setItem(
-      `shop-pro:parser-categories:${DEMO_ORGANIZATION_ID}`,
-      JSON.stringify(SEED_CATEGORIES),
-    );
-  } catch {
-    // The parser can use its built-in categories if localStorage is unavailable.
+  // Populate the isolated demo using the same category IDs and transaction
+  // records consumed by the real Cash Book, Accounts and Reports read paths.
+  const demoTransactions: QueuedTransaction[] = [];
+  const now = Date.now();
+  const descriptions = ["Photocopy and print order", "Legal stamp paper sale", "Document lamination"];
+  const costs = ["A4 paper restock", "Shop supplies and bills", "Stamp paper stock"];
+  const incomeCategories = SEED_CATEGORIES.filter(category => category.kind === "income");
+  const expenseCategories = SEED_CATEGORIES.filter(category => category.kind === "expense");
+  for (let offset = 61; offset >= 0; offset--) {
+    const date = new Date(todayStr + "T00:00:00+05:00");
+    date.setUTCDate(date.getUTCDate() - offset);
+    const day = new Date(date.getTime() + 5 * 3600000).toISOString().slice(0, 10);
+    const index = 61 - offset;
+    for (let slot = 0; slot < 3; slot++) {
+      const income = slot !== 2;
+      const categoryIndex = (index + slot) % 3;
+      const category = (income ? incomeCategories : expenseCategories)[categoryIndex];
+      const account = DEMO_ACCOUNTS[(index + slot) % DEMO_ACCOUNTS.length];
+      const amount = income ? 450 + ((index * 317 + slot * 149) % 2200) : 250 + ((index * 197) % 2900);
+      const note = (income ? descriptions : costs)[categoryIndex];
+      const time = Math.min(now, date.getTime() + (9 + slot * 3) * 3600000);
+      const id = "demo-history-" + day + "-" + slot;
+      demoTransactions.push({ id, idempotencyKey:id, organizationId: DEMO_ORGANIZATION_ID,
+        createdBy: DEMO_USER_ID, createdByName: DEMO_PROFILE.full_name, accountId: account.id,
+        type: income ? "income" : "expense", amountPaisa: amount * 100, categoryId:category.id,
+        categoryName:category.name, businessDate:day, deviceEntryTime:new Date(time).toISOString(),
+        note, rawText:note, status:"queued", attempts:0, createdAt:time });
+    }
   }
+  const accounts = DEMO_ACCOUNTS.map(account => {
+    const movement = demoTransactions.filter(tx => tx.accountId === account.id)
+      .reduce((sum,tx) => sum + (tx.type === "expense" ? -tx.amountPaisa : tx.amountPaisa), 0);
+    const balance_paisa = account.opening_balance * 100 + movement;
+    return { ...account, balance_paisa, current_balance: balance_paisa / 100 };
+  });
+  try {
+    localStorage.setItem(`shop-pro:parser-categories:${DEMO_ORGANIZATION_ID}`, JSON.stringify(SEED_CATEGORIES));
+  } catch { /* Built-in categories remain available. */ }
 
-  // 3. Clear any leftover demo items from queue before seeding fresh sample entries
+  // Never remove or overwrite another organization's locally stored records.
   const existingQueue = await getOfflineQueue();
   for (const item of existingQueue) {
-    if (item.organizationId === DEMO_ORGANIZATION_ID) {
-      await dequeueOfflineTransaction(item.idempotencyKey);
-    }
+    if (item.organizationId === DEMO_ORGANIZATION_ID) await dequeueOfflineTransaction(item.idempotencyKey);
   }
-
-  // 4. Seed a week of local sample activity with opening-to-current account reconciliation.
-  const demoTransactions = [
-    {
-      id: "demo-tx-1",
-      idempotencyKey: `demo-tx-${Date.now()}-1`,
-      organizationId: DEMO_ORGANIZATION_ID,
-      createdBy: DEMO_USER_ID,
-      accountId: "demo-acc-cash-1",
-      type: "income",
-      amountPaisa: 1850000, // Rs 18,500
-      categoryId: "cat-sale",
-      categoryName: "Sale",
-      businessDate: todayStr,
-      deviceEntryTime: new Date(Date.now() - 3600000 * 3).toISOString(), // 3 hours ago
-      note: "LED Monitor 24-inch sale",
-      rawText: "sale 18500 led monitor cash",
-      createdByName: "Jamal Yaqoob",
-      status: "queued" as const,
-      attempts: 0,
-      createdAt: Date.now() - 3600000 * 3,
-    },
-    {
-      id: "demo-tx-2",
-      idempotencyKey: `demo-tx-${Date.now()}-2`,
-      organizationId: DEMO_ORGANIZATION_ID,
-      createdBy: DEMO_USER_ID,
-      accountId: "demo-acc-cash-1",
-      type: "expense",
-      amountPaisa: 45000, // Rs 450
-      categoryId: "cat-tea",
-      categoryName: "Tea & Refreshments",
-      businessDate: todayStr,
-      deviceEntryTime: new Date(Date.now() - 3600000 * 2).toISOString(), // 2 hours ago
-      note: "Morning chai and samosas for staff",
-      rawText: "chai samosa 450",
-      createdByName: "Jamal Yaqoob",
-      status: "queued" as const,
-      attempts: 0,
-      createdAt: Date.now() - 3600000 * 2,
-    },
-    {
-      id: "demo-tx-3",
-      idempotencyKey: `demo-tx-${Date.now()}-3`,
-      organizationId: DEMO_ORGANIZATION_ID,
-      createdBy: DEMO_USER_ID,
-      accountId: "demo-acc-bank-1",
-      type: "income",
-      amountPaisa: 750000, // Rs 7,500
-      categoryId: "cat-sale",
-      categoryName: "Sale",
-      businessDate: todayStr,
-      deviceEntryTime: new Date(Date.now() - 3600000 * 1).toISOString(), // 1 hour ago
-      note: "Cables & power bank batch",
-      rawText: "sale 7500 bank meezan transfer",
-      createdByName: "Jamal Yaqoob",
-      status: "queued" as const,
-      attempts: 0,
-      createdAt: Date.now() - 3600000 * 1,
-    },
-    {
-      id: "demo-tx-4",
-      idempotencyKey: `demo-tx-${Date.now()}-4`,
-      organizationId: DEMO_ORGANIZATION_ID,
-      createdBy: DEMO_USER_ID,
-      accountId: "demo-acc-cash-1",
-      type: "expense",
-      amountPaisa: 320000, // Rs 3,200
-      categoryId: "cat-util",
-      categoryName: "Utilities",
-      businessDate: todayStr,
-      deviceEntryTime: new Date(Date.now() - 1800000).toISOString(), // 30 mins ago
-      note: "Shop backup generator fuel",
-      rawText: "generator petrol 3200",
-      createdByName: "Jamal Yaqoob",
-      status: "queued" as const,
-      attempts: 0,
-      createdAt: Date.now() - 1800000,
-    },
-  ];
-  const previousDays = [[9200, 11400], [18400, 4100], [6150, 12000],
-    [12200, 5600], [10800, 16600], [5400, 12300]];
-  for (const [index, [income, expense]] of previousDays.entries()) {
-    const date = new Date(`${todayStr}T08:00:00Z`);
-    date.setUTCDate(date.getUTCDate() - (previousDays.length - index));
-    const entries: [string, number, string, string, string][] = [
-      ["income", income, "cat-sale", "Sale", DEMO_ACCOUNTS[0].id],
-      ["expense", expense, "cat-util", "Utilities", DEMO_ACCOUNTS[0].id],
-    ];
-    if (index === 1) entries.push(["capital_in", 17500, "", "Capital added", DEMO_ACCOUNTS[1].id]);
-    if (index === 3) entries.push(["income", 8500, "cat-sale", "Sale", DEMO_ACCOUNTS[2].id]);
-    for (const [type, value, categoryId, categoryName, accountId] of entries) {
-      const id = `demo-trend-${index}-${type}-${accountId}`;
-      const description = type === "income" ? "Counter sales" : type === "expense" ? "Shop operating costs" : "Owner contribution";
-      demoTransactions.push({
-        ...demoTransactions[0], id, idempotencyKey: id, type, amountPaisa: value * 100,
-        categoryId, categoryName, accountId,
-        businessDate: date.toISOString().slice(0, 10), deviceEntryTime: date.toISOString(),
-        createdAt: date.getTime(), note: description, rawText: description,
-      });
-    }
+  // Bounded batches avoid hundreds of simultaneous IndexedDB connections.
+  for (let index = 0; index < demoTransactions.length; index += 12) {
+    await Promise.all(demoTransactions.slice(index,index+12).map(enqueueOfflineTransaction));
   }
-
-  for (const tx of demoTransactions) {
-    await enqueueOfflineTransaction(tx);
-  }
+  await replaceCachedAccounts(DEMO_ORGANIZATION_ID, accounts);
 
   // 5. Cache locally in SQLite if available
   try {
@@ -257,7 +180,7 @@ async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
 
   try {
     localStorage.setItem("yaqoob_demo_mode", "true");
-    localStorage.setItem("yaqoob_demo_accounts", JSON.stringify(DEMO_ACCOUNTS));
+    localStorage.setItem("yaqoob_demo_accounts", JSON.stringify(accounts));
     localStorage.setItem("yaqoob_demo_transactions", JSON.stringify(demoTransactions));
   } catch {
     // IndexedDB-backed demo data remains available if localStorage is blocked.
@@ -267,7 +190,7 @@ async function seedDemoWorkspace(): Promise<DemoWorkspaceSetupResult> {
     organization: DEMO_ORGANIZATION,
     profile: DEMO_PROFILE,
     user: DEMO_PROFILE,
-    accounts: DEMO_ACCOUNTS,
+    accounts,
     transactions: demoTransactions,
   };
 }
