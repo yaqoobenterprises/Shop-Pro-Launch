@@ -5,8 +5,8 @@ import { useChartTheme } from "./useChartTheme";
 import { EChart } from "./EChart";
 import { cashFlowOptions, exactMoney, type ChartMode } from "./echartsOptions";
 
-interface Props { rows: ReportTrendBucket[]; range: string; initialMode?: ChartMode; resultOnly?: boolean; compactSingle?: boolean; minimal?: boolean; animateEntrance?: boolean }
-export const CashFlowChart: React.FC<Props> = ({ rows, range, initialMode = "bars", resultOnly = false, compactSingle = false, minimal = false, animateEntrance }) => {
+interface Props { rows: ReportTrendBucket[]; range: string; initialMode?: ChartMode; resultOnly?: boolean; compactSingle?: boolean; minimal?: boolean; animateEntrance?: boolean; referenceStyle?: boolean }
+export const CashFlowChart: React.FC<Props> = ({ rows, range, initialMode = "bars", resultOnly = false, compactSingle = false, minimal = false, animateEntrance, referenceStyle = false }) => {
   const colors = useChartTheme();
   const [entrance] = useState(animateEntrance);
   const id = useId();
@@ -17,14 +17,14 @@ export const CashFlowChart: React.FC<Props> = ({ rows, range, initialMode = "bar
   const index = rows.findIndex(r => r.key === selectedKey);
   const selected = single ? rows[0] : rows[index];
   const pick = (i: number) => setSelectedKey(rows[Math.max(0, Math.min(rows.length - 1, i))]?.key ?? null);
-  const option = useMemo(() => cashFlowOptions(rows, displayMode, colors), [rows, displayMode, colors]);
+  const option = useMemo(() => cashFlowOptions(rows, displayMode, colors, referenceStyle), [rows, displayMode, colors, referenceStyle]);
   const invalid = rows.some(r => [r.income_paisa, r.expense_paisa, r.net_profit_paisa].some(v => !Number.isSafeInteger(v)));
   const activity = rows.some(r => r.income_paisa || r.expense_paisa || r.net_profit_paisa);
   const labels = displayMode === "result" ? [{ name: "Net result", key: "net_profit_paisa" as const, color: "var(--sp-chart-result)" }] : [{ name: "Income", key: "income_paisa" as const, color: "var(--sp-chart-income)" }, { name: "Expenses", key: "expense_paisa" as const, color: "var(--sp-chart-expense)" }];
   if (invalid) return <p role="status">Chart amounts unavailable.</p>;
   return <div className={`clarity-chart${minimal ? " clarity-chart--minimal" : ""}`}>
     {!activity ? <div className="clarity-chart-empty"><ChartNoAxesCombined size={28} aria-hidden="true" /><strong>No income or expenses for this period.</strong><span>Recorded activity will appear here.</span></div> : <>
-      <div className="clarity-chart-toolbar"><div className="clarity-chart-legend">{labels.map(l => <span key={l.key}><i style={{ background: l.color }} />{l.name}</span>)}</div>
+      <div className="clarity-chart-toolbar"><div className="clarity-chart-legend">{referenceStyle && displayMode==="result" ? <><span><i style={{background:"var(--sp-chart-income)"}}/>Positive</span><span><i style={{background:"var(--sp-chart-expense)"}}/>Negative</span></> : labels.map(l => <span key={l.key}><i style={{ background: l.color }} />{l.name}</span>)}</div>
         {!resultOnly && <div className="clarity-segment" role="group" aria-label="Chart style">{([{ value: "bars", name: "Bars", Icon: ChartColumn }, { value: "lines", name: "Lines", Icon: ChartLine }, { value: "result", name: "Net result", Icon: TrendingUp }] as const).filter(item => !single || item.value !== "lines").map(({ value, name, Icon }) => <button key={value} type="button" aria-label={name} aria-pressed={displayMode === value} onClick={() => setMode(value)}><Icon size={15} /><span>{name}</span></button>)}</div>}
       </div>
       <EChart option={option} animateEntrance={entrance} height={single ? 210 : 280} label={`Cash flow · ${range}. ${single ? "Exact amounts below." : "Use arrow keys to explore exact values."}`} descriptionId={`${id}-selection`} onSelect={single ? undefined : pick} onKeyDown={single ? undefined : e => {

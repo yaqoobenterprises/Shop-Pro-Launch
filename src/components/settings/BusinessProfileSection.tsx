@@ -1,3 +1,4 @@
+import { AutoGrowTextarea } from "../common/AutoGrowTextarea";
 import { useEffect,useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { businessFields, type BusinessFields } from "../../services/businessProfileService";
@@ -19,7 +20,7 @@ export function BusinessProfileSection(){
         <label className="settings-field"><span>Business email</span><input type="email" autoComplete="email" maxLength={254} value={form.email} disabled={!canEdit||busy} onChange={e=>change("email",e.target.value)}/></label>
         <label className="settings-field"><span>Phone number</span><input type="tel" autoComplete="tel" maxLength={50} value={form.phone} disabled={!canEdit||busy} onChange={e=>change("phone",e.target.value)}/></label>
       </div>
-      <label className="settings-field"><span>Business address</span><textarea autoComplete="street-address" maxLength={1000} rows={3} value={form.address} disabled={!canEdit||busy} onChange={e=>change("address",e.target.value)}/></label>
+      <label className="settings-field"><span>Business address</span><AutoGrowTextarea autoComplete="street-address" maxLength={1000} rows={3} value={form.address} disabled={!canEdit||busy} onChange={e=>change("address",e.target.value)}/></label>
       {error&&<p role="alert" className="p2-error">{error}</p>}{message&&<p role="status" className="p2-message">{message}</p>}
       {canEdit&&<div className="p2-actions">{dirty&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>{setForm(businessFields(organization));setError("");}}>Discard</button>}<button type="submit" className="button button-primary" disabled={busy||!dirty}>{busy?"Saving…":"Save business details"}</button></div>}
     </form>

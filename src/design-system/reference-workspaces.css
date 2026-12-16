@@ -1,0 +1,165 @@
+/* Reference-inspired Settings and Reports; all tokens are Shop Pro's own.
+   Scope to these pages and their opted-in portals. Never style application navigation. */
+:is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog) {
+  --ref-page:var(--sp-canvas);--ref-card:var(--sp-surface);--ref-field:var(--sp-surface-subtle);
+  --ref-pop:var(--sp-surface-raised);--ref-accent:var(--sp-primary);--ref-text:var(--sp-text);
+  --ref-muted:var(--sp-text-secondary);--ref-focus:color-mix(in srgb,var(--sp-primary) 19%,var(--sp-surface-subtle));
+  font-family:var(--sp-font); color:var(--ref-text); font-variant-numeric:tabular-nums;
+}
+:is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog) :is(button,input,textarea,select,summary,[role=option],[role=menuitem],[tabindex]) {
+  border:0!important;outline:0!important;box-shadow:none!important; min-inline-size:0;
+}
+:is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog) :is(button,input,textarea,select,summary,[role=option],[role=menuitem],[tabindex]):focus-visible {
+  background-color:var(--ref-focus)!important;outline:0!important;box-shadow:none!important;
+}
+:is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog) :is(.button-primary,.bg-primary):focus-visible {
+  background-color:var(--sp-primary-hover)!important;color:var(--sp-on-primary)!important;
+}
+:is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog) :is(input:not([type=checkbox]):not([type=file]):not([type=range]),textarea,.workspace-control) {
+  min-height:44px;max-width:100%;border-radius:14px;background:var(--ref-field);
+  padding:12px 16px;color:var(--ref-text);caret-color:var(--ref-accent);font:inherit;
+}
+:is(.reference-settings,.reference-reports,.reference-dialog) textarea {resize:none;min-height:104px;overflow:hidden;max-width:100%}
+:is(.reference-settings,.reference-reports,.reference-dialog) :is(.button,.settings-secondary-action) {border-radius:13px;min-height:44px;font-weight:700;max-width:100%;white-space:normal}
+:is(.reference-settings,.reference-reports,.reference-dialog) .button-secondary {background:var(--ref-field)}
+:is(.reference-settings,.reference-reports,.reference-dialog) .button-primary {background:var(--ref-accent);color:var(--sp-on-primary)}
+:is(.reference-settings,.reference-reports,.reference-dialog) :is(.button,.settings-secondary-action):active:not(:disabled) {transform:scale(.98)}
+.reference-popup:is(.sp-menu,.sp-popover) {border:0!important;outline:0!important;box-shadow:none!important;background:var(--ref-pop);border-radius:15px;padding:6px;max-width:calc(100vw - 16px)}
+.reference-popup :is([role=option],[role=menuitem]) {border-radius:10px;min-height:44px;overflow-wrap:anywhere}
+.reference-popup :is([role=option][aria-selected=true],[role=menuitem][data-highlighted]) {color:var(--ref-accent);background:var(--ref-field)}
+.reference-popup .sp-select-search,.reference-popup .border-b {border:0!important;background:var(--ref-field);border-radius:10px}
+.reference-dialog.sp-dialog {background:var(--ref-pop);border:0!important;outline:0!important;box-shadow:none!important;border-radius:24px;max-width:calc(100vw - 24px)}
+.reference-dialog :is(.sp-dialog-heading,.sp-dialog-body) {min-width:0;overflow-wrap:anywhere;border:0}
+.reference-dialog .p2-avatar-grid button[aria-pressed=true] {background:var(--sp-surface-selected);outline:0!important}
+.reference-dialog .p2-avatar-grid button:focus-visible {background:var(--ref-focus)!important}
+/* Settings reference: grouped navigation, one tonal panel, readable form rhythm. */
+.workspace.sp-settings-screen .settings-page.reference-settings {max-width:1120px;padding:20px clamp(16px,3vw,32px) 64px;gap:24px}
+.workspace.sp-settings-screen .reference-settings .settings-layout {grid-template-columns:240px minmax(0,1fr);gap:36px;align-items:start}
+.workspace.sp-settings-screen .reference-settings .sp-page-header {margin:0;align-self:stretch}
+.workspace.sp-settings-screen .reference-settings h1 {font-size:clamp(26px,2.4vw,30px);font-weight:800;letter-spacing:-.03em}
+.sp-settings-screen .reference-settings .settings-nav {display:grid;gap:2px;top:24px}
+.sp-settings-screen .reference-settings .settings-nav-group {background:transparent;padding:0;margin:0;border:0;box-shadow:none}
+.sp-settings-screen .reference-settings .settings-nav-label {margin:14px 0 5px;padding:0 12px;font-size:12.5px;font-weight:600;color:var(--ref-muted)}
+.sp-settings-screen .reference-settings .settings-nav-item {border-radius:12px;padding:11px 12px;font-weight:600;gap:12px;min-height:44px;transition:background .25s,color .2s}
+.sp-settings-screen .reference-settings .settings-nav-item.is-active {background:var(--ref-card);color:var(--ref-accent);font-weight:700}
+.sp-settings-screen .reference-settings .settings-nav-chevron {display:none}
+.sp-settings-screen .reference-settings .settings-nav-search {background:var(--ref-card);border-radius:14px;margin-bottom:10px}
+.sp-settings-screen .reference-settings .settings-nav-search input {background:transparent!important;padding:8px 0}
+.sp-settings-screen .reference-settings .settings-nav-search:focus-within {background:var(--ref-focus)}
+.sp-settings-screen .reference-settings .settings-content {max-width:none;min-width:0}
+.sp-settings-screen .reference-settings .settings-content > [role=region]:not([hidden]) {background:var(--ref-card);padding:clamp(18px,3vw,34px);border-radius:28px;animation:ref-enter .4s cubic-bezier(.2,.7,.2,1) both;min-width:0}
+.sp-settings-screen .reference-settings .settings-section,.sp-settings-screen .reference-settings .p2-profile .p2-card {background:none;padding:0!important;border:0!important;box-shadow:none!important;border-radius:0;min-width:0}
+.sp-settings-screen .reference-settings .p2-profile {grid-template-columns:minmax(0,1fr);gap:34px}
+.reference-settings .reference-section-heading {display:flex;align-items:center;gap:14px;margin:0 0 4px}
+.reference-settings .reference-section-heading h2,.sp-settings-screen .reference-settings .settings-section h2 {font-size:22px;font-weight:800;letter-spacing:-.02em}
+.sp-settings-screen .reference-settings .p2-card h2 {font-size:15px;letter-spacing:0;font-weight:700;margin-bottom:16px}
+.reference-settings .settings-icon,.reference-settings .recovery-tool__icon {width:46px;height:46px;flex:none;background:var(--ref-field);border-radius:15px;color:var(--ref-accent);display:grid;place-items:center}
+.reference-settings .settings-icon svg {width:20px;height:20px}
+.sp-settings-screen .reference-settings .p2-card :is(.p2-form,.p2-avatar-area,.p2-grid) {gap:16px}
+.sp-settings-screen .reference-settings .p2-card .p2-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.sp-settings-screen .reference-settings .p2-card .p2-login {grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:18px}
+.reference-settings .settings-field > span:first-child {font-size:13px;font-weight:600;color:var(--ref-muted)}
+.reference-settings .p2-avatar-actions .button-secondary,.reference-settings .p2-avatar-actions .settings-secondary-action {background:transparent;color:var(--ref-muted);padding:8px 10px}
+.reference-settings .p2-avatar-actions :is(button):hover {background:var(--ref-field);color:var(--ref-text)}
+.reference-settings .settings-summary-row,.reference-settings .settings-regional-details>div {background:var(--ref-field);padding:14px 16px;border-radius:15px;border:0!important;min-width:0}
+.reference-settings .settings-subsection {margin-top:28px;border:0!important;box-shadow:none;background:none}
+.sp-settings-screen .reference-settings .theme-choices {grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px}
+.sp-settings-screen .reference-settings .settings-section .theme-choice {display:grid;grid-template-columns:1fr;gap:12px;padding:12px;border-radius:20px;background:var(--ref-field);box-shadow:none!important;opacity:.82;transition:opacity .2s,transform .2s,background .2s}
+.sp-settings-screen .reference-settings .settings-section .theme-choice:hover {opacity:1;transform:translateY(-2px)}
+.sp-settings-screen .reference-settings .settings-section .theme-choice[aria-pressed=true] {opacity:1;background:var(--ref-focus);color:var(--ref-text)}
+.sp-settings-screen .reference-settings .theme-choice__preview {height:104px;padding:10px;border-radius:12px}
+.sp-settings-screen .reference-settings .theme-choice[data-theme=system] .theme-choice__preview {background:var(--sp-canvas)}
+.reference-settings .theme-choice__label {padding:0 4px 2px;font-weight:700;min-width:0;flex-wrap:wrap}
+.reference-settings .settings-category-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--ref-field);border-radius:14px;border:0!important}
+.reference-settings .settings-category-tabs button {border-radius:11px;color:var(--ref-muted);font-weight:700}
+.reference-settings .settings-category-tabs button[aria-pressed=true] {background:var(--ref-card);color:var(--ref-text)}
+.reference-settings .settings-create-category {background:var(--ref-field);border-radius:16px;padding:14px;animation:ref-enter .25s both}
+.reference-settings .settings-create-category :is(input,.workspace-control) {background:var(--ref-pop)}
+.sp-settings-screen .reference-settings .settings-category-list>div {padding:10px 12px;min-height:52px;border-radius:14px;border:0!important;animation:ref-enter .25s both}
+.reference-settings .settings-category-list>div:hover {background:var(--ref-field)}
+.reference-settings .recovery-tool {padding-block:22px;border:0}
+.reference-settings .recovery-tool summary {color:var(--ref-muted);border-radius:10px}
+.reference-settings .recovery-tools .settings-subsection {padding:18px 20px;border-radius:16px;background:var(--ref-field)}
+/* Reports reference: full-width trend, then two independent category rankings. */
+.workspace .sp-workspace-page.reference-reports {max-width:1440px;padding:28px clamp(16px,2.6vw,36px) 56px;gap:16px}
+.reference-reports .sp-page-heading h1 {font-size:clamp(26px,2.4vw,30px);font-weight:800}
+.reference-reports .r2-toolbar {gap:8px}
+.reference-reports .r2-toolbar .workspace-control {background:var(--ref-card);font-weight:700;border-radius:14px;min-height:44px}
+.reference-reports .r2-filter-buttons .button,.reference-reports .r2-compare {background:var(--ref-card);border-radius:14px;min-height:44px;padding:10px 16px;font-weight:700}
+.reference-reports .reference-filter-count {background:var(--ref-accent);color:var(--sp-on-primary);border-radius:99px;min-width:20px;padding:2px 6px;font-size:11px}
+.reference-reports .reference-filter-collapse {width:100%;display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.3,.8,.3,1)}
+.reference-reports .reference-filter-collapse>div {overflow:hidden;min-height:0}
+.reference-reports .reference-filter-collapse[data-open=true] {grid-template-rows:1fr}
+.reference-reports .r2-filters {margin-top:8px;border-radius:18px;padding:12px;display:flex;flex-wrap:wrap;gap:8px}
+.reference-reports .r2-filters .workspace-control {background:var(--ref-field);flex:1 1 150px}
+.reference-reports .r2-compare {position:relative;gap:10px}
+.reference-reports .r2-compare input {position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.reference-reports .reference-switch-track {width:34px;height:20px;flex:none;border-radius:99px;background:var(--ref-field);position:relative;transition:background .25s}
+.reference-reports .reference-switch-track::after {content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--ref-muted);transition:transform .25s cubic-bezier(.3,1.4,.4,1),background .25s}
+.reference-reports .r2-compare input:checked+.reference-switch-track {background:color-mix(in srgb,var(--ref-accent) 35%,var(--ref-field))}
+.reference-reports .r2-compare input:checked+.reference-switch-track::after {transform:translateX(14px);background:var(--ref-accent)}
+.reference-reports .r2-compare:has(:focus-visible) {background:var(--ref-focus)}
+.reference-reports .r2-range {font-size:13px;margin:8px 4px 0}
+.reference-reports .sp-financial-summary {background:var(--ref-card);padding:8px;border-radius:30px;border:0;box-shadow:none}
+.reference-reports .sp-financial-summary .sp-financial-grid {gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.reference-reports .sp-financial-grid>:is(.sp-financial-metric,.sp-financial-summary__header) {min-height:148px;justify-content:flex-start;gap:12px;padding:20px 22px;border:0;box-shadow:none;border-radius:22px;animation:ref-enter .4s both;min-width:0}
+.reference-reports .sp-financial-grid :is(.sp-financial-metric__amount,.sp-financial-summary__count) {font-size:clamp(20px,2vw,28px);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.reference-reports .sp-financial-grid .sp-financial-metric[data-tone=income]:not(:last-child) .sp-financial-metric__amount {color:var(--sp-income)}
+.reference-reports .sp-financial-grid .sp-financial-metric[data-tone=expense]:not(:last-child) .sp-financial-metric__amount {color:var(--sp-expense)}
+.reference-reports .sp-financial-grid .sp-financial-metric:last-child,.reference-reports .sp-financial-grid .sp-financial-metric:last-child[data-tone=expense] {background:var(--sp-surface-selected);color:var(--ref-text)}
+.reference-reports .sp-financial-grid small {font-size:12px;color:var(--ref-muted);margin-top:auto;overflow-wrap:anywhere}
+.reference-reports .r2-analysis {grid-template-columns:minmax(0,1fr);gap:16px}
+.reference-reports .r2-breakdowns {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.reference-reports .r2-panel {padding:clamp(18px,2.5vw,26px);border-radius:24px;border:0;box-shadow:none}
+.reference-reports .r2-panel h2 {font-size:16px;font-weight:700}
+.reference-reports .sp-echart {height:340px!important;max-width:100%;min-width:0}
+.reference-reports .clarity-chart-toolbar {gap:12px;flex-wrap:wrap}
+.reference-reports .clarity-segment {padding:4px;border-radius:12px;max-width:100%;flex-wrap:wrap;background:var(--ref-field)}
+.reference-reports .clarity-segment button {padding:8px 12px;border-radius:9px;min-height:40px}
+.reference-reports .clarity-segment button[aria-pressed=true] {background:var(--ref-card);color:var(--ref-text)}
+.reference-reports .r2-categories {gap:2px}
+.reference-reports .r2-categories li {padding:9px 10px;border-radius:12px;transition:background .2s;min-width:0}
+.reference-reports .r2-categories li:hover {background:var(--ref-field)}
+.reference-reports .r2-category-label span {white-space:normal;overflow-wrap:anywhere;min-width:0}
+.reference-reports .r2-track {height:8px;background:var(--ref-field)}
+@keyframes ref-enter {from {opacity:0;transform:translateY(6px)} to {opacity:1;transform:none}}
+@media(max-width:1180px) {
+  .reference-reports .sp-financial-summary .sp-financial-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .reference-reports .sp-financial-grid>:is(.sp-financial-metric,.sp-financial-summary__header) {min-height:128px;padding:16px}
+}
+@media(max-width:999px) {
+  .workspace.sp-settings-screen .reference-settings .settings-layout {grid-template-columns:minmax(0,1fr);gap:18px}
+  .sp-settings-screen .reference-settings.settings-v2--detail .settings-nav {display:none}
+  .sp-settings-screen .reference-settings .settings-nav {position:static}
+}
+@media(max-width:767px) {
+  .workspace .sp-workspace-page.reference-reports {padding:14px 16px 40px}
+  .workspace.sp-settings-screen .settings-page.reference-settings {padding:12px 16px 36px;gap:18px}
+  .reference-reports .r2-toolbar .r2-dates-toggle {display:none}
+  .reference-reports .r2-toolbar .r2-dates {display:flex;flex:1 1 100%;order:0}
+  .reference-reports .r2-dates>.workspace-control {flex:1 1 88px;min-width:0;padding-inline:10px}
+  .reference-reports .r2-range>span,.reference-reports .r2-range:not(:has(strong)) {display:flex}
+  .reference-reports .r2-breakdowns,.reference-reports .r2-analysis .r2-breakdowns {grid-template-columns:minmax(0,1fr)}
+  .reference-reports .sp-echart {height:280px!important}
+  .reference-reports .sp-financial-summary {background:none;padding:0;border-radius:0}
+  .reference-reports .sp-financial-grid>:is(.sp-financial-metric,.sp-financial-summary__header) {background:var(--ref-card);min-height:115px}
+  .reference-reports .r2-panel {padding:16px}
+  .reference-reports .r2-category-label strong {max-width:50%}
+  .sp-settings-screen .reference-settings .p2-card .p2-grid,.sp-settings-screen .reference-settings .p2-card .p2-login {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:520px) {
+  .sp-settings-screen .reference-settings .theme-choices {grid-template-columns:minmax(0,1fr)}
+  .sp-settings-screen .reference-settings .settings-section .theme-choice {display:grid;grid-template-columns:1fr}
+  .sp-settings-screen .reference-settings .theme-choice__preview {height:80px}
+  .reference-settings .settings-create-category {grid-template-columns:minmax(0,1fr)}
+  .reference-settings .recovery-tool {grid-template-columns:minmax(0,1fr)}
+  .reference-reports .sp-financial-summary .sp-financial-grid {grid-template-columns:minmax(0,1fr)}
+  .reference-reports .r2-filters>.workspace-control {flex:1 1 100%}
+  .reference-reports .clarity-segment button {padding-inline:7px;gap:4px}
+}
+@media(prefers-reduced-motion:reduce) {
+  :is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog),:is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog) *,:is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog) *::before,:is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog) *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+@media(forced-colors:active) {
+  :is(.reference-settings,.reference-reports,.reference-popup,.reference-dialog) :focus-visible {background:Highlight!important;color:HighlightText!important;forced-color-adjust:none}
+}

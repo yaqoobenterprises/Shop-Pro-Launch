@@ -57,7 +57,8 @@
       "ui/profile-2": false,
       "maintenance/github-hygiene": false,
       "release/cashbook-current": false,
-      "ui/next-polish-batch": false
+      "ui/next-polish-batch": false,
+      "feature/settings-reports-reference": false
     }
   }
 }

@@ -1,3 +1,4 @@
+import { AutoGrowTextarea } from "../common/AutoGrowTextarea";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { getKarachiBusinessDate } from "../../lib/dates";
@@ -96,7 +97,7 @@ export function PaperRegisterImportModal({ onClose, onImportComplete }: { onClos
         </Select>
       </label>
       <label className="block">Register CSV
-        <textarea className="input min-h-28 w-full" value={text} disabled={busy || Boolean(progress)}
+        <AutoGrowTextarea className="input min-h-28 w-full" value={text} disabled={busy || Boolean(progress)}
           onChange={event => { setText(event.target.value); setPreview([]); setError(""); }} />
       </label>
       <button type="button" className="button button-secondary" disabled={!text.trim() || loading || busy || Boolean(progress)}
