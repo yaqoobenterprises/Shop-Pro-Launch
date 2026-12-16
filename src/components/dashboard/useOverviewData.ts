@@ -5,6 +5,7 @@ import { loadPeriodAnalytics } from "../../services/periodAnalyticsService";
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import type { CategoryBreakdown, DailySummary, LedgerAccount } from "../../types/ledger";
 import type { ReportTrendBucket, calculateReportTotals } from "../../lib/reportAnalytics";
+import { isDemoSessionActive } from "../../services/demoModeService";
 
 type Summary = DailySummary | ReturnType<typeof calculateReportTotals>;
 interface PeriodState {
@@ -47,10 +48,9 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
   const loadAccounts = useCallback(async () => {
     const request = ++accountRequest.current;
     setAccountsLoading(true);
-    setAccountsError(null);
     try {
       const result = await readWorkspace(cache, "overview:accounts", async () => {
-      const result = await ledgerService.getPaymentAccounts();
+      const result = await ledgerService.getPaymentAccounts({ requireCloudSource: !isDemoSessionActive() });
       // A total outside the supported integer range must never be rounded for display.
       let total = 0n;
       for (const account of result.filter(item => item.is_active)) {
@@ -62,7 +62,7 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
       }
       return result;
       });
-      if (request === accountRequest.current) { setAccounts(result); setAccountsReady(true); }
+      if (request === accountRequest.current) { setAccounts(result); setAccountsReady(true); setAccountsError(null); }
     } catch (error) {
       if (request === accountRequest.current) { setAccountsError(message(error)); setAccounts([]); setAccountsReady(false); }
     } finally {
@@ -72,10 +72,10 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
 
   const loadCategories = useCallback(async () => {
     const request = ++categoryRequest.current;
-    setPeriod(state => ({ ...state, categoriesLoading: true, categoriesError: null, categories: [] }));
+    setPeriod(state => ({ ...state, categoriesLoading: true }));
     try {
       const categories = await ledgerService.getCategoryBreakdown(start);
-      if (request === categoryRequest.current) setPeriod(state => ({ ...state, categories, categoriesLoading: false }));
+      if (request === categoryRequest.current) setPeriod(state => ({ ...state, categories, categoriesError: null, categoriesLoading: false }));
     } catch (error) {
       if (request === categoryRequest.current) setPeriod(state => ({ ...state, categoriesError: message(error), categoriesLoading: false }));
     }
@@ -84,7 +84,7 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
   const loadPeriod = useCallback(async () => {
     const request = ++periodRequest.current;
     ++categoryRequest.current;
-    setPeriod(state => !day && state.key === key ? { ...state, loading: true, categoriesLoading: true, error: null } : emptyPeriod(key));
+    setPeriod(state => state.key === key ? { ...state, loading: true, categoriesLoading: true } : emptyPeriod(key));
     setComparisonVersion(version => version + 1);
     if (start > end) {
       setPeriod({ ...emptyPeriod(key), loading: false, categoriesLoading: false,
@@ -96,9 +96,9 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
         ledgerService.getDailySummary(start).then(summary => {
           verifySummary(summary);
           if (summary.is_partial) throw new Error("Posted daily totals are unavailable. Reconnect to refresh.");
-          if (request === periodRequest.current) setPeriod(state => ({ ...state, summary, loading: false }));
+          if (request === periodRequest.current) setPeriod(state => ({ ...state, summary, error: null, loading: false }));
         }).catch(error => {
-          if (request === periodRequest.current) setPeriod(state => ({ ...state, error: message(error), loading: false }));
+          if (request === periodRequest.current) setPeriod(state => ({ ...state, summary: null, error: message(error), loading: false }));
         }),
         loadCategories(),
       ]);
@@ -147,6 +147,6 @@ export function useOverviewData(day: boolean, start: string, end: string, includ
   useLedgerRefresh(refresh);
 
   const visiblePeriod = period.key === key ? period : emptyPeriod(key);
-  return { ...visiblePeriod, loading: visiblePeriod.loading && !visiblePeriod.summary, categoriesLoading: visiblePeriod.categoriesLoading && !visiblePeriod.summary, refreshing: visiblePeriod.loading && Boolean(visiblePeriod.summary), accounts, accountsLoading: accountsLoading && !accountsReady, accountsRefreshing: accountsLoading && accountsReady, accountsError,
+  return { ...visiblePeriod, loading: visiblePeriod.loading && !visiblePeriod.summary && !visiblePeriod.error, categoriesLoading: visiblePeriod.categoriesLoading && !visiblePeriod.categories.length && !visiblePeriod.categoriesError, refreshing: visiblePeriod.loading && Boolean(visiblePeriod.summary), accounts, accountsLoading: accountsLoading && !accountsReady && !accountsError, accountsRefreshing: accountsLoading && accountsReady, accountsError,
     comparisonVersion, loadAccounts, loadPeriod, loadCategories: day ? loadCategories : loadPeriod };
 }

@@ -93,7 +93,7 @@ function CategoryRows({ rows, total, label, animateEntrance }: {
   rows: CategoryBreakdown[]; total?: number; label: string; animateEntrance: boolean;
 }) {
   const list = useRef<HTMLUListElement>(null);
-  const { motion, progress } = useOverviewEntrance(list, true, 900, animateEntrance);
+  const { motion, progress } = useOverviewEntrance(list, true, 900, animateEntrance, 0, `categories:${label}`);
   return <ul ref={list} className="overview-category-rows" data-motion={motion} aria-label={label}>{rows.map((row, index) => {
     const share = total ? row.total_paisa / total * 100 : undefined;
     return <li key={`${row.category_id}:${row.category_name}`}>

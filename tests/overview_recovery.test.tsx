@@ -267,8 +267,9 @@ describe('Monthly Overview reconciliation', () => {
     render(<LedgerDashboardView />);
     const kpis = within(screen.getByRole('region', { name: 'Current month Cash Book totals' }));
     await kpis.findByText('Rs 300.01');
-    expect(screen.getByText('Trend unavailable.')).toBeInTheDocument();
-    expect(screen.getByText('Categories unavailable.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry trend' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry categories' })).toBeInTheDocument();
+    expect(screen.queryByText('Trend unavailable.')).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Income totals by category' })).toBeNull();
   });
 });

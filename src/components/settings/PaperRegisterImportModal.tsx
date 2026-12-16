@@ -3,7 +3,7 @@ import { useAuth } from "../../context/AuthContext";
 import { getKarachiBusinessDate } from "../../lib/dates";
 import { formatPaisa } from "../../lib/money";
 import { previewPaperRegister, type PaperRegisterRow, type RegisterPreview } from "../../lib/paperRegisterCsv";
-import { getSecurityPrincipal } from "../../lib/security";
+import { getSecurityPrincipal, isCurrentSecurityPrincipal } from "../../lib/security";
 import { cashbookRpc } from "../../services/cashbookRpc";
 import { requireAuthoritativeCloudRead } from "../../services/ledgerReadPolicy";
 import { ledgerService } from "../../services/ledgerService";
@@ -18,7 +18,7 @@ async function postBatch(accountId: string, rows: PaperRegisterRow[], update: (p
   await requireAuthoritativeCloudRead(principal, "paper register imports");
   function confirmed(data: unknown, previous?: Progress) {
     const batch = data as Progress | null;
-    if (!batch || getSecurityPrincipal() !== principal || batch.organizationId !== principal?.organizationId ||
+    if (!batch || !isCurrentSecurityPrincipal(principal) || batch.organizationId !== principal?.organizationId ||
         batch.accountId !== accountId || batch.total !== rows.length || !batch.id || !Number.isSafeInteger(batch.posted) ||
         batch.posted < 0 || batch.posted > batch.total ||
         (previous && (batch.id !== previous.id || batch.posted <= previous.posted))) {
@@ -31,7 +31,7 @@ async function postBatch(accountId: string, rows: PaperRegisterRow[], update: (p
   if (prepared.error) throw new Error(prepared.error.message);
   let batch = confirmed(prepared.data);
   while (batch.posted < batch.total) {
-    if (getSecurityPrincipal() !== principal) throw new Error("Session changed. Reopen the same register to resume.");
+    if (!isCurrentSecurityPrincipal(principal)) throw new Error("Session changed. Reopen the same register to resume.");
     const next = await cashbookRpc("commit_paper_register", { p_batch: batch.id, p_expected: batch.posted });
     if (next.error) throw new Error(next.error.message);
     batch = confirmed(next.data, batch);

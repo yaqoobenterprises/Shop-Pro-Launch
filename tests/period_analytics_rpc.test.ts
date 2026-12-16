@@ -3,7 +3,7 @@ const mock = vi.hoisted(() => ({
   rpc: vi.fn(), rows: vi.fn(), requireCloud: vi.fn(), demo: vi.fn(),
   principal: { id: "user-a", organizationId: "shop-a", role: "OWNER" },
 }));
-vi.mock("../src/lib/security", () => ({ getSecurityPrincipal: () => mock.principal }));
+vi.mock("../src/lib/security", () => ({ getSecurityPrincipal: () => mock.principal, isCurrentSecurityPrincipal: (principal: unknown) => principal === mock.principal }));
 vi.mock("../src/lib/supabase", () => ({ getSupabaseClient: () => ({ rpc: mock.rpc }) }));
 vi.mock("../src/services/ledgerService", () => ({ ledgerService: { getAllFilteredTransactions: mock.rows } }));
 vi.mock("../src/services/ledgerReadPolicy", () => ({ isDemoOrganization: mock.demo, requireAuthoritativeCloudRead: mock.requireCloud }));

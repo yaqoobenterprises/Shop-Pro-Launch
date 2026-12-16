@@ -95,21 +95,21 @@ describe('Cashbook activity recovery', () => {
   it('labels a failed read, then retries and shows the actual activity', async () => {
     vi.mocked(ledgerService.getTransactionsForDate).mockRejectedValueOnce(new Error('Connection lost.'));
     render(<View />);
-    await screen.findByRole('alert');
-    expect(screen.getByText('Activity could not load.')).toBeTruthy();
+    await screen.findByRole('button', { name: 'Retry activity' });
+    expect(screen.getByLabelText('Activity unavailable')).toHaveTextContent('—');
     expect(screen.queryByText('No entries on this date.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry activity' }));
     await screen.findByText('Printing order');
     expect(ledgerService.getPaymentAccounts).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps previously loaded records labeled after a refresh error', async () => {
+  it('hides amounts and retains Retry after a refresh error', async () => {
     render(<View />);
     await screen.findByText('Printing order');
     vi.mocked(ledgerService.getTransactionsForDate).mockRejectedValueOnce(new Error('Connection lost.'));
     await act(async () => { window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT)); });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Showing last loaded entries.');
-    expect(screen.getByText('Printing order')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Retry activity' })).toBeInTheDocument();
+    expect(screen.queryByText('Printing order')).toBeNull();
   });
 
   it('keeps late previous-date responses out of the selected date register', async () => {

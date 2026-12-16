@@ -101,10 +101,11 @@ describe('Entries recovery, pagination and export', () => {
     await ready();
     vi.mocked(ledgerService.getFilteredTransactions).mockRejectedValueOnce(new Error('Synthetic read failure'));
     fireEvent.change(screen.getByRole('textbox', { name: 'Search transactions' }), { target: { value: 'Courier' } });
-    expect(await screen.findByText('Count unavailable')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Retry transactions' })).toBeInTheDocument();
+    expect(screen.queryByText('Count unavailable')).not.toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.queryByText('0 records')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry transactions' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled());
     expect(screen.getByRole('textbox', { name: 'Search transactions' })).toHaveValue('Courier');
   });

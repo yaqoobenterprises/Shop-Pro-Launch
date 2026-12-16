@@ -7,6 +7,7 @@ import { ledgerService } from "../src/services/ledgerService";
 vi.mock("../src/services/ledgerService", () => ({
   OFFLINE_SYNC_COMPLETE_EVENT: "shop-pro:offline-sync-complete",
   ledgerService: {
+    subscribeToLiveTransactions: vi.fn(() => () => {}),
     transferBetweenAccounts: vi.fn(),
     getPaymentAccounts: vi.fn(async () => [
       { id: "cash", name: "Cash Drawer", type: "CASH", balance_paisa: 100000,

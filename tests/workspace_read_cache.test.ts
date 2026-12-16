@@ -16,6 +16,21 @@ describe("scoped workspace cache", () => {
     expect(b.get("date:2026-12-01")).toBeUndefined();
     expect(a.get("date:2026-12-02")).toBeUndefined();
   });
+  it("waits for the old read and deduplicates a fresh read after a mutation", async () => {
+    const cache = new WorkspaceReadCache();
+    let resolve!: (n: number) => void;
+    const old = cache.fetch("accounts", () => new Promise<number>(done => { resolve = done; }));
+    await Promise.resolve();
+    cache.markStale();
+    const loader = vi.fn().mockResolvedValue(200);
+    const fresh = cache.fetch("accounts", loader), same = cache.fetch("accounts", loader);
+    expect(loader).not.toHaveBeenCalled();
+    resolve(100);
+    expect(await old).toBe(100);
+    expect(await fresh).toBe(200); expect(await same).toBe(200);
+    expect(loader).toHaveBeenCalledOnce();
+    expect(cache.get("accounts")).toBe(200);
+  });
   it("prevents invalidated requests from repopulating the cache", async () => {
     const cache = new WorkspaceReadCache();
     let resolve!: (n:number)=>void;
@@ -23,7 +38,7 @@ describe("scoped workspace cache", () => {
     await Promise.resolve();
     cache.invalidate();
     await cache.fetch("accounts", async () => 2);
-    resolve(1); await old;
+    resolve(1); await expect(old).rejects.toThrow("workspace changed");
     expect(cache.get("accounts")).toBe(2);
   });
   it("does not cache a rejected read", async () => {
