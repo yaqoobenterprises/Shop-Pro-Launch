@@ -134,6 +134,25 @@ describe("Cash Book release database contracts", () => {
     expect(older.next).toBeNull();
   });
 
+  it("replays a transfer once with exactly two signed legs and unchanged operating reports", async () => {
+    await identity(owner);
+    const bank = await result<string>("INSERT INTO public.payment_accounts(organization_id,name,type,opening_balance) VALUES($1,'Synthetic bank','BANK',0) RETURNING id AS result", [shop]);
+    const filters = JSON.stringify({ startDate: day, endDate: day });
+    const before = await result<{ report: { totals: unknown } }>("SELECT public.cashbook_read_report($1) AS result", [filters]);
+    const transfer = randomUUID();
+    const post = () => db.query(`INSERT INTO public.account_transfers(id,idempotency_key,organization_id,from_account_id,to_account_id,amount,date,created_by)
+      VALUES($1::uuid,$1::text,$2,$3,$4,12.05,$5,$6) ON CONFLICT(id) DO NOTHING`, [transfer,shop,account,bank,day,owner]);
+    await post();
+    await post(); // Same durable ID after a lost acknowledgement.
+    const legs = await db.query<{ account_id: string; amount_paisa: number }>(
+      "SELECT account_id,amount_paisa FROM public.account_ledger_entries WHERE transfer_id=$1 ORDER BY amount_paisa", [transfer]);
+    expect(legs.rows).toEqual([{ account_id: account, amount_paisa: -1205 }, { account_id: bank, amount_paisa: 1205 }]);
+    expect(await result("SELECT sum(balance_paisa)::text AS result FROM public.payment_accounts WHERE organization_id=$1", [shop])).toBe('11999');
+    expect(await result("SELECT count(*)::int AS result FROM public.payment_accounts a WHERE a.organization_id=$1 AND a.balance_paisa<>(SELECT coalesce(sum(e.amount_paisa),0) FROM public.account_ledger_entries e WHERE e.account_id=a.id)", [shop])).toBe(0);
+    const after = await result<{ report: { totals: unknown } }>("SELECT public.cashbook_read_report($1) AS result", [filters]);
+    expect(after.report.totals).toEqual(before.report.totals);
+  });
+
   it("limits LedgerMate inference and supplies server-verified totals", async () => {
     await identity(owner);
     const query = JSON.stringify([{ startDate: day, endDate: day }]);

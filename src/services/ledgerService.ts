@@ -9,7 +9,7 @@ import { matchesTransactionSearch } from "./ledgerSearch";
  */
 
 import { getSupabaseClient, hasConfiguredCloudSession, isSupabaseConfigured, SupabaseSessionRequiredError } from '../lib/supabase';
-import { getSecurityPrincipal, requirePermission } from '../lib/security';
+import { getSecurityGeneration, getSecurityPrincipal, isCurrentSecurityPrincipal, requirePermission } from '../lib/security';
 import {
   Transaction,
   DailySummary,
@@ -1246,6 +1246,12 @@ export class LedgerService {
     options: LedgerReadOptions = {},
   ): Promise<{ transactions: Transaction[]; count: number; source?: "cloud"|"demo"|"pending" }> {
     const principal = getSecurityPrincipal();
+    const generation = getSecurityGeneration();
+    const verifyIdentity = () => {
+      if (generation !== getSecurityGeneration() || (principal && !isCurrentSecurityPrincipal(principal))) {
+        throw new Error('The active workspace changed. Reload transaction history.');
+      }
+    };
     const isDemo = isDemoOrganization(principal?.organizationId);
     let accounts: LedgerAccount[] = [];
     try {
@@ -1255,10 +1261,13 @@ export class LedgerService {
       console.warn('Could not load account names for filtered transactions:', err);
     }
 
+    verifyIdentity();
     if (options.requireCloudSource) await requireAuthoritativeCloudRead(principal, 'Shop Pro transactions');
+    verifyIdentity();
 
     if (!isDemo && isOnline() && isSupabaseConfigured()) {
       if (!(await hasConfiguredCloudSession(principal?.id))) throw new SupabaseSessionRequiredError();
+      verifyIdentity();
       return readCashbookActivityPage(filter, filter.offset ?? 0, filter.limit ?? 50);
     }
 
@@ -1267,6 +1276,7 @@ export class LedgerService {
     }
 
     const queue = await getOfflineQueue();
+    verifyIdentity();
     let localItems = queue
       .filter((item) => principal && item.organizationId === principal.organizationId && item.createdBy === principal.id)
       .map((item) => ({
@@ -1287,6 +1297,8 @@ export class LedgerService {
 
     const limit = filter.limit || 50;
     const offset = filter.offset || 0;
+    localItems.sort((left, right) => Date.parse(right.device_entry_time) - Date.parse(left.device_entry_time)
+      || (right.id > left.id ? 1 : right.id < left.id ? -1 : 0));
     const paged = localItems.slice(offset, offset + limit);
     return { transactions: paged, count: localItems.length, source: isDemo ? "demo" : "pending" };
   }

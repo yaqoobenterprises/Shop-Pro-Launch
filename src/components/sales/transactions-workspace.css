@@ -99,6 +99,9 @@
   .transactions-page .sp-page-heading h1 { font-size:1.5rem }
 }
 @media(max-width:767px) {
+  /* The header toolbar is portaled outside the register's size container. */
+  .transactions-toolbar { grid-template-columns:minmax(0,1fr) auto; gap:10px; padding-bottom:8px }
+  .transaction-register-head { grid-column:1/-1; grid-row:2; justify-self:start; padding-block:2px; font-size:.75rem }
   .transactions-page .sp-page-header { gap:8px }
   .transaction-export-full { display:none }
   .transaction-export-short { display:inline }

@@ -2,6 +2,10 @@
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
+import { calculateReportTotals } from '../src/lib/reportTotals';
+import { assertReportTotals } from '../src/lib/reportReconciliation';
+import { buildReportsWorkbook } from '../src/components/reports/buildReportsWorkbook';
+import type { Transaction } from '../src/types/ledger';
 import { uuid_ossp } from '@electric-sql/pglite/contrib/uuid_ossp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -182,6 +186,25 @@ describe('Customer credit posting and reporting', () => {
     expect(exported.records[0].source_kind).toBe('credit_sale');
     const history = await detail(customer.id);
     expect(history.history[0].runningMinor).toBe('100000');
+  });
+
+  it('reconciles the SQL report, revision-pinned activity and exported credit amounts', async () => {
+    const { customer } = await create();
+    await sale(customer.id,'500000');
+    await receive(customer.id,'200000');
+    const filters = JSON.stringify({ startDate:day,endDate:day,status:'active',searchQuery:customer.name });
+    const saved = await value<{ revision:string; report:{ totals:ReturnType<typeof calculateReportTotals>; trend:[] } }>(
+      'SELECT public.cashbook_read_report($1) AS result',[filters]);
+    const page = await value<{ records:Transaction[]; next:unknown }>(
+      'SELECT public.cashbook_read_page($1,$2) AS result',[filters,saved.revision]);
+    expect(page.next).toBeNull();
+    assertReportTotals(calculateReportTotals(page.records),saved.report.totals);
+    const workbook = buildReportsWorkbook({ transactions:page.records,categories:[],fromDate:day,toDate:day,
+      type:'all',categoryId:'all',trend:saved.report.trend,grouping:'day',totals:saved.report.totals });
+    const summary = workbook.sheets[0].rows;
+    expect(summary.find(row=>row.values[0]==='Income')?.values[1]).toBe(5000);
+    expect(summary.find(row=>row.values[0]==='Customer payments / advances')?.values[1]).toBe(2000);
+    expect(workbook.sheets[1].rows.map(row=>row.values[7]).sort()).toEqual([0,2000]);
   });
 
   it('invalidates a report revision even for a completely unpaid sale', async () => {

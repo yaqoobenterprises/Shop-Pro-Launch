@@ -3,7 +3,8 @@ import { ledgerService } from "./ledgerService";
 import { getSecurityPrincipal } from "../lib/security";
 import { isDemoOrganization } from "./ledgerReadPolicy";
 import { buildReportCategoryBreakdown, buildReportTrend, calculateReportTotals, getTrendGrouping, type TrendGrouping } from "../lib/reportAnalytics";
-import { daysInRange, type DateRange } from "../lib/reportPeriods";
+import { daysInRange, validRange, type DateRange } from "../lib/reportPeriods";
+import { assertReportBreakdowns, assertReportTotals } from "../lib/reportReconciliation";
 import type { Transaction } from "../types/ledger";
 export type ReportScope = DateRange & { type: Transaction["type"] | "all"; categoryId: string; accountId: string };
 export type ReportGrouping = TrendGrouping | "auto";
@@ -54,14 +55,11 @@ function verifyReport(report: Report): Report {
       !Array.isArray(report.categories) || !Array.isArray(report.trend)) {
     throw new Error("The report amount, date range or precision could not be verified.");
   }
-  for (const row of [...report.categories, ...report.trend]) {
-    if (Object.entries(row).some(([key, value]) => /_(paisa|count)$/.test(key) && !Number.isSafeInteger(value))) {
-      throw new Error("Report amounts exceed supported precision.");
-    }
-  }
+  if (!validRange(report.range, report.range.toDate)) throw new Error("Report dates could not be reconciled.");
+  const emptyTrend = buildReportTrend([], report.range.fromDate, report.range.toDate, report.grouping);
+  assertReportBreakdowns(report.totals, report.trend, report.categories, new Set(emptyTrend.map(point => point.key)));
   const points = new Map(report.trend.map(row => [row.key, row]));
-  const trend = buildReportTrend([], report.range.fromDate, report.range.toDate, report.grouping)
-    .map(point => ({ ...point, ...points.get(point.key) }));
+  const trend = emptyTrend.map(point => ({ ...point, ...points.get(point.key) }));
   return { ...report, trend };
 }
 
@@ -89,5 +87,6 @@ export async function reportExportRows(scope: ReportScope, snapshot: ReportSnaps
   const records = await loadReportRecords(scope, snapshot.revision ?? undefined);
   if (snapshot.demoRecords) assertSameRecords(snapshot.demoRecords, records);
   if (records.length !== snapshot.report.totals.transaction_count) throw new Error("The report changed. Refresh before exporting.");
+  assertReportTotals(calculateReportTotals(records), snapshot.report.totals);
   return records;
 }
