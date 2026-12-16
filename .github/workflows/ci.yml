@@ -72,7 +72,7 @@ jobs:
 
   verify-isolated-auth-accounting:
     name: Verify isolated Auth and accounting
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
 
     steps:

@@ -8,4 +8,6 @@ tar -xf "$tool_dir/age.tar.gz" -C "$tool_dir"
 echo "$tool_dir/age" >> "$GITHUB_PATH"
 pg_bin=$(find /usr/lib/postgresql -maxdepth 3 -name initdb -type f | sort -V | tail -n 1 | xargs dirname)
 test -n "$pg_bin" && test -x "$pg_bin/pg_dump" && test -x "$pg_bin/pg_restore"
+pg_major=$("$pg_bin/pg_dump" --version | sed -E 's/.* ([0-9]+)\..*/\1/')
+test "$pg_major" -ge 17
 echo "$pg_bin" >> "$GITHUB_PATH"
