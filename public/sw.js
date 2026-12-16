@@ -5,6 +5,7 @@ const OLD_AQVORA_PREFIXES = ['shop-pro-', 'aqvora-pwa-', 'aqvora-shell-'];
 const SHELL_ASSETS = [
   '/index.html',
   '/manifest.json',
+  '/avatars/avatar-08.svg',
   '/assets/shop-pro-mark-v2.svg',
   '/fonts/manrope-400.woff',
   '/fonts/manrope-600.woff',

@@ -64,10 +64,16 @@ jobs:
       - name: Check public bundle budget and worker version
         run: node scripts/check_build_budget.mjs
 
+      - name: Install isolated Chromium
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Verify mobile, desktop, accessibility and offline workflows
+        run: node scripts/verify_browser_ci.mjs
+
   verify-isolated-auth-accounting:
     name: Verify isolated Auth and accounting
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Check out repository
@@ -84,5 +90,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Exercise the local Supabase API
+      - name: Install verified recovery tools
+        run: bash scripts/recovery/install-ci-tools.sh
+
+      - name: Exercise the local Supabase API and encrypted restore
         run: bash scripts/verify_isolated_inventory.sh

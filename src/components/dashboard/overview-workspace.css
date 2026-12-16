@@ -147,7 +147,7 @@
   background: var(--net-bg);
 }
 .overview-monthly-card[data-kind=net] :is(.overview-monthly-label, .overview-monthly-foot) {
-  color: color-mix(in srgb, var(--net-text) 65%, transparent);
+  color: var(--net-text);
 }
 .overview-spark { max-width: min(52%, 100% - 65px); flex-shrink: 1; }
 .overview-spark path, .overview-line {

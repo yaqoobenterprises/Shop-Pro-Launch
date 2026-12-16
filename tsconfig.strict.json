@@ -20,6 +20,15 @@
     "src/lib/paperRegisterCsv.ts",
     "src/services/cashbookRpc.ts",
     "src/types/cashbookRpc.generated.ts",
-    "src/services/userPreferencesService.ts"
+    "src/services/userPreferencesService.ts",
+    "src/lib/authCredentials.ts",
+    "src/lib/authErrors.ts",
+    "src/lib/permissions.ts",
+    "src/lib/readTransport.ts",
+    "src/lib/receiptPresentation.ts",
+    "src/lib/premiumXlsx.ts",
+    "src/components/reports/buildReportsWorkbook.ts",
+    "src/services/reportExportService.ts",
+    "src/workers/reportExport.worker.ts"
   ]
 }

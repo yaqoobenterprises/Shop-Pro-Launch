@@ -64,6 +64,8 @@ describe('AQVORA PWA production service worker: public-only caching', () => {
       '/api/ledger', '/api/ai/chat', '/auth/v1/user',
       '/rest/v1/transactions', '/functions/v1/secure', '/reports/private.json',
       '/assets/known.js?private=1',
+      '/avatars/customer-upload.svg', '/avatars/avatar-08.svg?user=private',
+      '/storage/v1/object/public/avatars/person.svg',
       'https://elsewhere.example/assets/file.js',
     ];
     for (const path of paths) {
@@ -85,6 +87,15 @@ describe('AQVORA PWA production service worker: public-only caching', () => {
     restricted.response.headers.get.mockReturnValue('private, max-age=0');
     await runFetch(restricted, request(origin + '/assets/app.css'));
     expect(restricted.cache.put).not.toHaveBeenCalled();
+  });
+
+  it('includes the packaged demo avatar without allowing arbitrary profile uploads', async () => {
+    const worker = makeWorker();
+    await runFetch(worker, request(origin + '/avatars/avatar-08.svg'));
+    expect(worker.cache.put).toHaveBeenCalledOnce();
+    const other = makeWorker();
+    await runFetch(other, request(origin + '/avatars/private.svg'));
+    expect(other.cache.put).not.toHaveBeenCalled();
   });
 
   it('keeps navigation network-first, with only static index.html offline fallback', async () => {
