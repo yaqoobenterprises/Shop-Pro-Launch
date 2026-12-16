@@ -21,6 +21,10 @@ async function visibleButton(page, name) {
   return null;
 }
 async function navigate(page, name) {
+  await page.waitForFunction(label => [...document.querySelectorAll('button')].some(button => {
+    const text = button.getAttribute('aria-label') || button.textContent.trim();
+    return [label, 'More navigation options'].includes(text) && button.checkVisibility();
+  }), name);
   let button = await visibleButton(page, name);
   if (!button) {
     await page.getByRole('button', { name: 'More navigation options' }).click();
@@ -29,9 +33,22 @@ async function navigate(page, name) {
   assert.ok(button, `Missing navigation: ${name}`);
   await button.click();
   await page.getByRole('heading', { name, exact: true }).first().waitFor();
+  await page.locator('.sp-workspace-page:not([aria-busy="true"])').first().waitFor();
+  if (name === 'Reports') await page.waitForFunction(() => {
+    const summary = document.querySelector('.sp-financial-summary');
+    return summary && summary.getAttribute('aria-busy') === 'false';
+  });
   await page.waitForFunction(() => !document.querySelector('.sp-workspace-page [aria-busy="true"]'));
 }
 async function checkLayout(page, name, width, theme) {
+  if (name === 'Transactions') {
+    const count = await page.locator('.transaction-register-head').boundingBox();
+    const filter = await page.locator('.transactions-filter-toggle').boundingBox();
+    assert.ok(count && filter);
+    const overlaps = Math.min(count.x + count.width, filter.x + filter.width) - Math.max(count.x, filter.x) > 1 &&
+      Math.min(count.y + count.height, filter.y + filter.height) - Math.max(count.y, filter.y) > 1;
+    assert.equal(overlaps, false, `Count overlaps Filters at ${width}px ${theme}`);
+  }
   const dimensions = await page.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth }));
   assert.ok(dimensions.content <= dimensions.width + 1, `${name} overflows at ${width}/${theme}: ${JSON.stringify(dimensions)}`);
   results.push({ name, width, theme, overflow: false });
@@ -62,6 +79,11 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.goto(base.href);
+    // A newly installed worker deliberately does not claim an existing tab.
+    // Reopen online once so offline reload exercises the installed shell.
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await page.reload();
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     console.log(`Opening ${width}px ${theme} demo`);
     await page.getByRole('button', { name: 'Try demo', exact: true }).click();
     await navigate(page, 'Overview');
@@ -81,7 +103,7 @@ try {
     for (const name of ['Transactions', 'Accounts', 'Reports', 'LedgerMate', 'Customer Credit']) {
       await navigate(page, name);
       if (name === 'Transactions') await page.getByText(description, { exact: true }).first().waitFor();
-      if (name === 'LedgerMate') await page.getByText(/Sign in to your cloud shop to use LedgerMate/).waitFor();
+      if (name === 'LedgerMate') await page.getByText(/Answers use local transactions; conversational AI requires sign-in/).waitFor();
       if (name === 'Customer Credit') await page.getByRole('heading', { name: 'Customer credit is available when you sign in' }).waitFor();
       await checkLayout(page, name, width, theme);
       if (name === 'Accounts') {
@@ -110,6 +132,7 @@ try {
     await context.setOffline(true);
     await page.reload();
     await navigate(page, 'Cash Book');
+    await navigate(page, 'Transactions');
     await page.getByText(description, { exact: true }).first().waitFor();
     results.push({ name: 'offline retained entry', width, theme, passed: true });
     await context.close();
