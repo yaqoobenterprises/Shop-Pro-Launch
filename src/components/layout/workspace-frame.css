@@ -15,16 +15,8 @@ html:has(.app-shell),body:has(.app-shell),body:has(.app-shell) #root {
 }
 
 .sp-workspace-frame.sp-settings-screen {
+  --sp-workspace-width: 1120px;
   overflow: hidden;
-}
-
-.sp-settings-screen .sp-topbar-inner {
-  max-width: 1360px;
-}
-
-.app-shell .sp-settings-screen .sp-workspace-content > .settings-page {
-  max-width: 1360px;
-  margin-inline: auto;
 }
 
 .sp-workspace-frame>.sp-topbar {
@@ -117,10 +109,14 @@ html:has(.app-shell),body:has(.app-shell),body:has(.app-shell) #root {
 }
 
 .app-shell .workspace .sp-workspace-content>.sp-workspace-page {
-  max-width: 100%;
+  max-width: var(--sp-workspace-width, 100%);
   padding: var(--sp-workspace-gap) var(--sp-workspace-gutter);
-  margin-inline: 0;
+  margin-inline: auto;
   box-sizing: border-box;
+}
+
+.workspace.sp-settings-screen .sp-topbar-inner {
+  max-width: var(--sp-workspace-width);
 }
 
 .sp-frame-title .sp-page-actions :is(button,a) {
