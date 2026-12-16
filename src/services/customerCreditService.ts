@@ -1,4 +1,4 @@
-import { getSecurityPrincipal } from '../lib/security';
+import { getSecurityPrincipal, isCurrentSecurityPrincipal } from '../lib/security';
 import { formatPaisa } from '../lib/money';
 import { cashbookRpc } from './cashbookRpc';
 import { requireAuthoritativeCloudRead } from './ledgerReadPolicy';
@@ -37,7 +37,7 @@ export async function readCustomers(query: object = {}): Promise<CustomerList> {
   const { data,error } = await cashbookRpc('customer_credit_read',{ p_query:query });
   const result = data as CustomerList | null;
   if (error) throw new Error(error.message || 'Customers could not be loaded.');
-  if (!result || getSecurityPrincipal()!==principal || result.organizationId!==principal.organizationId ||
+  if (!result || !isCurrentSecurityPrincipal(principal) || result.organizationId!==principal.organizationId ||
       !Array.isArray(result.rows) || typeof result.revision!=='string' || !result.summary || (result.hasMore && !result.cursor)) {
     throw new Error('The customer list could not be verified.');
   }
@@ -50,7 +50,7 @@ export async function readCustomer(customerId: string, query: object = {}): Prom
   const { data,error } = await cashbookRpc('customer_credit_read',{ p_query:{ ...query,customerId } });
   const result = data as CustomerDetail | null;
   if (error) throw new Error(error.message || 'The customer statement could not be loaded.');
-  if (!result || getSecurityPrincipal()!==principal || result.organizationId!==principal.organizationId ||
+  if (!result || !isCurrentSecurityPrincipal(principal) || result.organizationId!==principal.organizationId ||
       result.contact?.id!==customerId || typeof result.revision!=='string' || !Array.isArray(result.history) || (result.hasMore && !result.cursor)) {
     throw new Error('The customer statement could not be verified.');
   }
@@ -72,7 +72,7 @@ export async function postCustomerCredit(operation: string, request: CreditReque
     throw new CustomerCreditError(error.message || 'The posting could not be confirmed. Retry with the same reference.',!certain);
   }
   const receipt = data as CreditPostingReceipt | null;
-  if (!receipt || receipt.operation!==operation || getSecurityPrincipal()!==principal || receipt.organizationId!==principal.organizationId) {
+  if (!receipt || receipt.operation!==operation || !isCurrentSecurityPrincipal(principal) || receipt.organizationId!==principal.organizationId) {
     throw new CustomerCreditError('The posting acknowledgement could not be verified. Retry to check the same posting.',true);
   }
   try { verifyCustomer(receipt.customer); }

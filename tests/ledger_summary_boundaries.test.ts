@@ -10,6 +10,10 @@ vi.mock('../src/lib/supabase', () => ({
   } }),
 }));
 vi.mock('../src/services/offlineQueue', () => ({ getOfflineQueue: mocks.queue }));
+vi.mock('../src/services/cashbookRpc', () => ({ cashbookRpc: async () => {
+  const response = await mocks.read();
+  return { ...response, data: response.data === null ? null : { organizationId:'org-yaqoob-001', rows:response.data } };
+} }));
 vi.mock('../src/services/ledgerReadPolicy', () => ({ isDemoOrganization: () => mocks.demo, requireAuthoritativeCloudRead: vi.fn() }));
 import { getMonthlyLedgerSummary, getYearlyLedgerSummary } from '../src/services/ledgerSummaryService';
 

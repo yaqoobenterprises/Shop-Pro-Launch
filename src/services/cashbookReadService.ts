@@ -25,7 +25,7 @@ export async function readCashbookActivityPage(scope: CashbookReadScope, offset 
   await requireAuthoritativeCloudRead(principal, 'transaction history');
   const { data,error } = await cashbookRpc('cashbook_activity_page',{ p_filters:scope,p_offset:offset,p_limit:limit });
   const result = data as { organizationId:string; records:Transaction[]; count:number } | null;
-  if (error || !result || principal!==getSecurityPrincipal() || result.organizationId!==principal?.organizationId ||
+  if (error || !result || !isCurrentSecurityPrincipal(principal) || result.organizationId!==principal?.organizationId ||
       !Array.isArray(result.records) || !Number.isSafeInteger(result.count) || result.count<0 ||
       result.records.some(row=>row.organization_id!==result.organizationId || !Number.isSafeInteger(row.amount_paisa))) {
     throw new Error('Shop Pro could not verify transaction history.', { cause:error });
