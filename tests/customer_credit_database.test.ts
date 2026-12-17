@@ -314,9 +314,12 @@ describe('Supplier expense and settlement candidate', () => {
     expect(receipt.supplier.dueMinor).toBe('200000');
     expect(await post('PAY',payment,operation)).toEqual(receipt);
     expect(BigInt(await balance())-before).toBe(-300000n);
-    expect((await supplierReport(contact.name)).report.totals).toMatchObject({
-      expense_paisa:500000,credit_bills_paisa:500000,supplier_payments_paisa:300000,net_profit_paisa:-500000
-    });
+    const totals = (await supplierReport(contact.name)).report.totals;
+    expect(totals).toMatchObject({ expense_paisa:500000,credit_bills_paisa:500000,supplier_payments_paisa:300000,net_profit_paisa:-500000 });
+    const page = await value<{records:Transaction[]}>('SELECT public.cashbook_read_page($1) AS result',[JSON.stringify({searchQuery:contact.name,status:'active'})]);
+    assertReportTotals(calculateReportTotals(page.records), totals as ReturnType<typeof calculateReportTotals>);
+    const workbook = buildReportsWorkbook({ transactions:page.records,categories:[],fromDate:day,toDate:day,type:'all',categoryId:'all',trend:[],grouping:'day' });
+    expect(workbook.sheets[1].rows.map(row=>row.values[7]).sort((a,b)=>Number(a)-Number(b))).toEqual([-2000,-1000,0]);
     const reversed=await post('VOID_PAYMENT',{supplierId:contact.id,entryId:receipt.paymentId,reason:'Incorrect payment'});
     expect(reversed.supplier.dueMinor).toBe('400000');
     expect(BigInt(await balance())-before).toBe(-100000n);

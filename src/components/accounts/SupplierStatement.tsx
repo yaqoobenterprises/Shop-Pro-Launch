@@ -4,9 +4,12 @@ import { formatCreditAmount } from "../../services/customerCreditService";
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import { formatDisplayDate } from "../../lib/dates";
 import { Button } from "../common/Button";
+import { SupplierQuickEntry } from "./SupplierQuickEntry";
+import type { SupplierPostingAction } from "../../services/partyBalanceService";
 
 export function SupplierStatement({ id, onBack, onManage }: { id: string; onBack: () => void; onManage: (action: SupplierAction, supplier: SupplierBalance) => void }) {
   const [data, setData] = useState<Statement>();
+  const [posting, setPosting] = useState<{ action: SupplierPostingAction; supplier: SupplierBalance; entryId?: string }>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const epoch = useRef(0);
@@ -25,9 +28,12 @@ export function SupplierStatement({ id, onBack, onManage }: { id: string; onBack
       <Button type="button" variant="secondary" disabled={loading} onClick={() => void load()}>Refresh statement</Button></div>
     {loading && <p role="status">Loading supplier statement…</p>}
     {error && <p role="alert" className="credit-error">{error}</p>}
+    {posting && <SupplierQuickEntry supplier={posting.supplier} initialAction={posting.action} entryId={posting.entryId} onClose={() => setPosting(undefined)} onPosted={() => { setPosting(undefined); void load(); }} />}
     {data && <>
       <h2>{data.contact.name}</h2>
       <div className="credit-actions">{data.contact.active ? <>
+        <Button type="button" onClick={() => setPosting({ action: "BILL", supplier: data.contact })}>Credit expense</Button>
+        <Button type="button" variant="secondary" onClick={() => setPosting({ action: "PAY", supplier: data.contact })}>Pay supplier</Button>
         <Button type="button" variant="secondary" onClick={() => onManage("EDIT", data.contact)}>Edit</Button>
         <Button type="button" variant="ghost" disabled={data.contact.dueMinor !== "0" || data.contact.advanceMinor !== "0"} onClick={() => onManage("ARCHIVE", data.contact)}>Remove account</Button>
       </> : <Button type="button" variant="secondary" onClick={() => onManage("RESTORE", data.contact)}>Restore account</Button>}</div>

@@ -132,3 +132,20 @@ export async function readSupplierStatement(id: string, after: { documentsAfter?
   }
   return data;
 }
+
+export type SupplierPostingAction = "BILL" | "PAY" | "VOID_DOCUMENT" | "VOID_PAYMENT";
+export async function postSupplierCredit(operation: string, action: SupplierPostingAction, input: Record<string, string>): Promise<SupplierBalance> {
+  let principal;
+  try { principal = await verifiedPrincipal(); }
+  catch (error) { throw new CustomerCreditError(error instanceof Error ? error.message : "Verify your session.", false); }
+  if (!isCurrentSecurityPrincipal(principal)) throw new CustomerCreditError("The active workspace changed.", false);
+  const { data, error } = await getSupabaseClient().rpc("supplier_credit_write", { p_operation: operation, p_action: action, p_data: input });
+  if (error) throw new CustomerCreditError(error.message || "Supplier posting could not be confirmed.", !/^[0-9A-Z]{5}$/.test(error.code || ""));
+  if (!isCurrentSecurityPrincipal(principal)) throw new CustomerCreditError("The active workspace changed. Check the original posting.", true);
+  try {
+    if (data?.organizationId !== principal.organizationId || data?.operation !== operation || data?.supplier?.id !== input.supplierId) throw new Error("Wrong acknowledgement.");
+    verifySupplier(data.supplier as SupplierBalance);
+  } catch { throw new CustomerCreditError("Supplier posting could not be verified. Check the original reference.", true); }
+  window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT));
+  return data.supplier as SupplierBalance;
+}
