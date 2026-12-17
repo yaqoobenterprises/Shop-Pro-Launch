@@ -107,11 +107,11 @@ export async function manageSupplier(operation: string, action: SupplierAction, 
 
 export interface SupplierDocument {
   id: string; kind: string; amountMinor: string; remainingMinor: string;
-  date: string; dueDate: string | null; reference: string; note: string; voidedAt: string | null;
+  date: string; dueDate: string | null; reference: string; note: string; voidedAt: string | null; stockLinked?: boolean;
 }
 export interface SupplierPayment {
   id: string; amountMinor: string; remainingMinor: string; date: string;
-  opening: boolean; reference: string; note: string; accountName: string | null; voidedAt: string | null;
+  opening: boolean; reference: string; note: string; accountName: string | null; voidedAt: string | null; stockDocumentId?: string | null;
 }
 type HistoryCursor = { at: string; id: string };
 export interface SupplierStatement {

@@ -44,19 +44,19 @@ export function SupplierStatement({ id, onBack, onManage }: { id: string; onBack
       </dl>
       <h3>Documents</h3>
       <div className="credit-table-scroll" role="region" aria-label="Supplier documents" tabIndex={0}><table className="credit-table">
-        <thead><tr><th>Date / entry</th><th>Amount</th><th>Outstanding</th><th>Reference</th></tr></thead>
+        <thead><tr><th>Date / entry</th><th>Amount</th><th>Outstanding</th><th>Reference</th><th>Actions</th></tr></thead>
         <tbody>{data.documents.map(row => <tr key={row.id} data-voided={Boolean(row.voidedAt)}>
           <td>{formatDisplayDate(row.date)} · {row.kind}{row.voidedAt && " · Cancelled"}</td><td>{formatCreditAmount(row.amountMinor)}</td>
-          <td>{formatCreditAmount(row.remainingMinor)}</td><td>{row.reference || row.note || "—"}</td></tr>)}</tbody>
+          <td>{formatCreditAmount(row.remainingMinor)}</td><td>{row.reference || row.note || "—"}</td><td>{data.contact.active && !row.voidedAt && !row.stockLinked && row.kind === 'BILL' && <button type="button" className="credit-link" onClick={() => setPosting({ action: 'VOID_DOCUMENT', supplier: data.contact, entryId: row.id })}>Cancel</button>}</td></tr>)}</tbody>
       </table></div>
       {!data.documents.length && <p>No documents on this page.</p>}
       {data.documentsMore && data.documentsCursor && <Button type="button" variant="secondary" onClick={() => void load({ documentsAfter: data.documentsCursor! })}>Older documents</Button>}
       <h3>Payments and advances</h3>
       <div className="credit-table-scroll" role="region" aria-label="Supplier payments" tabIndex={0}><table className="credit-table">
-        <thead><tr><th>Date / entry</th><th>Amount</th><th>Account</th><th>Reference</th></tr></thead>
+        <thead><tr><th>Date / entry</th><th>Amount</th><th>Account</th><th>Reference</th><th>Actions</th></tr></thead>
         <tbody>{data.payments.map(row => <tr key={row.id} data-voided={Boolean(row.voidedAt)}>
           <td>{formatDisplayDate(row.date)} · {row.opening ? "Opening advance" : "Payment"}{row.voidedAt && " · Cancelled"}</td>
-          <td>{formatCreditAmount(row.amountMinor)}</td><td>{row.accountName || "—"}</td><td>{row.reference || row.note || "—"}</td></tr>)}</tbody>
+          <td>{formatCreditAmount(row.amountMinor)}</td><td>{row.accountName || "—"}</td><td>{row.reference || row.note || "—"}</td><td>{data.contact.active && !row.voidedAt && !row.stockDocumentId && !row.opening && <button type="button" className="credit-link" onClick={() => setPosting({ action: 'VOID_PAYMENT', supplier: data.contact, entryId: row.id })}>Cancel</button>}</td></tr>)}</tbody>
       </table></div>
       {!data.payments.length && <p>No payments on this page.</p>}
       {data.paymentsMore && data.paymentsCursor && <Button type="button" variant="secondary" onClick={() => void load({ paymentsAfter: data.paymentsCursor! })}>Older payments</Button>}

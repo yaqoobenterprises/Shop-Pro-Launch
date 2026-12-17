@@ -191,6 +191,22 @@ const allMovements = expectData(await client.from('account_ledger_entries').sele
 for (const entry of reconciledAccounts) assert.equal(entry.balance_paisa, allMovements.filter(row => row.account_id === entry.id).reduce((sum, row) => sum + row.amount_paisa, 0));
 assert.equal(reconciledAccounts.reduce((sum, row) => sum + row.balance_paisa, 0), 3001);
 
+// Real API verification of supplier posting and cash settlement.
+const supplierPost = async (p_action,p_data,p_operation=randomUUID()) => expectData(await client.rpc('supplier_credit_write',{p_action,p_data,p_operation}));
+const supplier = (await supplierPost('CREATE',{name:'Synthetic payable account'})).supplier;
+const beforeSupplier = expectData(await client.from('payment_accounts').select('balance_paisa').eq('id',bank).single()).balance_paisa;
+const payable = await supplierPost('BILL',{supplierId:supplier.id,classification:'OPERATING_EXPENSE',amountMinor:'5000',date:day});
+assert.equal(payable.supplier.dueMinor,'5000');
+const payOp=randomUUID(), payData={supplierId:supplier.id,amountMinor:'1000',accountId:bank,date:day};
+const payReplies=await Promise.all([supplierPost('PAY',payData,payOp),supplierPost('PAY',payData,payOp)]);
+assert.deepEqual(payReplies[0],payReplies[1]);
+assert.equal(payReplies[0].supplier.dueMinor,'4000');
+const supplierReport=expectData(await client.rpc('cashbook_read_report',{p_filters:{...filters,searchQuery:supplier.name}}));
+assert.equal(supplierReport.report.totals.expense_paisa,5000);
+assert.equal(supplierReport.report.totals.supplier_payments_paisa,1000);
+assert.equal(supplierReport.report.totals.net_profit_paisa,-5000);
+assert.equal(expectData(await client.from('payment_accounts').select('balance_paisa').eq('id',bank).single()).balance_paisa,beforeSupplier-1000);
+assert.ok((await other.client.rpc('supplier_credit_write',{p_action:'PAY',p_data:payData,p_operation:randomUUID()})).error);
 const beforeEnrollment = expectData(await other.client.auth.getSession()).session;
 assert.ok(beforeEnrollment?.access_token);
 const factor = expectData(await other.client.auth.mfa.enroll({ factorType: 'totp' }));
