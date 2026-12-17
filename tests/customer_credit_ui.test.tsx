@@ -146,6 +146,6 @@ describe('English customer credit workspace',()=>{
     render(<TransactionDetailModal transaction={sale} isOpen onClose={()=>{}} canManage onEdit={vi.fn()} onVoid={vi.fn()} />);
     expect(screen.queryByRole('button',{ name:'Edit',exact:true })).toBeNull();
     expect(screen.queryByRole('button',{ name:'Void entry' })).toBeNull();
-    expect(screen.getByText(/Manage corrections in Customer Credit/)).toBeInTheDocument();
+    expect(screen.getByText(/Manage corrections in Accounts/)).toBeInTheDocument();
   });
 });
