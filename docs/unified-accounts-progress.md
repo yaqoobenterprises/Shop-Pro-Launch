@@ -8,3 +8,5 @@ Not release-ready: supplier bills, payments, reversals, cashbook projections, hi
 Before release: verify isolated accounting invariants, ensure credit bills and cash settlements are not double counted, protect source entries, test ambiguous input and role isolation, verify report date and export consistency, and obtain explicit deployment approval.
 
 Stage 2: supplier account creation with idempotent opening amounts, read-only document/payment statements and CI hook cleanup. Supplier bills/settlements still require the reporting migration. No production migration or writes performed.
+
+Stage 3: supplier posting and reporting SQL candidate under `supabase/drafts/supplier-credit.sql`, exercised by disposable PGlite tests. Includes explicit operating-expense classification, FIFO, payment reversal, idempotency, and scoped invoker RPC. Not a production migration. Frontend bill/payment controls and full cash movement/report consumer updates remain blocked until reconciliation passes. Use `supabase migration new` in the development CLI to promote the reviewed candidate; no production execution before authorization.
