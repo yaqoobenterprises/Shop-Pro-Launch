@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setSecurityPrincipal } from "../src/lib/security";
-import { readCurrentPartyObligations, readSuppliers } from "../src/services/partyBalanceService";
+import { createSupplier, readCurrentPartyObligations, readSupplierStatement, readSuppliers } from "../src/services/partyBalanceService";
 
 const mocks = vi.hoisted(() => ({ authorize: vi.fn(), rpc: vi.fn(), result: vi.fn() }));
 vi.mock("../src/services/ledgerReadPolicy", () => ({ requireAuthoritativeCloudRead: mocks.authorize }));
@@ -37,5 +37,26 @@ describe("verified current party balances", () => {
     mocks.result.mockResolvedValue({ data: { rows: [{ id: "x", kind: "CUSTOMER", name: "X" }], hasMore: false,
       cursor: null, asOf: "2026-12-17", summary: { dueMinor: "0", advanceMinor: "0", overdueMinor: "0" } }, error: null });
     await expect(readSuppliers()).rejects.toThrow(/supplier account/i);
+  });
+});
+
+describe("supplier accounts", () => {
+  const supplier = { id: "supplier", kind: "SUPPLIER", name: "Supplier", phone: "", notes: "",
+    active: true, version: 1, accountNumber: "2100-1", dueMinor: "500000", advanceMinor: "0", overdueMinor: "0" };
+  const opening = { name: "Supplier", phone: "", notes: "", openingMinor: "500000", openingDirection: "DUE" as const, date: "2026-12-17" };
+  it("creates an opening balance with a stable scoped operation", async () => {
+    mocks.rpc.mockResolvedValue({ data: supplier, error: null });
+    await expect(createSupplier("same-operation", opening)).resolves.toEqual(supplier);
+    expect(mocks.rpc).toHaveBeenCalledWith("party_write", { p_org: "shop", p_operation: "same-operation", p_action: "CREATE",
+      p_data: { ...opening, kind: "SUPPLIER" } });
+  });
+  it("rejects supplier creation for a cashier before dispatch", async () => {
+    setSecurityPrincipal({ ...owner, role: "CASHIER" });
+    await expect(createSupplier("operation", opening)).rejects.toMatchObject({ uncertain: false });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("rejects a statement for the wrong account", async () => {
+    mocks.result.mockResolvedValue({ data: { contact: supplier, documents: [], payments: [] }, error: null });
+    await expect(readSupplierStatement("other")).rejects.toThrow(/verified/i);
   });
 });

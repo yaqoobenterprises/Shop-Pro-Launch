@@ -1,0 +1,55 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readSupplierStatement, type SupplierStatement as Statement } from "../../services/partyBalanceService";
+import { formatCreditAmount } from "../../services/customerCreditService";
+import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
+import { formatDisplayDate } from "../../lib/dates";
+import { Button } from "../common/Button";
+
+export function SupplierStatement({ id, onBack }: { id: string; onBack: () => void }) {
+  const [data, setData] = useState<Statement>();
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const epoch = useRef(0);
+  const load = useCallback(async (after: Parameters<typeof readSupplierStatement>[1] = {}) => {
+    const request = ++epoch.current;
+    setLoading(true); setError(""); setData(undefined);
+    try { const result = await readSupplierStatement(id, after); if (epoch.current === request) setData(result); }
+    catch (failure) { if (epoch.current === request) setError(failure instanceof Error ? failure.message : "Statement unavailable."); }
+    finally { if (epoch.current === request) setLoading(false); }
+  }, [id]);
+  const cancel = useCallback(() => { epoch.current++; }, []);
+  useEffect(() => { void load(); return cancel; }, [load, cancel]);
+  useLedgerRefresh(load);
+  return <section className="credit-detail" aria-label="Supplier statement" aria-busy={loading}>
+    <div className="credit-detail-heading"><Button type="button" variant="ghost" onClick={onBack}>Suppliers</Button>
+      <Button type="button" variant="secondary" disabled={loading} onClick={() => void load()}>Refresh statement</Button></div>
+    {loading && <p role="status">Loading supplier statement…</p>}
+    {error && <p role="alert" className="credit-error">{error}</p>}
+    {data && <>
+      <h2>{data.contact.name}</h2>
+      <dl className="credit-metrics">
+        <div><dt>Outstanding</dt><dd>{formatCreditAmount(data.contact.dueMinor)}</dd></div>
+        <div><dt>Overdue</dt><dd>{formatCreditAmount(data.contact.overdueMinor)}</dd></div>
+        <div><dt>Advance</dt><dd>{formatCreditAmount(data.contact.advanceMinor)}</dd></div>
+      </dl>
+      <h3>Documents</h3>
+      <div className="credit-table-scroll" role="region" aria-label="Supplier documents" tabIndex={0}><table className="credit-table">
+        <thead><tr><th>Date / entry</th><th>Amount</th><th>Outstanding</th><th>Reference</th></tr></thead>
+        <tbody>{data.documents.map(row => <tr key={row.id} data-voided={Boolean(row.voidedAt)}>
+          <td>{formatDisplayDate(row.date)} · {row.kind}{row.voidedAt && " · Cancelled"}</td><td>{formatCreditAmount(row.amountMinor)}</td>
+          <td>{formatCreditAmount(row.remainingMinor)}</td><td>{row.reference || row.note || "—"}</td></tr>)}</tbody>
+      </table></div>
+      {!data.documents.length && <p>No documents on this page.</p>}
+      {data.documentsMore && data.documentsCursor && <Button type="button" variant="secondary" onClick={() => void load({ documentsAfter: data.documentsCursor! })}>Older documents</Button>}
+      <h3>Payments and advances</h3>
+      <div className="credit-table-scroll" role="region" aria-label="Supplier payments" tabIndex={0}><table className="credit-table">
+        <thead><tr><th>Date / entry</th><th>Amount</th><th>Account</th><th>Reference</th></tr></thead>
+        <tbody>{data.payments.map(row => <tr key={row.id} data-voided={Boolean(row.voidedAt)}>
+          <td>{formatDisplayDate(row.date)} · {row.opening ? "Opening advance" : "Payment"}{row.voidedAt && " · Cancelled"}</td>
+          <td>{formatCreditAmount(row.amountMinor)}</td><td>{row.accountName || "—"}</td><td>{row.reference || row.note || "—"}</td></tr>)}</tbody>
+      </table></div>
+      {!data.payments.length && <p>No payments on this page.</p>}
+      {data.paymentsMore && data.paymentsCursor && <Button type="button" variant="secondary" onClick={() => void load({ paymentsAfter: data.paymentsCursor! })}>Older payments</Button>}
+    </>}
+  </section>;
+}

@@ -25,7 +25,8 @@ function ObligationSnapshot({ organizationId }: { organizationId: string }) {
       if (request === epoch.current) setError("Current receivables and payables could not be verified.");
     } finally { if (request === epoch.current) setLoading(false); }
   }, []);
-  useEffect(() => { void load(); return () => { epoch.current++; }; }, [load]);
+  const cancel = useCallback(() => { epoch.current++; }, []);
+  useEffect(() => { void load(); return cancel; }, [load, cancel]);
   useLedgerRefresh(load, organizationId);
   return <section className="r2-panel" aria-label="Current outstanding obligations" aria-busy={loading}>
     <h2>Current receivables &amp; payables</h2>

@@ -51,8 +51,10 @@ function QuickEntryWorkspace({ storageKey, onClose, onPosted }: { storageKey: st
       if (accountEpoch.current === request) setAccounts(result.filter(account => account.is_active));
     } catch { if (accountEpoch.current === request) setAccountError("Payment accounts could not load."); }
   }, []);
-  useEffect(() => { void load(); return () => { epoch.current++; }; }, [load]);
-  useEffect(() => { void loadAccounts(); return () => { accountEpoch.current++; }; }, [loadAccounts]);
+  const cancel = useCallback(() => { epoch.current++; }, []);
+  useEffect(() => { void load(); return cancel; }, [load, cancel]);
+  const cancelAccounts = useCallback(() => { accountEpoch.current++; }, []);
+  useEffect(() => { void loadAccounts(); return cancelAccounts; }, [loadAccounts, cancelAccounts]);
   const customer = customers.find(row => row.id === selected);
   if (form) return <CustomerCreditForm form={form} accounts={accounts} accountError={accountError}
     onRetryAccounts={() => void loadAccounts()} busy={posting.busy} unconfirmed={Boolean(posting.pending)}
