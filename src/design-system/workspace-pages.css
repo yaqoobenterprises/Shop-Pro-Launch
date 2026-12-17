@@ -83,8 +83,7 @@
   }
 }
 
-/* Receipt stays in the context of the register. Use the same Radix dialog
-   for focus trapping and restore the opener on close. */
+/* Shared centered Radix dialogs retain focus trapping and opener restoration. */
 @media screen {
   .sp-dialog:has(.sp-receipt,.account-tool-panel,.r2-export-form) {
     box-shadow: none; border: 0; border-radius: 18px; overflow: hidden;
@@ -105,9 +104,6 @@
   .sp-dialog .sp-receipt-actions button { font-size: .875rem; background: var(--sp-surface-subtle) }
   .sp-dialog .sp-receipt-actions button.sp-receipt-actions__close { color: var(--sp-on-primary); background: var(--sp-primary) }
   .sp-dialog .sp-receipt-actions button.sp-receipt-actions__void { background: var(--sp-expense-subtle) }
-}
-@media screen and (min-width: 1024px) {
-  .sp-dialog:has(.sp-receipt) { left: auto; right: 12px; top: 12px; translate: none; transform: none; max-height: calc(100dvh - 24px); animation: none }
 }
 @media screen and (max-width: 560px) {
   .sp-dialog:has(.sp-receipt,.account-tool-panel,.r2-export-form) .sp-dialog-body { padding: 6px 14px 14px }

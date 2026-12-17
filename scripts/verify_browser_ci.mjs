@@ -14,7 +14,9 @@ try {
     await setTimeout(250);
   }
   assert.ok(ready, 'Isolated preview was not ready.');
-  const child = spawn(process.execPath, ['scripts/verify_release_browser.mjs'], { windowsHide: true, stdio: 'inherit' });
-  const result = await new Promise((resolve, reject) => { child.on('error', reject); child.on('exit', resolve); });
-  assert.equal(result, 0, 'Isolated browser acceptance failed.');
+  for (const script of ['scripts/verify_release_browser.mjs','scripts/verify_quick_entry_browser.mjs']) {
+    const child = spawn(process.execPath, [script], { windowsHide: true, stdio: 'inherit' });
+    const result = await new Promise((resolve, reject) => { child.on('error', reject); child.on('exit', resolve); });
+    assert.equal(result, 0, `Isolated browser acceptance failed: ${script}`);
+  }
 } finally { preview.kill(); }
