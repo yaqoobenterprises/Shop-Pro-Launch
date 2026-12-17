@@ -43,6 +43,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/quick-entry-layout-20261217": false,
       "codex/zero-budget-hardening-20261216": false,
       "codex/release-audit-20261216": false,
       "ui/cashbook-transactions-responsive": false,

@@ -28,8 +28,8 @@
 .cashbook-ledger-grid {
   --entry-gap: clamp(12px, 1.8svh, 18px);
   display: grid;
-  grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
-  gap: var(--page-space);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, var(--page-space, 16px), 24px);
 }
 .cashbook-form-panel, .cashbook-register, .cashbook-direct-form, .cashbook-direct-form fieldset {
   display: flex;
@@ -112,8 +112,8 @@ button.cashbook-record--posted:hover { background: var(--sp-surface-subtle) }
 .cashbook-pagination button { display: grid; place-items: center; width: 44px; height: 44px; background: var(--sp-surface-subtle); color: var(--sp-text); border-radius: 10px }
 .cashbook-pagination button:enabled:hover { background: var(--sp-surface-selected) }
 @media(min-width:1000px) {
-  .cashbook-activity-body { min-height:240px }
-  .cashbook-ledger-grid { align-items:start }
+  .cashbook-activity-body { min-height:240px; contain:size; overflow:auto }
+  .cashbook-ledger-grid { align-items:stretch }
 }
 @media(max-width:999px) {
   .cashbook-ledger-grid { grid-template-columns:minmax(0,1fr); --entry-gap:14px }
