@@ -1,0 +1,41 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setSecurityPrincipal } from "../src/lib/security";
+import { readCurrentPartyObligations, readSuppliers } from "../src/services/partyBalanceService";
+
+const mocks = vi.hoisted(() => ({ authorize: vi.fn(), rpc: vi.fn(), result: vi.fn() }));
+vi.mock("../src/services/ledgerReadPolicy", () => ({ requireAuthoritativeCloudRead: mocks.authorize }));
+vi.mock("../src/lib/supabase", () => ({ getSupabaseClient: () => ({ rpc: mocks.rpc }) }));
+const owner = { id: "owner", organizationId: "shop", role: "OWNER" as const, fullName: "Owner" };
+const obligations = { receivables: { amount: "500000", count: 1 }, payables: { amount: "300000", count: 2 } };
+beforeEach(() => {
+  vi.resetAllMocks();
+  setSecurityPrincipal(null);
+  setSecurityPrincipal(owner);
+  mocks.authorize.mockResolvedValue(undefined);
+  mocks.rpc.mockReturnValue({ abortSignal: mocks.result });
+  mocks.result.mockResolvedValue({ data: obligations, error: null });
+});
+describe("verified current party balances", () => {
+  it("reads both obligations in one scoped read", async () => {
+    await expect(readCurrentPartyObligations()).resolves.toEqual(obligations);
+    expect(mocks.rpc).toHaveBeenCalledWith("party_read", { p_org: "shop", p_query: { obligations: true } });
+  });
+  it("blocks cashiers before dispatch", async () => {
+    setSecurityPrincipal({ ...owner, role: "CASHIER" });
+    await expect(readCurrentPartyObligations()).rejects.toThrow(/owner or manager/i);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("discards the result after a workspace change", async () => {
+    mocks.result.mockImplementation(async () => { setSecurityPrincipal(null); return { data: obligations, error: null }; });
+    await expect(readCurrentPartyObligations()).rejects.toThrow(/workspace changed/i);
+  });
+  it("rejects unsafe or negative amounts instead of displaying zero", async () => {
+    mocks.result.mockResolvedValue({ data: { ...obligations, payables: { amount: "-1", count: 1 } }, error: null });
+    await expect(readCurrentPartyObligations()).rejects.toThrow(/verified/i);
+  });
+  it("rejects a customer in the supplier list", async () => {
+    mocks.result.mockResolvedValue({ data: { rows: [{ id: "x", kind: "CUSTOMER", name: "X" }], hasMore: false,
+      cursor: null, asOf: "2026-12-17", summary: { dueMinor: "0", advanceMinor: "0", overdueMinor: "0" } }, error: null });
+    await expect(readSuppliers()).rejects.toThrow(/supplier account/i);
+  });
+});

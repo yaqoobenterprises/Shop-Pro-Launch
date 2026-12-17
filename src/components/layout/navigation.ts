@@ -1,5 +1,4 @@
 import { BookOpenText, ChartNoAxesCombined, LayoutDashboard, ListFilter, MessageCircle, Package, Settings2, WalletCards, Users } from "lucide-react";
-import { useAuth } from '../../context/AuthContext';
 import type { AppView } from "../../context/AppContext";
 import { isFeatureEnabled } from "../../config/features";
 import { inventoryEnabled } from "../../config/inventory";
@@ -18,11 +17,10 @@ export const workspaceViews = {
 } satisfies Record<AppView, { label: TranslationKey; icon: typeof LayoutDashboard; group: string }>;
 
 const visibleViews = (Object.keys(workspaceViews) as AppView[]).filter(view =>
-  view !== "settings" && (view !== "inventory" || inventoryEnabled) && (view !== "ai" || isFeatureEnabled("chatQueries")),
+  view !== "settings" && view !== "credit" && (view !== "inventory" || inventoryEnabled) && (view !== "ai" || isFeatureEnabled("chatQueries")),
 );
 
 export function useWorkspaceNavigation() {
   const { t } = useI18n();
-  const { user } = useAuth();
-  return visibleViews.filter(id => id !== 'credit' || user?.role !== 'CASHIER').map(id => ({ ...workspaceViews[id], id, label: t(workspaceViews[id].label) }));
+  return visibleViews.map(id => ({ ...workspaceViews[id], id, label: t(workspaceViews[id].label) }));
 }

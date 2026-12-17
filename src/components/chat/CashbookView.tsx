@@ -136,6 +136,7 @@ export function CashbookView() {
                 if (!noteOpen) requestAnimationFrame(() => noteInput.current?.focus());
               }}>{noteOpen ? 'Hide note' : description ? 'Edit note' : 'Add a note'}</button>
           </div>
+          {!isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER") && <button type="button" className="cashbook-link" disabled={busy || Boolean(retained)} onClick={() => setCurrentView("credit")}>Credit sale or customer collection</button>}
           <fieldset disabled={busy || Boolean(retained)}>
             <legend className="sr-only">Entry details</legend>
             <div className="cashbook-entry-types" role="group" aria-label="Entry type">
