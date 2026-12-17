@@ -3,8 +3,8 @@ import type { ReportCategoryBucket, ReportTrendBucket } from './reportAnalytics'
 
 type Totals = ReturnType<typeof calculateReportTotals>;
 const fields = ['income_paisa', 'expense_paisa', 'net_profit_paisa', 'capital_in_paisa', 'withdrawal_paisa',
-  'adjustment_in_paisa', 'adjustment_out_paisa', 'transaction_count', 'credit_sales_paisa', 'customer_receipts_paisa'] as const;
-const optional = new Set<string>(['credit_sales_paisa', 'customer_receipts_paisa']);
+  'adjustment_in_paisa', 'adjustment_out_paisa', 'transaction_count', 'credit_sales_paisa', 'customer_receipts_paisa', 'credit_bills_paisa', 'supplier_payments_paisa'] as const;
+const optional = new Set<string>(['credit_sales_paisa', 'customer_receipts_paisa', 'credit_bills_paisa', 'supplier_payments_paisa']);
 const mismatch = () => new Error('Report totals could not be reconciled. Refresh and try again.');
 function integer(value: number, signed = false): bigint {
   if (!Number.isSafeInteger(value) || (!signed && value < 0)) throw mismatch();
@@ -23,7 +23,7 @@ export function assertReportTotals(actual: Totals, expected: Totals): void {
 export function assertReportBreakdowns(totals: Totals, trend: ReportTrendBucket[], categories: ReportCategoryBucket[], allowedKeys: Set<string>): void {
   for (const key of fields) amount(totals, key);
   if (amount(totals, 'net_profit_paisa') !== amount(totals, 'income_paisa') - amount(totals, 'expense_paisa') ||
-      amount(totals, 'credit_sales_paisa') > amount(totals, 'income_paisa')) throw mismatch();
+      amount(totals, 'credit_sales_paisa') > amount(totals, 'income_paisa') || amount(totals, 'credit_bills_paisa') > amount(totals, 'expense_paisa')) throw mismatch();
   const trendSums = { income_paisa: 0n, expense_paisa: 0n, net_profit_paisa: 0n, transaction_count: 0n };
   const seen = new Set<string>();
   for (const point of trend) {
@@ -42,8 +42,9 @@ export function assertReportBreakdowns(totals: Totals, trend: ReportTrendBucket[
     ['capital_in', amount(totals, 'capital_in_paisa')], ['withdrawal', amount(totals, 'withdrawal_paisa')],
     ['adjustment', amount(totals, 'adjustment_in_paisa') + amount(totals, 'adjustment_out_paisa')],
     ['customer_receipt', amount(totals, 'customer_receipts_paisa')],
+    ['supplier_payment', amount(totals, 'supplier_payments_paisa')],
   ]);
-  let count = 0n, creditSales = 0n;
+  let count = 0n, creditSales = 0n, creditBills = 0n;
   seen.clear();
   for (const category of categories) {
     // Existing reports retain legacy investment as a separate category. There
@@ -56,7 +57,8 @@ export function assertReportBreakdowns(totals: Totals, trend: ReportTrendBucket[
     if (!legacyInvestment) expected.set(category.type, expected.get(category.type)! - value);
     count += entries;
     if (category.key === 'credit_sale:income') creditSales += value;
+    if (category.key === 'credit_bill:expense') creditBills += value;
   }
   if ([...expected.values()].some(value => value !== 0n) || count !== amount(totals, 'transaction_count') ||
-      creditSales !== amount(totals, 'credit_sales_paisa')) throw mismatch();
+      creditSales !== amount(totals, 'credit_sales_paisa') || creditBills !== amount(totals, 'credit_bills_paisa')) throw mismatch();
 }

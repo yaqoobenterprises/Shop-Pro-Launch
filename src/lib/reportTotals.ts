@@ -3,11 +3,12 @@ import { addMinorUnits, positiveMinorUnits } from './checkedMoney';
 
 /** Active cashbook operating result; capital and drawings remain separate. */
 export const calculateReportTotals = (transactions: readonly (Pick<Transaction, 'status' | 'type' | 'amount_paisa' | 'adjustment_dir'> & Partial<Pick<Transaction, 'source_kind'>>)[]) => {
-  const creditTotals: { credit_sales_paisa?: number; customer_receipts_paisa?: number } = {};
+  const creditTotals: { credit_sales_paisa?: number; customer_receipts_paisa?: number; credit_bills_paisa?: number; supplier_payments_paisa?: number } = {};
   return transactions.reduce((totals, transaction) => {
     if (transaction.status !== 'active') return totals;
     const amount = positiveMinorUnits(transaction.amount_paisa);
     if (transaction.source_kind === 'credit_sale') totals.credit_sales_paisa = addMinorUnits(totals.credit_sales_paisa ?? 0, amount);
+    if (transaction.source_kind === 'credit_bill') totals.credit_bills_paisa = addMinorUnits(totals.credit_bills_paisa ?? 0, amount);
     totals.transaction_count += 1;
     switch (transaction.type) {
       case 'income':
@@ -20,6 +21,9 @@ export const calculateReportTotals = (transactions: readonly (Pick<Transaction, 
         break;
       case 'customer_receipt':
         totals.customer_receipts_paisa = addMinorUnits(totals.customer_receipts_paisa ?? 0, amount);
+        break;
+      case 'supplier_payment':
+        totals.supplier_payments_paisa = addMinorUnits(totals.supplier_payments_paisa ?? 0, amount);
         break;
       case 'capital_in':
         totals.capital_in_paisa = addMinorUnits(totals.capital_in_paisa, amount);

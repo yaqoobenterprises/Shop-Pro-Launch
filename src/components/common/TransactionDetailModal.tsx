@@ -28,7 +28,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
   const { t } = useI18n();
   if (!transaction) return null;
   const isVoided = transaction.status === "voided";
-  const creditSource = transaction.source_kind === 'credit_sale' || transaction.source_kind === 'customer_receipt';
+  const creditSource = Boolean(transaction.source_kind && transaction.source_kind !== 'cashbook');
   const editable = canManage && !creditSource;
   const typeLabel = receiptTypeLabel(transaction);
   const Icon = transaction.type === "income" || transaction.type === 'customer_receipt' ? ArrowDownLeft
@@ -61,9 +61,9 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
         </div>
       </div>}
       <TransactionReceiptDetails transaction={transaction} />
-      {creditSource && <p className="text-sm text-text-muted">{transaction.source_kind === 'credit_sale'
+      {creditSource && <p className="text-sm text-text-muted">{transaction.source_kind === 'credit_bill' ? 'This expense is recorded without directly reducing Cash/Bank.' : transaction.source_kind === 'supplier_payment' ? 'This payment reduces Cash/Bank and settles debt or creates an advance. It does not generate expense again.' : transaction.source_kind === 'credit_sale'
         ? 'This sale generates income without directly increasing Cash/Bank.'
-        : 'This payment increases Cash/Bank and clears debt or creates an advance. It does not generate income again.'} Manage corrections in Customer Credit.</p>}
+        : 'This payment increases Cash/Bank and clears debt or creates an advance. It does not generate income again.'} Manage corrections in Accounts.</p>}
       <TransactionReceiptAudit key={transaction.id} transaction={transaction} />
       <div className="sp-receipt-actions">
         {editable && !isVoided && onVoid && <span id="receipt-void-description" className="sr-only">Remove this entry from active cashbook; audit history is retained.</span>}
