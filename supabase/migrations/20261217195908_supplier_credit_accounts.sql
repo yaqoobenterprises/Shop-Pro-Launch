@@ -1,5 +1,4 @@
--- Development SQL candidate only. Execute in disposable PostgreSQL tests, not production.
--- Promotion requires a CLI-generated migration, native PostgreSQL/Supabase checks and approved release.
+-- Supplier operating expense and settlement posting. Verified in disposable native Supabase CI.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';

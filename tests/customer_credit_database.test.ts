@@ -50,7 +50,6 @@ beforeAll(async () => {
     if (!file.endsWith('.sql') || /^20261017062800|^20261117054753/.test(file)) continue;
     await db.exec(readFileSync(new URL(file,dir),'utf8'));
   }
-  await db.exec(readFileSync(new URL('../supabase/drafts/supplier-credit.sql',import.meta.url),'utf8'));
   await db.query("INSERT INTO auth.users(id,email) VALUES($1,'credit-owner@test.local'),($2,'cashier@test.local'),($3,'other@test.local')", [owner,cashier,other]);
   shop = await value('SELECT organization_id AS result FROM public.profiles WHERE id=$1',[owner]);
   account = await value('SELECT id AS result FROM public.payment_accounts WHERE organization_id=$1 AND is_default',[shop]);

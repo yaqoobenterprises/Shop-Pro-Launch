@@ -45,14 +45,6 @@ for migration in supabase/migrations/*.sql; do
   cp "$migration" "$stack_dir/supabase/migrations/"
 done
 
-# Exercise the candidate through a CLI-generated migration in the disposable stack only.
-if [ -f supabase/drafts/supplier-credit.sql ]; then
-  "${supabase[@]}" migration new supplier_credit_accounts
-  candidate=$(find "$stack_dir/supabase/migrations" -maxdepth 1 -name "*_supplier_credit_accounts.sql" -print)
-  test -f "$candidate"
-  cp supabase/drafts/supplier-credit.sql "$candidate"
-  printf "Isolated supplier migration: %s\n" "$(basename "$candidate")"
-fi
 
 "${supabase[@]}" start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null
 "${supabase[@]}" status -o json | node scripts/verify_isolated_inventory.mjs
