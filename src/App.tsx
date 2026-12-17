@@ -39,6 +39,8 @@ const WorkspaceGate: React.FC = () => {
     organization,
     isCloudAccount,
     isLoading,
+    sessionRestoreFailed,
+    signOut,
     isLocked,
     user,
     isPasswordRecovery,
@@ -68,6 +70,20 @@ const WorkspaceGate: React.FC = () => {
   }
 
   if (mfaChallengeRequired) return <MfaChallengeScreen />;
+
+  // A restoration failure is not the same as an absent session.
+  if (sessionRestoreFailed && !user && !isDemoMode) {
+    return (
+      <main className="workspace-opening">
+        <h1 className="text-lg font-semibold" role="alert">Could not restore your workspace</h1>
+        <p>Check your connection and try again. You do not need to create another account.</p>
+        <div className="workspace-render-error__actions">
+          <button type="button" className="aq-auth__submit" onClick={() => window.location.reload()}>Try again</button>
+          <button type="button" className="auth-inline-action min-h-10 px-1 font-medium text-primary hover:underline cursor-pointer" onClick={() => void signOut()}>Sign out</button>
+        </div>
+      </main>
+    );
+  }
 
   // If no active user session and not in demo mode
   if (!user && !isDemoMode) {
