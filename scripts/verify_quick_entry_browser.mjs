@@ -27,7 +27,15 @@ async function navigate(page,name) {
   await page.waitForFunction(()=>!document.querySelector('.sp-workspace-page [aria-busy="true"]'));
 }
 async function cards(page,context,phase) {
-  const form=await page.locator('.cashbook-form-panel').boundingBox(),register=await page.locator('.cashbook-register').boundingBox();
+  await Promise.all([page.locator('.cashbook-form-panel').waitFor(),page.locator('.cashbook-register').waitFor()]);
+  // Read both cards in one render turn; lazy content can resize the row between separate protocol calls.
+  const {form,register}=await page.evaluate(()=>{
+    const bounds=selector=>{
+      const rect=document.querySelector(selector)?.getBoundingClientRect();
+      return rect ? {x:rect.x,y:rect.y,width:rect.width,height:rect.height} : null;
+    };
+    return {form:bounds('.cashbook-form-panel'),register:bounds('.cashbook-register')};
+  });
   assert.ok(form && register);
   const sideBySide=Math.abs(form.y-register.y)<2;
   const evidence={...context,phase,form,register};
