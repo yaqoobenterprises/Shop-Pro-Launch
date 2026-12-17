@@ -10,6 +10,8 @@ import { getKarachiBusinessDate } from "../src/lib/dates";
 import { exportReportsWorkbook } from "../src/services/reportExportService";
 import type { Transaction } from "../src/types/ledger";
 
+vi.mock("../src/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "owner", organization_id: "shop", role: "OWNER" }, isDemoMode: false }) }));
+vi.mock("../src/services/partyBalanceService", () => ({ readCurrentPartyObligations: vi.fn().mockResolvedValue({ receivables: { amount: "500000", count: 1 }, payables: { amount: "300000", count: 1 } }) }));
 vi.mock("../src/services/reportExportService", () => ({ exportReportsWorkbook: vi.fn().mockResolvedValue(undefined) }));
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
@@ -41,6 +43,7 @@ describe("AQVORA report register usability", () => {
     vi.spyOn(ledgerService, "getPaymentAccounts").mockResolvedValue([]);
     render(<LedgerReportsView />);
     await waitFor(() => expect(screen.getByText("17 entries")).toBeTruthy());
+    expect(await screen.findByRole("heading", { name: "Current receivables & payables" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Report entries" })).toBeNull();
     expect(screen.queryByText("Other cash movements")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Export", exact:true }));
