@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setSecurityPrincipal } from "../src/lib/security";
-import { createSupplier, readCurrentPartyObligations, readSupplierStatement, readSuppliers } from "../src/services/partyBalanceService";
+import { createSupplier, manageSupplier, readCurrentPartyObligations, readSupplierStatement, readSuppliers } from "../src/services/partyBalanceService";
 
 const mocks = vi.hoisted(() => ({ authorize: vi.fn(), rpc: vi.fn(), result: vi.fn() }));
 vi.mock("../src/services/ledgerReadPolicy", () => ({ requireAuthoritativeCloudRead: mocks.authorize }));
@@ -54,6 +54,13 @@ describe("supplier accounts", () => {
     setSecurityPrincipal({ ...owner, role: "CASHIER" });
     await expect(createSupplier("operation", opening)).rejects.toMatchObject({ uncertain: false });
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("edits and removes a payable account using its verified version", async () => {
+    mocks.rpc.mockResolvedValue({ data: supplier, error: null });
+    await expect(manageSupplier("edit-id", "EDIT", { partyId: supplier.id, version: 1, name: "Renamed" })).resolves.toEqual(supplier);
+    expect(mocks.rpc).toHaveBeenCalledWith("party_write", { p_org: "shop", p_operation: "edit-id", p_action: "EDIT", p_data: { partyId: supplier.id, version: 1, name: "Renamed", kind: "SUPPLIER" } });
+    mocks.rpc.mockResolvedValue({ data: { ...supplier, active: false, dueMinor: "0" }, error: null });
+    await expect(manageSupplier("remove-id", "ARCHIVE", { partyId: supplier.id, version: 1 })).resolves.toMatchObject({ active: false });
   });
   it("rejects a statement for the wrong account", async () => {
     mocks.result.mockResolvedValue({ data: { contact: supplier, documents: [], payments: [] }, error: null });

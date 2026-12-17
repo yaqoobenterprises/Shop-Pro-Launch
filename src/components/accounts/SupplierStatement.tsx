@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readSupplierStatement, type SupplierStatement as Statement } from "../../services/partyBalanceService";
+import { readSupplierStatement, type SupplierStatement as Statement, type SupplierAction, type SupplierBalance } from "../../services/partyBalanceService";
 import { formatCreditAmount } from "../../services/customerCreditService";
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
 import { formatDisplayDate } from "../../lib/dates";
 import { Button } from "../common/Button";
 
-export function SupplierStatement({ id, onBack }: { id: string; onBack: () => void }) {
+export function SupplierStatement({ id, onBack, onManage }: { id: string; onBack: () => void; onManage: (action: SupplierAction, supplier: SupplierBalance) => void }) {
   const [data, setData] = useState<Statement>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -27,6 +27,10 @@ export function SupplierStatement({ id, onBack }: { id: string; onBack: () => vo
     {error && <p role="alert" className="credit-error">{error}</p>}
     {data && <>
       <h2>{data.contact.name}</h2>
+      <div className="credit-actions">{data.contact.active ? <>
+        <Button type="button" variant="secondary" onClick={() => onManage("EDIT", data.contact)}>Edit</Button>
+        <Button type="button" variant="ghost" disabled={data.contact.dueMinor !== "0" || data.contact.advanceMinor !== "0"} onClick={() => onManage("ARCHIVE", data.contact)}>Remove account</Button>
+      </> : <Button type="button" variant="secondary" onClick={() => onManage("RESTORE", data.contact)}>Restore account</Button>}</div>
       <dl className="credit-metrics">
         <div><dt>Outstanding</dt><dd>{formatCreditAmount(data.contact.dueMinor)}</dd></div>
         <div><dt>Overdue</dt><dd>{formatCreditAmount(data.contact.overdueMinor)}</dd></div>

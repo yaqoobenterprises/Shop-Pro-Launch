@@ -44,8 +44,8 @@ function verifyAmount(value: string) {
   if (typeof value !== "string" || creditAmount(value) < 0) throw new Error("The party balance could not be verified.");
 }
 
-export async function readSuppliers(search = "", after?: SupplierList["cursor"]): Promise<SupplierList> {
-  const result = await readParty({ kind: "SUPPLIER", state: "active", search, ...(after ? { after } : {}) }) as SupplierList | null;
+export async function readSuppliers(search = "", after?: SupplierList["cursor"], state: "active" | "archived" = "active"): Promise<SupplierList> {
+  const result = await readParty({ kind: "SUPPLIER", state, search, ...(after ? { after } : {}) }) as SupplierList | null;
   if (!result || !Array.isArray(result.rows) || typeof result.hasMore !== "boolean" || !result.summary || !result.asOf ||
       (result.hasMore && (!result.cursor?.id || typeof result.cursor.name !== "string"))) throw new Error("Supplier balances could not be verified.");
   const ids = new Set<string>();
@@ -81,17 +81,25 @@ export interface SupplierOpening {
 
 /** Opening obligations do not post cash or change operating profit. */
 export async function createSupplier(operation: string, input: SupplierOpening): Promise<SupplierBalance> {
+  return manageSupplier(operation, "CREATE", { ...input, kind: "SUPPLIER" });
+}
+
+export type SupplierAction = "CREATE" | "EDIT" | "ARCHIVE" | "RESTORE";
+export async function manageSupplier(operation: string, action: SupplierAction, input: Record<string, string | number>): Promise<SupplierBalance> {
   let principal;
   try { principal = await verifiedPrincipal(); }
   catch (error) { throw new CustomerCreditError(error instanceof Error ? error.message : "Verify your session.", false); }
   if (!isCurrentSecurityPrincipal(principal)) throw new CustomerCreditError("The active workspace changed.", false);
   const { data, error } = await getSupabaseClient().rpc("party_write", {
-    p_org: principal.organizationId, p_operation: operation, p_action: "CREATE",
+    p_org: principal.organizationId, p_operation: operation, p_action: action,
     p_data: { ...input, kind: "SUPPLIER" },
   });
   if (error) throw new CustomerCreditError(error.message || "Supplier creation could not be confirmed.", !/^[0-9A-Z]{5}$/.test(error.code || ""));
   if (!isCurrentSecurityPrincipal(principal)) throw new CustomerCreditError("The active workspace changed. Check the original operation.", true);
-  try { verifySupplier(data as SupplierBalance); }
+  try {
+    verifySupplier(data as SupplierBalance);
+    if (action !== "CREATE" && (data as SupplierBalance).id !== input.partyId) throw new Error("Wrong supplier.");
+  }
   catch { throw new CustomerCreditError("Supplier creation could not be verified. Check the original operation.", true); }
   window.dispatchEvent(new Event(LOCAL_LEDGER_CHANGE_EVENT));
   return data as SupplierBalance;

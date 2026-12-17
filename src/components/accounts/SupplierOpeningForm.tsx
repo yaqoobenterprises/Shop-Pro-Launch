@@ -3,20 +3,21 @@ import { useBusinessDate } from "../../hooks/useBusinessDate";
 import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
 import { parseInputToPaisa } from "../../lib/money";
 import { CustomerCreditError } from "../../services/customerCreditService";
-import { createSupplier, type SupplierBalance, type SupplierOpening } from "../../services/partyBalanceService";
+import { manageSupplier, type SupplierAction, type SupplierBalance, type SupplierOpening } from "../../services/partyBalanceService";
 import { Modal } from "../common/Modal";
 import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { Select } from "../common/Select";
 
-type Attempt = { operation: string; input: SupplierOpening };
-export function SupplierOpeningForm({ storageKey, onClose, onPosted }: {
+type Attempt = { operation: string; action?: SupplierAction; input: Record<string, string | number> };
+export function SupplierOpeningForm({ storageKey, onClose, onPosted, supplier, action = "CREATE" }: {
   storageKey: string; onClose: () => void; onPosted: (supplier: SupplierBalance) => void;
+  supplier?: SupplierBalance; action?: SupplierAction;
 }) {
   const today = useBusinessDate();
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [notes, setNotes] = useState("");
+  const [name, setName] = useState(supplier?.name || "");
+  const [phone, setPhone] = useState(supplier?.phone || "");
+  const [notes, setNotes] = useState(supplier?.notes || "");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today);
   const [direction, setDirection] = useState<SupplierOpening["openingDirection"]>("DUE");
@@ -31,16 +32,19 @@ export function SupplierOpeningForm({ storageKey, onClose, onPosted }: {
     void run(async () => {
       setError("");
       const parsed = parseInputToPaisa(amount || "0", { allowZero: true });
-      if (!pending && (!name.trim() || !parsed.isValid || parsed.paisa < 0 || parsed.paisa > 99_999_999_999_999 || !date || date > today)) {
+      if (!pending && ((action === "CREATE" && (!name.trim() || !parsed.isValid || parsed.paisa < 0 || parsed.paisa > 99_999_999_999_999 || !date || date > today)) || (action === "EDIT" && !name.trim()) || (action !== "CREATE" && !supplier))) {
         setError("Enter a supplier name, valid opening balance and date."); return;
       }
-      const attempt = pending ?? { operation: crypto.randomUUID(), input: { name: name.trim(), phone: phone.trim(), notes,
-        openingMinor: String(parsed.paisa), openingDirection: direction, date } };
+      const input: Record<string, string | number> = action === "CREATE" ? { name: name.trim(), phone: phone.trim(), notes,
+        openingMinor: String(parsed.paisa), openingDirection: direction, date } : {
+        partyId: supplier!.id, version: supplier!.version, ...(action === "EDIT" ? { name: name.trim(), phone: phone.trim(), notes } : {}),
+      };
+      const attempt = pending ?? { operation: crypto.randomUUID(), action, input };
       try { sessionStorage.setItem(storageKey, JSON.stringify(attempt)); }
       catch { setError("Allow session storage to recover this posting safely."); return; }
       setPending(attempt);
       try {
-        const supplier = await createSupplier(attempt.operation, attempt.input);
+        const supplier = await manageSupplier(attempt.operation, attempt.action ?? "CREATE", attempt.input);
         try { sessionStorage.removeItem(storageKey); } catch { /* Replaying the operation is idempotent. */ }
         setPending(null); onPosted(supplier);
       } catch (failure) {
@@ -52,23 +56,26 @@ export function SupplierOpeningForm({ storageKey, onClose, onPosted }: {
       }
     });
   };
-  return <Modal isOpen isBusy={busy} title="Add supplier" description="Create a payable account with an optional opening balance." onClose={onClose}>
+  const title = { CREATE: "Add supplier", EDIT: "Edit supplier", ARCHIVE: "Remove supplier", RESTORE: "Restore supplier" }[action];
+  return <Modal isOpen isBusy={busy} title={title} description={supplier?.name || "Manage a payable account."} onClose={onClose}>
     <form className="credit-form" onSubmit={submit}>
-      {pending ? <p role="status">An earlier supplier creation needs confirmation. Check the same operation before creating another account.</p> :
+      {pending ? <p role="status">An earlier account change needs confirmation. Check the same operation before continuing.</p> :
       <fieldset disabled={busy}>
+        {action === "ARCHIVE" || action === "RESTORE" ? <p>{action === "ARCHIVE" ? "Remove this settled account from the active list? Its transaction history will remain available." : "Restore this account to the active list?"}</p> : <>
         <Input label="Supplier name" required maxLength={100} value={name} onChange={e => setName(e.target.value)} />
         <Input label="Phone (optional)" maxLength={40} value={phone} onChange={e => setPhone(e.target.value)} />
         <Input label="Notes (optional)" maxLength={500} value={notes} onChange={e => setNotes(e.target.value)} />
-        <label className="credit-field">Opening amount type<Select aria-label="Opening amount type" value={direction} onChange={e => setDirection(e.target.value as SupplierOpening["openingDirection"])}>
+        {action === "CREATE" && <><label className="credit-field">Opening amount type<Select aria-label="Opening amount type" value={direction} onChange={e => setDirection(e.target.value as SupplierOpening["openingDirection"])}>
           <option value="DUE">We owe supplier</option><option value="ADVANCE">Advance paid to supplier</option>
         </Select></label>
         <Input label="Opening amount (optional)" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
         <Input label="Opening date" required type="date" max={today} value={date} onChange={e => setDate(e.target.value)} />
-        <p className="credit-help">Opening balances do not change Cash/Bank or profit. Use only for balances brought forward.</p>
+        <p className="credit-help">Opening balances do not change Cash/Bank or profit. Use only for balances brought forward.</p></>}
+        </>}
       </fieldset>}
       {error && <p className="credit-error" role="alert">{error}</p>}
       <div className="credit-form-actions"><Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Close</Button>
-      <Button type="submit" isLoading={busy}>{pending ? "Check creation" : "Save supplier"}</Button></div>
+      <Button type="submit" isLoading={busy}>{pending ? "Check change" : action === "ARCHIVE" ? "Remove account" : action === "RESTORE" ? "Restore account" : "Save supplier"}</Button></div>
     </form>
   </Modal>;
 }
