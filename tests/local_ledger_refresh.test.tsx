@@ -123,3 +123,25 @@ describe('Full-screen settings navigation', () => {
     expect(screen.getByText('chat')).toBeInTheDocument();
   });
 });
+
+
+describe('Separate account ledger navigation', () => {
+  it('opens the account code in the Ledgers workspace and clears it when entering from the sidebar', () => {
+    function Navigation() {
+      const { currentView, accountSection, setCurrentView, openAccountLedger, ledgerTarget } = useApp();
+      return <><output>{currentView}</output><output>{accountSection}</output><output>{ledgerTarget.number || 'No account selected'}</output>
+        <button onClick={() => setCurrentView('credit')}>Receivables</button>
+        <button onClick={() => openAccountLedger({ number: '1100-000001' })}>View ledger</button>
+        <button onClick={() => setCurrentView('ledgers')}>Ledgers</button></>;
+    }
+    render(<AppProvider><Navigation /></AppProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Receivables' }));
+    expect(screen.getByText('accounts')).toBeInTheDocument();
+    expect(screen.getByText('receivables', { exact: true, selector: 'output' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View ledger' }));
+    expect(screen.getByText('ledgers', { exact: true, selector: 'output' })).toBeInTheDocument();
+    expect(screen.getByText('1100-000001')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ledgers', exact: true }));
+    expect(screen.getByText('No account selected')).toBeInTheDocument();
+  });
+});

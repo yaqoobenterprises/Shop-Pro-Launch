@@ -18,11 +18,14 @@ export type AppView =
   | "sales"
   | "credit"
   | "accounts"
+  | "ledgers"
   | "inventory"
   | "reports"
   | "settings";
 
-export type AccountSection = "assets" | "receivables" | "payables" | "ledgers";
+export type AccountSection = "assets" | "receivables" | "payables";
+
+export type LedgerTarget = { number?: string; sourceId?: string };
 
 export interface ToastMessage {
   id: string;
@@ -34,6 +37,8 @@ export interface ToastMessage {
 export type InventoryEntryRequest = { kind: "purchase" | "sale"; date: string; accountId?: string };
 
 interface AppContextType {
+  ledgerTarget: LedgerTarget;
+  openAccountLedger: (target: LedgerTarget) => void;
   accountSection: AccountSection;
   setAccountSection: (section: AccountSection) => void;
   creditCustomerId: string | null;
@@ -78,6 +83,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [drilldown, setDrilldown] = useState<Drilldown | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [creditCustomerId, setCreditCustomerId] = useState<string | null>(null);
+  const [ledgerTarget, setLedgerTarget] = useState<LedgerTarget>({});
   const [accountSection, setAccountSection] = useState<AccountSection>("assets");
   const setCurrentView = useCallback((view: AppView) => {
     if (view === "settings") {
@@ -86,15 +92,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       return;
     }
     setDrilldown(null);
+    setLedgerTarget({});
     setCreditCustomerId(null);
     if (view === "credit" || view === "accounts") setAccountSection(view === "credit" ? "receivables" : "assets");
     setWorkspaceView(view === "credit" ? "accounts" : view);
     setSettingsOpen(false);
   }, [isDemoMode]);
+  const openAccountLedger = useCallback((target: LedgerTarget) => { setCurrentView("ledgers"); setLedgerTarget(target); }, [setCurrentView]);
   const openCustomerCredit = useCallback((id: string) => { setCurrentView('credit'); setCreditCustomerId(id); }, [setCurrentView]);
   const openDrilldown = useCallback((request: Drilldown) => { setDrilldown(request); setWorkspaceView(request.view); setSettingsOpen(false); }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  useEffect(() => { setSettingsOpen(false); setDrilldown(null); setCreditCustomerId(null); }, [user?.id, isDemoMode]);
+  useEffect(() => { setSettingsOpen(false); setDrilldown(null); setCreditCustomerId(null); setLedgerTarget({}); }, [user?.id, user?.organization_id, isDemoMode]);
   const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -210,7 +218,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   return (
     <AppContext.Provider
       value={{
-        accountSection, setAccountSection, creditCustomerId, openCustomerCredit,
+        ledgerTarget, openAccountLedger, accountSection, setAccountSection, creditCustomerId, openCustomerCredit,
         currentView,
         settingsOpen: settingsOpen && !isDemoMode,
         closeSettings,

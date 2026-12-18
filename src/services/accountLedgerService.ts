@@ -43,6 +43,7 @@ async function queryLedger(query: Record<string, unknown>) {
     throw new Error("Active owner or manager access required.");
   }
   const { data,error } = await getSupabaseClient().rpc("simple_account_ledger",{p_query:query}).abortSignal(AbortSignal.timeout(20_000));
+  if (error?.code === "PGRST202") throw new Error("Account ledgers are not installed in this database yet. Apply the pending database migrations, then retry. No data was changed.");
   if (error) throw new Error(error.message || "The account ledger is unavailable.");
   if (!isCurrentSecurityPrincipal(principal) || !data || data.organizationId !== principal.organizationId) invalid();
   return data;

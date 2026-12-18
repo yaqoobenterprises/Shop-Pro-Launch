@@ -45,6 +45,10 @@
 }
 .cashbook-link:hover { color: var(--sp-primary-hover); background: var(--sp-surface-selected) }
 .cashbook-entry-types { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: var(--sp-surface-subtle) }
+.cashbook-entry-types[data-four-tabs=true] { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.cashbook-party-search { display:flex; gap:6px; align-items:center; min-width:0 }
+.cashbook-party-search input { flex:1; min-width:0; }
+.cashbook-party-help { font-size:.8125rem; color:var(--sp-text-secondary); }
 .cashbook-entry-types button {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 44px; border-radius: 9px; font-size: .875rem; font-weight: 600; color: var(--sp-text-secondary);
@@ -154,3 +158,6 @@ button.cashbook-record--posted:hover { background: var(--sp-surface-subtle) }
   .cashbook-entry-types svg { display:none }
   .cashbook-entry-types button { font-size:.8125rem }
 }
+
+@media (max-width: 1120px) { .cashbook-entry-types[data-four-tabs=true] svg { display:none } }
+@media (max-width: 360px) { .cashbook-entry-types[data-four-tabs=true] button { font-size:.72rem; } }
