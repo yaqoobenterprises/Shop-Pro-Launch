@@ -8,5 +8,7 @@ export const ENTRY_TYPE_LABELS: Record<LedgerEntryType, string> = {
   withdrawal: "Owner withdrawal",
   adjustment: "Balance adjustment",
   customer_receipt: "Customer payment / advance",
-  supplier_payment: "Supplier payment / advance",
+  supplier_payment: "Payable payment / advance",
+  loan_lent: "Cash lent",
+  loan_borrowed: "Cash borrowed",
 };

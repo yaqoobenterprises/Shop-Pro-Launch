@@ -7,10 +7,10 @@ import type { CreditForm } from './CustomerCreditForm';
 import { Button } from '../common/Button';
 import { useConfirmation } from '../common/useConfirmation';
 
-const kindLabels = { SALE:'Credit sale',OPENING:'Opening balance',PAYMENT:'Payment received',OPENING_ADVANCE:'Opening advance' };
-export function CustomerCreditDetail({ customerId,revision,busy,onBack,onForm,onSubmit }: {
+const kindLabels = { SALE:'Credit sale',LOAN:'Cash lent',OPENING:'Opening balance',PAYMENT:'Payment received',OPENING_ADVANCE:'Opening advance' };
+export function CustomerCreditDetail({ customerId,revision,busy,onBack,onForm,onSubmit,onLedger }: {
   customerId:string; revision:number; busy:boolean; onBack:()=>void; onForm:(form:CreditForm)=>void;
-  onSubmit:(request:CreditRequest)=>void;
+  onSubmit:(request:CreditRequest)=>void; onLedger?: (number:string)=>void;
 }) {
   const [detail,setDetail] = useState<CustomerDetail>();
   const [loading,setLoading] = useState(true);
@@ -46,7 +46,9 @@ export function CustomerCreditDetail({ customerId,revision,busy,onBack,onForm,on
       <header className="credit-customer-heading"><div><span className="credit-eyebrow">{customer.accountNumber}{!customer.active && ' · Archived'}</span>
         <h2>{customer.name}</h2>{customer.phone && <p>{customer.phone}</p>}{customer.notes && <p>{customer.notes}</p>}</div>
         <div className="credit-actions">
+          {onLedger && <Button type="button" variant="secondary" onClick={()=>onLedger(customer.accountNumber)}>View ledger</Button>}
           {customer.active && <><Button type="button" disabled={busy || loading} onClick={()=>onForm({ kind:'SALE',customer })}><Plus size={16} />New credit sale</Button>
+            <Button type="button" variant="secondary" disabled={busy || loading} onClick={()=>onForm({ kind:'LEND',customer })}>Cash lent</Button>
             <Button type="button" variant="secondary" disabled={busy || loading} onClick={()=>onForm({ kind:'RECEIVE',customer })}><Wallet size={16} />Receive payment</Button>
             <Button type="button" variant="ghost" disabled={busy || loading} onClick={()=>onForm({ kind:'EDIT',customer })}><Pencil size={15} />Edit</Button></>}
           <Button type="button" variant="ghost" disabled={busy || loading || (customer.active && (creditAmount(customer.dueMinor)>0 || creditAmount(customer.advanceMinor)>0))}
@@ -69,8 +71,8 @@ export function CustomerCreditDetail({ customerId,revision,busy,onBack,onForm,on
               <td><strong>{kindLabels[entry.kind]}</strong><small>{formatDisplayDate(entry.date)}{entry.voidedAt && ' · Cancelled'}</small></td>
               <td><span>{entry.reference || entry.note || '—'}</span>{entry.reference && entry.note && <small>{entry.note}</small>}
                 {entry.accountName && <small>{entry.accountName}</small>}
-                {entry.kind==='SALE' && !entry.voidedAt && <small>Bill outstanding: {formatCreditAmount(entry.remainingMinor)}{entry.dueDate ? ` · Due ${formatDisplayDate(entry.dueDate)}` : ''}</small>}
-                {entry.kind==='SALE' && !entry.voidedAt && entry.amountMinor!==entry.remainingMinor && <small>Payments / advance applied: {formatCreditAmount(String(BigInt(entry.amountMinor)-BigInt(entry.remainingMinor)))}</small>}
+                {(entry.kind==='SALE' || entry.kind==='LOAN') && !entry.voidedAt && <small>Outstanding: {formatCreditAmount(entry.remainingMinor)}{entry.dueDate ? ` · Due ${formatDisplayDate(entry.dueDate)}` : ''}</small>}
+                {(entry.kind==='SALE' || entry.kind==='LOAN') && !entry.voidedAt && entry.amountMinor!==entry.remainingMinor && <small>Payments / advance applied: {formatCreditAmount(String(BigInt(entry.amountMinor)-BigInt(entry.remainingMinor)))}</small>}
                 {entry.voidReason && <small>Reason: {entry.voidReason}</small>}</td>
               <td className="credit-number"><strong>{moneyIn ? '−' : '+'}{formatCreditAmount(entry.amountMinor)}</strong></td>
               <td className="credit-number"><strong>{formatCreditAmount(String(Math.abs(balance)))}</strong><small>{balance<0 ? 'advance' : balance>0 ? 'outstanding' : 'settled'}</small></td>

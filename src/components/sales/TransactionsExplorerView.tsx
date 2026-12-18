@@ -274,7 +274,9 @@ export const TransactionsExplorerView: React.FC<{ onOpenCustomer?: (customerId:s
           <option value="all">All Types</option>
           <option value="income">Income</option>
           <option value="customer_receipt">Customer payments / advances</option>
-          <option value="supplier_payment">Supplier payments / advances</option>
+          <option value="supplier_payment">Payable payments / advances</option>
+          <option value="loan_lent">Cash lent</option>
+          <option value="loan_borrowed">Cash borrowed</option>
           <option value="expense">Expenses</option>
           <option value="capital_in">{ENTRY_TYPE_LABELS.capital_in}</option>
           <option value="withdrawal">{ENTRY_TYPE_LABELS.withdrawal}</option>

@@ -17,17 +17,17 @@ import { CustomerCreditDetail } from './CustomerCreditDetail';
 import { useCustomerPosting } from './useCustomerPosting';
 import './customer-credit.css';
 
-export function CustomerCreditView({ embedded = false }: { embedded?: boolean } = {}) {
+export function CustomerCreditView({ embedded = false, onLedger }: { embedded?: boolean; onLedger?: (number:string)=>void } = {}) {
   const { user,isDemoMode } = useAuth();
   if (isDemoMode || !user || !['OWNER','MANAGER'].includes(user.role)) return <div className="sp-workspace-page credit-workspace">
     <WorkspacePageHeader view={embedded ? "accounts" : "credit"} description="Customer balances, credit sales and payments." />
     <div className="credit-empty"><Users size={28} /><h2>{isDemoMode ? 'Customer credit is available when you sign in' : 'Owner or manager access required'}</h2>
       <p>Credit sales generate income when goods or services are supplied. Collections and advances are tracked separately.</p></div>
   </div>;
-  return <CustomerCreditWorkspace key={`${user.id}:${user.organization_id}`} embedded={embedded} />;
+  return <CustomerCreditWorkspace key={`${user.id}:${user.organization_id}`} embedded={embedded} onLedger={onLedger} />;
 }
 
-function CustomerCreditWorkspace({ embedded }: { embedded: boolean }) {
+function CustomerCreditWorkspace({ embedded, onLedger }: { embedded: boolean; onLedger?: (number:string)=>void }) {
   const { user,organization } = useAuth();
   const { showToast,creditCustomerId } = useApp();
   const [selected,setSelected] = useState<string | null>(creditCustomerId);
@@ -77,13 +77,13 @@ function CustomerCreditWorkspace({ embedded }: { embedded: boolean }) {
   return <div className="sp-workspace-page credit-workspace">
     <WorkspacePageHeader view={embedded ? "accounts" : "credit"} description="Track what customers owe, collect payments and carry advances forward."
       actions={<><Button type="button" variant="secondary" disabled={loading} onClick={()=>void refresh()}><RefreshCw size={16} />Refresh</Button>
-        <Button type="button" disabled={posting.busy || Boolean(posting.pending)} onClick={()=>openForm({ kind:'CREATE' })}><Plus size={16} />Add customer</Button></>} />
+        <Button type="button" disabled={posting.busy || Boolean(posting.pending)} onClick={()=>openForm({ kind:'CREATE' })}><Plus size={16} />{embedded ? "Add receivable account" : "Add customer"}</Button></>} />
     <p className="credit-accounting-note">Credit sales count as income when recorded. Customer payments and advances change Cash/Bank balances without generating income again.</p>
     {!form && posting.error && <p className="credit-error" role="alert">{posting.error}</p>}
     {posting.pending && !form && <div className="credit-info" role="status"><span>A posting needs confirmation. Check its result before recording another entry.</span>
       <Button type="button" variant="secondary" isLoading={posting.busy} onClick={()=>void posting.submit()}>Check posting</Button></div>}
     {selected ? <CustomerCreditDetail key={selected} customerId={selected} revision={revision} busy={posting.busy || Boolean(posting.pending)}
-      onBack={()=>setSelected(null)} onForm={openForm} onSubmit={request=>void posting.submit(request)} /> : <>
+      onBack={()=>setSelected(null)} onLedger={onLedger} onForm={openForm} onSubmit={request=>void posting.submit(request)} /> : <>
       <dl className="credit-metrics" aria-label="Customer credit totals">
         <div><dt>Total outstanding</dt><dd>{list ? formatCreditAmount(list.summary.dueMinor) : '—'}</dd></div>
         <div data-tone="warning"><dt>Overdue</dt><dd>{list ? formatCreditAmount(list.summary.overdueMinor) : '—'}</dd></div>
@@ -105,7 +105,7 @@ function CustomerCreditWorkspace({ embedded }: { embedded: boolean }) {
             <p>{term || scope!=='all' ? 'Try another name, phone or balance filter.' : 'Add a customer, bring forward an opening balance, then record credit sales and payments.'}</p></div>
             : <ul>{list?.rows.map(customer=><li key={customer.id}><button type="button" className="credit-customer-row" onClick={()=>setSelected(customer.id)}>
               <span className="credit-customer-avatar" aria-hidden="true">{customer.name.trim().slice(0,1).toUpperCase()}</span>
-              <span className="credit-customer-name"><strong>{customer.name}</strong><small>{customer.phone || customer.accountNumber}{customer.lastActivityDate ? ` · Last activity ${formatDisplayDate(customer.lastActivityDate)}` : ''}</small></span>
+              <span className="credit-customer-name"><strong>{customer.name}</strong><small>{customer.accountNumber}{customer.phone ? ` · ${customer.phone}` : ""}{customer.lastActivityDate ? ` · Last activity ${formatDisplayDate(customer.lastActivityDate)}` : ''}</small></span>
               <span className="credit-customer-balance"><strong>{formatCreditAmount(customer.dueMinor)}</strong><small>outstanding{customer.overdueMinor!=='0' ? ` · ${formatCreditAmount(customer.overdueMinor)} overdue` : ''}</small></span>
               {customer.advanceMinor!=='0' && <span className="credit-customer-advance"><strong>{formatCreditAmount(customer.advanceMinor)}</strong><small>advance</small></span>}
               <ChevronRight size={18} aria-hidden="true" />

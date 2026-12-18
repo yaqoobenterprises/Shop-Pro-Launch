@@ -38,7 +38,8 @@ export function LedgerDashboardView() {
     <MonthlyOverviewMetrics totals={summary} trend={data.trend} loading={data.loading} error={data.error} onRetry={() => void retry(data.loadPeriod)} onOpen={drilldown ? kind => drilldown.open({ view: kind === "count" ? "sales" : "reports", type: kind === "income" || kind === "expense" ? kind : "all", fromDate: monthStart, toDate: today }) : undefined} />
     {summary && Boolean(summary.credit_sales_paisa || summary.customer_receipts_paisa) && <p className="text-sm text-text-muted">Income includes {formatPaisa(summary.credit_sales_paisa ?? 0)} in credit sales. Customer payments / advances: {formatPaisa(summary.customer_receipts_paisa ?? 0)}; excluded from income.</p>}
 
-    {summary && Boolean(summary.credit_bills_paisa || summary.supplier_payments_paisa) && <p className="text-sm text-text-muted">Credit expenses: {formatPaisa(summary.credit_bills_paisa ?? 0)}; supplier payments: {formatPaisa(summary.supplier_payments_paisa ?? 0)}, excluded from expenses.</p>}
+    {summary && Boolean(summary.credit_bills_paisa || summary.supplier_payments_paisa) && <p className="text-sm text-text-muted">Credit expenses: {formatPaisa(summary.credit_bills_paisa ?? 0)}; payable payments: {formatPaisa(summary.supplier_payments_paisa ?? 0)}, excluded from expenses.</p>}
+    {summary && Boolean(summary.loan_lent_paisa || summary.loan_borrowed_paisa) && <p className="text-sm text-text-muted">Cash lent: {formatPaisa(summary.loan_lent_paisa ?? 0)} · Cash borrowed: {formatPaisa(summary.loan_borrowed_paisa ?? 0)}. Excluded from profit.</p>}
     <div className="overview-analysis">
       <OverviewTrend animateEntrance={!periodEntered} rows={data.trend} loading={data.loading}
         unavailable={Boolean(data.error || data.trendError)}

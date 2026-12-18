@@ -133,7 +133,7 @@ export async function readSupplierStatement(id: string, after: { documentsAfter?
   return data;
 }
 
-export type SupplierPostingAction = "BILL" | "PAY" | "VOID_DOCUMENT" | "VOID_PAYMENT";
+export type SupplierPostingAction = "BILL" | "PAY" | "BORROW" | "VOID_DOCUMENT" | "VOID_PAYMENT";
 export async function postSupplierCredit(operation: string, action: SupplierPostingAction, input: Record<string, string>): Promise<SupplierBalance> {
   let principal;
   try { principal = await verifiedPrincipal(); }

@@ -66,7 +66,7 @@ function SupplierEntryForm({ storageKey, onClose, onPosted, initial, initialActi
     void run(async () => {
       setError("");
       const parsed = parseInputToPaisa(amount);
-      if (!pending && (!supplier || (cancelling ? !entryId || note.trim().length < 3 : !parsed.isValid || parsed.paisa <= 0 || parsed.paisa > 99_999_999_999_999 || !date || date > today || (action === "PAY" && !accounts.some(item => item.id === accountId))))) {
+      if (!pending && (!supplier || (cancelling ? !entryId || note.trim().length < 3 : !parsed.isValid || parsed.paisa <= 0 || parsed.paisa > 99_999_999_999_999 || !date || date > today || (action !== "BILL" && !accounts.some(item => item.id === accountId))))) {
         setError("Choose a valid account and enter valid details."); return;
       }
       const input: Record<string,string> = cancelling ? { supplierId, entryId: entryId || "", reason: note.trim() } : {
@@ -88,26 +88,26 @@ function SupplierEntryForm({ storageKey, onClose, onPosted, initial, initialActi
       }
     });
   };
-  return <Modal isOpen isBusy={busy} onClose={onClose} title={cancelling ? "Cancel supplier entry" : "Payable quick entry"} description="Record an expense on credit or settle a payable account.">
+  return <Modal isOpen isBusy={busy} onClose={onClose} title={cancelling ? "Cancel payable entry" : "Payable quick entry"} description={cancelling ? "Reverse an incorrect entry. Cancelling cash borrowed reverses its original cash inflow." : "Record a credit expense, cash borrowed or a payment."}>
     {!initial && !pending && <form className="credit-filters" onSubmit={event => { event.preventDefault(); if (term !== search.trim()) { setTerm(search.trim()); setSupplierId(""); setLoading(true); } }}>
-      <Input label="Search suppliers" value={search} maxLength={100} onChange={event => setSearch(event.target.value)} /><Button type="submit" variant="secondary">Search</Button>
+      <Input label="Search payable accounts" value={search} maxLength={100} onChange={event => setSearch(event.target.value)} /><Button type="submit" variant="secondary">Search</Button>
     </form>}
     <form className="credit-form" onSubmit={submit}>
       {pending ? <p role="status">Check the original posting before adding another entry.</p> : <fieldset disabled={busy || loading || Boolean(loadError)}>
         <label className="credit-field">Payable account<Select aria-label="Payable account" required value={supplierId} onChange={event => setSupplierId(event.target.value)}>
-          <option value="">Choose supplier</option>{rows.map(row => <option key={row.id} value={row.id}>{row.name} · {formatCreditAmount(row.dueMinor)}</option>)}
+          <option value="">Choose account</option>{rows.map(row => <option key={row.id} value={row.id}>{row.name} · {row.accountNumber} · {formatCreditAmount(row.dueMinor)}</option>)}
         </Select></label>
-        {more && <p>Search by name to find more suppliers.</p>}
+        {more && <p>Search for more accounts.</p>}
         {!cancelling && <>
           <label className="credit-field">Entry type<Select aria-label="Payable entry type" value={action} onChange={event => setAction(event.target.value as SupplierPostingAction)}>
-            <option value="BILL">Credit expense</option><option value="PAY">Supplier payment</option>
+            <option value="BILL">Credit expense</option><option value="BORROW">Cash borrowed</option><option value="PAY">Payment against payable</option>
           </Select></label>
           <Input label="Amount" inputMode="decimal" required value={amount} onChange={event => setAmount(event.target.value)} />
           <Input label="Date" type="date" required max={today} value={date} onChange={event => setDate(event.target.value)} />
-          {action === "PAY" && <label className="credit-field">Paying account<Select aria-label="Paying account" value={accountId} onChange={event => setAccountId(event.target.value)} required>
+          {action !== "BILL" && <label className="credit-field">{action === "BORROW" ? "Receiving account" : "Paying account"}<Select aria-label={action === "BORROW" ? "Receiving account" : "Paying account"} value={accountId} onChange={event => setAccountId(event.target.value)} required>
             <option value="">Choose cash/bank</option>{accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </Select></label>}
-          <p className="credit-info">{action === "BILL" ? "Operating expenses only, not purchases of inventory, assets or loans. Expense and payable increase; no cash moves." : "Cash and payable decrease. No new expense is recorded."}</p>
+          <p className="credit-info">{action === "BILL" ? "Operating expenses only, not purchases of inventory, assets or loans. Expense and payable increase; no cash moves." : action === "BORROW" ? "Cash and payable increase. This is not income. Use Payment against payable to repay." : "Cash and payable decrease. No new expense is recorded."}</p>
         </>}
         <Input label={cancelling ? "Cancellation reason" : "Note (optional)"} required={cancelling} maxLength={500} value={note} onChange={event => setNote(event.target.value)} />
       </fieldset>}

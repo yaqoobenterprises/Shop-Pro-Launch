@@ -29,7 +29,7 @@ export interface CustomerList {
   summary: CreditSummary;
   asOf: string;
 }
-export type CreditHistoryKind = 'SALE' | 'OPENING' | 'PAYMENT' | 'OPENING_ADVANCE';
+export type CreditHistoryKind = 'SALE' | 'LOAN' | 'OPENING' | 'PAYMENT' | 'OPENING_ADVANCE';
 export interface CreditHistoryEntry {
   id: string;
   kind: CreditHistoryKind;
@@ -63,5 +63,5 @@ export interface CreditPostingReceipt {
   operation: string;
 }
 export type CustomerScope = 'all' | 'unpaid' | 'overdue';
-export type CreditAction = 'CREATE' | 'EDIT' | 'ARCHIVE' | 'RESTORE' | 'SALE' | 'RECEIVE' | 'VOID_DOCUMENT' | 'VOID_PAYMENT';
+export type CreditAction = 'CREATE' | 'EDIT' | 'ARCHIVE' | 'RESTORE' | 'SALE' | 'RECEIVE' | 'LEND' | 'VOID_DOCUMENT' | 'VOID_PAYMENT';
 export interface CreditRequest { action: CreditAction; data: Record<string, string | number> }

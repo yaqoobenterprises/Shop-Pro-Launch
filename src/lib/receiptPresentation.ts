@@ -5,7 +5,7 @@ import { formatBusinessDateTime } from '../regional/format';
 
 /** Shared screen/print presentation only; never used to post account movements. */
 export function receiptAmount(transaction: Transaction): string {
-  const outgoing = transaction.type === 'expense' || transaction.type === 'withdrawal' || transaction.type === 'supplier_payment'
+  const outgoing = transaction.type === 'expense' || transaction.type === 'withdrawal' || transaction.type === 'supplier_payment' || transaction.type === 'loan_lent'
     || (transaction.type === 'adjustment' && transaction.adjustment_dir === 'out');
   return `${outgoing ? '−' : ''}${formatPaisa(transaction.amount_paisa)}`;
 }
@@ -29,8 +29,8 @@ export function postedAccountChange(transaction: Transaction): number | null {
   if (transaction.status === "voided") return 0;
   if (transaction.source_kind === 'credit_sale' || transaction.source_kind === 'credit_bill') return 0;
   switch (String(transaction.type)) {
-    case "income": case "capital_in": case "investment": case "customer_receipt": return transaction.amount_paisa;
-    case "expense": case "withdrawal": case "supplier_payment": return -transaction.amount_paisa;
+    case "income": case "capital_in": case "investment": case "customer_receipt": case "loan_borrowed": return transaction.amount_paisa;
+    case "expense": case "withdrawal": case "supplier_payment": case "loan_lent": return -transaction.amount_paisa;
     case "adjustment":
       if (transaction.adjustment_dir === "in") return transaction.amount_paisa;
       if (transaction.adjustment_dir === "out") return -transaction.amount_paisa;

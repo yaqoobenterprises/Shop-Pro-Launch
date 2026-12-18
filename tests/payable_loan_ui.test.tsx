@@ -1,0 +1,28 @@
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { SupplierQuickEntry } from "../src/components/accounts/SupplierQuickEntry";
+import { postSupplierCredit, readSuppliers } from "../src/services/partyBalanceService";
+import type { SupplierBalance } from "../src/services/partyBalanceService";
+import type { LedgerAccount } from "../src/types/ledger";
+vi.mock("../src/context/AuthContext",()=>({useAuth:()=>({user:{id:"owner",role:"OWNER",organization_id:"shop"},organization:{id:"shop"},isDemoMode:false})}));
+vi.mock("../src/hooks/useBusinessDate",()=>({useBusinessDate:()=>"2026-12-18"}));
+vi.mock("../src/services/ledgerService",()=>({ledgerService:{getPaymentAccounts:vi.fn(async()=>[money])}}));
+vi.mock("../src/services/partyBalanceService",()=>({readSuppliers:vi.fn(),postSupplierCredit:vi.fn()}));
+const party:SupplierBalance={id:"lender",kind:"SUPPLIER",accountNumber:"2100-000001",name:"Lender",phone:"",notes:"",active:true,version:1,dueMinor:"0",advanceMinor:"0",overdueMinor:"0"};
+const money:LedgerAccount={id:"cash",organization_id:"shop",name:"Cash",type:"CASH",balance_paisa:0,current_balance:0,opening_balance:0,is_active:true,is_default:true,created_at:"2026-01-01"};
+beforeEach(()=>{sessionStorage.clear();vi.resetAllMocks();vi.mocked(readSuppliers).mockResolvedValue({rows:[party],hasMore:false,cursor:null,summary:{dueMinor:"0",advanceMinor:"0",overdueMinor:"0"},asOf:"2026-12-18"});vi.mocked(postSupplierCredit).mockResolvedValue({...party,dueMinor:"200000"});});
+afterEach(cleanup);
+it("records borrowing from Quick Entry using a receiving account rather than a credit expense",async()=>{
+  const posted=vi.fn();
+  render(<SupplierQuickEntry onClose={()=>{}} onPosted={posted} supplier={party}/>);
+  await waitFor(()=>expect(screen.getByLabelText("Payable entry type")).toBeEnabled());
+  fireEvent.click(screen.getByRole("combobox",{name:"Payable entry type"}));
+  fireEvent.click(await screen.findByRole("option",{name:"Cash borrowed"}));
+  expect(screen.getByRole("combobox",{name:"Receiving account"})).toHaveTextContent("Cash");
+  fireEvent.change(screen.getByLabelText("Amount"),{target:{value:"2000"}});
+  expect(screen.getByText(/not income/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Post entry"}));
+  await waitFor(()=>expect(postSupplierCredit).toHaveBeenCalledWith(expect.any(String),"BORROW",expect.objectContaining({supplierId:party.id,accountId:"cash",amountMinor:"200000"})));
+  await waitFor(()=>expect(posted).toHaveBeenCalled());
+});

@@ -55,6 +55,26 @@ describe('English customer credit workspace',()=>{
     await waitFor(() => expect(posted).toHaveBeenCalled());
   });
 
+  it('records cash lent from quick entry using the paying account without income or expense', async () => {
+    const posted=vi.fn();
+    render(<CustomerQuickEntry onClose={()=>{}} onPosted={posted}/>);
+    await screen.findByRole('option',{name:/Ali Traders/});
+    fireEvent.change(screen.getByLabelText('Receivable account'),{target:{value:customer.id}});
+    fireEvent.click(screen.getByRole('button',{name:'Cash lent'}));
+    const dialog=within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText('Amount lent'),{target:{value:'1250'}});
+    fireEvent.click(dialog.getByRole('combobox',{name:'Paying account'}));
+    fireEvent.click(await screen.findByRole('option',{name:'Counter cash'}));
+    expect(dialog.getByRole('combobox',{name:'Paying account'})).toHaveTextContent('Counter cash');
+    expect(dialog.queryByText('Income generated')).toBeNull();
+    expect(dialog.getByText('Cash/Bank decrease').nextElementSibling).toHaveTextContent('1,250');
+    fireEvent.click(dialog.getByRole('button',{name:'Record cash lent'}));
+    await waitFor(()=>expect(postCustomerCredit).toHaveBeenCalledWith(expect.any(String),{
+      action:'LEND',data:expect.objectContaining({customerId:customer.id,amountMinor:'125000',accountId:account.id}),
+    }));
+    await waitFor(()=>expect(posted).toHaveBeenCalled());
+  });
+
   it('opens a customer and submits a sale with independent income and cash amounts',async()=>{
     render(<CustomerCreditView />);
     fireEvent.click(await screen.findByRole('button',{ name:/Ali Traders/ }));

@@ -7,7 +7,7 @@ import { formatPaisa } from "../../lib/money";
 export interface OverviewMovementTotals {
   net_profit_paisa: number; capital_in_paisa: number; withdrawal_paisa: number;
   adjustment_in_paisa: number; adjustment_out_paisa: number;
-  credit_sales_paisa?: number; customer_receipts_paisa?: number; credit_bills_paisa?: number; supplier_payments_paisa?: number;
+  credit_sales_paisa?: number; customer_receipts_paisa?: number; credit_bills_paisa?: number; supplier_payments_paisa?: number; loan_lent_paisa?: number; loan_borrowed_paisa?: number;
 }
 /** Exact financial contributions; only chart coordinates are approximate. */
 export function overviewMovements(totals: OverviewMovementTotals) {
@@ -21,9 +21,13 @@ export function overviewMovements(totals: OverviewMovementTotals) {
       { key: 'credit_sales',label: 'Credit sales',amount: -(totals.credit_sales_paisa ?? 0),explanation: 'Remove credit-sale income to calculate cash movement.' },
       { key: 'customer_receipts',label: 'Customer payments',amount: totals.customer_receipts_paisa ?? 0,explanation: 'Payments and advances received; these do not generate income again.' },
     ] : []),
+    ...(totals.loan_lent_paisa || totals.loan_borrowed_paisa ? [
+      { key: "loan_lent", label: "Cash lent", amount: -(totals.loan_lent_paisa ?? 0), explanation: "Cash lent; not expense." },
+      { key: "loan_borrowed", label: "Cash borrowed", amount: totals.loan_borrowed_paisa ?? 0, explanation: "Cash borrowed; not income." },
+    ] : []),
     ...(totals.credit_bills_paisa || totals.supplier_payments_paisa ? [
       { key: 'credit_bills',label: 'Credit expenses',amount: totals.credit_bills_paisa ?? 0,explanation: 'Add back credit expenses to calculate cash movement.' },
-      { key: 'supplier_payments',label: 'Supplier payments',amount: -(totals.supplier_payments_paisa ?? 0),explanation: 'Cash paid to suppliers; not a second expense.' },
+      { key: 'supplier_payments',label: 'Payable payments',amount: -(totals.supplier_payments_paisa ?? 0),explanation: 'Cash paid against payable accounts; not a second expense.' },
     ] : []),
   ];
   if (rows.some(row => !Number.isSafeInteger(row.amount))) return null;

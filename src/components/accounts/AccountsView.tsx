@@ -36,7 +36,7 @@ import {
 
 type AccountKind = LedgerAccount["type"];
 
-export const AccountsView: React.FC = () => {
+export const AccountsView: React.FC<{onLedger?: (sourceId:string)=>void}> = ({onLedger}) => {
   const drilldown = useDrilldown();
   const { confirm, confirmationDialog } = useConfirmation();
   const { busy, run } = useSubmissionGuard();
@@ -311,7 +311,8 @@ export const AccountsView: React.FC = () => {
           </div>
         )}
         {accounts.map(account => <PaymentAccountCard key={account.id} account={account} unavailable={loadError} busy={busy || loadError} colorIndex={accountColorSlots(accounts.map(item => item.id)).get(account.id)}
-          onStatement={isDemoSessionActive() ? undefined : () => setStatement(account)}
+          onStatement={isDemoSessionActive() ? undefined : onLedger ? undefined : () => setStatement(account)}
+          onLedger={onLedger ? () => onLedger(account.id) : undefined}
           onHistory={drilldown ? () => drilldown.open({ view: "sales", accountId: account.id }) : undefined} editing={editingAccountId === account.id} name={editingName} error={nameError}
           deactivateReason={!account.is_active ? '' : activeAccounts.length <= 1 ? 'Keep at least one active account.'
             : account.balance_paisa !== 0 ? "Move this account's balance before deactivating it." : ''}

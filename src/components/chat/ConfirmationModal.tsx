@@ -33,7 +33,7 @@ interface ConfirmationModalProps {
   returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
-const transactionTypes = (Object.entries(ENTRY_TYPE_LABELS) as [TransactionType, string][]).filter(([value]) => !['customer_receipt','supplier_payment'].includes(String(value))).map(([value, label]) => ({ value, label }));
+const transactionTypes = (Object.entries(ENTRY_TYPE_LABELS) as [TransactionType, string][]).filter(([value]) => !['customer_receipt','supplier_payment','loan_lent','loan_borrowed'].includes(String(value))).map(([value, label]) => ({ value, label }));
 
 export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   result,
