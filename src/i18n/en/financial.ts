@@ -1,4 +1,10 @@
 export const english = {
+  "quick.entryType": "Entry type",
+  "quick.income": "Income",
+  "quick.expense": "Expense",
+  "quick.credit": "Udhaar",
+  "quick.payments": "Payments",
+  "quick.other": "Other",
   "accounts.eyebrow": "Business accounts",
   "accounts.title": "Accounts",
   "accounts.activeBalance": "Active balance",

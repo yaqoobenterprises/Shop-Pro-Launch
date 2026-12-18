@@ -45,7 +45,6 @@ export function LedgerReportsView(){
     {compare&&previous&&<p className={comparison ? "sr-only" : "r2-muted"}>Compared with {formatDisplayDate(previous.fromDate)} – {formatDisplayDate(previous.toDate)}{comparison?"":unavailable?" · Unavailable":" · Loading"}</p>}
     <ReportSummary totals={report?.totals||calculateReportTotals([])} loading={loading} unavailable={unavailable} previous={comparison?.totals}/>
     <CurrentObligations />
-    <ManagementStatements from={scope.fromDate || "0001-01-01"} to={scope.toDate}/>
     <div className="r2-analysis">
     <section className="r2-panel report-trend-card"><div className="r2-chart-head"><h2>Income &amp; expenses</h2>
         <Select aria-label="Chart grouping" value={grouping} onChange={event=>setGrouping(event.target.value as ReportGrouping)}>
@@ -57,5 +56,6 @@ export function LedgerReportsView(){
     </section>
     <ReportBreakdowns rows={report?.categories||[]} loading={loading} error={unavailable}/>
     </div>
+    <ManagementStatements from={scope.fromDate || "0001-01-01"} to={scope.toDate}/>
   </div></ReferenceControlsContext.Provider>;
 }

@@ -7,6 +7,7 @@ import { readCustomers, postCustomerCredit, CustomerCreditError } from '../src/s
 import { readSuppliers, postSupplierCredit } from '../src/services/partyBalanceService';
 import { SEED_CATEGORIES } from '../src/parser';
 import { getKarachiBusinessDate } from '../src/lib/dates';
+import { FEATURES } from '../src/config/features';
 
 const setCurrentView = vi.fn();
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner', role: 'OWNER', organization_id: 'shop' } }) }));
@@ -51,6 +52,22 @@ async function fill(type = 'Income') {
 }
 
 describe('Inline Cash Book posting', () => {
+  it('keeps normal income clear and offers credit actions directly in Quick Entry', async () => {
+    const original = FEATURES.accounting;
+    FEATURES.accounting = true;
+    try {
+      render(<CashbookView />);
+      const form = within(screen.getByRole('form', { name: 'New Cash Book entry' }));
+      expect(form.queryByRole('combobox', { name: 'Account type' })).toBeNull();
+      fireEvent.click(form.getByRole('button', { name: 'Udhaar', exact: true }));
+      expect(form.getByRole('button', { name: 'Credit sale', exact: true })).toHaveAttribute('aria-pressed','true');
+      fireEvent.click(form.getByRole('button', { name: 'Credit purchase', exact: true }));
+      expect(form.getByRole('button', { name: 'Credit purchase', exact: true })).toHaveAttribute('aria-pressed','true');
+      expect(form.getByRole('textbox', { name: 'Paid now' })).toBeInTheDocument();
+    } finally {
+      FEATURES.accounting = original;
+    }
+  });
   it('preserves an optional note and the exact amount when the note disclosure is closed again', async () => {
     const { form, post } = await fill();
     fireEvent.click(form.getByRole('button', { name: 'Add a note', exact: true }));

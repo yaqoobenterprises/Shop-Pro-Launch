@@ -1,4 +1,10 @@
 export const urdu = {
+  "quick.entryType": "اندراج کی قسم",
+  "quick.income": "آمدنی",
+  "quick.expense": "خرچ",
+  "quick.credit": "ادھار",
+  "quick.payments": "ادائیگیاں",
+  "quick.other": "دیگر",
   "accounts.eyebrow": "کاروباری اکاؤنٹس",
   "accounts.title": "اکاؤنٹس",
   "accounts.activeBalance": "فعال بیلنس",

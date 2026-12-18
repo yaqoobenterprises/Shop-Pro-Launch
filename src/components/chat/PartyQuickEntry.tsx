@@ -134,14 +134,15 @@ export function PartyQuickFields({ action, entry, disabled }: { action?: PartyAc
   return <>
     <fieldset disabled={disabled || e.busy || !e.data || Boolean(e.data.error)}>
       <div className="cashbook-entry-fields">
-        <label className="cashbook-amount-field"><span>Amount</span><span className="cashbook-amount-input"><input aria-label="Amount" inputMode="decimal" value={e.amount} onChange={event => e.setAmount(event.target.value)} /></span></label>
-        <div className="cashbook-field cashbook-category-field"><span>{partyLabel}</span>
+        <label className="cashbook-amount-field"><span>Amount</span><span className="cashbook-amount-input"><input aria-label="Amount" name="amount" placeholder={e.peopleEnabled?"0.00":undefined} autoComplete="off" inputMode="decimal" value={e.amount} onChange={event => e.setAmount(event.target.value)} /></span></label>
+        <div className="cashbook-field cashbook-category-field"><div className="cashbook-person-heading"><span>{partyLabel}</span>
+          {e.peopleEnabled && <button type="button" className="cashbook-note-toggle" aria-expanded={e.adding} onClick={()=>e.setAdding(!e.adding)}>{e.adding ? "Cancel" : "Add person"}</button>}
+          </div>
           <Select aria-label={partyLabel} className="cashbook-custom-control" value={e.selected?.id || ""} searchable onChange={event => e.setPartyId(event.target.value)}>
             <option value="">{e.peopleEnabled ? "Choose person" : "Choose account"}</option>{e.rows.map(row => <option key={row.id} value={row.id}>{row.name}{row.accountNumber ? ` · ${row.accountNumber}` : ""} · {formatCreditAmount(row.dueMinor)}</option>)}
           </Select>
-          {e.peopleEnabled && <button type="button" className="cashbook-note-toggle" onClick={()=>e.setAdding(!e.adding)}>{e.adding ? "Cancel" : "Add person"}</button>}
         </div>
-        {e.adding && <label><span>Name</span><input aria-label="Person name" autoFocus maxLength={150} value={e.newName} onChange={event=>e.setNewName(event.target.value)} /><button type="button" className="button button-secondary" disabled={!e.newName.trim()} onClick={e.addPerson}>Save person</button></label>}
+        {e.adding && <div className="cashbook-person-create"><label><span>Name</span><input aria-label="Person name" name="personName" maxLength={150} value={e.newName} onChange={event=>e.setNewName(event.target.value)} /></label><button type="button" className="button button-secondary" disabled={!e.newName.trim()} onClick={e.addPerson}>Save person</button></div>}
         {(e.data?.more || e.search) && <div className="cashbook-field cashbook-category-field"><span>Find account by name or phone</span><div className="cashbook-party-search"><input aria-label="Find account" value={e.search} maxLength={100} onChange={event => e.setSearch(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); e.searchAccounts(); } }} /><button type="button" className="button button-secondary" onClick={e.searchAccounts}>Search</button></div></div>}
         {e.data?.more && <small>More accounts match. Narrow your search.</small>}
         <div className="cashbook-field"><span>Date</span><DatePicker ariaLabel="Date" className="cashbook-custom-control" required max={e.today} value={e.date} onChange={e.setDate} /></div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowDownLeft, ArrowUpRight, Check, CirclePlus, ArrowLeftRight } from "lucide-react";
+import { Check } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { useBusinessDate } from "../../hooks/useBusinessDate";
@@ -20,21 +20,12 @@ import { Select } from "../common/Select";
 import { DatePicker } from "../common/DatePicker";
 import { useCashbookDay } from "./useCashbookDay";
 import { isFeatureEnabled } from "../../config/features";
+import { LegacyEntryPicker, QuickEntryPicker, type EntryMethod, type EntryTab, type FundsAction } from "./QuickEntryPicker";
 import "./cashbook-entry.css";
 
-import { PartyQuickFields, usePartyQuickEntry, partyActionLabels, type PartyAction } from "./PartyQuickEntry";
+import { PartyQuickFields, usePartyQuickEntry, type PartyAction } from "./PartyQuickEntry";
 
-const types = [
-  { value: "income", label: "Income", Icon: ArrowDownLeft },
-  { value: "expense", label: "Expense", Icon: ArrowUpRight },
-  { value: "capital_in", label: "Capital", Icon: CirclePlus },
-  { value: "liabilities", label: "Liabilities", Icon: ArrowLeftRight },
-] as const;
-
-type EntryTab = typeof types[number]["value"];
-export type CashbookEntryType = Exclude<EntryTab, "liabilities"> | "withdrawal" | "asset_purchase";
-type EntryMethod = "cash" | "credit" | "assetCash" | "assetCredit";
-type FundsAction = "capital_in" | "withdrawal" | "transfer";
+type CashbookEntryType = Exclude<EntryTab, "liabilities"> | "withdrawal" | "asset_purchase";
 type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["type"] };
 
 export function CashbookView() {
@@ -66,6 +57,9 @@ function CashbookWorkspace() {
   const type: CashbookEntryType=tab==="liabilities" ? "income" : tab==="expense" && paymentMethod==="assetCash" ? "asset_purchase" :
     tab==="capital_in" && accounting && fundsAction==="withdrawal" ? "withdrawal" : tab;
   const partyAction: PartyAction | undefined = canPostParty ? tab === "liabilities" ? debtAction : creditMethod ? tab === "income" ? "SALE" : tab === "expense" ? "BILL" : undefined : undefined : undefined;
+  const entryGroup = tab === "liabilities" ? "payments" :
+    tab === "capital_in" || paymentMethod === "assetCash" || paymentMethod === "assetCredit" ? "other" :
+      paymentMethod === "credit" ? "credit" : tab;
   const [amount, setAmount] = useState("");
   const [accountChoice, setAccountChoice] = useState("");
   const [categoryChoice, setCategoryChoice] = useState("");
@@ -99,6 +93,16 @@ function CashbookWorkspace() {
   useEffect(() => {
     if (newEntryRequestId) amountInput.current?.focus();
   }, [newEntryRequestId]);
+
+  function chooseEntry(next: EntryTab, value: EntryMethod = "cash", funds: FundsAction = "capital_in") {
+    setTypeChoice({ request: newEntryRequestId, type: next });
+    setMethod({ request: newEntryRequestId, tab: next, value });
+    setFundsAction(funds);
+    setCategoryChoice("");
+    party.resetSelection();
+    setFeedback("");
+    setError("");
+  }
 
   function resetForm() {
     setAmount("");
@@ -165,11 +169,11 @@ function CashbookWorkspace() {
     });
   }
 
-  return <div className="sp-workspace-page cashbook-page">
-    <WorkspacePageHeader view="chat" description={<>Today · {formatDisplayDate(today)}</>}
+  return <div className="sp-workspace-page cashbook-page" data-accounting={accounting}>
+    <WorkspacePageHeader view="chat" description={formatDisplayDate(today)}
       actions={accounting && isFeatureEnabled("chatQueries") ?
         <button type="button" className="button button-secondary" onClick={()=>setCurrentView("ai")}>LedgerMate</button> : undefined} />
-    <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />
+    {!accounting && <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />}
     <div className="cashbook-ledger-grid">
       <section className="cashbook-form-panel" aria-labelledby="cashbook-new-entry">
         <form className="cashbook-direct-form" aria-label="New Cash Book entry" aria-busy={busy || party.busy} onSubmit={onSubmit}>
@@ -183,28 +187,13 @@ function CashbookWorkspace() {
           </div>
           <fieldset disabled={entryLocked}>
             <legend className="sr-only">Entry type and account</legend>
-            <div className="cashbook-entry-types" data-four-tabs={canPostParty} role="group" aria-label="Entry type">
-              {types.filter(item => item.value !== "liabilities" || canPostParty).map(({ value, label, Icon }) => <button key={value} type="button" data-kind={value}
-                aria-pressed={tab === value} onClick={() => { setTypeChoice({ request: newEntryRequestId, type: value }); setCategoryChoice(""); setMethod(undefined); setFundsAction("capital_in"); party.resetSelection(); setFeedback(""); setError(""); }}>
-                <Icon size={16} aria-hidden="true" />{accounting && value==="capital_in" ? "Money moves" : accounting && value==="liabilities" ? "Payments & loans" : label}
-              </button>)}
-            </div>
-            {canPostParty && (tab === "income" || tab === "expense") && !party.pending && <div className="cashbook-entry-fields">
-              <div className="cashbook-field cashbook-category-field"><span>{accounting?"Payment type":"Account type"}</span><Select aria-label="Account type" className="cashbook-custom-control" value={paymentMethod} onChange={event => { setMethod({ request: newEntryRequestId, tab, value:event.target.value as EntryMethod }); setCategoryChoice(""); party.resetSelection(); setFeedback(""); setError(""); }}>
-                <option value="cash">Cash / Bank</option><option value="credit">{accounting ? (tab==="income" ? "Credit sale" : "Credit purchase") : tab === "income" ? "Receivable (credit sale)" : "Payable (credit expense)"}</option>
-                {accounting && tab==="expense" && <option value="assetCash">Asset purchase · paid in full</option>}
-                {accounting && tab==="expense" && <option value="assetCredit">Asset purchase · on credit</option>}
-              </Select></div>
-            </div>}
-            {accounting && canPostParty && tab==="capital_in" && !party.pending && <div className="cashbook-entry-fields">
-              <div className="cashbook-field cashbook-category-field"><span>Money move</span><Select aria-label="Money move" className="cashbook-custom-control" value={fundsAction}
-                onChange={event=>{setFundsAction(event.target.value as FundsAction);setFeedback("");setError("");}}>
-                <option value="capital_in">Add owner capital</option><option value="withdrawal">Owner withdrawal</option><option value="transfer">Transfer between accounts</option>
-              </Select></div>
-            </div>}
-            {canPostParty && tab === "liabilities" && !party.pending && <div className="cashbook-entry-fields"><div className="cashbook-field cashbook-category-field"><span>Entry type</span><Select aria-label="Liability entry type" className="cashbook-custom-control" value={debtAction} onChange={event => { setDebtAction(event.target.value as PartyAction); party.resetSelection(); setFeedback(""); }}>
-              {(["BORROW", "PAY", "LEND", "RECEIVE"] as const).map(action => <option key={action} value={action}>{accounting && action==="PAY" ? "Make payment" : accounting && action==="RECEIVE" ? "Receive payment" : partyActionLabels[action]}</option>)}
-            </Select></div></div>}
+            {accounting && canPostParty ? <QuickEntryPicker
+              entryGroup={entryGroup} tab={tab} paymentMethod={paymentMethod} fundsAction={fundsAction}
+              debtAction={debtAction} pending={party.pending} chooseEntry={chooseEntry}
+              onPayment={action=>{setDebtAction(action);party.resetSelection();setFeedback("");}}
+            /> : <LegacyEntryPicker tab={tab} canPostParty={canPostParty} pending={party.pending}
+              paymentMethod={paymentMethod} debtAction={debtAction} chooseEntry={chooseEntry}
+              onPayment={action=>{setDebtAction(action);party.resetSelection();setFeedback("");}}/>}
           </fieldset>
           {partyMode ? <>
             <PartyQuickFields action={partyAction} entry={party} disabled={busy || Boolean(retained)} />
@@ -215,7 +204,7 @@ function CashbookWorkspace() {
             <div className="cashbook-entry-fields">
               <label className="cashbook-amount-field"><span>Amount</span>
                 <span className="cashbook-amount-input">
-                  <input ref={amountInput} data-cashbook-field aria-label="Amount" inputMode="decimal" autoComplete="off"
+                  <input ref={amountInput} data-cashbook-field aria-label="Amount" name="amount" placeholder={accounting?"0.00":undefined} inputMode="decimal" autoComplete="off"
                     value={amount} onChange={event => setAmount(event.target.value)} />
                 </span>
               </label>
@@ -240,12 +229,12 @@ function CashbookWorkspace() {
                   onChange={event => setDescription(event.target.value)} />
               </label>
             </div>
-            {type === "capital_in" && !transfer ? <CashbookCategoryLoop key={type} label="Capital shortcuts"
+            {!accounting && (type === "capital_in" && !transfer ? <CashbookCategoryLoop key={type} label="Capital shortcuts"
               items={[{ id: "owner-contribution", name: "Owner contribution" }]}
               selected={description === "Owner contribution" ? "owner-contribution" : ""}
               disabled={busy || Boolean(retained)} onSelect={() => setDescription("Owner contribution")} />
               : shortcuts.length > 0 && <CashbookCategoryLoop key={type} label={type === "income" ? "Income category shortcuts" : "Expense category shortcuts"}
-                items={shortcuts} selected={category?.id || ""} disabled={busy || Boolean(retained)} onSelect={setCategoryChoice} />}
+                items={shortcuts} selected={category?.id || ""} disabled={busy || Boolean(retained)} onSelect={setCategoryChoice} />)}
           </fieldset>
           {day.metadataError && !accounts.length && <div className="cashbook-inline-error" role="alert">
             <span>Accounts could not load.</span><button type="button" onClick={() => void day.loadMetadata()}>Retry</button>
@@ -281,6 +270,8 @@ function CashbookWorkspace() {
           </>}
         </form>
       </section>
+      <div className="cashbook-activity-column">
+      {accounting && <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />}
       <CashbookRegister key={today} transactions={day.transactions} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
         accounts={accounts} busy={busy || party.busy || party.pending || day.loading || day.metadataLoading || Boolean(day.metadataError)} loading={day.loading} error={day.dayLoadError}
         onView={setReceipt} onEntries={() => setCurrentView("sales")} onRetry={() => void day.loadEntries()}
@@ -289,6 +280,7 @@ function CashbookWorkspace() {
           try { await postDraft({ id, accountId }); }
           catch (failure) { setError(failure instanceof Error ? failure.message : "Draft could not be posted."); }
         })} />
+      </div>
     </div>
     <TransactionDetailModal transaction={receipt} isOpen={Boolean(receipt)} onClose={() => setReceipt(null)} onOpenCustomer={openCustomerCredit} />
   </div>;

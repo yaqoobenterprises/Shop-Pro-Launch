@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { useLedgerRefresh } from "../../hooks/useLedgerRefresh";
@@ -66,7 +66,7 @@ function PeopleWorkspace({scope,organizationId}:{scope:string;organizationId:str
   });
   const postingLocked=posting.busy || Boolean(posting.pending);
   const profile=person && [person.id,person.receivable?.id,person.payable?.id].includes(selectedId || "") ? person : undefined;
-  return <div className="sp-workspace-page credit-workspace">
+  return <div className="sp-workspace-page credit-workspace people-workspace">
     <WorkspacePageHeader view="people" actions={<Button type="button" disabled={postingLocked}
       onClick={()=>{setSelection(null);setForm(emptyProfile);posting.clearError();}}><Plus size={16} aria-hidden="true"/>Add person</Button>}/>
     {confirmationDialog}
@@ -92,7 +92,7 @@ function PeopleWorkspace({scope,organizationId}:{scope:string;organizationId:str
         <Button type="submit" disabled={postingLocked || !form.name.trim()}>Save</Button>
       </div>
     </form>}
-    {selectedId && <Button type="button" variant="secondary" className="self-start" onClick={()=>{setSelection(null);setForm(undefined);}}>All people</Button>}
+    {selectedId && <Button type="button" variant="ghost" className="self-start" onClick={()=>{setSelection(null);setForm(undefined);}}><ArrowLeft size={16} aria-hidden="true"/>All people</Button>}
     {profile && <section className="credit-detail">
       <div className="credit-customer-heading">
         <div><h2>{profile.name}</h2>{profile.phone && <p>{profile.phone}</p>}{profile.notes && <p>{profile.notes}</p>}</div>
@@ -104,7 +104,7 @@ function PeopleWorkspace({scope,organizationId}:{scope:string;organizationId:str
           })()}>{profile.active ? "Archive" : "Restore"}</Button>
         </div>
       </div>
-      <dl className="credit-metrics">
+      <dl className="credit-metrics people-balances">
         <div><dt>Owes you</dt><dd>{ledgerAmount(profile.receivable?.dueMinor || "0")}</dd>
           {profile.receivable?.advanceMinor && profile.receivable.advanceMinor!=="0" && <p>Advance received · {ledgerAmount(profile.receivable.advanceMinor)}</p>}
           {profile.receivable && <button className="credit-link" type="button" onClick={()=>openAccountLedger({number:profile.receivable?.accountNumber})}>Receivable history</button>}
@@ -116,8 +116,8 @@ function PeopleWorkspace({scope,organizationId}:{scope:string;organizationId:str
           {profile.payable && <p><button className="credit-link" type="button" onClick={()=>openPartyAccount("payables",profile.payable!.id)}>Manage credit purchases</button></p>}
         </div>
       </dl>
-      {profile.active && <div className="credit-actions">
-        {([["SALE","Credit sale"],["BILL","Credit purchase"],["RECEIVE","Receive payment"],["PAY","Make payment"]] as const)
+      {profile.active && <div className="people-quick-actions" role="group" aria-label="New entry for this person">
+        {([["RECEIVE","Receive payment"],["PAY","Make payment"],["SALE","Credit sale"],["BILL","Credit purchase"]] as const)
           .map(([action,label])=><Button key={action} type="button" variant="secondary" disabled={postingLocked}
             onClick={()=>startPersonEntry({personId:profile.id,action})}>{label}</Button>)}
       </div>}
@@ -125,20 +125,22 @@ function PeopleWorkspace({scope,organizationId}:{scope:string;organizationId:str
     </section>}
     {!selectedId && <>
       <form className="credit-filters" onSubmit={event=>{event.preventDefault();if(term===search.trim()) void load();else setTerm(search.trim());}}>
-        <Input label="Find a person" placeholder="Name or phone" maxLength={150} value={search} onChange={event=>setSearch(event.target.value)}/>
+        <Input label="Find a person" type="search" leftIcon={<Search size={16} aria-hidden="true"/>} maxLength={150} value={search} onChange={event=>setSearch(event.target.value)}/>
         <Select aria-label="Person status" value={state} onChange={event=>{setState(event.target.value==="archived" ? "archived" : "active");setPage(undefined);}}>
           <option value="active">Active</option><option value="archived">Archived</option>
         </Select>
         <Button type="submit" variant="secondary" disabled={loading}>Search</Button>
       </form>
-      <section className="credit-customer-list" aria-label="People list">
-        {page?.people.length ? <ul>{page.people.map(item=><li key={item.id}>
+      <section className="credit-customer-list people-list" aria-label="People list">
+        {page?.people.length ? <><div className="people-list-heading" aria-hidden="true"><span>Name</span><span>Owes you</span><span>You owe</span><span /></div>
+          <ul>{page.people.map(item=><li key={item.id}>
           <button type="button" className="credit-customer-row" onClick={()=>{setSelection(item.id);setForm(undefined);}}>
             <span className="credit-customer-name"><strong>{item.name}</strong>{item.phone && <small>{item.phone}</small>}</span>
             <span className="credit-customer-balance"><small>Owes you</small>{ledgerAmount(item.receivable?.dueMinor || "0")}</span>
             <span className="credit-customer-balance"><small>You owe</small>{ledgerAmount(item.payable?.dueMinor || "0")}</span>
+            <ChevronRight size={17} aria-hidden="true"/>
           </button>
-        </li>)}</ul> : !loading && !error && <p className="credit-empty">No people found.</p>}
+        </li>)}</ul></> : !loading && !error && <p className="credit-empty">No people found.</p>}
         {page?.hasMore && <div className="credit-pagination"><Button type="button" variant="secondary" disabled={loading}
           onClick={()=>void load(page)}>Load more</Button></div>}
       </section>
