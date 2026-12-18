@@ -23,7 +23,7 @@ export function overviewMovements(totals: OverviewMovementTotals) {
     ] : []),
     ...(totals.credit_bills_paisa || totals.supplier_payments_paisa ? [
       { key: 'credit_bills',label: 'Credit expenses',amount: totals.credit_bills_paisa ?? 0,explanation: 'Add back credit expenses to calculate cash movement.' },
-      { key: 'supplier_payments',label: 'Supplier payments',amount: -(totals.supplier_payments_paisa ?? 0),explanation: 'Cash paid to suppliers; not a second expense.' },
+      { key: 'supplier_payments',label: 'Payable payments',amount: -(totals.supplier_payments_paisa ?? 0),explanation: 'Cash paid against payable accounts; not a second expense.' },
     ] : []),
   ];
   if (rows.some(row => !Number.isSafeInteger(row.amount))) return null;

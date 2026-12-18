@@ -207,6 +207,18 @@ assert.equal(supplierReport.report.totals.supplier_payments_paisa,1000);
 assert.equal(supplierReport.report.totals.net_profit_paisa,-5000);
 assert.equal(expectData(await client.from('payment_accounts').select('balance_paisa').eq('id',bank).single()).balance_paisa,beforeSupplier-1000);
 assert.ok((await other.client.rpc('supplier_credit_write',{p_action:'PAY',p_data:payData,p_operation:randomUUID()})).error);
+// The new read-only ledger RPC must agree with the authoritative money and party balances.
+const ledgerRead = async (p_query) => expectData(await client.rpc('simple_account_ledger',{p_query}));
+const codes = (await ledgerRead({mode:'catalog'})).accounts;
+const customerCode = codes.find(item=>item.sourceId===contact.id).accountNumber;
+const payableCode = codes.find(item=>item.sourceId===supplier.id).accountNumber;
+assert.equal((await ledgerRead({mode:'ledger',accountNumber:customerCode})).closingMinor,'3000');
+assert.equal((await ledgerRead({mode:'ledger',accountNumber:payableCode})).closingMinor,'-4000');
+const moneyLedger = await ledgerRead({mode:'ledger',accountNumber:'1010'});
+assert.equal(moneyLedger.closingMinor,'2001');
+assert.ok(moneyLedger.rows.some(row=>row.sourceId===transferId && row.debitMinor==='1205' && row.creditMinor==='1205'));
+const otherLedgerCodes=expectData(await other.client.rpc('simple_account_ledger',{p_query:{mode:'catalog',search:contact.id}}));
+assert.deepEqual(otherLedgerCodes.accounts,[]);
 const beforeEnrollment = expectData(await other.client.auth.getSession()).session;
 assert.ok(beforeEnrollment?.access_token);
 const factor = expectData(await other.client.auth.mfa.enroll({ factorType: 'totp' }));

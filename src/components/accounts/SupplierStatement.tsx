@@ -7,7 +7,7 @@ import { Button } from "../common/Button";
 import { SupplierQuickEntry } from "./SupplierQuickEntry";
 import type { SupplierPostingAction } from "../../services/partyBalanceService";
 
-export function SupplierStatement({ id, onBack, onManage }: { id: string; onBack: () => void; onManage: (action: SupplierAction, supplier: SupplierBalance) => void }) {
+export function SupplierStatement({ id, onBack, onLedger, onManage }: { id: string; onBack: () => void; onLedger?: (number:string)=>void; onManage: (action: SupplierAction, supplier: SupplierBalance) => void }) {
   const [data, setData] = useState<Statement>();
   const [posting, setPosting] = useState<{ action: SupplierPostingAction; supplier: SupplierBalance; entryId?: string }>();
   const [error, setError] = useState("");
@@ -17,23 +17,23 @@ export function SupplierStatement({ id, onBack, onManage }: { id: string; onBack
     const request = ++epoch.current;
     setLoading(true); setError(""); setData(undefined);
     try { const result = await readSupplierStatement(id, after); if (epoch.current === request) setData(result); }
-    catch (failure) { if (epoch.current === request) setError(failure instanceof Error ? failure.message : "Statement unavailable."); }
+    catch (failure) { if (epoch.current === request) setError(failure instanceof Error ? failure.message : "Account statement unavailable."); }
     finally { if (epoch.current === request) setLoading(false); }
   }, [id]);
   const cancel = useCallback(() => { epoch.current++; }, []);
   useEffect(() => { void load(); return cancel; }, [load, cancel]);
   useLedgerRefresh(load);
-  return <section className="credit-detail" aria-label="Supplier statement" aria-busy={loading}>
-    <div className="credit-detail-heading"><Button type="button" variant="ghost" onClick={onBack}>Suppliers</Button>
+  return <section className="credit-detail" aria-label="Payable statement" aria-busy={loading}>
+    <div className="credit-detail-heading"><Button type="button" variant="ghost" onClick={onBack}>Payable accounts</Button>
       <Button type="button" variant="secondary" disabled={loading} onClick={() => void load()}>Refresh statement</Button></div>
-    {loading && <p role="status">Loading supplier statement…</p>}
+    {loading && <p role="status">Loading account statement…</p>}
     {error && <p role="alert" className="credit-error">{error}</p>}
     {posting && <SupplierQuickEntry supplier={posting.supplier} initialAction={posting.action} entryId={posting.entryId} onClose={() => setPosting(undefined)} onPosted={() => { setPosting(undefined); void load(); }} />}
     {data && <>
-      <h2>{data.contact.name}</h2>
-      <div className="credit-actions">{data.contact.active ? <>
+      <div><span className="credit-eyebrow">{data.contact.accountNumber}</span><h2>{data.contact.name}</h2></div>
+      <div className="credit-actions">{onLedger && <Button type="button" variant="secondary" onClick={()=>onLedger(data.contact.accountNumber)}>View ledger</Button>}{data.contact.active ? <>
         <Button type="button" onClick={() => setPosting({ action: "BILL", supplier: data.contact })}>Credit expense</Button>
-        <Button type="button" variant="secondary" onClick={() => setPosting({ action: "PAY", supplier: data.contact })}>Pay supplier</Button>
+        <Button type="button" variant="secondary" onClick={() => setPosting({ action: "PAY", supplier: data.contact })}>Make payment</Button>
         <Button type="button" variant="secondary" onClick={() => onManage("EDIT", data.contact)}>Edit</Button>
         <Button type="button" variant="ghost" disabled={data.contact.dueMinor !== "0" || data.contact.advanceMinor !== "0"} onClick={() => onManage("ARCHIVE", data.contact)}>Remove account</Button>
       </> : <Button type="button" variant="secondary" onClick={() => onManage("RESTORE", data.contact)}>Restore account</Button>}</div>
@@ -43,7 +43,7 @@ export function SupplierStatement({ id, onBack, onManage }: { id: string; onBack
         <div><dt>Advance</dt><dd>{formatCreditAmount(data.contact.advanceMinor)}</dd></div>
       </dl>
       <h3>Documents</h3>
-      <div className="credit-table-scroll" role="region" aria-label="Supplier documents" tabIndex={0}><table className="credit-table">
+      <div className="credit-table-scroll" role="region" aria-label="Payable documents" tabIndex={0}><table className="credit-table">
         <thead><tr><th>Date / entry</th><th>Amount</th><th>Outstanding</th><th>Reference</th><th>Actions</th></tr></thead>
         <tbody>{data.documents.map(row => <tr key={row.id} data-voided={Boolean(row.voidedAt)}>
           <td>{formatDisplayDate(row.date)} · {row.kind}{row.voidedAt && " · Cancelled"}</td><td>{formatCreditAmount(row.amountMinor)}</td>
@@ -52,7 +52,7 @@ export function SupplierStatement({ id, onBack, onManage }: { id: string; onBack
       {!data.documents.length && <p>No documents on this page.</p>}
       {data.documentsMore && data.documentsCursor && <Button type="button" variant="secondary" onClick={() => void load({ documentsAfter: data.documentsCursor! })}>Older documents</Button>}
       <h3>Payments and advances</h3>
-      <div className="credit-table-scroll" role="region" aria-label="Supplier payments" tabIndex={0}><table className="credit-table">
+      <div className="credit-table-scroll" role="region" aria-label="Payments" tabIndex={0}><table className="credit-table">
         <thead><tr><th>Date / entry</th><th>Amount</th><th>Account</th><th>Reference</th><th>Actions</th></tr></thead>
         <tbody>{data.payments.map(row => <tr key={row.id} data-voided={Boolean(row.voidedAt)}>
           <td>{formatDisplayDate(row.date)} · {row.opening ? "Opening advance" : "Payment"}{row.voidedAt && " · Cancelled"}</td>

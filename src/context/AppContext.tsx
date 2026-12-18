@@ -22,7 +22,7 @@ export type AppView =
   | "reports"
   | "settings";
 
-export type AccountSection = "assets" | "receivables" | "payables";
+export type AccountSection = "assets" | "receivables" | "payables" | "ledgers";
 
 export interface ToastMessage {
   id: string;

@@ -88,19 +88,19 @@ function SupplierEntryForm({ storageKey, onClose, onPosted, initial, initialActi
       }
     });
   };
-  return <Modal isOpen isBusy={busy} onClose={onClose} title={cancelling ? "Cancel supplier entry" : "Payable quick entry"} description="Record an expense on credit or settle a payable account.">
+  return <Modal isOpen isBusy={busy} onClose={onClose} title={cancelling ? "Cancel payable entry" : "Payable quick entry"} description="Record an expense on credit or settle a payable account.">
     {!initial && !pending && <form className="credit-filters" onSubmit={event => { event.preventDefault(); if (term !== search.trim()) { setTerm(search.trim()); setSupplierId(""); setLoading(true); } }}>
-      <Input label="Search suppliers" value={search} maxLength={100} onChange={event => setSearch(event.target.value)} /><Button type="submit" variant="secondary">Search</Button>
+      <Input label="Search payable accounts" value={search} maxLength={100} onChange={event => setSearch(event.target.value)} /><Button type="submit" variant="secondary">Search</Button>
     </form>}
     <form className="credit-form" onSubmit={submit}>
       {pending ? <p role="status">Check the original posting before adding another entry.</p> : <fieldset disabled={busy || loading || Boolean(loadError)}>
         <label className="credit-field">Payable account<Select aria-label="Payable account" required value={supplierId} onChange={event => setSupplierId(event.target.value)}>
-          <option value="">Choose supplier</option>{rows.map(row => <option key={row.id} value={row.id}>{row.name} · {formatCreditAmount(row.dueMinor)}</option>)}
+          <option value="">Choose account</option>{rows.map(row => <option key={row.id} value={row.id}>{row.name} · {row.accountNumber} · {formatCreditAmount(row.dueMinor)}</option>)}
         </Select></label>
-        {more && <p>Search by name to find more suppliers.</p>}
+        {more && <p>Search for more accounts.</p>}
         {!cancelling && <>
           <label className="credit-field">Entry type<Select aria-label="Payable entry type" value={action} onChange={event => setAction(event.target.value as SupplierPostingAction)}>
-            <option value="BILL">Credit expense</option><option value="PAY">Supplier payment</option>
+            <option value="BILL">Credit expense</option><option value="PAY">Payment against payable</option>
           </Select></label>
           <Input label="Amount" inputMode="decimal" required value={amount} onChange={event => setAmount(event.target.value)} />
           <Input label="Date" type="date" required max={today} value={date} onChange={event => setDate(event.target.value)} />

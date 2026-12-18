@@ -25,6 +25,6 @@ export function ReportSummary({ totals, loading, unavailable, previous }: Props)
     {state==='ready' && Boolean(totals.credit_sales_paisa || totals.customer_receipts_paisa) && <p className="text-sm text-text-muted mt-3">
       Income includes {formatPaisa(totals.credit_sales_paisa ?? 0)} in credit sales. Customer payments / advances of {formatPaisa(totals.customer_receipts_paisa ?? 0)} are excluded from income.
     </p>}
-    {state==='ready' && Boolean(totals.credit_bills_paisa || totals.supplier_payments_paisa) && <p className="text-sm text-text-muted mt-3">Expenses include {formatPaisa(totals.credit_bills_paisa ?? 0)} in credit expenses. Supplier payments of {formatPaisa(totals.supplier_payments_paisa ?? 0)} are excluded from expenses.</p>}
+    {state==='ready' && Boolean(totals.credit_bills_paisa || totals.supplier_payments_paisa) && <p className="text-sm text-text-muted mt-3">Expenses include {formatPaisa(totals.credit_bills_paisa ?? 0)} in credit expenses. Payable payments of {formatPaisa(totals.supplier_payments_paisa ?? 0)} are excluded from expenses.</p>}
   </section>;
 }

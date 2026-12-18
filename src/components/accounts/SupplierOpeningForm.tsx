@@ -33,7 +33,7 @@ export function SupplierOpeningForm({ storageKey, onClose, onPosted, supplier, a
       setError("");
       const parsed = parseInputToPaisa(amount || "0", { allowZero: true });
       if (!pending && ((action === "CREATE" && (!name.trim() || !parsed.isValid || parsed.paisa < 0 || parsed.paisa > 99_999_999_999_999 || !date || date > today)) || (action === "EDIT" && !name.trim()) || (action !== "CREATE" && !supplier))) {
-        setError("Enter a supplier name, valid opening balance and date."); return;
+        setError("Enter an account name, valid opening balance and date."); return;
       }
       const input: Record<string, string | number> = action === "CREATE" ? { name: name.trim(), phone: phone.trim(), notes,
         openingMinor: String(parsed.paisa), openingDirection: direction, date } : {
@@ -56,17 +56,17 @@ export function SupplierOpeningForm({ storageKey, onClose, onPosted, supplier, a
       }
     });
   };
-  const title = { CREATE: "Add supplier", EDIT: "Edit supplier", ARCHIVE: "Remove supplier", RESTORE: "Restore supplier" }[action];
+  const title = { CREATE: "Add payable account", EDIT: "Edit payable account", ARCHIVE: "Remove payable account", RESTORE: "Restore payable account" }[action];
   return <Modal isOpen isBusy={busy} title={title} description={supplier?.name || "Manage a payable account."} onClose={onClose}>
     <form className="credit-form" onSubmit={submit}>
       {pending ? <p role="status">An earlier account change needs confirmation. Check the same operation before continuing.</p> :
       <fieldset disabled={busy}>
         {action === "ARCHIVE" || action === "RESTORE" ? <p>{action === "ARCHIVE" ? "Remove this settled account from the active list? Its transaction history will remain available." : "Restore this account to the active list?"}</p> : <>
-        <Input label="Supplier name" required maxLength={100} value={name} onChange={e => setName(e.target.value)} />
+        <Input label="Account name" required maxLength={100} value={name} onChange={e => setName(e.target.value)} />
         <Input label="Phone (optional)" maxLength={40} value={phone} onChange={e => setPhone(e.target.value)} />
         <Input label="Notes (optional)" maxLength={500} value={notes} onChange={e => setNotes(e.target.value)} />
         {action === "CREATE" && <><label className="credit-field">Opening amount type<Select aria-label="Opening amount type" value={direction} onChange={e => setDirection(e.target.value as SupplierOpening["openingDirection"])}>
-          <option value="DUE">We owe supplier</option><option value="ADVANCE">Advance paid to supplier</option>
+          <option value="DUE">We owe this person</option><option value="ADVANCE">Advance already paid</option>
         </Select></label>
         <Input label="Opening amount (optional)" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
         <Input label="Opening date" required type="date" max={today} value={date} onChange={e => setDate(e.target.value)} />
@@ -75,7 +75,7 @@ export function SupplierOpeningForm({ storageKey, onClose, onPosted, supplier, a
       </fieldset>}
       {error && <p className="credit-error" role="alert">{error}</p>}
       <div className="credit-form-actions"><Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Close</Button>
-      <Button type="submit" isLoading={busy}>{pending ? "Check change" : action === "ARCHIVE" ? "Remove account" : action === "RESTORE" ? "Restore account" : "Save supplier"}</Button></div>
+      <Button type="submit" isLoading={busy}>{pending ? "Check change" : action === "ARCHIVE" ? "Remove account" : action === "RESTORE" ? "Restore account" : "Save account"}</Button></div>
     </form>
   </Modal>;
 }

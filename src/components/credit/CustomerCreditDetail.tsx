@@ -8,9 +8,9 @@ import { Button } from '../common/Button';
 import { useConfirmation } from '../common/useConfirmation';
 
 const kindLabels = { SALE:'Credit sale',OPENING:'Opening balance',PAYMENT:'Payment received',OPENING_ADVANCE:'Opening advance' };
-export function CustomerCreditDetail({ customerId,revision,busy,onBack,onForm,onSubmit }: {
+export function CustomerCreditDetail({ customerId,revision,busy,onBack,onForm,onSubmit,onLedger }: {
   customerId:string; revision:number; busy:boolean; onBack:()=>void; onForm:(form:CreditForm)=>void;
-  onSubmit:(request:CreditRequest)=>void;
+  onSubmit:(request:CreditRequest)=>void; onLedger?: (number:string)=>void;
 }) {
   const [detail,setDetail] = useState<CustomerDetail>();
   const [loading,setLoading] = useState(true);
@@ -46,6 +46,7 @@ export function CustomerCreditDetail({ customerId,revision,busy,onBack,onForm,on
       <header className="credit-customer-heading"><div><span className="credit-eyebrow">{customer.accountNumber}{!customer.active && ' · Archived'}</span>
         <h2>{customer.name}</h2>{customer.phone && <p>{customer.phone}</p>}{customer.notes && <p>{customer.notes}</p>}</div>
         <div className="credit-actions">
+          {onLedger && <Button type="button" variant="secondary" onClick={()=>onLedger(customer.accountNumber)}>View ledger</Button>}
           {customer.active && <><Button type="button" disabled={busy || loading} onClick={()=>onForm({ kind:'SALE',customer })}><Plus size={16} />New credit sale</Button>
             <Button type="button" variant="secondary" disabled={busy || loading} onClick={()=>onForm({ kind:'RECEIVE',customer })}><Wallet size={16} />Receive payment</Button>
             <Button type="button" variant="ghost" disabled={busy || loading} onClick={()=>onForm({ kind:'EDIT',customer })}><Pencil size={15} />Edit</Button></>}
