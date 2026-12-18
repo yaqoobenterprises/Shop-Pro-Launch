@@ -62,7 +62,7 @@ async function checkLayout(page, name, width, theme) {
   results.push({ name, width, theme, overflow: false });
   console.log(`Checked ${name} at ${width}px ${theme}`);
   if ((width === 390 && theme === 'light') || (width === 1440 && theme === 'light') || (width === 320 && theme === 'dark')) {
-    if (['Overview', 'Cash Book', 'Transactions', 'Reports', 'Customer Credit'].includes(name)) {
+    if (['Overview', 'Cash Book', 'Transactions', 'Reports', 'Accounts'].includes(name)) {
       await page.screenshot({ path: resolve(output, `${name.toLowerCase().replaceAll(' ', '-')}-${width}-${theme}.png`), fullPage: true });
     }
   }
@@ -129,11 +129,10 @@ try {
     await form.getByRole('button', { name: 'Post entry', exact: true }).click();
     await form.getByRole('status').filter({ hasText: 'Entry posted.' }).waitFor();
     await checkLayout(page, 'Cash Book', width, theme);
-    for (const name of ['Transactions', 'Accounts', 'Reports', 'LedgerMate', 'Customer Credit']) {
+    for (const name of ['Transactions', 'Accounts', 'Reports', 'LedgerMate']) {
       await navigate(page, name);
       if (name === 'Transactions') await page.getByText(description, { exact: true }).first().waitFor();
       if (name === 'LedgerMate') await page.getByText(/Answers use local transactions; conversational AI requires sign-in/).waitFor();
-      if (name === 'Customer Credit') await page.getByRole('heading', { name: 'Customer credit is available when you sign in' }).waitFor();
       await checkLayout(page, name, width, theme);
       if (name === 'Accounts') {
         await page.getByRole('button', { name: 'Move money', exact: true }).click();

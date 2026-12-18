@@ -1,7 +1,7 @@
 /** Only these RPCs are reads. Never retry a financial write, even when it uses POST. */
 const READ_RPCS = new Set([
   "cashbook_workspace", "cashbook_read_revision", "cashbook_read_page", "cashbook_read_report", "cashbook_account_statement",
-  "cashbook_activity_page", "cashbook_monthly_summary", "customer_credit_read",
+  "cashbook_activity_page", "cashbook_monthly_summary", "customer_credit_read", "party_read",
 ]);
 export const READ_DEADLINE_MS = 15_000;
 export const READ_RETRY_MS = 500;

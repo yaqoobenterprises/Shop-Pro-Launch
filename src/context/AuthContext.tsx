@@ -44,6 +44,7 @@ interface AuthContextType {
   isSupabaseReady: boolean;
   isCloudAccount: boolean;
   isLoading: boolean;
+  sessionRestoreFailed: boolean;
   isLocked: boolean;
   hasLocalAccount: boolean;
   hasPasswordAccount: boolean;
@@ -116,6 +117,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<UserProfile | null>(null);
   const [role, setRole] = useState<UserProfile["role"] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sessionRestoreFailed, setSessionRestoreFailed] = useState(false);
   const [isLocked, setIsLocked] = useState(true);
   const [hasLocalAccount, setHasLocalAccount] = useState(false);
   const [hasPasswordAccount, setHasPasswordAccount] = useState(false);
@@ -144,6 +146,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     let cancelled = false;
+    let startupCredentialsReady = false;
     const activateSession = (profileId: string) =>
       activateSupabaseSessionRef.current?.(profileId) ?? Promise.resolve("failed" as const);
 
@@ -177,8 +180,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           }
         }
 
-        await sqliteRepository.migrateLegacyLocalStorage();
-
         const isExplicitlySignedOut =
           typeof window !== "undefined" &&
           localStorage.getItem("yaqoob_signed_out") === "true";
@@ -188,19 +189,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             localStorage.getItem(ACTIVE_PROFILE_KEY) || undefined
           : undefined;
 
-        // If user explicitly signed out and didn't select an active profile, don't auto-login first account
-        const account =
-          isExplicitlySignedOut && !activeProfileId ?
-            null
-          : await sqliteRepository.getLocalAuthAccount(activeProfileId);
+        // Restore the SDK session before touching the optional device cache.
+        let restoredUserId: string | undefined;
+        if (isSupabaseReady && !isExplicitlySignedOut && navigator.onLine) {
+          const { data, error: sessionError } = await getSupabaseClient().auth.getSession();
+          if (cancelled) return;
+          if (sessionError && isTransientReadError(sessionError)) throw sessionError;
+          if (!sessionError) restoredUserId = data.session?.user.id;
+        }
+        try {
+          await sqliteRepository.migrateLegacyLocalStorage();
+        } catch (cacheError) {
+          if (!restoredUserId) throw cacheError;
+          // A legacy migration failure must not discard a valid cloud session.
+          // Still read the matching PIN record; if that fails, stop safely and offer retry.
+          console.warn("Device cache migration warning:", cacheError);
+        }
+        if (cancelled) return;
+        const account = isExplicitlySignedOut ? null
+          : await sqliteRepository.getLocalAuthAccount(restoredUserId || activeProfileId);
 
         if (cancelled) return;
         setLocalAccount(account);
         setHasLocalAccount(Boolean(account));
         setHasPinSetup(Boolean(account?.pin_hash));
-        deviceLocked.current = Boolean(activeProfileId && account?.pin_hash);
+        deviceLocked.current = Boolean((restoredUserId || activeProfileId) && account?.pin_hash);
+        startupCredentialsReady = true;
 
-        if (account) {
+        if (account && !restoredUserId) {
           const [localOrg, profile] = await Promise.all([
             sqliteRepository.getOrganization(account.organization_id),
             sqliteRepository.getSessionProfile(account.profile_id),
@@ -222,17 +238,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         if (account && (typeof navigator === "undefined" || navigator.onLine))
           syncEngine.syncNow().catch(() => {});
 
-        if (isSupabaseConfigured()) {
-          const sessionResult = await getSupabaseClient().auth.getSession();
-          if (!cancelled && !isExplicitlySignedOut && navigator.onLine && sessionResult.data.session?.user.id) {
-            if (typeof window !== "undefined") {
-              localStorage.removeItem("yaqoob_signed_out");
-            }
-            await activateSession(sessionResult.data.session.user.id);
-          }
+        if (!cancelled && restoredUserId && navigator.onLine && localStorage.getItem("yaqoob_signed_out") !== "true") {
+          const status = await activateSession(restoredUserId);
+          if (!cancelled && status === "failed" && localStorage.getItem("yaqoob_signed_out") !== "true") setSessionRestoreFailed(true);
         }
       } catch (initializationError) {
         console.warn("Auth initialization warning:", initializationError);
+        if (!cancelled) setSessionRestoreFailed(true);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -246,6 +258,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           if (event === "PASSWORD_RECOVERY") { setIsPasswordRecovery(true); return; }
           if (cancelled || localStorage.getItem("yaqoob_demo_mode") === "true") return;
           if (event === "SIGNED_OUT") {
+            setSessionRestoreFailed(false);
             ++activation.current;
             activating.current = null;
             setSecurityPrincipal(null);
@@ -255,7 +268,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             setOrganization(EMPTY_ORGANIZATION);
             return;
           }
-          if (session?.user.id && ["SIGNED_IN", "USER_UPDATED", "TOKEN_REFRESHED"].includes(event)) {
+          if (startupCredentialsReady && session?.user.id && ["SIGNED_IN", "USER_UPDATED", "TOKEN_REFRESHED"].includes(event)) {
             const principal = getSecurityPrincipal();
             if (principal && principal.id !== session.user.id) {
               ++activation.current;
@@ -278,10 +291,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     const reconnect = async () => {
-      if (!isSupabaseReady || localStorage.getItem("yaqoob_demo_mode") === "true") return;
+      if (!startupCredentialsReady || !isSupabaseReady || localStorage.getItem("yaqoob_demo_mode") === "true") return;
       try {
-        const { data } = await getSupabaseClient().auth.getSession();
-        if (cancelled) return;
+        const { data, error: sessionError } = await getSupabaseClient().auth.getSession();
+        if (cancelled || sessionError) return;
         if (data.session?.user.id && localStorage.getItem("yaqoob_signed_out") !== "true") {
           if (await activateSession(data.session.user.id) === "ready") window.dispatchEvent(new Event("shop-pro:cloud-session-ready"));
         } else {
@@ -366,6 +379,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [isSupabaseReady]);
 
   const activate = (profile: UserProfile, org: Organization, cloudAccount = false) => {
+    setSessionRestoreFailed(false);
     setOrganization(org);
     setUser(profile);
     setIsCloudAccount(cloudAccount);
@@ -1184,6 +1198,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const signOut = async () => {
+    setSessionRestoreFailed(false);
     ++activation.current;
     activating.current = null;
     deviceLocked.current = false;
@@ -1285,6 +1300,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         isSupabaseReady,
         isCloudAccount,
         isLoading,
+        sessionRestoreFailed,
         isLocked,
         hasLocalAccount,
         hasPasswordAccount,

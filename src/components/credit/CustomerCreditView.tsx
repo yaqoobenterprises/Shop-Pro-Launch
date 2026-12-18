@@ -17,17 +17,17 @@ import { CustomerCreditDetail } from './CustomerCreditDetail';
 import { useCustomerPosting } from './useCustomerPosting';
 import './customer-credit.css';
 
-export function CustomerCreditView() {
+export function CustomerCreditView({ embedded = false }: { embedded?: boolean } = {}) {
   const { user,isDemoMode } = useAuth();
   if (isDemoMode || !user || !['OWNER','MANAGER'].includes(user.role)) return <div className="sp-workspace-page credit-workspace">
-    <WorkspacePageHeader view="credit" description="Customer balances, credit sales and payments." />
+    <WorkspacePageHeader view={embedded ? "accounts" : "credit"} description="Customer balances, credit sales and payments." />
     <div className="credit-empty"><Users size={28} /><h2>{isDemoMode ? 'Customer credit is available when you sign in' : 'Owner or manager access required'}</h2>
       <p>Credit sales generate income when goods or services are supplied. Collections and advances are tracked separately.</p></div>
   </div>;
-  return <CustomerCreditWorkspace key={`${user.id}:${user.organization_id}`} />;
+  return <CustomerCreditWorkspace key={`${user.id}:${user.organization_id}`} embedded={embedded} />;
 }
 
-function CustomerCreditWorkspace() {
+function CustomerCreditWorkspace({ embedded }: { embedded: boolean }) {
   const { user,organization } = useAuth();
   const { showToast,creditCustomerId } = useApp();
   const [selected,setSelected] = useState<string | null>(creditCustomerId);
@@ -75,7 +75,7 @@ function CustomerCreditWorkspace() {
   useLedgerRefresh(refresh,organization.id);
   const openForm=(next:CreditForm)=>{ posting.clearError(); setForm(next); };
   return <div className="sp-workspace-page credit-workspace">
-    <WorkspacePageHeader view="credit" description="Track what customers owe, collect payments and carry advances forward."
+    <WorkspacePageHeader view={embedded ? "accounts" : "credit"} description="Track what customers owe, collect payments and carry advances forward."
       actions={<><Button type="button" variant="secondary" disabled={loading} onClick={()=>void refresh()}><RefreshCw size={16} />Refresh</Button>
         <Button type="button" disabled={posting.busy || Boolean(posting.pending)} onClick={()=>openForm({ kind:'CREATE' })}><Plus size={16} />Add customer</Button></>} />
     <p className="credit-accounting-note">Credit sales count as income when recorded. Customer payments and advances change Cash/Bank balances without generating income again.</p>

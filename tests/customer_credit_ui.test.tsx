@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomerCreditView } from '../src/components/credit/CustomerCreditView';
 import { CustomerCreditForm } from '../src/components/credit/CustomerCreditForm';
+import { CustomerQuickEntry } from '../src/components/credit/CustomerQuickEntry';
 import { TransactionDetailModal } from '../src/components/common/TransactionDetailModal';
 import { CustomerCreditError, postCustomerCredit, readCustomers, readCustomer } from '../src/services/customerCreditService';
 import { calculateReportTotals } from '../src/lib/reportAnalytics';
@@ -38,6 +39,22 @@ beforeEach(()=>{
 afterEach(cleanup);
 
 describe('English customer credit workspace',()=>{
+  it('records a collection directly from customer quick entry without counting income again', async () => {
+    const posted = vi.fn();
+    render(<CustomerQuickEntry onClose={() => {}} onPosted={posted} />);
+    await screen.findByRole('option', { name: /Ali Traders/ });
+    fireEvent.change(screen.getByLabelText('Receivable account'), { target: { value: customer.id } });
+    fireEvent.click(screen.getByRole('button', { name: 'Receive payment' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText('Amount received'), { target: { value: '2000' } });
+    expect(dialog.queryByText('Income generated')).toBeNull();
+    fireEvent.click(dialog.getByRole('button', { name: 'Receive payment' }));
+    await waitFor(() => expect(postCustomerCredit).toHaveBeenCalledWith(expect.any(String), {
+      action: 'RECEIVE', data: expect.objectContaining({ customerId: customer.id, amountMinor: '200000', accountId: account.id }),
+    }));
+    await waitFor(() => expect(posted).toHaveBeenCalled());
+  });
+
   it('opens a customer and submits a sale with independent income and cash amounts',async()=>{
     render(<CustomerCreditView />);
     fireEvent.click(await screen.findByRole('button',{ name:/Ali Traders/ }));
@@ -129,6 +146,6 @@ describe('English customer credit workspace',()=>{
     render(<TransactionDetailModal transaction={sale} isOpen onClose={()=>{}} canManage onEdit={vi.fn()} onVoid={vi.fn()} />);
     expect(screen.queryByRole('button',{ name:'Edit',exact:true })).toBeNull();
     expect(screen.queryByRole('button',{ name:'Void entry' })).toBeNull();
-    expect(screen.getByText(/Manage corrections in Customer Credit/)).toBeInTheDocument();
+    expect(screen.getByText(/Manage corrections in Accounts/)).toBeInTheDocument();
   });
 });

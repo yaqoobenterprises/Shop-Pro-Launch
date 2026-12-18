@@ -45,6 +45,7 @@ for migration in supabase/migrations/*.sql; do
   cp "$migration" "$stack_dir/supabase/migrations/"
 done
 
+
 "${supabase[@]}" start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null
 "${supabase[@]}" status -o json | node scripts/verify_isolated_inventory.mjs
 "${supabase[@]}" status -o json | SHOP_PRO_ISOLATED_RECOVERY=1 node scripts/recovery/verify-isolated.mjs

@@ -295,3 +295,50 @@ describe('Customer credit posting and reporting', () => {
     expect(await balance()).toBe(posted);
   });
 });
+
+describe('Supplier expense and settlement candidate', () => {
+  type SupplierReceipt = { supplier: Contact; documentId: string | null; paymentId: string | null; operation: string };
+  const post = (action: string, data: object, operation = randomUUID()) => value<SupplierReceipt>(
+    'SELECT public.supplier_credit_write($1,$2,$3) AS result', [operation,action,JSON.stringify(data)]);
+  const supplier = () => post('CREATE',{ name: 'Synthetic supplier '+randomUUID() });
+  const supplierReport = (name: string) => value<{report:{totals:{expense_paisa:number;credit_bills_paisa:number;supplier_payments_paisa:number;net_profit_paisa:number}}}>(
+    'SELECT public.cashbook_read_report($1) AS result',[JSON.stringify({endDate:'2099-01-01',searchQuery:name})]);
+  it('recognizes only the operating expense, pays cash once and allocates partial settlement', async () => {
+    const {supplier: contact}=await supplier();
+    const before=BigInt(await balance());
+    const first=await post('BILL',{supplierId:contact.id,classification:'OPERATING_EXPENSE',amountMinor:'500000',paidMinor:'100000',accountId:account,date:day});
+    expect(first.supplier.dueMinor).toBe('400000');
+    const operation=randomUUID(), payment={supplierId:contact.id,amountMinor:'200000',accountId:account,date:day};
+    const receipt=await post('PAY',payment,operation);
+    expect(receipt.supplier.dueMinor).toBe('200000');
+    expect(await post('PAY',payment,operation)).toEqual(receipt);
+    expect(BigInt(await balance())-before).toBe(-300000n);
+    const totals = (await supplierReport(contact.name)).report.totals;
+    expect(totals).toMatchObject({ expense_paisa:500000,credit_bills_paisa:500000,supplier_payments_paisa:300000,net_profit_paisa:-500000 });
+    const page = await value<{records:Transaction[]}>('SELECT public.cashbook_read_page($1) AS result',[JSON.stringify({searchQuery:contact.name,status:'active'})]);
+    assertReportTotals(calculateReportTotals(page.records), totals as ReturnType<typeof calculateReportTotals>);
+    const workbook = buildReportsWorkbook({ transactions:page.records,categories:[],fromDate:day,toDate:day,type:'all',categoryId:'all',trend:[],grouping:'day' });
+    expect(workbook.sheets[1].rows.map(row=>row.values[7]).sort((a,b)=>Number(a)-Number(b))).toEqual([-2000,-1000,0]);
+    const reversed=await post('VOID_PAYMENT',{supplierId:contact.id,entryId:receipt.paymentId,reason:'Incorrect payment'});
+    expect(reversed.supplier.dueMinor).toBe('400000');
+    expect(BigInt(await balance())-before).toBe(-100000n);
+  });
+  it('rejects inventory or unclassified bills and customer/cross-shop mutations', async () => {
+    const {supplier: contact}=await supplier(), {customer}=await create();
+    const before=await balance();
+    await expect(post('BILL',{supplierId:contact.id,amountMinor:'10000',date:day})).rejects.toThrow(/operating expense/i);
+    await expect(post('BILL',{supplierId:customer.id,classification:'OPERATING_EXPENSE',amountMinor:'10000',date:day})).rejects.toThrow();
+    await expect(post('PAY',{supplierId:contact.id,amountMinor:'10000',date:day,accountId:otherAccount})).rejects.toThrow();
+    expect(await balance()).toBe(before);
+    await identity(cashier);
+    try { await expect(post('CREATE',{name:'Forbidden supplier'})).rejects.toThrow(); }
+    finally { await identity(); }
+  });
+  it('preserves opening obligations without changing cash or profit', async () => {
+    const before=await balance();
+    const receipt=await post('CREATE',{name:'Opening supplier '+randomUUID(),openingMinor:'250000',openingDirection:'DUE',date:day});
+    expect(receipt.supplier.dueMinor).toBe('250000');
+    expect(await balance()).toBe(before);
+    expect((await supplierReport(receipt.supplier.name)).report.totals.expense_paisa).toBe(0);
+  });
+});

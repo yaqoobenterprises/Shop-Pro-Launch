@@ -45,9 +45,8 @@ const LedgerSettingsView = lazy(() =>
   import("../../components/settings/LedgerSettingsView").then((module) => ({ default: module.LedgerSettingsView })),
 );
 const AccountsView = lazy(() =>
-  import("../../components/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
+  import("../../components/accounts/AccountsWorkspace").then((module) => ({ default: module.AccountsWorkspace })),
 );
-const CustomerCreditView = lazy(() => import('../credit/CustomerCreditView').then(module => ({ default: module.CustomerCreditView })));
 
 export const MainShell: React.FC = () => {
   useWorkspaceScrollbars();
@@ -60,7 +59,7 @@ export const MainShell: React.FC = () => {
   };
   const { organization, user, lock, hasPinSetup, isDemoMode } = useAuth();
   const { t } = useI18n();
-  const activeView = currentView === "inventory" && !inventoryEnabled ? "chat" : currentView;
+  const activeView = currentView === "credit" ? "accounts" : currentView === "inventory" && !inventoryEnabled ? "chat" : currentView;
   const pageName = t(workspaceViews[settingsOpen ? "settings" : activeView].label);
   const settingsBack = useRef<HTMLButtonElement>(null);
   const wasInSettings = useRef(false);
@@ -133,8 +132,6 @@ export const MainShell: React.FC = () => {
         return <LedgerReportsView />;
       case "accounts":
         return <AccountsView />;
-      case "credit":
-        return <CustomerCreditView />;
       default:
         return <CashbookView />;
     }

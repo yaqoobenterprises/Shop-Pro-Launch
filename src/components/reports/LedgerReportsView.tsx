@@ -17,6 +17,7 @@ import { ReportBreakdowns } from "./ReportBreakdowns";
 import { ReportsToolbar } from "./ReportsToolbar";
 import { ReportsExport } from "./ReportsExport";
 import { useReportsV2 } from "./useReportsV2";
+import { CurrentObligations } from "./CurrentObligations";
 import "./reports-workspace.css";
 export function LedgerReportsView(){
   const today=useBusinessDate(),drilldown=useDrilldown()?.request,initial=drilldown?.view==="reports"?drilldown:null;
@@ -42,6 +43,7 @@ export function LedgerReportsView(){
       "Verified at " + formatKarachiTime(data.snapshot.asOf)}</p>}
     {compare&&previous&&<p className={comparison ? "sr-only" : "r2-muted"}>Compared with {formatDisplayDate(previous.fromDate)} – {formatDisplayDate(previous.toDate)}{comparison?"":unavailable?" · Unavailable":" · Loading"}</p>}
     <ReportSummary totals={report?.totals||calculateReportTotals([])} loading={loading} unavailable={unavailable} previous={comparison?.totals}/>
+    <CurrentObligations />
     <div className="r2-analysis">
     <section className="r2-panel report-trend-card"><div className="r2-chart-head"><h2>Income &amp; expenses</h2>
         <Select aria-label="Chart grouping" value={grouping} onChange={event=>setGrouping(event.target.value as ReportGrouping)}>

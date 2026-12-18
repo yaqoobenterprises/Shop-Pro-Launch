@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, Check, CirclePlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
@@ -21,6 +21,10 @@ import { DatePicker } from "../common/DatePicker";
 import { useCashbookDay } from "./useCashbookDay";
 import "./cashbook-entry.css";
 
+const CustomerQuickEntry = lazy(() => import("../credit/CustomerQuickEntry").then(module => ({ default: module.CustomerQuickEntry })));
+
+const SupplierQuickEntry = lazy(() => import("../accounts/SupplierQuickEntry").then(module => ({ default: module.SupplierQuickEntry })));
+
 const types = [
   { value: "income", label: "Income", Icon: ArrowDownLeft },
   { value: "expense", label: "Expense", Icon: ArrowUpRight },
@@ -40,6 +44,8 @@ export function CashbookView() {
   const [typeChoice, setTypeChoice] = useState<{ request: number; type: CashbookEntryType }>();
   const type = typeChoice?.request === newEntryRequestId && typeChoice ? typeChoice.type
     : newEntryRequestId ? newEntryKind || "income" : "income";
+  const [creditOpen, setCreditOpen] = useState(false);
+  const [payableOpen, setPayableOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [accountChoice, setAccountChoice] = useState("");
   const [categoryChoice, setCategoryChoice] = useState("");
@@ -136,6 +142,8 @@ export function CashbookView() {
                 if (!noteOpen) requestAnimationFrame(() => noteInput.current?.focus());
               }}>{noteOpen ? 'Hide note' : description ? 'Edit note' : 'Add a note'}</button>
           </div>
+          {!isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER") && <button type="button" className="cashbook-link" disabled={busy || Boolean(retained)} onClick={() => setCreditOpen(true)}>Credit sale or customer collection</button>}
+          {!isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER") && <button type="button" className="cashbook-link" disabled={busy || Boolean(retained)} onClick={() => setPayableOpen(true)}>Credit expense or supplier payment</button>}
           <fieldset disabled={busy || Boolean(retained)}>
             <legend className="sr-only">Entry details</legend>
             <div className="cashbook-entry-types" role="group" aria-label="Entry type">
@@ -216,6 +224,12 @@ export function CashbookView() {
           catch (failure) { setError(failure instanceof Error ? failure.message : "Draft could not be posted."); }
         })} />
     </div>
+    {creditOpen && !isDemoMode && user && ["OWNER", "MANAGER"].includes(user.role) && <Suspense fallback={<p role="status">Opening credit entry…</p>}>
+      <CustomerQuickEntry key={`${user.id}:${user.organization_id}`} onClose={() => setCreditOpen(false)} onPosted={() => { setCreditOpen(false); setFeedback("Customer entry posted."); void day.loadDayData(); }} />
+    </Suspense>}
+    {payableOpen && !isDemoMode && user && ["OWNER", "MANAGER"].includes(user.role) && <Suspense fallback={<p role="status">Opening payable entry…</p>}>
+      <SupplierQuickEntry key={user.id + ":" + user.organization_id} onClose={() => setPayableOpen(false)} onPosted={() => { setPayableOpen(false); setFeedback("Supplier entry posted."); void day.loadDayData(); }} />
+    </Suspense>}
     <TransactionDetailModal transaction={receipt} isOpen={Boolean(receipt)} onClose={() => setReceipt(null)} onOpenCustomer={openCustomerCredit} />
   </div>;
 }

@@ -12,7 +12,7 @@ const description = (entry: Transaction | TransactionDraft) =>
 const activityTitle = (entry: Transaction) => entry.source_kind && entry.source_kind !== 'cashbook' ? entry.raw_text || description(entry) : entry.category_name?.trim() || description(entry);
 const activityIcons = {
   income: ArrowDownLeft, expense: ArrowUpRight, capital_in: CirclePlus,
-  withdrawal: ArrowUpRight, adjustment: ArrowLeftRight, customer_receipt: ArrowDownLeft,
+  withdrawal: ArrowUpRight, adjustment: ArrowLeftRight, customer_receipt: ArrowDownLeft, supplier_payment: ArrowUpRight,
 } as const;
 
 function PendingEntry({ draft, accounts, busy, onPost }: {
@@ -95,7 +95,7 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
         </ul>}
         {visible.entries.length > 0 && <ul className="cashbook-records" aria-label="Cash Book entries">
           {visible.entries.map(entry => {
-            const outflow = entry.type === "expense" || entry.type === "withdrawal" || entry.adjustment_dir === "out";
+            const outflow = entry.type === "expense" || entry.type === 'supplier_payment' || entry.type === "withdrawal" || entry.adjustment_dir === "out";
             const Icon = activityIcons[entry.type] || ArrowLeftRight;
             const title = activityTitle(entry);
             const accountName = entry.account_name || accounts.find(item => item.id === entry.account_id)?.name;

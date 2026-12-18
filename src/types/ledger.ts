@@ -3,7 +3,7 @@
  */
 
 export type TransactionType = 'income' | 'expense' | 'capital_in' | 'withdrawal' | 'adjustment';
-export type LedgerEntryType = TransactionType | 'customer_receipt';
+export type LedgerEntryType = TransactionType | 'customer_receipt' | 'supplier_payment';
 
 export type TransactionStatus = 'active' | 'voided';
 
@@ -59,8 +59,9 @@ export interface AccountLedgerEntry {
 }
 
 export interface Transaction {
-  source_kind?: 'cashbook' | 'credit_sale' | 'customer_receipt';
+  source_kind?: 'cashbook' | 'credit_sale' | 'customer_receipt' | 'credit_bill' | 'supplier_payment';
   customer_id?: string;
+  supplier_id?: string;
   organization_id?: string;
   posting_state?: "pending" | "failed";
   id: string;
@@ -132,6 +133,8 @@ export interface ReviewQueueItem {
 export interface DailySummary {
   credit_sales_paisa?: number;
   customer_receipts_paisa?: number;
+  credit_bills_paisa?: number;
+  supplier_payments_paisa?: number;
   is_partial?: boolean;
   business_date: string;
   income_paisa: number;

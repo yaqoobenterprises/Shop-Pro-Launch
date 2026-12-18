@@ -22,6 +22,8 @@ export type AppView =
   | "reports"
   | "settings";
 
+export type AccountSection = "assets" | "receivables" | "payables";
+
 export interface ToastMessage {
   id: string;
   type: "success" | "error" | "info" | "warning";
@@ -32,6 +34,8 @@ export interface ToastMessage {
 export type InventoryEntryRequest = { kind: "purchase" | "sale"; date: string; accountId?: string };
 
 interface AppContextType {
+  accountSection: AccountSection;
+  setAccountSection: (section: AccountSection) => void;
   creditCustomerId: string | null;
   openCustomerCredit: (id: string) => void;
   currentView: AppView;
@@ -74,6 +78,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [drilldown, setDrilldown] = useState<Drilldown | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [creditCustomerId, setCreditCustomerId] = useState<string | null>(null);
+  const [accountSection, setAccountSection] = useState<AccountSection>("assets");
   const setCurrentView = useCallback((view: AppView) => {
     if (view === "settings") {
       if (isDemoMode) return;
@@ -82,7 +87,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     setDrilldown(null);
     setCreditCustomerId(null);
-    setWorkspaceView(view);
+    if (view === "credit" || view === "accounts") setAccountSection(view === "credit" ? "receivables" : "assets");
+    setWorkspaceView(view === "credit" ? "accounts" : view);
     setSettingsOpen(false);
   }, [isDemoMode]);
   const openCustomerCredit = useCallback((id: string) => { setCurrentView('credit'); setCreditCustomerId(id); }, [setCurrentView]);
@@ -204,7 +210,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   return (
     <AppContext.Provider
       value={{
-        creditCustomerId, openCustomerCredit,
+        accountSection, setAccountSection, creditCustomerId, openCustomerCredit,
         currentView,
         settingsOpen: settingsOpen && !isDemoMode,
         closeSettings,
