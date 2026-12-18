@@ -8,10 +8,14 @@ import { readSuppliers, postSupplierCredit } from '../src/services/partyBalanceS
 import { SEED_CATEGORIES } from '../src/parser';
 import { getKarachiBusinessDate } from '../src/lib/dates';
 import { FEATURES } from '../src/config/features';
+import { postPerson, readPeople, readPerson } from '../src/services/peopleService';
 
 const setCurrentView = vi.fn();
+let personEntry: {personId: string; action: 'RECEIVE' | 'PAY'} | undefined;
+let journalEntry = false;
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner', role: 'OWNER', organization_id: 'shop' } }) }));
-vi.mock('../src/context/AppContext', () => ({ useApp: () => ({ setCurrentView, newEntryRequestId: 0 }) }));
+vi.mock('../src/context/AppContext', () => ({ useApp: () => ({ setCurrentView, newEntryRequestId: 0, personEntry, journalEntry }) }));
+vi.mock('../src/services/peopleService', () => ({ readPeople: vi.fn(), readPerson: vi.fn(), postPerson: vi.fn() }));
 vi.mock('../src/services/ledgerService', () => ({ OFFLINE_SYNC_COMPLETE_EVENT: 'offline-sync-complete', ledgerService: {
   getTransactionsForDate: vi.fn(), getTransactionDrafts: vi.fn(), getDailySummary: vi.fn(),
   getPaymentAccounts: vi.fn(), getParserCategories: vi.fn(),
@@ -23,18 +27,24 @@ vi.mock('../src/services/customerCreditService', async original => ({ ...(await 
 vi.mock('../src/services/partyBalanceService', () => ({ readSuppliers: vi.fn(), postSupplierCredit: vi.fn() }));
 const receivable = { id: 'customer', name: 'Raza', accountNumber: '1100-000001', dueMinor: '0', active: true };
 const payable = { id: 'creditor', name: 'Ali', accountNumber: '2100-000001', dueMinor: '0', active: true };
+const person = { id: 'person', name: 'Raza', active: true, receivable, payable };
 beforeEach(() => {
+  personEntry = undefined;
+  journalEntry = false;
   sessionStorage.clear();
   vi.resetAllMocks();
   vi.mocked(readCustomers).mockResolvedValue({ rows: [receivable], hasMore: false } as never);
   vi.mocked(readSuppliers).mockResolvedValue({ rows: [payable], hasMore: false } as never);
   vi.mocked(postCustomerCredit).mockResolvedValue({} as never);
   vi.mocked(postSupplierCredit).mockResolvedValue({} as never);
+  vi.mocked(readPeople).mockResolvedValue({people:[person],hasMore:false} as never);
+  vi.mocked(readPerson).mockResolvedValue(person as never);
+  vi.mocked(postPerson).mockResolvedValue({} as never);
   vi.mocked(ledgerService.subscribeToLiveTransactions).mockReturnValue(() => {});
   vi.mocked(ledgerService.getTransactionsForDate).mockResolvedValue([]);
   vi.mocked(ledgerService.getDailySummary).mockImplementation(async date => ({ business_date: date || getKarachiBusinessDate(), income_paisa: 80000, expense_paisa: 35000, net_profit_paisa: 45000, capital_in_paisa: 0, withdrawal_paisa: 0, adjustment_in_paisa: 0, adjustment_out_paisa: 0, transaction_count: 12 }));
   vi.mocked(ledgerService.getTransactionDrafts).mockResolvedValue([]);
-  vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([{ id: 'cash', name: 'Till', is_active: true, is_default: true }] as never);
+  vi.mocked(ledgerService.getPaymentAccounts).mockResolvedValue([{ id: 'cash', name: 'Till', type: 'CASH', is_active: true, is_default: true },{ id: 'bank', name: 'Bank', type: 'BANK', is_active: true }] as never);
   vi.mocked(ledgerService.getParserCategories).mockResolvedValue(SEED_CATEGORIES);
   vi.mocked(ledgerService.createTransactionDraft).mockResolvedValue({ id: 'draft' } as never);
   vi.mocked(ledgerService.postTransactionDraft).mockResolvedValue({ isQueuedOffline: false,
@@ -52,21 +62,58 @@ async function fill(type = 'Income') {
 }
 
 describe('Inline Cash Book posting', () => {
-  it('keeps normal income clear and offers credit actions directly in Quick Entry', async () => {
+  it('keeps only Income and Expense, routes online to the bank, and posts credit expenses as bills', async () => {
     const original = FEATURES.accounting;
     FEATURES.accounting = true;
     try {
       render(<CashbookView />);
       const form = within(screen.getByRole('form', { name: 'New Cash Book entry' }));
-      expect(form.queryByRole('combobox', { name: 'Account type' })).toBeNull();
-      fireEvent.click(form.getByRole('button', { name: 'Udhaar', exact: true }));
-      expect(form.getByRole('button', { name: 'Credit sale', exact: true })).toHaveAttribute('aria-pressed','true');
-      fireEvent.click(form.getByRole('button', { name: 'Credit purchase', exact: true }));
-      expect(form.getByRole('button', { name: 'Credit purchase', exact: true })).toHaveAttribute('aria-pressed','true');
-      expect(form.getByRole('textbox', { name: 'Paid now' })).toBeInTheDocument();
+      const types = within(form.getByRole('group', { name: 'Entry type' }));
+      expect(types.getAllByRole('button').map(button => button.textContent)).toEqual(['Income','Expense']);
+      fireEvent.click(form.getByRole('button', { name: 'Online', exact: true }));
+      await waitFor(() => expect(form.getByRole('combobox', { name: 'Account' })).toHaveTextContent('Bank'));
+      fireEvent.click(types.getByRole('button', { name: 'Expense' }));
+      fireEvent.click(form.getByRole('button', { name: 'Credit', exact: true }));
+      fireEvent.click(await form.findByRole('combobox', { name: 'Credit account' }));
+      fireEvent.click(await screen.findByRole('option', { name: 'Raza', exact: true }));
+      expect(form.queryByRole('combobox', { name: 'Account' })).toBeNull();
+      expect(form.queryByText('Paid now',{exact:true})).toBeNull();
+      fireEvent.change(form.getByRole('textbox', { name: 'Amount' }), { target: { value: '300.50' } });
+      fireEvent.click(form.getByRole('button', { name: 'Post entry' }));
+      await waitFor(() => expect(postPerson).toHaveBeenCalledWith(expect.any(String),{action:'BILL',data:expect.objectContaining({personId:'person',amountMinor:'30050',paidMinor:'0',classification:'OPERATING_EXPENSE'})}));
+      expect(ledgerService.createTransactionDraft).not.toHaveBeenCalled();
     } finally {
       FEATURES.accounting = original;
     }
+  });
+  it('preselects a ledger credit account and posts its settlement separately', async () => {
+    const original=FEATURES.accounting;
+    FEATURES.accounting=true;
+    personEntry={personId:'customer',action:'RECEIVE'};
+    try {
+      render(<CashbookView />);
+      const form=within(screen.getByRole('form',{name:'New Cash Book entry'}));
+      expect(form.getByRole('heading',{name:'Receive payment'})).toBeInTheDocument();
+      await waitFor(()=>expect(form.getByRole('combobox',{name:'Credit account'})).toHaveTextContent('Raza'));
+      fireEvent.change(form.getByRole('textbox',{name:'Amount'}),{target:{value:'25'}});
+      fireEvent.click(form.getByRole('button',{name:'Post entry'}));
+      await waitFor(()=>expect(postPerson).toHaveBeenCalledWith(expect.any(String),{action:'RECEIVE',data:expect.objectContaining({personId:'person',amountMinor:'2500',accountId:'cash'})}));
+      expect(ledgerService.createTransactionDraft).not.toHaveBeenCalled();
+    } finally { FEATURES.accounting=original; }
+  });
+  it('returns from Journal entry to ordinary income without carrying over an owner withdrawal', async () => {
+    const original=FEATURES.accounting;
+    FEATURES.accounting=true;
+    journalEntry=true;
+    try {
+      const view=render(<CashbookView />);
+      fireEvent.click(screen.getByRole('combobox',{name:'Journal entry type'}));
+      fireEvent.click(await screen.findByRole('option',{name:'Withdrawal',exact:true}));
+      journalEntry=false;
+      view.rerender(<CashbookView />);
+      expect(screen.getByRole('button',{name:'Income',exact:true})).toHaveAttribute('aria-pressed','true');
+      expect(screen.getByRole('button',{name:'Cash',exact:true})).toHaveAttribute('aria-pressed','true');
+    } finally { FEATURES.accounting=original; }
   });
   it('preserves an optional note and the exact amount when the note disclosure is closed again', async () => {
     const { form, post } = await fill();

@@ -18,6 +18,7 @@ const accountGroups = [
 ] as const;
 
 export function AccountLedgers({ initialNumber = "", initialSourceId, organizationId,embedded=false }: { initialNumber?: string; initialSourceId?: string; organizationId: string; embedded?:boolean }) {
+  const {startPersonEntry}=useApp();
   const today=useBusinessDate();
   const [search,setSearch]=useState("");
   const [term,setTerm]=useState("");
@@ -139,6 +140,9 @@ export function AccountLedgers({ initialNumber = "", initialSourceId, organizati
     </div>
     {exporting && <span role="status">Verifying all ledger entries…</span>}
   </div>;
+  const partyAccount=page?.account;
+  const partyAccountId=partyAccount?.sourceId;
+  const settlement=partyAccount?.scope==="receivable" ? "RECEIVE" : partyAccount?.scope==="payable" ? "PAY" : undefined;
   return <div className="sp-workspace-page credit-workspace simple-ledger">
     {embedded ? <EmbeddedLedgerHeader /> : <WorkspacePageHeader view="ledgers" description="Account codes and double-entry ledgers." />}
     {embedded && !showChart && <button type="button" className="account-back-link" onClick={()=>{select("");setShowChart(true);}}>
@@ -189,6 +193,10 @@ export function AccountLedgers({ initialNumber = "", initialSourceId, organizati
     {error && <p className="credit-error" role="alert">{error}</p>}
     {exportError && <p className="credit-error" role="alert">{exportError}</p>}
     {page && <LedgerResult page={page} query={rowSearch} loading={loading || exporting} onMore={()=>{if(generated)void generate(generated,page);}}>
+      {embedded && partyAccount?.active && partyAccountId && settlement &&
+        <Button type="button" onClick={()=>startPersonEntry({personId:partyAccountId,action:settlement})}>
+          {settlement==="RECEIVE" ? "Receive payment" : "Make payment"}
+        </Button>}
       {ledgerTools}
     </LedgerResult>}
     {!embedded&&!page&&!loading&&!error&&<section className="credit-empty"><p>Choose an account to view its ledger.</p></section>}
@@ -209,7 +217,6 @@ function LedgerResult({page,query,loading,onMore,children}:{page:AccountLedgerPa
     <div className="ledger-result-header"><p className="credit-eyebrow">{account.accountNumber} · {account.kind}{!account.active?" · Archived":""}</p>
       <h2 className="ledger-title">{account.name}</h2>
       <p className="credit-help">{page.from==="0001-01-01"?"All history":formatDisplayDate(page.from)} to {formatDisplayDate(page.to)}</p>
-      {(account.scope==="receivable"||account.scope==="payable")&&<p className="credit-help">Individual net balance includes advances. Due and advance control accounts remain separate.</p>}
     </div>
     <dl className="credit-metrics ledger-metrics">
       <div><dt>Opening balance</dt><dd>{ledgerAmount(page.openingMinor,true)}</dd></div>

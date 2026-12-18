@@ -21,7 +21,7 @@ export function AccountsWorkspace() {
 
 function AccountSections() {
   const { user, isDemoMode } = useAuth();
-  const { accountSection, setAccountSection, openAccountLedger: openLedger, ledgerTarget,creditCustomerId } = useApp();
+  const { accountSection, setAccountSection, openAccountLedger: openLedger, ledgerTarget,creditCustomerId,startJournalEntry } = useApp();
   const canViewParties = !isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER");
   const accounting=isFeatureEnabled("accounting");
   const target=ledgerTarget?.number || ledgerTarget?.sourceId;
@@ -38,6 +38,7 @@ function AccountSections() {
         {tabs.map(item => <button key={item.id} type="button"
           aria-pressed={section === item.id} onClick={() => setAccountSection(item.id)}>{item.label}</button>)}
       </div>
+      {accounting && <button type="button" className="button button-secondary" onClick={startJournalEntry}>Journal entry</button>}
     </WorkspaceToolbar>}
     {section === "receivables" ? <CustomerCreditView embedded onLedger={number=>openLedger({number})} /> :
       section === "payables" ? <SupplierBalances key={creditCustomerId || ""} initialId={creditCustomerId} onLedger={number=>openLedger({number})} /> :

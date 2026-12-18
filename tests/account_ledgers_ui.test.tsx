@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountLedgers } from "../src/components/accounts/AccountLedgers";
 import type { AccountLedgerPage, LedgerAccountCode } from "../src/services/accountLedgerService";
-const mock=vi.hoisted(()=>({catalog:vi.fn(),ledger:vi.fn()}));
+const mock=vi.hoisted(()=>({catalog:vi.fn(),ledger:vi.fn(),startPersonEntry:vi.fn()}));
 vi.mock("../src/services/accountLedgerService",async(importOriginal)=>{
   const original=await importOriginal<typeof import("../src/services/accountLedgerService")>();
   return {...original,readAccountCatalog:mock.catalog,readAccountLedger:mock.ledger};
@@ -11,7 +11,7 @@ vi.mock("../src/services/accountLedgerService",async(importOriginal)=>{
 vi.mock("../src/hooks/useBusinessDate",()=>({useBusinessDate:()=>"2026-12-18"}));
 vi.mock("../src/hooks/useLedgerRefresh",()=>({useLedgerRefresh:()=>{}}));
 vi.mock("../src/components/layout/WorkspacePageHeader",()=>({WorkspacePageHeader:()=> <h1>Accounts</h1>}));
-vi.mock("../src/context/AppContext",()=>({useApp:()=>({setCurrentView:vi.fn()})}));
+vi.mock("../src/context/AppContext",()=>({useApp:()=>({setCurrentView:vi.fn(),startPersonEntry:mock.startPersonEntry})}));
 const account:LedgerAccountCode={accountNumber:"1100-000001",name:"Ahmed",kind:"Asset",scope:"receivable",active:true,parentNumber:"1100",sourceId:"party"};
 const control:LedgerAccountCode={accountNumber:"1100",name:"Accounts receivable",kind:"Asset",scope:"control",active:true,parentNumber:null,sourceId:null};
 const page:AccountLedgerPage={organizationId:"shop",account,from:"0001-01-01",to:"2026-12-18",openingMinor:"0",debitMinor:"150000",creditMinor:"50000",closingMinor:"100000",count:2,hasMore:false,cursor:null,revision:"1",rows:[
@@ -28,6 +28,8 @@ describe("account ledger workspace",()=>{
     fireEvent.click(within(chart).getByRole("button",{name:/Ahmed/}));
     expect(await screen.findByRole("region",{name:"Account ledger"})).toBeInTheDocument();
     expect(mock.ledger).toHaveBeenCalledWith({accountNumber:account.accountNumber,from:"",to:"2026-12-18"},undefined);
+    fireEvent.click(screen.getByRole("button",{name:"Receive payment"}));
+    expect(mock.startPersonEntry).toHaveBeenCalledWith({personId:"party",action:"RECEIVE"});
     fireEvent.click(screen.getByRole("button",{name:"Back to chart"}));
     expect(screen.getByRole("region",{name:"Chart of accounts"})).toBeInTheDocument();
     expect(screen.queryByRole("region",{name:"Account ledger"})).toBeNull();

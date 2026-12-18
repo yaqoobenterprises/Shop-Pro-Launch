@@ -14,22 +14,12 @@ import { Check } from "lucide-react";
 
 export type PartyAction = "SALE" | "BILL" | "BORROW" | "PAY" | "LEND" | "RECEIVE";
 const isReceivable = (action: PartyAction) => ["SALE", "LEND", "RECEIVE"].includes(action);
-type PartyChoice = { id: string; name: string; accountNumber?: string; dueMinor: string };
+type PartyChoice = { id: string; name: string; accountNumber?: string; sourceId?: string; phone?: string; dueMinor: string };
 export const partyActionLabels = {
   SALE: "Credit sale", BILL: "Credit expense", BORROW: "Cash borrowed",
   PAY: "Pay payable", LEND: "Cash lent", RECEIVE: "Receive receivable",
 } satisfies Record<PartyAction, string>;
-const explanations: Record<PartyAction, string> = {
-  SALE: "Income is recorded once. Later collection reduces the receivable.",
-  BILL: "Operating expense and payable increase; no cash moves.",
-  BORROW: "Cash and payable increase; not income.",
-  PAY: "Cash decreases and the payable is settled first; any excess is an advance, not an expense.",
-  LEND: "Receivable increases and cash decreases; not an expense.",
-  RECEIVE: "Cash increases and the receivable is settled first; any excess is an advance, not income.",
-};
-
-export function usePartyQuickEntry(storageScope: string, action: PartyAction | undefined, today: string, date: string, setDate: (date: string) => void, onPosted: () => void, initialPersonId?: string, fixedAsset=false, peopleEnabled=false) {
-  const [amount, setAmount] = useState("");
+export function usePartyQuickEntry(storageScope: string, action: PartyAction | undefined, today: string, date: string, setDate: (date: string) => void, onPosted: () => void, initialPersonId: string | undefined, fixedAsset: boolean, peopleEnabled: boolean, {amount,setAmount}: {amount: string; setAmount: (value: string) => void}) {
   const [paid, setPaid] = useState("");
   const [note, setNote] = useState("");
   const [choice, setPartyId] = useState<string>();
@@ -60,9 +50,11 @@ export function usePartyQuickEntry(storageScope: string, action: PartyAction | u
   const accounts = data?.accounts || [];
   const account = accountId ? accounts.find(item => item.id === accountId) : accounts.find(item => item.is_default) || accounts[0];
   const rows=added && !data?.rows.some(row=>row.id===added.id) ? [...(data?.rows||[]),added] : data?.rows || [];
-  const selected = rows.find(row => row.id === partyId);
-  const received = parseInputToPaisa(paid || "0", { allowZero: true });
+  const selected = rows.find(row => row.id === partyId || row.sourceId === partyId);
   const partial = action==="SALE" || (action==="BILL" && peopleEnabled);
+  const partialAtPosting = partial && (!peopleEnabled || fixedAsset);
+  const loadMoneyAccounts = partial ? partialAtPosting : action!=="BILL";
+  const received = parseInputToPaisa((partialAtPosting && paid) || "0", { allowZero: true });
   const needsAccount = partial ? received.paisa>0 : action!=="BILL";
   useEffect(() => {
     if (!storageScope || !action || pending) return;
@@ -70,23 +62,24 @@ export function usePartyQuickEntry(storageScope: string, action: PartyAction | u
     Promise.all([
       peopleEnabled ? readPeople(term).then(async list=>{
         const people=list.people;
-        if(initialPersonId && !people.some(person=>person.id===initialPersonId)) {
+        if(initialPersonId && !people.some(person=>person.id===initialPersonId || person.receivable?.id===initialPersonId || person.payable?.id===initialPersonId)) {
           const person=await readPerson(initialPersonId);
           if(person.active) people.push(person);
         }
-        return {rows:people.map((person:ShopPerson)=>({
-          id:person.id,name:person.name,dueMinor:(receivable ? person.receivable : person.payable)?.dueMinor || "0",
-        })),hasMore:list.hasMore};
+        return {rows:people.map((person:ShopPerson)=>{
+          const creditAccount=receivable ? person.receivable : person.payable;
+          return {id:person.id,name:person.name,sourceId:creditAccount?.id,phone:person.phone,dueMinor:creditAccount?.dueMinor || "0"};
+        }),hasMore:list.hasMore};
       }) :
         receivable ? readCustomers({ search: term, scope: "all", state: "active" }) : readSuppliers(term),
-      action === "BILL" && !peopleEnabled ? Promise.resolve([]) : ledgerService.getPaymentAccounts({ requireCloudSource: true }),
+      loadMoneyAccounts ? ledgerService.getPaymentAccounts({ requireCloudSource: true }) : Promise.resolve([]),
     ]).then(([list, money]) => {
       if (active) setLoaded({ key, rows: list.rows.filter(row => !("active" in row) || row.active), accounts: money.filter(row => row.is_active), more: list.hasMore });
     }).catch(failure => {
       if (active) setLoaded({ key, rows: [], accounts: [], more: false, error: failure instanceof Error ? failure.message : "Accounts could not load." });
     });
     return () => { active = false; };
-  }, [storageScope, action, receivable, term, key, pending,peopleEnabled,initialPersonId]);
+  }, [storageScope, action, receivable, term, key, pending,peopleEnabled,initialPersonId,loadMoneyAccounts]);
   const resetSelection = () => { setPartyId(""); setSearch(""); setTerm(""); setInvalid(""); setPaid(""); setAdding(false); customer.clearError(); supplier.clearError(); people.clearError(); };
   const addPerson=()=>{
     if(newName.trim()) void people.submit({action:"CREATE",data:{name:newName.trim()}});
@@ -120,17 +113,18 @@ export function usePartyQuickEntry(storageScope: string, action: PartyAction | u
   };
   return { amount, setAmount, paid, setPaid, date, setDate, note, setNote, partyId, setPartyId, account, setAccountId, accounts,
     search, setSearch, searchAccounts: () => { setPartyId(""); setTerm(search.trim()); setRevision(value => value + 1); },
-    data, rows, selected, receivable, needsAccount, partial, busy, pending, submit, resetSelection,
-    peopleEnabled, fixedAsset, adding, setAdding, newName, setNewName, addPerson, error: invalid || customer.error || supplier.error || people.error, today };
+    data, rows, selected, receivable, needsAccount, partialAtPosting, busy, pending, submit, resetSelection,
+    peopleEnabled, adding, setAdding, newName, setNewName, addPerson, error: invalid || customer.error || supplier.error || people.error, today };
 }
 
 export function PartyQuickFields({ action, entry, disabled }: { action?: PartyAction; entry: ReturnType<typeof usePartyQuickEntry>; disabled: boolean }) {
   const e = entry;
-  if (e.pending) return <><p role="status">An earlier account posting needs confirmation. Check it before recording another entry.</p>
+  if (e.pending) return <><p role="status">Posting needs confirmation.</p>
     {e.error && <p className="cashbook-inline-error" role="alert">{e.error}</p>}<div className="cashbook-submit"><button type="submit" className="button button-primary" disabled={disabled || e.busy}>{e.busy ? "Working…" : "Check posting"}</button></div></>;
   if (!action && !e.busy) return null;
-  const partyLabel = e.peopleEnabled ? "Person" : e.receivable ? "Receivable account" : "Payable account";
-  const moneyLabel = action === "PAY" || action === "LEND" || action === "BILL" ? "Paying account" : "Receiving account";
+  const partyLabel = e.peopleEnabled ? "Credit account" : e.receivable ? "Receivable account" : "Payable account";
+  const moneyLabel = e.peopleEnabled ? "Account" : action === "PAY" || action === "LEND" || action === "BILL" ? "Paying account" : "Receiving account";
+  const partLabel = action==="SALE" ? "Received now" : "Paid now";
   return <>
     <fieldset disabled={disabled || e.busy || !e.data || Boolean(e.data.error)}>
       <div className="cashbook-entry-fields">
@@ -139,19 +133,16 @@ export function PartyQuickFields({ action, entry, disabled }: { action?: PartyAc
           {e.peopleEnabled && <button type="button" className="cashbook-note-toggle" aria-expanded={e.adding} onClick={()=>e.setAdding(!e.adding)}>{e.adding ? "Cancel" : "Add person"}</button>}
           </div>
           <Select aria-label={partyLabel} className="cashbook-custom-control" value={e.selected?.id || ""} searchable onChange={event => e.setPartyId(event.target.value)}>
-            <option value="">{e.peopleEnabled ? "Choose person" : "Choose account"}</option>{e.rows.map(row => <option key={row.id} value={row.id}>{row.name}{row.accountNumber ? ` · ${row.accountNumber}` : ""} · {formatCreditAmount(row.dueMinor)}</option>)}
+            <option value="">Choose account</option>{e.rows.map(row => <option key={row.id} value={row.id}>{row.name}{e.peopleEnabled ? row.phone ? ` · ${row.phone}` : "" : ` · ${row.accountNumber ?? ""} · ${formatCreditAmount(row.dueMinor)}`}</option>)}
           </Select>
         </div>
         {e.adding && <div className="cashbook-person-create"><label><span>Name</span><input aria-label="Person name" name="personName" maxLength={150} value={e.newName} onChange={event=>e.setNewName(event.target.value)} /></label><button type="button" className="button button-secondary" disabled={!e.newName.trim()} onClick={e.addPerson}>Save person</button></div>}
-        {(e.data?.more || e.search) && <div className="cashbook-field cashbook-category-field"><span>Find account by name or phone</span><div className="cashbook-party-search"><input aria-label="Find account" value={e.search} maxLength={100} onChange={event => e.setSearch(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); e.searchAccounts(); } }} /><button type="button" className="button button-secondary" onClick={e.searchAccounts}>Search</button></div></div>}
-        {e.data?.more && <small>More accounts match. Narrow your search.</small>}
+        {(e.data?.more || e.search) && <div className="cashbook-field cashbook-category-field"><span>Find account</span><div className="cashbook-party-search"><input aria-label="Find account" value={e.search} maxLength={100} onChange={event => e.setSearch(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); e.searchAccounts(); } }} /><button type="button" className="button button-secondary" onClick={e.searchAccounts}>Search</button></div></div>}
         <div className="cashbook-field"><span>Date</span><DatePicker ariaLabel="Date" className="cashbook-custom-control" required max={e.today} value={e.date} onChange={e.setDate} /></div>
-        {e.partial && <label><span>{action==="SALE" ? "Received now (optional)" : "Paid now (optional)"}</span><input aria-label={action==="SALE" ? "Received now" : "Paid now"} inputMode="decimal" value={e.paid} onChange={event => e.setPaid(event.target.value)} /></label>}
+        {e.partialAtPosting && <details className="cashbook-party-extra"><summary>{partLabel}</summary><input aria-label={partLabel} inputMode="decimal" value={e.paid} onChange={event => e.setPaid(event.target.value)} /></details>}
         {e.needsAccount && <div className="cashbook-field"><span>{moneyLabel}</span><Select aria-label={moneyLabel} className="cashbook-custom-control" value={e.account?.id || ""} onChange={event => e.setAccountId(event.target.value)}><option value="">Choose cash/bank</option>{e.accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></div>}
-        <label className="cashbook-note-field"><span>Note <small>Optional</small></span><input aria-label="Description" maxLength={500} value={e.note} onChange={event => e.setNote(event.target.value)} /></label>
+        <details className="cashbook-party-extra"><summary>Note</summary><input aria-label="Description" maxLength={500} value={e.note} onChange={event => e.setNote(event.target.value)} /></details>
       </div>
-      {action && !e.peopleEnabled && <p className="cashbook-party-help">{explanations[action]}</p>}
-      {e.peopleEnabled && action==="BILL" && !e.fixedAsset && <p className="cashbook-party-help">For operating supplies and services.</p>}
     </fieldset>
     {!e.data && !e.busy && <p role="status">Loading accounts…</p>}
     {e.data?.error && <div className="cashbook-inline-error" role="alert"><span>{e.data.error}</span><button type="button" onClick={e.searchAccounts}>Retry</button></div>}
