@@ -8,6 +8,12 @@
 - Keep screen-specific behavior with its feature, reusable business logic in `src/lib/` or `src/services/`, and database responsibilities in PostgreSQL. Reuse existing contracts and helpers where they are correct. Keep modules cohesive and avoid parallel implementations of the same financial rule.
 - Preserve the existing workspace navigation, feature-flag, regional-formatting, accessibility, responsive-layout, and localization conventions. Keep English and Urdu dictionaries aligned.
 
+## Focus and verification
+
+- Deliver the requested outcome with the smallest safe change. Reuse verified findings and existing tools. Read only what the decision requires and avoid repeated searches, oversized outputs, speculative research, and unrelated improvements that consume time and tokens.
+- Keep verification proportional to risk. Run focused checks for the changed behavior and cover the normal user flow in the browser for visible changes. Run broader checks when the change affects shared behavior, financial data, security, or a production release.
+- Report what changed, what you verified, and any concrete limitations. Keep progress updates concise and avoid repeating completed work.
+
 ## Financial and data integrity
 
 - Represent money as integer minor units, with checked arithmetic and the shared money helpers. Preserve shop business dates, currency, time zone, and the distinction between effective date and creation time. Never silently round, truncate, or overflow amounts.
