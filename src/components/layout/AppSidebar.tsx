@@ -17,10 +17,7 @@ export function AppSidebar() {
     </div>
     <button className="sp-new-entry" type="button" onClick={startNewEntry} aria-label="New entry"><Plus size={19} /><span>New entry</span></button>
     <nav className="sp-sidebar-nav" aria-label="Main navigation">
-      {["Workspace", "Insights"].map(group => <div key={group} className="sp-nav-group">
-        <span className="sp-nav-label">{group}</span>
-        {navigation.filter(item => item.group === group).map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-label={label} aria-current={id === currentView ? "page" : undefined} onClick={() => setCurrentView(id)}>{id === currentView && <motion.i className="sp-nav-active" layoutId={reduced ? undefined : "workspace-navigation"} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 400, damping: 32 }} aria-hidden="true" />}<Icon size={20} aria-hidden="true" /><span>{label}</span></button>)}
-      </div>)}
+      {navigation.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-label={label} aria-current={id === currentView ? "page" : undefined} onClick={() => setCurrentView(id)}>{id === currentView && <motion.i className="sp-nav-active" layoutId={reduced ? undefined : "workspace-navigation"} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 400, damping: 32 }} aria-hidden="true" />}<Icon size={20} aria-hidden="true" /><span>{label}</span></button>)}
     </nav>
     <div className="sp-sidebar-account"><ProfileMenu /></div>
   </motion.aside>;

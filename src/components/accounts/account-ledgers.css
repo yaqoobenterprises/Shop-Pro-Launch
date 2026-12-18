@@ -1,4 +1,5 @@
-.simple-ledger .ledger-generation {display:grid;grid-template-columns:minmax(220px,1.6fr) repeat(2,minmax(140px,1fr)) auto;align-items:end;gap:12px}
+.simple-ledger .ledger-generation {display:grid;align-items:end;gap:12px}
+.simple-ledger .ledger-account-toolbar {grid-template-columns:minmax(0,390px) auto;justify-content:start}
 .simple-ledger .ledger-account-select select {background:var(--sp-surface);color:var(--sp-text);border:1px solid var(--sp-border);border-radius:8px;padding:10px 12px;min-width:0;min-height:40px}
 .simple-ledger .ledger-account-select {min-width:0}
 .simple-ledger .ledger-metrics {grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -8,15 +9,13 @@
 .simple-ledger .ledger-table td:first-child span {display:block}
 .simple-ledger .ledger-footer {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .account-filter {display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-.account-filter button,.account-back-link {min-height:40px;border-radius:8px;padding:6px 12px;color:var(--sp-text-secondary);font-size:.875rem;font-weight:650}
-.account-filter button:hover,.account-back-link:hover {background:var(--sp-surface-subtle);color:var(--sp-text)}
+.account-filter button {min-height:40px;border-radius:8px;padding:6px 12px;color:var(--sp-text-secondary);font-size:.875rem;font-weight:650}
+.account-filter button:hover {background:var(--sp-surface-subtle);color:var(--sp-text)}
 .account-filter button[aria-pressed=true] {color:var(--sp-primary);background:var(--sp-surface-selected)}
-.account-back-link {display:inline-flex;align-items:center;gap:8px;align-self:start;color:var(--sp-primary);padding-inline:0 12px}
 .ledger-search-form {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;max-width:540px}
 .account-chart {border:1px solid var(--sp-border);border-radius:var(--sp-radius-panel);background:var(--sp-surface)}
-.account-chart-heading {display:grid;gap:10px;padding:18px 22px}
-.account-chart-heading h2 {font-size:1.125rem;font-weight:750}
-.account-chart-group h3 {font-size:.875rem;font-weight:700;color:var(--sp-text-secondary);background:var(--sp-surface-subtle);padding:9px 22px;border-block:1px solid var(--sp-border)}
+.account-chart-heading {padding:12px 22px}
+.account-chart-group h2 {font-size:.875rem;font-weight:700;color:var(--sp-text-secondary);background:var(--sp-surface-subtle);padding:9px 22px;border-block:1px solid var(--sp-border)}
 .account-chart-group ul {margin:0;padding:0;list-style:none}
 .account-chart-group li+li {border-block-start:1px solid var(--sp-border)}
 .account-chart-group button {display:grid;width:100%;min-height:48px;grid-template-columns:minmax(74px,100px) minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 22px;text-align:start;font-weight:650}
@@ -27,12 +26,14 @@
 .account-chart-code {color:var(--sp-text-secondary);font-variant-numeric:tabular-nums;font-size:.8125rem}
 .account-chart-empty {padding:22px;color:var(--sp-text-secondary)}
 .simple-ledger .ledger-period {grid-template-columns:repeat(2,minmax(0,180px)) auto;align-self:start}
-.ledger-result-tools {position:relative;display:grid;gap:8px}
+.ledger-result-tools {display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.ledger-settlement-action {justify-self:start}
+.ledger-filter-panel {flex:1 1 220px;min-width:0}
 .ledger-filter-panel summary {display:flex;width:fit-content;min-height:42px;align-items:center;gap:8px;cursor:pointer;font-weight:650;color:var(--sp-primary)}
 .ledger-filter-panel[open] {display:grid;gap:12px}
 .ledger-filter-panel[open] .ledger-period {margin-block:10px}
 .ledger-filter-panel>div {max-width:420px}
-.ledger-output-actions {position:absolute;inset-inline-end:0;inset-block-start:0;display:flex;gap:6px}
+.ledger-output-actions {display:flex;flex-wrap:wrap;gap:6px}
 .simple-ledger .ledger-metrics {gap:0;border:1px solid var(--sp-border);border-radius:var(--sp-radius-control)}
 .simple-ledger .ledger-metrics>div {border:0;border-radius:0;padding:14px 16px;background:none}
 .simple-ledger .ledger-metrics>div:last-child {background:var(--sp-surface-selected);color:var(--sp-primary)}
@@ -41,18 +42,15 @@
 .ledger-result-header .credit-help {max-width:70ch}
 .simple-ledger .ledger-mobile-label {display:none}
 .ledger-entry-reference summary {cursor:pointer;color:var(--sp-primary);font-size:.75rem}
-@media(max-width:900px){.simple-ledger .ledger-generation{grid-template-columns:repeat(2,minmax(0,1fr))}.simple-ledger .ledger-account-select{grid-column:1/-1}.simple-ledger .ledger-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:420px){.simple-ledger .ledger-generation{grid-template-columns:1fr}.simple-ledger .ledger-metrics{grid-template-columns:1fr}}
+@media(max-width:900px){.simple-ledger .ledger-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.simple-ledger .ledger-account-toolbar{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px) {
-  .account-chart-heading,.account-chart-group h3,.account-chart-group button {padding-inline:14px}
+  .account-chart-heading,.account-chart-group h2,.account-chart-group button {padding-inline:14px}
   .account-chart-group button {grid-template-columns:minmax(66px,86px) minmax(0,1fr) auto;gap:8px}
   .simple-ledger .ledger-period {grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
   .simple-ledger .ledger-period>button {grid-column:1/-1}
   .simple-ledger .ledger-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
   .simple-ledger .ledger-metrics>div {display:block;padding:11px}
-}
-@media(max-width:440px) {
-  .ledger-output-actions {position:static}
 }
 @media screen and (max-width:720px) {
   .simple-ledger .ledger-table,.simple-ledger .ledger-table tbody {display:block;width:100%;min-width:0}
@@ -75,6 +73,7 @@
   body:has(.simple-ledger) .sp-mobile-nav,
   .simple-ledger > :not(.credit-detail),
   .simple-ledger .ledger-result-tools,
+  .simple-ledger .ledger-settlement-action,
   .simple-ledger .ledger-entry-reference,
   .simple-ledger .ledger-footer { display:none!important; }
   .simple-ledger .credit-detail { border:0; padding:0; box-shadow:none; }

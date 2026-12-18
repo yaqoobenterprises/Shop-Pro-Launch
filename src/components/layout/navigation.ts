@@ -1,4 +1,4 @@
-import { BookOpenText, NotebookText, ChartNoAxesCombined, LayoutDashboard, ListFilter, MessageCircle, Package, Settings2, WalletCards, Users } from "lucide-react";
+import { BookOpenText, NotebookText, ChartNoAxesCombined, LayoutDashboard, ListFilter, ListTree, PencilLine, MessageCircle, Package, Settings2, WalletCards, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import type { AppView } from "../../context/AppContext";
 import { isFeatureEnabled } from "../../config/features";
@@ -12,15 +12,17 @@ export const workspaceViews = {
   credit: { label: "nav.credit", icon: Users, group: "Workspace" },
   inventory: { label: "nav.inventory", icon: Package, group: "Workspace" },
   accounts: { label: "nav.accounts", icon: WalletCards, group: "Workspace" },
-  ledgers: { label: "nav.ledgers", icon: NotebookText, group: "Workspace" },
   people: { label: "nav.people", icon: Users, group: "Workspace" },
+  chart: { label: "nav.chart", icon: ListTree, group: "Accounting" },
+  ledgers: { label: "nav.ledgers", icon: NotebookText, group: "Accounting" },
+  journal: { label: "nav.journal", icon: PencilLine, group: "Accounting" },
   reports: { label: "nav.reports", icon: ChartNoAxesCombined, group: "Insights" },
   ai: { label: "nav.ledgermate", icon: MessageCircle, group: "Insights" },
   settings: { label: "nav.settings", icon: Settings2, group: "Manage" },
 } satisfies Record<AppView, { label: TranslationKey; icon: typeof LayoutDashboard; group: string }>;
 
 const visibleViews = (Object.keys(workspaceViews) as AppView[]).filter(view =>
-  view !== "settings" && view !== "credit" && (view !== "inventory" || inventoryEnabled) && (view !== "ai" || isFeatureEnabled("chatQueries")),
+  view !== "settings" && view !== "credit" && view !== "ai" && (view !== "inventory" || inventoryEnabled),
 );
 
 export function useWorkspaceNavigation() {
@@ -29,9 +31,9 @@ export function useWorkspaceNavigation() {
   const accounting=isFeatureEnabled("accounting");
   const canManage=!isDemoMode && ["OWNER","MANAGER"].includes(user?.role || "");
   return visibleViews.filter(id=>{
-    if(id==="people") return accounting && canManage;
-    if(id==="ledgers") return !accounting && canManage;
-    if(id==="ai") return !accounting;
+    if(id==="accounts") return !accounting || !canManage;
+    if(id==="people" || id==="chart" || id==="journal") return accounting && canManage;
+    if(id==="ledgers") return canManage;
     return true;
   }).map(id => ({ ...workspaceViews[id], id, label: t(workspaceViews[id].label) }));
 }

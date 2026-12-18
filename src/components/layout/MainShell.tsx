@@ -29,9 +29,6 @@ import { APP_NAME } from "../../config/app";
 const CashbookView = lazy(() =>
   import("../../components/chat/CashbookView").then((module) => ({ default: module.CashbookView })),
 );
-const LedgerMateView = lazy(() =>
-  import("../../components/chat/LedgerMateView").then((module) => ({ default: module.LedgerMateView })),
-);
 const LedgerDashboardView = lazy(() =>
   import("../../components/dashboard/LedgerDashboardView").then((module) => ({ default: module.LedgerDashboardView })),
 );
@@ -49,6 +46,7 @@ const AccountsView = lazy(() =>
 );
 
 const LedgersWorkspace = lazy(() => import("../accounts/LedgersWorkspace").then(module => ({ default: module.LedgersWorkspace })));
+const AccountChartWorkspace = lazy(() => import("../accounts/AccountChart").then(module => ({ default: module.AccountChartWorkspace })));
 const PeopleView=lazy(()=>import("../credit/PeopleView").then(module=>({default:module.PeopleView})));
 
 export const MainShell: React.FC = () => {
@@ -64,7 +62,7 @@ export const MainShell: React.FC = () => {
   const { t } = useI18n();
   const accounting=isFeatureEnabled("accounting");
   const activeView = currentView === "credit" ? (accounting ? "people" : "accounts") :
-    currentView === "people" && !accounting ? "accounts" :
+    currentView === "ai" ? "chat" : currentView === "people" && !accounting ? "accounts" :
       currentView === "inventory" && !inventoryEnabled ? "chat" : currentView;
   const pageName = t(workspaceViews[settingsOpen ? "settings" : activeView].label);
   const settingsBack = useRef<HTMLButtonElement>(null);
@@ -127,9 +125,8 @@ export const MainShell: React.FC = () => {
   const renderActiveView = () => {
     switch (activeView) {
       case "chat":
+      case "journal":
         return <CashbookView />;
-      case "ai":
-        return <LedgerMateView />;
       case "dashboard":
         return <LedgerDashboardView />;
       case "sales":
@@ -138,6 +135,8 @@ export const MainShell: React.FC = () => {
         return <LedgerReportsView />;
       case "ledgers":
         return <LedgersWorkspace />;
+      case "chart":
+        return <AccountChartWorkspace />;
       case "people":
         return <PeopleView />;
       case "accounts":

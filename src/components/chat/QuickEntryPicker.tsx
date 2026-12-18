@@ -43,9 +43,11 @@ export function JournalEntryPicker({ tab, paymentMethod, fundsAction, debtAction
     <Select aria-label="Journal entry type" className="cashbook-custom-control" value={value} onChange={event=>{
       const next=event.target.value;
       if(next==="assetCash" || next==="assetCredit") chooseEntry("expense",next);
-      else if(next==="LEND" || next==="BORROW") { chooseEntry("liabilities"); onPayment(next); }
+      else if(next==="LEND" || next==="BORROW" || next==="RECEIVE" || next==="PAY") { chooseEntry("liabilities"); onPayment(next); }
       else chooseEntry("capital_in","cash",next as FundsAction);
     }}>
+      <option value="RECEIVE">Receive payment</option>
+      <option value="PAY">Make payment</option>
       <option value="capital_in">Capital</option>
       <option value="withdrawal">Withdrawal</option>
       <option value="transfer">Transfer</option>
