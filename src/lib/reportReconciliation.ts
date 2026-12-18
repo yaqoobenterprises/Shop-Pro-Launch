@@ -3,8 +3,8 @@ import type { ReportCategoryBucket, ReportTrendBucket } from './reportAnalytics'
 
 type Totals = ReturnType<typeof calculateReportTotals>;
 const fields = ['income_paisa', 'expense_paisa', 'net_profit_paisa', 'capital_in_paisa', 'withdrawal_paisa',
-  'adjustment_in_paisa', 'adjustment_out_paisa', 'transaction_count', 'credit_sales_paisa', 'customer_receipts_paisa', 'credit_bills_paisa', 'supplier_payments_paisa', 'loan_lent_paisa', 'loan_borrowed_paisa'] as const;
-const optional = new Set<string>(['credit_sales_paisa', 'customer_receipts_paisa', 'credit_bills_paisa', 'supplier_payments_paisa', 'loan_lent_paisa', 'loan_borrowed_paisa']);
+  'adjustment_in_paisa', 'adjustment_out_paisa', 'transaction_count', 'credit_sales_paisa', 'customer_receipts_paisa', 'credit_bills_paisa', 'supplier_payments_paisa', 'loan_lent_paisa', 'loan_borrowed_paisa', 'asset_purchase_paisa'] as const;
+const optional = new Set<string>(['credit_sales_paisa', 'customer_receipts_paisa', 'credit_bills_paisa', 'supplier_payments_paisa', 'loan_lent_paisa', 'loan_borrowed_paisa', 'asset_purchase_paisa']);
 const mismatch = () => new Error('Report totals could not be reconciled. Refresh and try again.');
 function integer(value: number, signed = false): bigint {
   if (!Number.isSafeInteger(value) || (!signed && value < 0)) throw mismatch();
@@ -45,6 +45,7 @@ export function assertReportBreakdowns(totals: Totals, trend: ReportTrendBucket[
     ['supplier_payment', amount(totals, 'supplier_payments_paisa')],
     ['loan_lent', amount(totals, 'loan_lent_paisa')],
     ['loan_borrowed', amount(totals, 'loan_borrowed_paisa')],
+    ['asset_purchase',amount(totals,'asset_purchase_paisa')],
   ]);
   let count = 0n, creditSales = 0n, creditBills = 0n;
   seen.clear();

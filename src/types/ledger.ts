@@ -2,7 +2,7 @@
  * Modern Shop Ledger Core Domain Types
  */
 
-export type TransactionType = 'income' | 'expense' | 'capital_in' | 'withdrawal' | 'adjustment';
+export type TransactionType = 'income' | 'expense' | 'capital_in' | 'withdrawal' | 'adjustment' | 'asset_purchase';
 export type LedgerEntryType = TransactionType | 'customer_receipt' | 'supplier_payment' | 'loan_lent' | 'loan_borrowed';
 
 export type TransactionStatus = 'active' | 'voided';

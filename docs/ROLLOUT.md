@@ -2,6 +2,16 @@
 
 The Cash Book remediation candidate and its release gates are documented in [Cash Book release implementation](CASHBOOK_RELEASE_READINESS.md).
 
+## Shop Pro accounting release
+
+New and existing shops use the existing Shop Pro link with separate accounts and data.
+
+1. Before production migration, take a fresh encrypted database backup and prove it decrypts and restores in an isolated environment. Capture live read-only balances and diagnostics before and after the migration. Keep a verified application rollback available.
+2. Apply the verified schema before enabling the UI. Set `VITE_ACCOUNTING_ENABLED=true` in the production build. The flag controls schema compatibility and enables the accounting workspace for every eligible shop. Existing database membership, role, and MFA checks still govern access.
+3. Verify signup, login, persistence across devices, and isolation between two shops. Confirm that ordinary purchases booked under operating supplies and services affect profit, machinery uses the fixed asset account, and tracked inventory retains its original costing workflow.
+4. For the daily close, compare physical cash and bank balances to Cash Book and the account ledgers. Review entries with pending confirmation, recent reversals, and both directions of People balances. Weekly, verify the trial balance, reconcile receivables and payables to source documents and settlements, and confirm a recent backup is recoverable. Log discrepancies privately with a date, source reference and expected effect.
+5. Monitor financial mismatches, replay failures, backup freshness, and production errors after release. Keep the existing app deployment available for rollback.
+
 **Customer Credit, 16 December:** the four credit migrations are applied to the existing Shop Pro Supabase project. A native encrypted snapshot, isolated restore, exact migration rehearsal and live aggregate reconciliation passed. Application publication and final CI are tracked in [PR #181](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/181); see the [Customer Credit release evidence](audit/2026-12-16-customer-credit.md). The 15 December record below remains the preceding application checkpoint.
 
 **Current release review:** [15 December audit](audit/2026-12-15.md), [verification](audit/2026-12-15-verification.md) and [release decisions](audit/2026-12-15-release-gates.md). The owner approved merging PR #175 and deploying on the existing project, with encrypted recovery and paid leaked-password protection deferred and no spending authorized. Final CI, merge revision, deployment URL/status, hosted-header/demo checks and runtime error scan are recorded in [PR #175](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/175).

@@ -242,6 +242,65 @@ assert.equal(borrowingReport.report.totals.loan_borrowed_paisa,700);
 assert.equal(borrowingReport.report.totals.net_profit_paisa,0);
 assert.equal((await supplierPost('VOID_DOCUMENT',{supplierId:loanSupplier.id,entryId:borrowedReceipt.documentId,reason:'Synthetic cancellation'})).supplier.dueMinor,'0');
 assert.equal((await ledgerRead({mode:'ledger',accountNumber:'1010'})).closingMinor,'2001');
+// Category corrections change the chart allocation, not the cash movement.
+const [firstCategory,secondCategory]=expectData(await client.from('categories').select('id')
+  .eq('organization_id',shop).eq('kind','income').eq('is_active',true).order('id').limit(2));
+const firstCategoryCode=(await ledgerRead({mode:'catalog',search:firstCategory.id})).accounts[0].accountNumber;
+const secondCategoryCode=(await ledgerRead({mode:'catalog',search:secondCategory.id})).accounts[0].accountNumber;
+assert.match(firstCategoryCode,/^4200-/);
+const categoryDraft=expectData(await client.from('transaction_drafts').insert({
+  organization_id:shop,type:'income',amount_paisa:12345,category_id:firstCategory.id,business_date:day,
+  raw_text:'Category reconciliation',created_by:userId,created_by_name:'Inventory CI',idempotency_key:randomUUID(),
+}).select('id').single());
+const categorized=expectData(await client.rpc('post_transaction_draft',{draft_id:categoryDraft.id,selected_account_id:account}));
+assert.equal((await ledgerRead({mode:'ledger',accountNumber:firstCategoryCode})).closingMinor,'-12345');
+expectData(await client.from('transactions').update({category_id:secondCategory.id}).eq('id',categorized.id).select('id').single());
+assert.equal((await ledgerRead({mode:'ledger',accountNumber:firstCategoryCode})).closingMinor,'0');
+assert.equal((await ledgerRead({mode:'ledger',accountNumber:secondCategoryCode})).closingMinor,'-12345');
+assert.equal((await ledgerRead({mode:'ledger',accountNumber:'1010'})).closingMinor,'14346');
+const statements=expectData(await client.rpc('shop_financial_statements',{p_query:{from:day,to:day}}));
+assert.equal(statements.organizationId,shop);
+assert.equal(statements.trial.debitMinor,statements.trial.creditMinor);
+assert.equal(statements.trial.closingMinor,'0');
+const position=statements.position;
+assert.equal(BigInt(position.assetMinor),BigInt(position.liabilityMinor)+BigInt(position.equityMinor)
+  +BigInt(position.retainedResultMinor)+BigInt(position.reviewMinor));
+assert.equal(statements.accounts.find(item=>item.accountNumber===secondCategoryCode).closingMinor,'-12345');
+const otherStatements=expectData(await other.client.rpc('shop_financial_statements',{p_query:{from:day,to:day}}));
+assert.equal(otherStatements.organizationId,other.shop);
+assert.equal(otherStatements.trial.debitMinor,'0');
+const peoplePost=async(p_action,p_data,p_operation=randomUUID())=>expectData(await client.rpc('people_write',{p_action,p_data,p_operation}));
+const legacyPerson=expectData(await client.rpc('people_read',{p_query:{personId:contact.id}})).person;
+assert.equal(legacyPerson.id,contact.id);
+assert.equal(legacyPerson.receivable.id,contact.id);
+const participant=(await peoplePost('CREATE',{name:'Synthetic dual-role person'})).person;
+const principalSale={personId:participant.id,amountMinor:'300000',date:day};
+const personOperation=randomUUID();
+const personSales=await Promise.all([peoplePost('SALE',principalSale,personOperation),peoplePost('SALE',principalSale,personOperation)]);
+assert.deepEqual(personSales[0],personSales[1]);
+const acquisition={personId:participant.id,classification:'FIXED_ASSET',amountMinor:'12000',paidMinor:'2000',date:day,accountId:account};
+const acquired=await peoplePost('BILL',acquisition);
+assert.equal(acquired.supplier.dueMinor,'10000');
+assert.equal((await ledgerRead({mode:'ledger',accountNumber:'1500'})).closingMinor,'12000');
+const person=expectData(await client.rpc('people_read',{p_query:{personId:participant.id}})).person;
+assert.equal(person.receivable.dueMinor,'300000');
+assert.equal(person.payable.dueMinor,'10000');
+assert.equal((await other.client.rpc('people_read',{p_query:{personId:participant.id}})).error?.code,'P0001');
+const assetReport=expectData(await client.rpc('cashbook_read_report',{p_filters:{...filters,searchQuery:participant.name}}));
+assert.equal(assetReport.report.totals.asset_purchase_paisa,12000);
+assert.equal(assetReport.report.totals.expense_paisa,0);
+assert.equal(assetReport.report.totals.credit_bills_paisa,0);
+await peoplePost('VOID_DOCUMENT',{personId:person.id,side:'vendor',entryId:acquired.documentId,reason:'Synthetic duplicate'});
+assert.equal((await ledgerRead({mode:'ledger',accountNumber:'1500'})).closingMinor,'0');
+const afterVoid=expectData(await client.rpc('people_read',{p_query:{personId:person.id}})).person;
+assert.equal(afterVoid.receivable.dueMinor,'300000');
+assert.equal(afterVoid.payable.dueMinor,'0');
+assert.equal(afterVoid.payable.advanceMinor,'2000');
+const personHistory=expectData(await client.rpc('people_statement',{p_query:{personId:person.id}}));
+assert.equal(personHistory.rows[0].receivableMinor,'300000');
+assert.equal(personHistory.rows[0].payableMinor,'-2000');
+assert.ok(personHistory.rows.some(row=>row.side==='receivable'));
+assert.ok(personHistory.rows.some(row=>row.side==='payable'));
 const beforeEnrollment = expectData(await other.client.auth.getSession()).session;
 assert.ok(beforeEnrollment?.access_token);
 const factor = expectData(await other.client.auth.mfa.enroll({ factorType: 'totp' }));
@@ -272,5 +331,10 @@ const unverifiedCredit = await fetch(apiUrl + '/rest/v1/rpc/customer_credit_writ
     'Content-Type': 'application/json' }, body: JSON.stringify({ p_operation: randomUUID(), p_action: 'CREATE', p_data: { name: 'MFA denied' } }),
 });
 assert.equal(unverifiedCredit.status, 403);
+const unverifiedStatements=await fetch(apiUrl+'/rest/v1/rpc/shop_financial_statements',{
+  method:'POST',headers:{apikey:publicKey,Authorization:'Bearer '+beforeEnrollment.access_token,'Content-Type':'application/json'},
+  body:JSON.stringify({p_query:{from:day,to:day}}),
+});
+assert.equal(unverifiedStatements.status,403);
 
-console.log('Verified sign-in, enrolled MFA, shop isolation, Cash Book posting, stock costing, settlements, paper-register retry, concurrent transfer/credit replay and report/account reconciliation.');
+console.log('Verified sign-in, enrolled MFA, shop isolation, Cash Book posting, stock costing, settlements, paper-register retry, concurrent transfer/credit replay, category correction and financial statement reconciliation.');

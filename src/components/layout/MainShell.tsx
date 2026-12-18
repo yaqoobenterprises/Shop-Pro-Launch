@@ -49,6 +49,7 @@ const AccountsView = lazy(() =>
 );
 
 const LedgersWorkspace = lazy(() => import("../accounts/LedgersWorkspace").then(module => ({ default: module.LedgersWorkspace })));
+const PeopleView=lazy(()=>import("../credit/PeopleView").then(module=>({default:module.PeopleView})));
 
 export const MainShell: React.FC = () => {
   useWorkspaceScrollbars();
@@ -61,7 +62,10 @@ export const MainShell: React.FC = () => {
   };
   const { organization, user, lock, hasPinSetup, isDemoMode } = useAuth();
   const { t } = useI18n();
-  const activeView = currentView === "credit" ? "accounts" : currentView === "inventory" && !inventoryEnabled ? "chat" : currentView;
+  const accounting=isFeatureEnabled("accounting");
+  const activeView = currentView === "credit" ? (accounting ? "people" : "accounts") :
+    currentView === "people" && !accounting ? "accounts" :
+      currentView === "inventory" && !inventoryEnabled ? "chat" : currentView;
   const pageName = t(workspaceViews[settingsOpen ? "settings" : activeView].label);
   const settingsBack = useRef<HTMLButtonElement>(null);
   const wasInSettings = useRef(false);
@@ -134,6 +138,8 @@ export const MainShell: React.FC = () => {
         return <LedgerReportsView />;
       case "ledgers":
         return <LedgersWorkspace />;
+      case "people":
+        return <PeopleView />;
       case "accounts":
         return <AccountsView />;
       default:

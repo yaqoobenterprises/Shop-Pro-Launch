@@ -13,6 +13,7 @@ export const workspaceViews = {
   inventory: { label: "nav.inventory", icon: Package, group: "Workspace" },
   accounts: { label: "nav.accounts", icon: WalletCards, group: "Workspace" },
   ledgers: { label: "nav.ledgers", icon: NotebookText, group: "Workspace" },
+  people: { label: "nav.people", icon: Users, group: "Workspace" },
   reports: { label: "nav.reports", icon: ChartNoAxesCombined, group: "Insights" },
   ai: { label: "nav.ledgermate", icon: MessageCircle, group: "Insights" },
   settings: { label: "nav.settings", icon: Settings2, group: "Manage" },
@@ -25,5 +26,12 @@ const visibleViews = (Object.keys(workspaceViews) as AppView[]).filter(view =>
 export function useWorkspaceNavigation() {
   const { t } = useI18n();
   const { user, isDemoMode } = useAuth();
-  return visibleViews.filter(id => id !== "ledgers" || (!isDemoMode && ["OWNER", "MANAGER"].includes(user?.role || ""))).map(id => ({ ...workspaceViews[id], id, label: t(workspaceViews[id].label) }));
+  const accounting=isFeatureEnabled("accounting");
+  const canManage=!isDemoMode && ["OWNER","MANAGER"].includes(user?.role || "");
+  return visibleViews.filter(id=>{
+    if(id==="people") return accounting && canManage;
+    if(id==="ledgers") return !accounting && canManage;
+    if(id==="ai") return !accounting;
+    return true;
+  }).map(id => ({ ...workspaceViews[id], id, label: t(workspaceViews[id].label) }));
 }

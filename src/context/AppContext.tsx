@@ -17,15 +17,17 @@ export type AppView =
   | "dashboard"
   | "sales"
   | "credit"
+  | "people"
   | "accounts"
   | "ledgers"
   | "inventory"
   | "reports"
   | "settings";
 
-export type AccountSection = "assets" | "receivables" | "payables";
+export type AccountSection = "assets" | "receivables" | "payables" | "chart";
 
 export type LedgerTarget = { number?: string; sourceId?: string };
+export type PersonEntry = { personId: string; action: "SALE" | "BILL" | "BORROW" | "PAY" | "LEND" | "RECEIVE" };
 
 export interface ToastMessage {
   id: string;
@@ -43,6 +45,9 @@ interface AppContextType {
   setAccountSection: (section: AccountSection) => void;
   creditCustomerId: string | null;
   openCustomerCredit: (id: string) => void;
+  openPartyAccount: (side: "receivables" | "payables", id?: string) => void;
+  personEntry: PersonEntry | null;
+  startPersonEntry: (entry: PersonEntry) => void;
   currentView: AppView;
   settingsOpen: boolean;
   closeSettings: () => void;
@@ -78,11 +83,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { user, isDemoMode } = useAuth();
+  const accounting=isFeatureEnabled("accounting");
   const entryModesEnabled = isFeatureEnabled("entryModes");
   const [currentView, setWorkspaceView] = useState<AppView>("dashboard");
   const [drilldown, setDrilldown] = useState<Drilldown | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [creditCustomerId, setCreditCustomerId] = useState<string | null>(null);
+  const [personEntry,setPersonEntry]=useState<PersonEntry|null>(null);
   const [ledgerTarget, setLedgerTarget] = useState<LedgerTarget>({});
   const [accountSection, setAccountSection] = useState<AccountSection>("assets");
   const setCurrentView = useCallback((view: AppView) => {
@@ -94,15 +101,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setDrilldown(null);
     setLedgerTarget({});
     setCreditCustomerId(null);
-    if (view === "credit" || view === "accounts") setAccountSection(view === "credit" ? "receivables" : "assets");
-    setWorkspaceView(view === "credit" ? "accounts" : view);
+    setPersonEntry(null);
+    if (view === "credit" || view === "accounts" || view === "ledgers") setAccountSection(view === "credit" ? "receivables" : "assets");
+    setWorkspaceView(view === "credit" ? (accounting ? "people" : "accounts") :
+      view === "ledgers" && accounting ? "accounts" : view);
     setSettingsOpen(false);
-  }, [isDemoMode]);
+  }, [isDemoMode,accounting]);
   const openAccountLedger = useCallback((target: LedgerTarget) => { setCurrentView("ledgers"); setLedgerTarget(target); }, [setCurrentView]);
   const openCustomerCredit = useCallback((id: string) => { setCurrentView('credit'); setCreditCustomerId(id); }, [setCurrentView]);
+  const openPartyAccount=useCallback((side:"receivables"|"payables",id?:string)=>{
+    setCurrentView("accounts");setAccountSection(side);setCreditCustomerId(id || null);
+  },[setCurrentView]);
+  const startPersonEntry=useCallback((entry: PersonEntry)=>{
+    setCurrentView("chat");
+    setPersonEntry(entry);
+  },[setCurrentView]);
   const openDrilldown = useCallback((request: Drilldown) => { setDrilldown(request); setWorkspaceView(request.view); setSettingsOpen(false); }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  useEffect(() => { setSettingsOpen(false); setDrilldown(null); setCreditCustomerId(null); setLedgerTarget({}); }, [user?.id, user?.organization_id, isDemoMode]);
+  useEffect(() => { setSettingsOpen(false); setDrilldown(null); setCreditCustomerId(null); setLedgerTarget({}); setPersonEntry(null); }, [user?.id, user?.organization_id, isDemoMode]);
   const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -218,7 +234,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   return (
     <AppContext.Provider
       value={{
-        ledgerTarget, openAccountLedger, accountSection, setAccountSection, creditCustomerId, openCustomerCredit,
+        ledgerTarget, openAccountLedger, accountSection, setAccountSection, creditCustomerId, openCustomerCredit, openPartyAccount, personEntry, startPersonEntry,
         currentView,
         settingsOpen: settingsOpen && !isDemoMode,
         closeSettings,

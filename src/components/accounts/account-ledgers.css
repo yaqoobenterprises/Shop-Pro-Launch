@@ -9,3 +9,19 @@
 .simple-ledger .ledger-footer {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media(max-width:900px){.simple-ledger .ledger-generation{grid-template-columns:repeat(2,minmax(0,1fr))}.simple-ledger .ledger-account-select{grid-column:1/-1}.simple-ledger .ledger-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.simple-ledger .ledger-generation{grid-template-columns:1fr}.simple-ledger .ledger-metrics{grid-template-columns:1fr}}
+@media print {
+  body:has(.simple-ledger) .sp-main-workspace,
+  body:has(.simple-ledger) .sp-workspace-content,
+  body:has(.simple-ledger) .workspace,
+  body:has(.simple-ledger) .app-shell,
+  body:has(.simple-ledger) .credit-table-scroll { overflow:visible!important; height:auto!important; display:block!important; }
+  body:has(.simple-ledger) .sp-topbar,
+  body:has(.simple-ledger) .sp-main-workspace > :not(.workspace),
+  body:has(.simple-ledger) .sp-mobile-nav,
+  .simple-ledger > :not(.credit-detail),
+  .simple-ledger .ledger-entry-reference,
+  .simple-ledger .ledger-footer { display:none!important; }
+  .simple-ledger .credit-detail { border:0; padding:0; box-shadow:none; }
+  .simple-ledger .credit-table { min-width:0; }
+  .simple-ledger tr { break-inside:avoid; }
+}
