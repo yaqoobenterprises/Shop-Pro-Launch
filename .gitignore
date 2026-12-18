@@ -35,3 +35,11 @@ supabase/.temp/
 *.csv
 *.xlsx
 *.xls
+
+# Local agent research and visual verification artifacts
+.audit-*.json
+docs/audit/
+docs/superpowers/plans/
+docs/design/qa/
+docs/design/*PROGRESS.md
+docs/work-log.md

@@ -15,6 +15,6 @@ The December foundation batch corrects input ARIA semantics and sidebar-label co
 
 ## Next design direction
 
-Read [Cashbook experience](docs/design/CASHBOOK_EXPERIENCE.md) for the proposed visual character, screen contracts, interaction rules and acceptance criteria. Read the [audit](docs/audit/2026-12-02.md) for observed issues and verification limits.
+Read [Cashbook experience](docs/design/CASHBOOK_EXPERIENCE.md) for visual character, screen contracts, interaction rules and acceptance criteria. Verify current behavior in the app and tests before changing a screen.
 
 The priority is an enjoyable, reliable cashbook for its current owner. Use realistic workflows and clear financial scope, concise copy, a distinctive visual hierarchy, purposeful motion and responsive composition on every screen. The next design must preserve posting, authorization and recovery contracts; visual polish alone is not a release criterion.

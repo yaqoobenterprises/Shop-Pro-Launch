@@ -1,6 +1,6 @@
 # Database
 
-Supabase PostgreSQL owns cloud ledger data. RLS, constraints, triggers and posting RPCs enforce its boundaries. See the [current audit](docs/audit/2026-12-02.md) for live observations and remaining defects.
+Supabase PostgreSQL owns cloud ledger data. RLS, constraints, triggers and posting RPCs enforce its boundaries. Check the deployed schema, migration history, and current tests before changing financial behavior.
 
 ## Model
 

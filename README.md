@@ -1,13 +1,11 @@
 # Shop Pro
 
-**A practical, AI-assisted financial workspace for small businesses.**
+**A practical financial workspace for small shops.**
 
-Shop Pro is an actively developed **React 19 + TypeScript progressive web app (PWA)** for recording shop receipts and payments, managing cash/bank/wallet balances, and reviewing operating reports. It combines fast, natural-language entry with an account-based cashbook, optional offline work queues, and an authenticated AI assistant.
+Shop Pro is a **React 19 + TypeScript progressive web app (PWA)** for recording daily income, expenses, credit, and settlements. Supabase stores each shop's financial records; Quick Entry keeps routine work simple while the accounting workspaces expose the underlying accounts and journals.
 
 > [!IMPORTANT]
-> **Current product: Cash Book and Customer Credit.** General Journal, General Ledger, Trial Balance, Balance Sheet, supplier balances, inventory, purchases, sales invoicing, and broader ERP capabilities are **planned**, not features available in the current production application. Customer Credit tracks supplied credit sales, collections and advances; see its [accounting and correction rules](docs/customer-credit.md).
->
-> **Current review:** PR #182 was owner-approved and deployed at `48d5c64`. The [zero-budget hardening plan and evidence](docs/audit/2026-12-16-zero-budget-verification.md) and [recovery runbook](docs/recovery.md) describe draft PR #183, which requires final owner approval before merge/deployment. Historical findings remain in the [16 December release audit](docs/audit/2026-12-16-release.md), [15 December review](docs/audit/2026-12-15-release-gates.md) and [Customer Credit evidence](docs/audit/2026-12-16-customer-credit.md). See [Security](SECURITY.md), [Database](DATABASE.md), and [Rollout](docs/ROLLOUT.md).
+> The production application includes Quick Entry, Cash Book, Transactions, People, Chart of Accounts, General Ledger, Journal Entry, and Reports. Financial postings and balances are governed by the deployed Supabase schema. See [Database](DATABASE.md), [Security](SECURITY.md), and [Production rollout](docs/ROLLOUT.md) before changing posting rules.
 
 [Getting started](#getting-started) · [Current features](#current-features) · [Architecture](#architecture) · [AI and privacy](#ledgermate-ai-and-privacy) · [Engineering checks](#engineering-checks) · [Roadmap](#product-direction)
 
@@ -16,16 +14,17 @@ Shop Pro is an actively developed **React 19 + TypeScript progressive web app (P
 | Workspace | What it does now |
 | --- | --- |
 | **Overview** | Daily/period financial summaries, selected cashbook trends, account snapshots, and expense breakdowns. |
-| **Entries** | Filter, inspect, export, and review recorded cashbook transactions. |
-| **Cashbook / Ledger** | Type a short receipt/payment instruction, review classification and amount, select an account, and submit. |
-| **Accounts** | Track payment accounts such as cash, bank, and digital wallets; support account movements and transfers. |
+| **Cash Book / Transactions** | Record, filter, inspect, and export daily activity. |
+| **Quick Entry** | Record income or expense as cash, online, or credit; settle credit from the relevant account ledger. |
+| **People** | Review receivables, payables, and a person's activity. |
+| **Chart of Accounts** | Browse coded accounts and open an account ledger. |
+| **General Ledger / Journal Entry** | Review account movements and the accounting entries behind transactions. |
 | **Reports** | Income/expense analysis, selected period filters, and spreadsheet exports. |
-| **LedgerMate AI** | Authenticated cloud chat using selected ledger context, with separately confirmed transaction-action flows. |
 | **Settings** | Supported account, category, identity, preference, and data-management controls. |
 
 Additional capabilities include Supabase authentication, role-aware cloud access, multi-device records, a PWA shell, demo/local compatibility paths, and IndexedDB-backed pending work. **Offline queueing does not mean every operation or report is complete while disconnected.** Corrections and authoritative reporting can require a cloud session.
 
-Shop Pro's current operating result is **active income minus active operating expenses** for the selected filters. Owner contributions, drawings, adjustments, openings, and internal transfers are tracked separately; this cashbook result is **not an accrual-basis or GAAP/IFRS net profit statement**.
+Shop Pro separates operating income and expense from owner capital, drawings, openings, and internal transfers. Credit settlements clear receivables or payables without recording income or expense again.
 
 ## Getting started
 
@@ -79,13 +78,13 @@ For setup details, see [Development](DEVELOPMENT.md).
 
 ```text
 React / TypeScript / Vite PWA
-  ├─ Workspace: Dashboard, Cashbook, Entries, Reports, Accounts, Settings
-  ├─ LedgerMate: scoped ledger context + confirmed action previews
+  ├─ Workspace: Overview, Cash Book, Transactions, People, Chart of Accounts,
+  │             General Ledger, Journal Entry, Reports, Settings
   ├─ Authentication, shop identity, feature flags, locale
-  ├─ Parser → user review → ledger service
-  │    ├─ Supabase PostgreSQL: RLS, RPC posting, account movements
+  ├─ Quick Entry → posting service
+  │    ├─ Supabase PostgreSQL: RLS, RPC posting, journals and ledgers
   │    └─ IndexedDB: local drafts and pending operations
-  └─ Vercel /api/ai-chat: Supabase token check → Groq inference
+  └─ Optional Vercel /api/ai-chat: Supabase token check → Groq inference
 ```
 
 **Stack:** React 19, TypeScript, Vite 6, Tailwind CSS 4, Lucide, Supabase Auth/PostgreSQL, Vercel serverless functions, Vitest, and PGlite database tests.
@@ -162,15 +161,13 @@ Feature flags are defined in [`src/config/features.ts`](src/config/features.ts).
 
 ## Product direction
 
-**Planned, not shipped:** an expanded modular business-management platform with professional double-entry accounting (Chart of Accounts, manual journals, General Ledger, Trial Balance, financial statements), customer/vendor subledgers, invoicing, purchasing, inventory, reconciliation, and a more capable permission-controlled AI assistant.
-
-The intended UX supports **both fast natural-language input and standard debit/credit entry**, using one authoritative accounting engine. Any such migration must preserve and reconcile existing cashbook data; avoid parallel books or undocumented historical reclassification. A comprehensive UI redesign is planned after financial-integrity foundations are verified.
+Keep daily entry fast and accounting automatic. Future changes must preserve shop isolation, historical source records, balanced postings, and recoverable data.
 
 ## Documentation index
 
 - [Development setup](DEVELOPMENT.md) · [Architecture](ARCHITECTURE.md) · [Database](DATABASE.md)
 - [Security and release blockers](SECURITY.md) · [Production rollout](docs/ROLLOUT.md) · [Offline sync](SYNC.md)
 - [Current design guidance](DESIGN.md) · [Legacy compatibility audit](docs/legacy-audit.md)
-- [Groq AI setup](docs/GROQ_AI_SETUP.md) · [Local AI scaffold](local-ai/README.md) · [Repository cleanup history](docs/cleanup.md)
+- [Groq AI setup](docs/GROQ_AI_SETUP.md) · [Local AI scaffold](local-ai/README.md)
 
-> **Documentation standard:** Historical delivery reports and early plans are useful background, not verified release evidence. Prefer the current source, current CI results, reconciled financial tests, and the deployed schema when they disagree.
+> **Documentation standard:** Use the current source, CI results, reconciled financial tests, and deployed schema as release evidence. Historical reports remain available in Git history.

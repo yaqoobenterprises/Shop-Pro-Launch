@@ -35,4 +35,4 @@ The four `20261216100000`–`20261216100300` migrations add customer-only RPCs, 
 
 The accounting boundary remains the existing cashbook plus these customer credit sales; this feature does not provide a complete double-entry accounting UI, supplier balances, stock costing or customer cash-refund workflow. The demo does not post customer credit.
 
-Automated coverage lives in `tests/customer_credit_database.test.ts` and `tests/customer_credit_ui.test.tsx`, with the Cash Book release contract suite checking generated RPC signatures. Database tests use disposable PostgreSQL engines and synthetic identities rather than production customer records. The production migrations, restore rehearsal and verification boundaries are recorded in the [16 December release evidence](audit/2026-12-16-customer-credit.md).
+Automated coverage lives in `tests/customer_credit_database.test.ts` and `tests/customer_credit_ui.test.tsx`, with the Cash Book release contract suite checking generated RPC signatures. Database tests use disposable PostgreSQL engines and synthetic identities rather than production customer records. Historical release evidence remains in Git history.
