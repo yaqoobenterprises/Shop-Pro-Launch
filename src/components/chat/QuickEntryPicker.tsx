@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CirclePlus, Ellipsis, HandCoins, UsersRound } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CirclePlus } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { Select } from "../common/Select";
 import { partyActionLabels, type PartyAction } from "./PartyQuickEntry";
@@ -10,52 +10,51 @@ const legacyTypes = [
   { value: "liabilities", label: "Liabilities", Icon: ArrowLeftRight },
 ] as const;
 export type EntryTab = typeof legacyTypes[number]["value"];
-export type EntryMethod = "cash" | "credit" | "assetCash" | "assetCredit";
+export type EntryMethod = "cash" | "online" | "credit" | "assetCash" | "assetCredit";
 export type FundsAction = "capital_in" | "withdrawal" | "transfer";
 
-export function QuickEntryPicker({ entryGroup, tab, paymentMethod, fundsAction, debtAction, pending, chooseEntry, onPayment }: {
-  entryGroup: "income" | "expense" | "credit" | "payments" | "other";
+export function QuickEntryPicker({ tab, paymentMethod, canPostParty, chooseEntry }: {
   tab: EntryTab;
   paymentMethod: EntryMethod;
-  fundsAction: FundsAction;
-  debtAction: PartyAction;
-  pending: boolean;
+  canPostParty: boolean;
+  chooseEntry: (tab: EntryTab, method?: EntryMethod, funds?: FundsAction) => void;
+}) {
+  const { t } = useI18n();
+  const methods: ("cash" | "online" | "credit")[] = canPostParty ? ["cash", "online", "credit"] : ["cash", "online"];
+  return <>
+    <div className="cashbook-entry-types cashbook-entry-picker" role="group" aria-label={t("quick.entryType")}>
+      <button type="button" aria-pressed={tab==="income"} onClick={()=>chooseEntry("income", paymentMethod)}><ArrowDownLeft size={17} aria-hidden="true"/>{t("quick.income")}</button>
+      <button type="button" data-kind="expense" aria-pressed={tab==="expense"} onClick={()=>chooseEntry("expense", paymentMethod)}><ArrowUpRight size={17} aria-hidden="true"/>{t("quick.expense")}</button>
+    </div>
+    <div className="cashbook-entry-options" role="group" aria-label={t("quick.method")}>
+      {methods.map(method => <button key={method} type="button" aria-pressed={paymentMethod===method}
+        onClick={()=>chooseEntry(tab,method)}>{t(`quick.${method}`)}</button>)}
+    </div>
+  </>;
+}
+
+export function JournalEntryPicker({ tab, paymentMethod, fundsAction, debtAction, chooseEntry, onPayment }: {
+  tab: EntryTab; paymentMethod: EntryMethod; fundsAction: FundsAction; debtAction: PartyAction;
   chooseEntry: (tab: EntryTab, method?: EntryMethod, funds?: FundsAction) => void;
   onPayment: (action: PartyAction) => void;
 }) {
-  const { t } = useI18n();
-  return <>
-  <div className="cashbook-entry-types cashbook-entry-picker" role="group" aria-label={t("quick.entryType")}>
-    <button type="button" aria-pressed={entryGroup==="income"} onClick={()=>chooseEntry("income")}><ArrowDownLeft size={17} aria-hidden="true"/>{t("quick.income")}</button>
-    <button type="button" aria-pressed={entryGroup==="expense"} onClick={()=>chooseEntry("expense")}><ArrowUpRight size={17} aria-hidden="true"/>{t("quick.expense")}</button>
-    <button type="button" aria-pressed={entryGroup==="credit"} onClick={()=>chooseEntry("income","credit")}><UsersRound size={17} aria-hidden="true"/>{t("quick.credit")}</button>
-    <button type="button" aria-pressed={entryGroup==="payments"} onClick={()=>{chooseEntry("liabilities");onPayment("RECEIVE");}}><HandCoins size={17} aria-hidden="true"/>{t("quick.payments")}</button>
-    <button type="button" aria-pressed={entryGroup==="other"} onClick={()=>chooseEntry("capital_in")}><Ellipsis size={17} aria-hidden="true"/>{t("quick.other")}</button>
-  </div>
-  {!pending && entryGroup==="credit" && <div className="cashbook-entry-options" role="group" aria-label="Credit entry">
-    <button type="button" aria-pressed={tab==="income"} onClick={()=>chooseEntry("income","credit")}>Credit sale</button>
-    <button type="button" aria-pressed={tab==="expense"} onClick={()=>chooseEntry("expense","credit")}>Credit purchase</button>
-  </div>}
-  {!pending && entryGroup==="payments" && <div className="cashbook-entry-options" role="group" aria-label="Payment or loan">
-    {([["RECEIVE","Receive payment"],["PAY","Make payment"],["LEND","Lend cash"],["BORROW","Borrow cash"]] as const).map(([action,label])=>
-      <button key={action} type="button" aria-pressed={debtAction===action} onClick={()=>onPayment(action)}>{label}</button>)}
-  </div>}
-  {!pending && entryGroup==="other" && <div className="cashbook-entry-fields">
-    <label className="cashbook-field cashbook-category-field"><span>Other entry type</span>
-      <Select aria-label="Other entry type" className="cashbook-custom-control" value={tab==="expense" ? paymentMethod : fundsAction} onChange={event=>{
-        const value=event.target.value;
-        if(value==="assetCash" || value==="assetCredit") chooseEntry("expense",value);
-        else chooseEntry("capital_in","cash",value as FundsAction);
-      }}>
-        <option value="capital_in">Add owner capital</option>
-        <option value="withdrawal">Owner withdrawal</option>
-        <option value="transfer">Transfer between accounts</option>
-        <option value="assetCash">Equipment purchase, paid in full</option>
-        <option value="assetCredit">Equipment purchase on credit</option>
-      </Select>
-    </label>
-  </div>}
-  </>;
+  const value = tab==="liabilities" ? debtAction : tab==="expense" ? paymentMethod : fundsAction;
+  return <label className="cashbook-field"><span>Type</span>
+    <Select aria-label="Journal entry type" className="cashbook-custom-control" value={value} onChange={event=>{
+      const next=event.target.value;
+      if(next==="assetCash" || next==="assetCredit") chooseEntry("expense",next);
+      else if(next==="LEND" || next==="BORROW") { chooseEntry("liabilities"); onPayment(next); }
+      else chooseEntry("capital_in","cash",next as FundsAction);
+    }}>
+      <option value="capital_in">Capital</option>
+      <option value="withdrawal">Withdrawal</option>
+      <option value="transfer">Transfer</option>
+      <option value="assetCash">Equipment</option>
+      <option value="assetCredit">Equipment on credit</option>
+      <option value="LEND">Lend</option>
+      <option value="BORROW">Borrow</option>
+    </Select>
+  </label>;
 }
 
 export function LegacyEntryPicker({tab,canPostParty,pending,paymentMethod,debtAction,chooseEntry,onPayment}: {

@@ -48,6 +48,8 @@ interface AppContextType {
   openPartyAccount: (side: "receivables" | "payables", id?: string) => void;
   personEntry: PersonEntry | null;
   startPersonEntry: (entry: PersonEntry) => void;
+  journalEntry: boolean;
+  startJournalEntry: () => void;
   currentView: AppView;
   settingsOpen: boolean;
   closeSettings: () => void;
@@ -90,6 +92,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [creditCustomerId, setCreditCustomerId] = useState<string | null>(null);
   const [personEntry,setPersonEntry]=useState<PersonEntry|null>(null);
+  const [journalEntry,setJournalEntry]=useState(false);
   const [ledgerTarget, setLedgerTarget] = useState<LedgerTarget>({});
   const [accountSection, setAccountSection] = useState<AccountSection>("assets");
   const setCurrentView = useCallback((view: AppView) => {
@@ -102,6 +105,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setLedgerTarget({});
     setCreditCustomerId(null);
     setPersonEntry(null);
+    setJournalEntry(false);
     if (view === "credit" || view === "accounts" || view === "ledgers") setAccountSection(view === "credit" ? "receivables" : "assets");
     setWorkspaceView(view === "credit" ? (accounting ? "people" : "accounts") :
       view === "ledgers" && accounting ? "accounts" : view);
@@ -116,9 +120,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setCurrentView("chat");
     setPersonEntry(entry);
   },[setCurrentView]);
+  const startJournalEntry=useCallback(()=>{
+    setCurrentView("chat");
+    setJournalEntry(true);
+  },[setCurrentView]);
   const openDrilldown = useCallback((request: Drilldown) => { setDrilldown(request); setWorkspaceView(request.view); setSettingsOpen(false); }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  useEffect(() => { setSettingsOpen(false); setDrilldown(null); setCreditCustomerId(null); setLedgerTarget({}); setPersonEntry(null); }, [user?.id, user?.organization_id, isDemoMode]);
+  useEffect(() => { setSettingsOpen(false); setDrilldown(null); setCreditCustomerId(null); setLedgerTarget({}); setPersonEntry(null); setJournalEntry(false); }, [user?.id, user?.organization_id, isDemoMode]);
   const [entryMode, setEntryMode] = useState<EntryMode>(entryModesEnabled ? "both" : "chat");
   const [dataVersion, setDataVersion] = useState<number>(1);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -234,7 +242,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   return (
     <AppContext.Provider
       value={{
-        ledgerTarget, openAccountLedger, accountSection, setAccountSection, creditCustomerId, openCustomerCredit, openPartyAccount, personEntry, startPersonEntry,
+        ledgerTarget, openAccountLedger, accountSection, setAccountSection, creditCustomerId, openCustomerCredit, openPartyAccount, personEntry, startPersonEntry, journalEntry, startJournalEntry,
         currentView,
         settingsOpen: settingsOpen && !isDemoMode,
         closeSettings,

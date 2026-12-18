@@ -20,7 +20,7 @@ import { Select } from "../common/Select";
 import { DatePicker } from "../common/DatePicker";
 import { useCashbookDay } from "./useCashbookDay";
 import { isFeatureEnabled } from "../../config/features";
-import { LegacyEntryPicker, QuickEntryPicker, type EntryMethod, type EntryTab, type FundsAction } from "./QuickEntryPicker";
+import { JournalEntryPicker, LegacyEntryPicker, QuickEntryPicker, type EntryMethod, type EntryTab, type FundsAction } from "./QuickEntryPicker";
 import "./cashbook-entry.css";
 
 import { PartyQuickFields, usePartyQuickEntry, type PartyAction } from "./PartyQuickEntry";
@@ -30,14 +30,18 @@ type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["t
 
 export function CashbookView() {
   const { user, isDemoMode } = useAuth();
-  return <CashbookWorkspace key={user?.id + ":" + user?.organization_id + ":" + isDemoMode + ":" + user?.role} />;
+  const {journalEntry, personEntry}=useApp();
+  const key=[user?.id,user?.organization_id,isDemoMode,user?.role,journalEntry,personEntry?.personId,personEntry?.action].join(":");
+  return <CashbookWorkspace key={key} />;
 }
 
 function CashbookWorkspace() {
   const { user, isDemoMode } = useAuth();
   const canPostParty = !isDemoMode && ["OWNER", "MANAGER"].includes(user?.role || "");
   const accounting=isFeatureEnabled("accounting");
-  const { setCurrentView, openCustomerCredit, newEntryRequestId, newEntryKind, personEntry } = useApp();
+  const { setCurrentView, openCustomerCredit, newEntryRequestId, newEntryKind, personEntry, journalEntry } = useApp();
+  const settlement = accounting && (personEntry?.action === "RECEIVE" || personEntry?.action === "PAY");
+  const ordinaryEntry = accounting && !journalEntry && !settlement;
   const today = useBusinessDate();
   const [date, setDate] = useState(today);
   const previousToday = useRef(today);
@@ -45,7 +49,7 @@ function CashbookWorkspace() {
   const [typeChoice, setTypeChoice] = useState<{ request: number; type: EntryTab }>();
   const tab = typeChoice?.request === newEntryRequestId && typeChoice ? typeChoice.type
     : personEntry ? personEntry.action === "SALE" ? "income" : personEntry.action === "BILL" ? "expense" : "liabilities"
-      : newEntryRequestId ? newEntryKind || "income" : "income";
+      : journalEntry ? "capital_in" : newEntryRequestId ? newEntryKind || "income" : "income";
   const [method, setMethod] = useState<{ request: number; tab: EntryTab; value: EntryMethod }>();
   const [fundsAction,setFundsAction]=useState<FundsAction>("capital_in");
   const [destinationId,setDestinationId]=useState("");
@@ -57,9 +61,6 @@ function CashbookWorkspace() {
   const type: CashbookEntryType=tab==="liabilities" ? "income" : tab==="expense" && paymentMethod==="assetCash" ? "asset_purchase" :
     tab==="capital_in" && accounting && fundsAction==="withdrawal" ? "withdrawal" : tab;
   const partyAction: PartyAction | undefined = canPostParty ? tab === "liabilities" ? debtAction : creditMethod ? tab === "income" ? "SALE" : tab === "expense" ? "BILL" : undefined : undefined : undefined;
-  const entryGroup = tab === "liabilities" ? "payments" :
-    tab === "capital_in" || paymentMethod === "assetCash" || paymentMethod === "assetCredit" ? "other" :
-      paymentMethod === "credit" ? "credit" : tab;
   const [amount, setAmount] = useState("");
   const [accountChoice, setAccountChoice] = useState("");
   const [categoryChoice, setCategoryChoice] = useState("");
@@ -77,12 +78,13 @@ function CashbookWorkspace() {
   const day = useCashbookDay(date, today);
   const party = usePartyQuickEntry(canPostParty && user?.organization_id ? user.organization_id + ":" + user.id : "", partyAction, today, date, setDate, () => {
     setFeedback("Entry posted."); setLastPost(undefined); void day.loadDayData();
-  },personEntry?.personId,paymentMethod==="assetCredit",accounting);
+  },personEntry?.personId,paymentMethod==="assetCredit",accounting,{amount,setAmount});
   const partyMode = Boolean(partyAction || party.pending || party.busy);
   const entryLocked = busy || Boolean(retained) || party.busy || party.pending;
   const accounts = day.accounts.filter(account => account.is_active);
-  const account = accountChoice ? accounts.find(item => item.id === accountChoice)
-    : accounts.find(item => item.is_default) || accounts[0];
+  const paymentAccounts = ordinaryEntry ? accounts.filter(item => paymentMethod === "online" ? item.type !== "CASH" : item.type === "CASH") : accounts;
+  const account = accountChoice ? paymentAccounts.find(item => item.id === accountChoice)
+    : paymentAccounts.find(item => item.is_default) || paymentAccounts[0];
   const categories = day.parserCategories.filter(category => category.kind === type);
   const hasCategory=type==="income" || type==="expense";
   const category = categories.find(item => item.id === categoryChoice);
@@ -95,9 +97,11 @@ function CashbookWorkspace() {
   }, [newEntryRequestId]);
 
   function chooseEntry(next: EntryTab, value: EntryMethod = "cash", funds: FundsAction = "capital_in") {
+    if (next === tab && value === paymentMethod && funds === fundsAction) return;
     setTypeChoice({ request: newEntryRequestId, type: next });
     setMethod({ request: newEntryRequestId, tab: next, value });
     setFundsAction(funds);
+    if (value !== paymentMethod) setAccountChoice("");
     setCategoryChoice("");
     party.resetSelection();
     setFeedback("");
@@ -178,23 +182,22 @@ function CashbookWorkspace() {
       <section className="cashbook-form-panel" aria-labelledby="cashbook-new-entry">
         <form className="cashbook-direct-form" aria-label="New Cash Book entry" aria-busy={busy || party.busy} onSubmit={onSubmit}>
           <div className="cashbook-section-head">
-            <h2 id="cashbook-new-entry">{accounting ? "Quick Entry" : "New entry"}</h2>
+            <h2 id="cashbook-new-entry">{settlement ? personEntry.action === "RECEIVE" ? "Receive payment" : "Make payment" : journalEntry ? "Journal entry" : accounting ? "Quick Entry" : "New entry"}</h2>
             {!partyMode && <button type="button" className="cashbook-note-toggle" disabled={busy || Boolean(retained)}
               aria-expanded={noteOpen} aria-controls="cashbook-note" onClick={() => {
                 setNoteOpen(!noteOpen);
                 if (!noteOpen) requestAnimationFrame(() => noteInput.current?.focus());
               }}>{noteOpen ? 'Hide note' : description ? 'Edit note' : 'Add a note'}</button>}
           </div>
-          <fieldset disabled={entryLocked}>
+          {!settlement && <fieldset disabled={entryLocked}>
             <legend className="sr-only">Entry type and account</legend>
-            {accounting && canPostParty ? <QuickEntryPicker
-              entryGroup={entryGroup} tab={tab} paymentMethod={paymentMethod} fundsAction={fundsAction}
-              debtAction={debtAction} pending={party.pending} chooseEntry={chooseEntry}
-              onPayment={action=>{setDebtAction(action);party.resetSelection();setFeedback("");}}
-            /> : <LegacyEntryPicker tab={tab} canPostParty={canPostParty} pending={party.pending}
+            {ordinaryEntry ? <QuickEntryPicker tab={tab} paymentMethod={paymentMethod} canPostParty={canPostParty} chooseEntry={chooseEntry}/>
+            : journalEntry ? <JournalEntryPicker tab={tab} fundsAction={fundsAction} paymentMethod={paymentMethod}
+              chooseEntry={chooseEntry} debtAction={debtAction} onPayment={setDebtAction}/>
+            : <LegacyEntryPicker tab={tab} canPostParty={canPostParty} pending={party.pending}
               paymentMethod={paymentMethod} debtAction={debtAction} chooseEntry={chooseEntry}
               onPayment={action=>{setDebtAction(action);party.resetSelection();setFeedback("");}}/>}
-          </fieldset>
+          </fieldset>}
           {partyMode ? <>
             <PartyQuickFields action={partyAction} entry={party} disabled={busy || Boolean(retained)} />
             {feedback && <p className="cashbook-inline-status" role="status">{feedback}</p>}
@@ -208,9 +211,9 @@ function CashbookWorkspace() {
                     value={amount} onChange={event => setAmount(event.target.value)} />
                 </span>
               </label>
-              <div className="cashbook-field"><span>{transfer?"From account":"Account"}</span><Select aria-label={transfer?"From account":"Account"} className="cashbook-custom-control" disabled={busy || Boolean(retained) || !accounts.length} value={account?.id || ""} onChange={event => setAccountChoice(event.target.value)}>
-                {!account && <option value="">{day.metadataLoading ? "Loading accounts…" : accounts.length ? "Choose account" : "No active accounts"}</option>}
-                {accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              <div className="cashbook-field"><span>{transfer?"From account":"Account"}</span><Select aria-label={transfer?"From account":"Account"} className="cashbook-custom-control" disabled={busy || Boolean(retained) || !paymentAccounts.length} value={account?.id || ""} onChange={event => setAccountChoice(event.target.value)}>
+                {!account && <option value="">{day.metadataLoading ? "Loading accounts…" : "No active account"}</option>}
+                {paymentAccounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </Select></div>
               {transfer && <div className="cashbook-field"><span>To account</span><Select aria-label="To account" className="cashbook-custom-control"
                 value={destinationId===account?.id ? "" : destinationId} onChange={event=>setDestinationId(event.target.value)}>
@@ -242,7 +245,7 @@ function CashbookWorkspace() {
           {day.categoryError && accounts.length > 0 && hasCategory && <div className="cashbook-inline-error" role="status">
             <span>Categories unavailable.</span><button type="button" onClick={() => void day.loadMetadata()}>Retry categories</button>
           </div>}
-          {!day.metadataLoading && !day.metadataError && !accounts.length &&
+          {!day.metadataLoading && !day.metadataError && !paymentAccounts.length &&
             <button type="button" className="cashbook-link" onClick={() => setCurrentView("accounts")}>Set up an account</button>}
           {error && <p className="cashbook-inline-error" role="alert">{error}</p>}
           {feedback && <div className="cashbook-inline-status" role="status"><span>{feedback}</span>
