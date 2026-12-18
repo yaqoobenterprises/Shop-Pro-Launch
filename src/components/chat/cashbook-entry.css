@@ -109,12 +109,47 @@ button.cashbook-record--posted:hover { background: var(--sp-surface-subtle) }
 .cashbook-record small, .cashbook-muted { font-size: .8125rem; color: var(--sp-text-secondary) }
 .cashbook-record-amount { font-size: .9375rem; color: var(--sp-income); text-align: end; max-width: 23ch }
 .cashbook-record-amount[data-outflow=true] { color: var(--sp-expense) }
+.cashbook-record-amount[data-noncash=true] { color: var(--sp-text-secondary) }
 .cashbook-record[data-voided=true] .cashbook-record-amount { color: var(--sp-text-secondary); text-decoration: line-through }
 .cashbook-pending-action { grid-column: 1/-1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
 .cashbook-pending-action select { width: auto; max-width: 100% }
 .cashbook-pagination, .cashbook-pagination > div { display: flex; align-items: center; gap: 12px; justify-content: space-between; font-size: .8125rem; color: var(--sp-text-secondary) }
 .cashbook-pagination button { display: grid; place-items: center; width: 44px; height: 44px; background: var(--sp-surface-subtle); color: var(--sp-text); border-radius: 10px }
 .cashbook-pagination button:enabled:hover { background: var(--sp-surface-selected) }
+
+.cashbook-activity-column {display:grid;align-content:start;min-width:0;gap:14px}
+.cashbook-page[data-accounting=true] .cashbook-ledger-grid {align-items:start;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}
+.cashbook-page[data-accounting=true] :is(.cashbook-form-panel,.cashbook-daily,.cashbook-register) {border:1px solid var(--sp-border)}
+.cashbook-page[data-accounting=true] .cashbook-form-panel {padding:clamp(16px,2.2vw,26px)}
+.cashbook-page[data-accounting=true] .cashbook-daily-grid {gap:0}
+.cashbook-page[data-accounting=true] .cashbook-daily-card {padding-inline:clamp(8px,1.1vw,16px)}
+.cashbook-page[data-accounting=true] .cashbook-daily-label {font-size:.75rem}
+.cashbook-page[data-accounting=true] .cashbook-daily-label svg {display:none}
+.cashbook-page[data-accounting=true] .cashbook-daily-card strong {font-size:clamp(1rem,1.65vw,1.5rem);font-variant-numeric:tabular-nums}
+.cashbook-page[data-accounting=true] .cashbook-activity-body {contain:none;min-height:0;max-height:440px}
+.cashbook-page[data-accounting=true] .cashbook-records li+li {border-top:1px solid var(--sp-border)}
+.cashbook-entry-types.cashbook-entry-picker {grid-template-columns:repeat(5,minmax(0,1fr));background:none;padding:0;gap:5px}
+.cashbook-entry-picker button {flex-direction:column;gap:4px;min-height:60px;padding:5px 2px;font-size:.75rem;border:1px solid var(--sp-border)}
+.cashbook-entry-picker button[aria-pressed=true] {border-color:var(--sp-primary);background:var(--sp-surface-selected);color:var(--sp-primary)}
+.cashbook-entry-options {display:flex;gap:5px;flex-wrap:wrap}
+.cashbook-entry-options button {min-height:38px;padding:5px 10px;border-radius:8px;font-size:.8125rem;font-weight:650;color:var(--sp-text-secondary)}
+.cashbook-entry-options button:hover {background:var(--sp-surface-subtle)}
+.cashbook-entry-options button[aria-pressed=true] {color:var(--sp-primary);background:var(--sp-surface-selected)}
+.cashbook-page[data-accounting=true] .cashbook-amount-input {height:60px}
+.cashbook-page[data-accounting=true] .cashbook-amount-input input::placeholder {color:var(--sp-text-secondary);opacity:.65}
+.cashbook-page[data-accounting=true] .cashbook-section-head {padding-block-end:3px}
+.cashbook-page[data-accounting=true] .cashbook-section-head h2 {font-size:1.25rem;letter-spacing:-.025em}
+.cashbook-person-heading {display:flex;gap:8px;align-items:center;justify-content:space-between}
+.cashbook-person-heading button {min-height:34px;padding-block:0}
+.cashbook-person-create {display:flex;gap:8px;align-items:end;grid-column:1/-1}
+.cashbook-person-create>label {flex:1;min-width:0}
+@media(max-width:1040px) {
+  .cashbook-page[data-accounting=true] .cashbook-ledger-grid {grid-template-columns:minmax(0,1fr)}
+  .cashbook-page[data-accounting=true] .cashbook-activity-body {max-height:none}
+}
+@media(max-width:370px) {
+  .cashbook-entry-picker button {font-size:.69rem}
+}
 @media(min-width:1000px) {
   .cashbook-activity-body { min-height:240px; contain:size; overflow:auto }
   .cashbook-ledger-grid { align-items:stretch }

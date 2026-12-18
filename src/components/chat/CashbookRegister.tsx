@@ -95,7 +95,9 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
         </ul>}
         {visible.entries.length > 0 && <ul className="cashbook-records" aria-label="Cash Book entries">
           {visible.entries.map(entry => {
-            const outflow = entry.type === "expense" || entry.type === 'supplier_payment' || entry.type === 'loan_lent' || entry.type === "withdrawal" || entry.adjustment_dir === "out";
+            const outflow = entry.type === "expense" || entry.type === 'supplier_payment' || entry.type === 'loan_lent' ||
+              entry.type === "withdrawal" || (entry.type==="asset_purchase" && entry.source_kind!=="credit_bill") || entry.adjustment_dir === "out";
+            const noncashAsset = entry.type==="asset_purchase" && entry.source_kind==="credit_bill";
             const Icon = activityIcons[entry.type] || ArrowLeftRight;
             const title = activityTitle(entry);
             const accountName = entry.account_name || accounts.find(item => item.id === entry.account_id)?.name;
@@ -105,7 +107,7 @@ export function CashbookRegister({ transactions, drafts, accounts, busy, loading
             return <li key={entry.id}><Row {...(onView ? { type: "button" as const, onClick: () => onView(entry), "aria-label": `View receipt for ${title}` } : {})} className="cashbook-record cashbook-record--posted" data-voided={entry.status === "voided"}>
               <span className="cashbook-record-icon" data-kind={entry.type} role="img" aria-label={ENTRY_TYPE_LABELS[entry.type] || "Investment (legacy)"}><Icon size={19} aria-hidden="true" /></span>
               <span><strong>{title}</strong><small>{detail}</small>{entry.status === "voided" && <small>Voided</small>}</span>
-              <strong className="cashbook-record-amount" data-outflow={outflow}>{outflow ? "−" : "+"}{formatPaisa(entry.amount_paisa)}</strong>
+              <strong className="cashbook-record-amount" data-outflow={outflow} data-noncash={noncashAsset}>{noncashAsset ? "" : outflow ? "−" : "+"}{formatPaisa(entry.amount_paisa)}</strong>
             </Row></li>;
           })}
         </ul>}

@@ -11,6 +11,7 @@ vi.mock("../src/services/accountLedgerService",async(importOriginal)=>{
 vi.mock("../src/hooks/useBusinessDate",()=>({useBusinessDate:()=>"2026-12-18"}));
 vi.mock("../src/hooks/useLedgerRefresh",()=>({useLedgerRefresh:()=>{}}));
 vi.mock("../src/components/layout/WorkspacePageHeader",()=>({WorkspacePageHeader:()=> <h1>Accounts</h1>}));
+vi.mock("../src/context/AppContext",()=>({useApp:()=>({setCurrentView:vi.fn()})}));
 const account:LedgerAccountCode={accountNumber:"1100-000001",name:"Ahmed",kind:"Asset",scope:"receivable",active:true,parentNumber:"1100",sourceId:"party"};
 const control:LedgerAccountCode={accountNumber:"1100",name:"Accounts receivable",kind:"Asset",scope:"control",active:true,parentNumber:null,sourceId:null};
 const page:AccountLedgerPage={organizationId:"shop",account,from:"0001-01-01",to:"2026-12-18",openingMinor:"0",debitMinor:"150000",creditMinor:"50000",closingMinor:"100000",count:2,hasMore:false,cursor:null,revision:"1",rows:[
@@ -20,6 +21,17 @@ const page:AccountLedgerPage={organizationId:"shop",account,from:"0001-01-01",to
 beforeEach(()=>{vi.resetAllMocks();mock.catalog.mockResolvedValue({organizationId:"shop",accounts:[control,account],hasMore:false});mock.ledger.mockResolvedValue(page);});
 afterEach(cleanup);
 describe("account ledger workspace",()=>{
+  it("opens a ledger directly from a grouped chart and returns to the chart",async()=>{
+    render(<AccountLedgers organizationId="shop" embedded/>);
+    const chart=await screen.findByRole("region",{name:"Chart of accounts"});
+    expect(within(chart).getByRole("heading",{name:"Assets"})).toBeInTheDocument();
+    fireEvent.click(within(chart).getByRole("button",{name:/Ahmed/}));
+    expect(await screen.findByRole("region",{name:"Account ledger"})).toBeInTheDocument();
+    expect(mock.ledger).toHaveBeenCalledWith({accountNumber:account.accountNumber,from:"",to:"2026-12-18"},undefined);
+    fireEvent.click(screen.getByRole("button",{name:"Back to chart"}));
+    expect(screen.getByRole("region",{name:"Chart of accounts"})).toBeInTheDocument();
+    expect(screen.queryByRole("region",{name:"Account ledger"})).toBeNull();
+  });
   it("generates by stable code, shows debit/credit and clears old results when changing accounts",async()=>{
     render(<AccountLedgers organizationId="shop"/>);
     await screen.findByRole("option",{name:/1100-000001 · Ahmed/});

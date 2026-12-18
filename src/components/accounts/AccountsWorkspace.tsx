@@ -31,12 +31,11 @@ function AccountSections() {
   }
   const section = canViewParties ? accountSection : "assets";
   const tabs=accounting ?
-    [...sections.filter(item=>item.id==="assets" || item.id===section),{id:"chart" as const,label:"Chart of accounts"}] : sections;
+    [{id:"assets" as const,label:"Cash & bank"},{id:"chart" as const,label:"Chart of accounts"},...sections.filter(item=>item.id!=="assets" && item.id===section)] : sections;
   return <>
     {canViewParties && <WorkspaceToolbar className="accounts-section-toolbar">
-      <div role="group" aria-label="Account types" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Account types" className="account-filter">
         {tabs.map(item => <button key={item.id} type="button"
-          className={section === item.id ? "button button-primary" : "button button-secondary"}
           aria-pressed={section === item.id} onClick={() => setAccountSection(item.id)}>{item.label}</button>)}
       </div>
     </WorkspaceToolbar>}

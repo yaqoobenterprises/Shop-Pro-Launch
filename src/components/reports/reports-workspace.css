@@ -123,3 +123,13 @@
   .reports-v2 .clarity-chart-legend > span { gap: 3px }
   .r2-chart-head h2 { font-size: .875rem }
 }
+.management-statements {display:grid;gap:14px;min-width:0}
+.management-statements .account-filter {display:flex;flex-wrap:wrap;gap:4px}
+.management-statements .account-filter button {min-height:40px;padding:6px 12px;border-radius:8px;font-size:.875rem;font-weight:650;color:var(--sp-text-secondary)}
+.management-statements .account-filter button:hover {background:var(--sp-surface-subtle)}
+.management-statements .account-filter button[aria-pressed=true] {background:var(--sp-surface-selected);color:var(--sp-primary)}
+.management-statements .statement-sheet {min-width:0;display:grid;gap:8px}
+.statement-rows {width:min(100%,620px);margin:0}
+.statement-rows>div {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:baseline;padding:12px 10px;border-top:1px solid var(--sp-border);font-size:.875rem}
+.statement-rows dd {margin:0;font-weight:700;font-variant-numeric:tabular-nums;max-width:25ch;overflow-wrap:anywhere;text-align:end}
+.statement-rows .statement-total {background:var(--sp-surface-selected);border-radius:8px;color:var(--sp-primary);font-weight:700}

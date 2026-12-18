@@ -7,6 +7,10 @@ import { ledgerAmount,readFinancialStatements,type FinancialStatements,type Stat
 import { Button } from "../common/Button";
 import "../credit/customer-credit.css";
 
+const statements = [
+  ["profit", "Profit and loss"], ["position", "Balance sheet"], ["trial", "Trial balance"],
+] as const;
+
 export function ManagementStatements({from,to}:StatementPeriod) {
   const {user,isDemoMode}=useAuth();
   if (isDemoMode || !user || !isFeatureEnabled("accounting") || !["OWNER","MANAGER"].includes(user.role)) return null;
@@ -16,6 +20,7 @@ export function ManagementStatements({from,to}:StatementPeriod) {
 function StatementPanel({from,to,organizationId}:StatementPeriod & {organizationId:string}) {
   const {openAccountLedger}=useApp();
   const [open,setOpen]=useState(false);
+  const [statement,setStatement]=useState<typeof statements[number][0]>("profit");
   const [data,setData]=useState<FinancialStatements>();
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(false);
@@ -37,33 +42,37 @@ function StatementPanel({from,to,organizationId}:StatementPeriod & {organization
   useEffect(()=>{void load();return invalidate;},[load,invalidate]);
   useLedgerRefresh(load,organizationId);
   const report=data?.from===from && data.to===to ? data : undefined;
-  return <section className="r2-panel credit-workspace" aria-labelledby="management-statements">
+  return <section className="r2-panel management-statements" aria-labelledby="management-statements">
     <div className="credit-actions"><h2 id="management-statements">Financial statements</h2><Button type="button" variant="secondary"
       aria-expanded={open} onClick={()=>setOpen(!open)}>{open?"Hide statements":"View statements"}</Button></div>
     {open && <>
-      <p className="credit-help">All posted accounts for the selected dates. The balance sheet shows the position on the end date.</p>
+      <div className="account-filter" role="group" aria-label="Financial report">
+        {statements.map(([id,label])=><button key={id} type="button" aria-pressed={id===statement}
+          onClick={()=>setStatement(id)}>{label}</button>)}
+      </div>
       {loading && <p role="status">Verifying statements…</p>}
       {error && <p role="alert" className="credit-error">{error} <button type="button" onClick={()=>void load()}>Retry</button></p>}
       {report && <>
         {report.categoryReviewCount>0 && <p className="credit-info">Some older entries use general income or expense accounts because their original categories could not be verified.</p>}
         {report.position.reviewMinor!=="0" && <p className="credit-info">Unclassified adjustments affect the balance sheet. Review account 3950.</p>}
-        <section className="credit-detail"><h3>Profit and loss</h3>
-          <dl className="credit-preview">
+        {statement==="profit" && <section className="statement-sheet" aria-label="Profit and loss">
+          <dl className="statement-rows">
             <div><dt>Revenue</dt><dd>{ledgerAmount(report.income.incomeMinor)}</dd></div>
             <div><dt>Expenses</dt><dd>{ledgerAmount(report.income.expenseMinor)}</dd></div>
-            <div><dt>Net result</dt><dd>{ledgerAmount(report.income.netMinor)}</dd></div>
+            <div className="statement-total"><dt>Net result</dt><dd>{ledgerAmount(report.income.netMinor)}</dd></div>
           </dl>
-        </section>
-        <section className="credit-detail"><h3>Balance sheet</h3>
-          <dl className="credit-preview">
+        </section>}
+        {statement==="position" && <section className="statement-sheet" aria-label="Balance sheet">
+          <p className="credit-help">Balances as of the end date.</p>
+          <dl className="statement-rows">
             <div><dt>Assets</dt><dd>{ledgerAmount(report.position.assetMinor)}</dd></div>
             <div><dt>Liabilities</dt><dd>{ledgerAmount(report.position.liabilityMinor)}</dd></div>
             <div><dt>Owner equity</dt><dd>{ledgerAmount(report.position.equityMinor)}</dd></div>
             <div><dt>Accumulated earnings</dt><dd>{ledgerAmount(report.position.retainedResultMinor)}</dd></div>
             {report.position.reviewMinor!=="0" && <div><dt>Unclassified adjustments</dt><dd>{ledgerAmount(report.position.reviewMinor)}</dd></div>}
           </dl>
-        </section>
-        <details className="credit-detail"><summary>Trial balance</summary>
+        </section>}
+        {statement==="trial" && <section className="statement-sheet" aria-label="Trial balance">
           <div className="credit-table-scroll" role="region" tabIndex={0} aria-label="Trial balance">
             <table className="credit-table"><thead><tr><th>Account</th><th className="credit-number">Opening</th><th className="credit-number">Debits</th>
               <th className="credit-number">Credits</th><th className="credit-number">Closing</th></tr></thead>
@@ -75,7 +84,7 @@ function StatementPanel({from,to,organizationId}:StatementPeriod & {organization
                 <td className="credit-number">{ledgerAmount(report.trial.debitMinor)}</td><td className="credit-number">{ledgerAmount(report.trial.creditMinor)}</td>
                 <td className="credit-number">{ledgerAmount(report.trial.closingMinor)}</td></tr></tfoot></table>
           </div>
-        </details>
+        </section>}
       </>}
     </>}
   </section>;
