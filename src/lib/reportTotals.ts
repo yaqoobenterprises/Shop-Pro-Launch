@@ -3,12 +3,12 @@ import { addMinorUnits, positiveMinorUnits } from './checkedMoney';
 
 /** Active cashbook operating result; capital and drawings remain separate. */
 export const calculateReportTotals = (transactions: readonly (Pick<Transaction, 'status' | 'type' | 'amount_paisa' | 'adjustment_dir'> & Partial<Pick<Transaction, 'source_kind'>>)[]) => {
-  const creditTotals: { credit_sales_paisa?: number; customer_receipts_paisa?: number; credit_bills_paisa?: number; supplier_payments_paisa?: number; loan_lent_paisa?: number; loan_borrowed_paisa?: number } = {};
+  const creditTotals: { credit_sales_paisa?: number; customer_receipts_paisa?: number; credit_bills_paisa?: number; supplier_payments_paisa?: number; loan_lent_paisa?: number; loan_borrowed_paisa?: number; asset_purchase_paisa?: number } = {};
   return transactions.reduce((totals, transaction) => {
     if (transaction.status !== 'active') return totals;
     const amount = positiveMinorUnits(transaction.amount_paisa);
     if (transaction.source_kind === 'credit_sale') totals.credit_sales_paisa = addMinorUnits(totals.credit_sales_paisa ?? 0, amount);
-    if (transaction.source_kind === 'credit_bill') totals.credit_bills_paisa = addMinorUnits(totals.credit_bills_paisa ?? 0, amount);
+    if (transaction.source_kind === 'credit_bill' && transaction.type==='expense') totals.credit_bills_paisa = addMinorUnits(totals.credit_bills_paisa ?? 0, amount);
     totals.transaction_count += 1;
     switch (transaction.type) {
       case 'income':
@@ -36,6 +36,9 @@ export const calculateReportTotals = (transactions: readonly (Pick<Transaction, 
         break;
       case 'withdrawal':
         totals.withdrawal_paisa = addMinorUnits(totals.withdrawal_paisa, amount);
+        break;
+      case 'asset_purchase':
+        totals.asset_purchase_paisa = addMinorUnits(totals.asset_purchase_paisa ?? 0, amount);
         break;
       case 'adjustment':
         if (transaction.adjustment_dir === 'in') totals.adjustment_in_paisa = addMinorUnits(totals.adjustment_in_paisa, amount);

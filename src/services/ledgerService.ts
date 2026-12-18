@@ -61,7 +61,7 @@ export function isValidUUID(value: unknown): value is string {
 }
 
 export interface CreateTransactionPayload {
-  type: 'income' | 'expense' | 'capital_in' | 'withdrawal' | 'adjustment';
+  type: TransactionDraft['type'];
   amountPaisa: number;
   categoryId: string | null;
   accountId: string;
@@ -1085,6 +1085,7 @@ export class LedgerService {
     toAccountId: string;
     amountPaisa: number;
     notes?: string;
+    businessDate?: string;
   }): Promise<boolean> {
     const principal = getSecurityPrincipal();
     if (!principal) throw new Error('Sign in to transfer shop funds.');
@@ -1095,6 +1096,9 @@ export class LedgerService {
       throw new Error('Enter a valid transfer amount.');
     }
 
+    const today=getKarachiBusinessDate();
+    if(input.businessDate && (!/^\d{4}-\d{2}-\d{2}$/.test(input.businessDate) || input.businessDate>today))
+      throw new Error("Choose a valid transfer date.");
     const operation: OfflineAccountOperation = {
       id: generateUUID(),
       kind: 'TRANSFER',
@@ -1105,7 +1109,7 @@ export class LedgerService {
       fromAccountId: input.fromAccountId,
       toAccountId: input.toAccountId,
       amountPaisa: input.amountPaisa,
-      businessDate: getKarachiBusinessDate(),
+      businessDate: input.businessDate || today,
       notes: input.notes?.trim() || undefined,
     };
     if (isDemoOrganization(principal.organizationId) || !(await hasConfiguredCloudSession(principal.id))) {

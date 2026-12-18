@@ -10,11 +10,11 @@ import { SupplierOpeningForm } from "./SupplierOpeningForm";
 import { SupplierStatement } from "./SupplierStatement";
 import "../credit/customer-credit.css";
 
-export function SupplierBalances({onLedger}: {onLedger?: (number:string)=>void} = {}) {
+export function SupplierBalances({onLedger,initialId}: {onLedger?: (number:string)=>void;initialId?:string|null} = {}) {
   const { organization, user } = useAuth();
   const [form, setForm] = useState<{ action: SupplierAction; supplier?: SupplierBalance }>();
   const [state, setState] = useState<"active" | "archived">("active");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialId || null);
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const [list, setList] = useState<SupplierList>();

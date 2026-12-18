@@ -36,7 +36,7 @@ export function readMonthlySummary(value: unknown, year: number, month?: number)
 export function summarizeQueuedMonth(year: number, month: number, transactions: readonly QueuedTransaction[]): MonthlySummary {
   const rows = transactions.map(transaction => {
     const type = transaction.type;
-    if (type !== 'income' && type !== 'expense' && type !== 'capital_in' && type !== 'withdrawal' && type !== 'adjustment') {
+    if (type !== 'income' && type !== 'expense' && type !== 'capital_in' && type !== 'withdrawal' && type !== 'adjustment' && type !== 'asset_purchase') {
       throw new Error('Transaction type could not be verified.');
     }
     return { status: 'active' as const, type, amount_paisa: transaction.amountPaisa, adjustment_dir: transaction.adjustmentDir };

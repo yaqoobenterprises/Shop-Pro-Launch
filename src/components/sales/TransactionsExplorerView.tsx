@@ -10,6 +10,7 @@ import { minorUnitsToDecimal } from "../../lib/decimalMoney";
 import { ENTRY_TYPE_LABELS } from "../../lib/entryLabels";
 import React, { useCallback, useState, useEffect, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
+import { isFeatureEnabled } from "../../config/features";
 import { hasPermission } from "../../lib/permissions";
 import { Select } from "../common/Select";
 import { ledgerService } from "../../services/ledgerService";
@@ -277,6 +278,7 @@ export const TransactionsExplorerView: React.FC<{ onOpenCustomer?: (customerId:s
           <option value="supplier_payment">Payable payments / advances</option>
           <option value="loan_lent">Cash lent</option>
           <option value="loan_borrowed">Cash borrowed</option>
+          {isFeatureEnabled("accounting") && <option value="asset_purchase">Asset purchases</option>}
           <option value="expense">Expenses</option>
           <option value="capital_in">{ENTRY_TYPE_LABELS.capital_in}</option>
           <option value="withdrawal">{ENTRY_TYPE_LABELS.withdrawal}</option>

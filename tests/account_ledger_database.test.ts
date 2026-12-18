@@ -54,8 +54,6 @@ beforeAll(async () => {
   await identity();
 },60_000);
 afterAll(async () => { await db.close(); });
-
-
 describe('Simple double-entry account ledgers', () => {
   type Catalog = { accounts: { accountNumber: string; name: string; sourceId: string; scope: string }[] };
   type Ledger = { openingMinor: string; debitMinor: string; creditMinor: string; closingMinor: string; count: number; hasMore: boolean; cursor: string; revision: string; rows: { debitMinor: string; creditMinor: string; balanceMinor: string; debitNumber: string; creditNumber: string }[] };
@@ -116,6 +114,165 @@ describe('Simple double-entry account ledgers', () => {
     expect(corrected.rows.at(-1)?.balanceMinor).toBe('10000');
   });
   const cashBalance=()=>value<string>('SELECT balance_paisa::text AS result FROM public.payment_accounts WHERE id=$1',[account]);
+  it('preserves category accounting across reclassification, amount correction and void without a second cash posting', async () => {
+    await identity(owner);
+    const categories = await db.query<{id:string;name:string}>(
+      "SELECT id,name FROM public.categories WHERE organization_id=$1 AND kind='income' AND is_active ORDER BY id LIMIT 2", [shop]);
+    const [first, second] = categories.rows;
+    const codeFor = async (id:string) => {
+      const result = (await catalog(id)).accounts.find(item=>item.sourceId===id);
+      expect(result?.accountNumber).toMatch(/^4200-/);
+      return result!.accountNumber;
+    };
+    const firstCode=await codeFor(first.id), secondCode=await codeFor(second.id);
+    const before=BigInt(await cashBalance());
+    const baselineFirst=BigInt((await ledger(firstCode)).closingMinor);
+    const baselineSecond=BigInt((await ledger(secondCode)).closingMinor);
+    const draft=await value<string>(`INSERT INTO public.transaction_drafts(organization_id,type,amount_paisa,category_id,business_date,raw_text,created_by,created_by_name,idempotency_key)
+      VALUES($1,'income',12345,$2,$3,'Category ledger check',$4,'Synthetic owner',$5) RETURNING id AS result`,[shop,first.id,day,owner,randomUUID()]);
+    const tx=await value<{id:string}>('SELECT to_jsonb(public.post_transaction_draft($1,$2)) AS result',[draft,account]);
+    expect(BigInt((await ledger(firstCode)).closingMinor)-baselineFirst).toBe(-12345n);
+    expect(BigInt(await cashBalance())-before).toBe(12345n);
+    await db.query('UPDATE public.transactions SET category_id=$1 WHERE organization_id=$2 AND id=$3',[second.id,shop,tx.id]);
+    expect(BigInt((await ledger(firstCode)).closingMinor)-baselineFirst).toBe(0n);
+    expect(BigInt((await ledger(secondCode)).closingMinor)-baselineSecond).toBe(-12345n);
+    expect(BigInt(await cashBalance())-before).toBe(12345n);
+    await db.query('UPDATE public.transactions SET amount_paisa=10000 WHERE organization_id=$1 AND id=$2',[shop,tx.id]);
+    expect(BigInt((await ledger(secondCode)).closingMinor)-baselineSecond).toBe(-10000n);
+    expect(BigInt(await cashBalance())-before).toBe(10000n);
+    await db.query("UPDATE public.transactions SET status='voided',void_reason='Synthetic correction' WHERE organization_id=$1 AND id=$2",[shop,tx.id]);
+    expect(BigInt((await ledger(secondCode)).closingMinor)-baselineSecond).toBe(0n);
+    expect(BigInt(await cashBalance())-before).toBe(0n);
+    await db.query("UPDATE public.categories SET name='Renamed income category',is_active=false WHERE organization_id=$1 AND id=$2",[shop,first.id]);
+    expect(await codeFor(first.id)).toBe(firstCode);
+  });
+  it('keeps category legs when corrections share one database transaction', async () => {
+    await identity(owner);
+    const categories = await db.query<{id:string}>(
+      "SELECT id FROM public.categories WHERE organization_id=$1 AND kind='expense' AND is_active ORDER BY id LIMIT 2", [shop]);
+    const [first,second]=categories.rows;
+    const firstCode=await code(first.id),secondCode=await code(second.id);
+    expect(firstCode).toMatch(/^6300-/);
+    const before=BigInt(await cashBalance());
+    const baselineFirst=BigInt((await ledger(firstCode)).closingMinor);
+    const baselineSecond=BigInt((await ledger(secondCode)).closingMinor);
+    const draft=await value<string>(`INSERT INTO public.transaction_drafts(organization_id,type,amount_paisa,category_id,business_date,raw_text,created_by,created_by_name,idempotency_key)
+      VALUES($1,'expense',100,$2,$3,'Expense correction check',$4,'Synthetic owner',$5) RETURNING id AS result`,[shop,first.id,day,owner,randomUUID()]);
+    const tx=await value<{id:string}>('SELECT to_jsonb(public.post_transaction_draft($1,$2)) AS result',[draft,account]);
+    await db.transaction(async connection=>{
+      await connection.query('UPDATE public.transactions SET category_id=$1 WHERE id=$2',[second.id,tx.id]);
+      await connection.query('UPDATE public.transactions SET amount_paisa=200 WHERE id=$1',[tx.id]);
+      await connection.query('UPDATE public.transactions SET category_id=$1 WHERE id=$2',[first.id,tx.id]);
+    });
+    expect(BigInt((await ledger(firstCode)).closingMinor)-baselineFirst).toBe(200n);
+    expect(BigInt((await ledger(secondCode)).closingMinor)-baselineSecond).toBe(0n);
+    expect(BigInt(await cashBalance())-before).toBe(-200n);
+  });
+  it('derives balanced financial statements from the same journal as account ledgers',async()=>{
+    await identity(owner);
+    type Statements = { organizationId:string; trial:{debitMinor:string;creditMinor:string;openingMinor:string;closingMinor:string};
+      income:{incomeMinor:string;expenseMinor:string;netMinor:string};
+      position:{assetMinor:string;liabilityMinor:string;equityMinor:string;retainedResultMinor:string;reviewMinor:string};
+      accounts:{accountNumber:string;closingMinor:string}[] };
+    const statement=()=>value<Statements>('SELECT public.shop_financial_statements($1) AS result',[JSON.stringify({from:day,to:day})]);
+    const before=await statement();
+    const {customer}=await create();
+    await sale(customer.id,'9000');
+    await receive(customer.id,'3000');
+    const after=await statement();
+    expect(after.organizationId).toBe(shop);
+    expect(after.trial.debitMinor).toBe(after.trial.creditMinor);
+    expect(after.trial.openingMinor).toBe('0');
+    expect(after.trial.closingMinor).toBe('0');
+    expect(BigInt(after.income.incomeMinor)-BigInt(before.income.incomeMinor)).toBe(9000n);
+    expect(after.income.expenseMinor).toBe(before.income.expenseMinor);
+    expect(BigInt(after.income.netMinor)-BigInt(before.income.netMinor)).toBe(9000n);
+    const position=after.position;
+    expect(BigInt(position.assetMinor)).toBe(BigInt(position.liabilityMinor)+BigInt(position.equityMinor)+
+      BigInt(position.retainedResultMinor)+BigInt(position.reviewMinor));
+    for(const number of ['1100','4000','3000']) {
+      expect(after.accounts.find(a=>a.accountNumber===number)?.closingMinor).toBe((await ledger(number,{to:day})).closingMinor);
+    }
+    await identity(cashier);
+    await expect(statement()).rejects.toThrow(/access required/);
+    await identity(owner);
+  });
+  it('records both sides for one person without netting independent obligations',async()=>{
+    await identity(owner);
+    type Person={id:string;name:string;active:boolean;version:number;receivable:Contact|null;payable:Contact|null};
+    type PeopleResult={organizationId:string;operation?:string;person?:Person;people?:Person[]};
+    const peopleWrite=(action:string,data:object,operation=randomUUID())=>value<PeopleResult>(
+      'SELECT public.people_write($1,$2,$3) AS result',[operation,action,JSON.stringify(data)]);
+    const personRead=(id:string)=>value<PeopleResult>('SELECT public.people_read($1) AS result',[JSON.stringify({personId:id})]);
+    const operation=randomUUID();
+    const profile={name:'Both directions '+randomUUID(),phone:'',notes:''};
+    const created=await peopleWrite('CREATE',profile,operation);
+    const person=created.person!;
+    expect(await peopleWrite('CREATE',profile,operation)).toEqual(created);
+    expect(person.receivable).toBeNull();expect(person.payable).toBeNull();
+    const initialCash=BigInt(await cashBalance());
+    const saleOperation=randomUUID();
+    const saleDetails={personId:person.id,amountMinor:'300000',date:day};
+    const posted=await peopleWrite('SALE',saleDetails,saleOperation);
+    expect(await peopleWrite('SALE',saleDetails,saleOperation)).toEqual(posted);
+    await expect(peopleWrite('SALE',{...saleDetails,amountMinor:'300001'},saleOperation)).rejects.toThrow(/different details/);
+    await peopleWrite('BILL',{personId:person.id,classification:'OPERATING_EXPENSE',amountMinor:'120000',date:day});
+    let result=(await personRead(person.id)).person!;
+    expect(result.receivable?.dueMinor).toBe('300000');
+    expect(result.payable?.dueMinor).toBe('120000');
+    expect(result.receivable?.id).not.toBe(result.payable?.id);
+    const receivableId=result.receivable!.id,payableId=result.payable!.id;
+    await peopleWrite('RECEIVE',{personId:person.id,amountMinor:'100000',accountId:account,date:day});
+    await peopleWrite('PAY',{personId:person.id,amountMinor:'20000',accountId:account,date:day});
+    result=(await personRead(person.id)).person!;
+    expect(result.receivable?.dueMinor).toBe('200000');
+    expect(result.payable?.dueMinor).toBe('100000');
+    expect(result.receivable?.id).toBe(receivableId);expect(result.payable?.id).toBe(payableId);
+    expect((await ledger(await code(receivableId))).closingMinor).toBe('200000');
+    expect((await ledger(await code(payableId))).closingMinor).toBe('-100000');
+    expect(BigInt(await cashBalance())-initialCash).toBe(80000n);
+    const duplicate=(await peopleWrite('CREATE',profile)).person!;
+    expect(duplicate.id).not.toBe(person.id);
+    const matching=await value<PeopleResult>('SELECT public.people_read($1) AS result',[JSON.stringify({search:profile.name})]);
+    expect(matching.people?.map(item=>item.id).sort()).toEqual([person.id,duplicate.id].sort());
+    await peopleWrite('SALE',{personId:duplicate.id,amountMinor:'100',date:day});
+    expect((await personRead(duplicate.id)).person?.receivable?.dueMinor).toBe('100');
+    await expect(peopleWrite('ARCHIVE',{personId:person.id,version:result.version})).rejects.toThrow(/balance/);
+    const renamed=(await peopleWrite('EDIT',{personId:person.id,version:result.version,name:'Updated person',phone:'123',notes:''})).person!;
+    expect(renamed.receivable?.name).toBe('Updated person');
+    expect(renamed.payable?.name).toBe('Updated person');
+    await identity(other);
+    await expect(personRead(person.id)).rejects.toThrow(/Person not found/);
+    await expect(peopleWrite('SALE',saleDetails)).rejects.toThrow(/Person not found/);
+    await identity(owner);
+  });
+  it('capitalizes cash and partly paid machinery, keeps settlement out of profit and reverses cash purchases',async()=>{
+    await identity(owner);
+    const initial=BigInt(await cashBalance());
+    const statement=()=>value<{income:{netMinor:string};position:{assetMinor:string}}>(
+      'SELECT public.shop_financial_statements($1) AS result',[JSON.stringify({from:day,to:day})]);
+    const profit=(await statement()).income.netMinor;
+    const draft=await value<string>(`INSERT INTO public.transaction_drafts(organization_id,type,amount_paisa,business_date,raw_text,created_by,created_by_name,idempotency_key)
+      VALUES($1,'asset_purchase',1000,$2,'Cash machinery',$3,'Synthetic owner',$4) RETURNING id AS result`,[shop,day,owner,randomUUID()]);
+    const tx=await value<{id:string}>('SELECT to_jsonb(public.post_transaction_draft($1,$2)) AS result',[draft,account]);
+    expect((await ledger('1500')).closingMinor).toBe('1000');
+    expect(BigInt(await cashBalance())-initial).toBe(-1000n);
+    await db.query("UPDATE public.transactions SET status='voided',void_reason='Duplicate machinery' WHERE id=$1",[tx.id]);
+    expect((await ledger('1500')).closingMinor).toBe('0');
+    expect(BigInt(await cashBalance())).toBe(initial);
+    const create=await value<{person:{id:string}}>('SELECT public.people_write($1,$2,$3) AS result',
+      [randomUUID(),'CREATE',JSON.stringify({name:'Equipment seller '+randomUUID()})]);
+    const {documentId,supplier}=await value<{documentId:string;supplier:Contact}>('SELECT public.people_write($1,$2,$3) AS result',
+      [randomUUID(),'BILL',JSON.stringify({personId:create.person.id,classification:'FIXED_ASSET',amountMinor:'5000',paidMinor:'1500',date:day,accountId:account})]);
+    expect(documentId).toBeTruthy();
+    expect(supplier.dueMinor).toBe('3500');
+    expect((await ledger('1500')).closingMinor).toBe('5000');
+    expect(BigInt(await cashBalance())-initial).toBe(-1500n);
+    const result=await value<{supplier:Contact}>('SELECT public.people_write($1,$2,$3) AS result',
+      [randomUUID(),'PAY',JSON.stringify({personId:create.person.id,amountMinor:'1000',date:day,accountId:account})]);
+    expect(result.supplier.dueMinor).toBe('2500');
+    expect((await statement()).income.netMinor).toBe(profit);
+  });
   const supplierPost=(action:string,data:object,operation=randomUUID())=>value<{supplier:Contact;documentId:string;paymentId:string}>(
     'SELECT public.supplier_credit_write($1,$2,$3) AS result',[operation,action,JSON.stringify(data)]);
   const reportFor=async(name:string)=>{

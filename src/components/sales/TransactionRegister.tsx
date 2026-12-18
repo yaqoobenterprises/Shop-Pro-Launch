@@ -8,14 +8,15 @@ import { Skeleton } from "../ui/skeleton";
 import { WorkspaceToolbar } from "../layout/WorkspaceChrome";
 
 const icons = { income: ArrowDownLeft, expense: ArrowUpRight, capital_in: CirclePlus,
-  withdrawal: ArrowUpRight, adjustment: ArrowLeftRight, customer_receipt: ArrowDownLeft, supplier_payment: ArrowUpRight, loan_lent: ArrowUpRight, loan_borrowed: ArrowDownLeft } as const;
+  withdrawal: ArrowUpRight, adjustment: ArrowLeftRight, customer_receipt: ArrowDownLeft, supplier_payment: ArrowUpRight, loan_lent: ArrowUpRight, loan_borrowed: ArrowDownLeft,asset_purchase:ArrowUpRight } as const;
 
 function TransactionRow({ tx, showDate, onView }: { tx: Transaction; showDate: boolean; onView: (transaction: Transaction) => void }) {
   const title = tx.note?.trim() || tx.raw_text?.trim() || tx.category_name || receiptTypeLabel(tx);
   const category = tx.category_name?.trim();
   const recordedAt = tx.created_at || tx.device_entry_time;
   const incoming = tx.type === "income" || tx.type === "customer_receipt" || tx.type === "loan_borrowed" || tx.type === "capital_in" || (tx.type === "adjustment" && tx.adjustment_dir === "in");
-  const outgoing = tx.type === "expense" || tx.type === 'supplier_payment' || tx.type === 'loan_lent' || tx.type === "withdrawal" || (tx.type === "adjustment" && tx.adjustment_dir === "out");
+  const outgoing = tx.type === "expense" || tx.type === 'supplier_payment' || tx.type === 'loan_lent' || tx.type === "withdrawal" ||
+    (tx.type === "asset_purchase" && tx.source_kind!=="credit_bill") || (tx.type === "adjustment" && tx.adjustment_dir === "out");
   const voided = tx.status === "voided";
   const Icon = voided ? Ban : icons[tx.type] || ArrowLeftRight;
   const amount = `${incoming ? "+" : ""}${receiptAmount(tx)}`;

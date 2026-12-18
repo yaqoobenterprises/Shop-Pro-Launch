@@ -8,6 +8,7 @@ export interface FeatureFlags {
   languageUr: boolean;
   entryModes: boolean;
   chatQueries: boolean;
+  accounting: boolean;
 }
 
 export const FEATURES: FeatureFlags = {
@@ -15,6 +16,7 @@ export const FEATURES: FeatureFlags = {
   languageUr: false,
   entryModes: false,
   chatQueries: true,
+  accounting: import.meta.env?.VITE_ACCOUNTING_ENABLED === "true",
 };
 
 /**

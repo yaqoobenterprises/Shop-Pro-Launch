@@ -24,6 +24,21 @@ export interface AccountLedgerPage {
 }
 export interface AccountLedgerQuery { accountNumber: string; from: string; to: string }
 interface Catalog { organizationId: string; accounts: LedgerAccountCode[]; hasMore: boolean }
+export type StatementAccountKind = "Asset" | "Liability" | "Equity" | "Income" | "Expense" | "Review";
+interface StatementMovement {
+  openingMinor: string; debitMinor: string; creditMinor: string; closingMinor: string;
+}
+export interface StatementAccount extends StatementMovement {
+  accountNumber: string; name: string; kind: StatementAccountKind;
+}
+export interface FinancialStatements {
+  organizationId: string; from: string; to: string; categoryReviewCount: number;
+  accounts: StatementAccount[];
+  trial: StatementMovement;
+  income: { incomeMinor: string; expenseMinor: string; netMinor: string };
+  position: { assetMinor: string; liabilityMinor: string; equityMinor: string; retainedResultMinor: string; reviewMinor: string };
+}
+export interface StatementPeriod { from: string; to: string }
 
 function invalid(): never { throw new Error("The account ledger could not be verified. Generate it again."); }
 function amount(value: unknown): bigint {
@@ -36,13 +51,13 @@ function validAccount(a: LedgerAccountCode) {
     !["money","money_control","receivable","payable","control"].includes(a.scope) ||
     typeof a.active !== "boolean") invalid();
 }
-async function queryLedger(query: Record<string, unknown>) {
+async function queryLedger(query: Record<string, unknown>, rpc: "simple_account_ledger" | "shop_financial_statements" = "simple_account_ledger") {
   const principal = getSecurityPrincipal();
   await requireAuthoritativeCloudRead(principal,"account ledgers");
   if (!principal || !isCurrentSecurityPrincipal(principal) || !["OWNER","MANAGER"].includes(principal.role)) {
     throw new Error("Active owner or manager access required.");
   }
-  const { data,error } = await getSupabaseClient().rpc("simple_account_ledger",{p_query:query}).abortSignal(AbortSignal.timeout(20_000));
+  const { data,error } = await getSupabaseClient().rpc(rpc,{p_query:query}).abortSignal(AbortSignal.timeout(20_000));
   if (error?.code === "PGRST202") throw new Error("Account ledgers are not installed in this database yet. Apply the pending database migrations, then retry. No data was changed.");
   if (error) throw new Error(error.message || "The account ledger is unavailable.");
   if (!isCurrentSecurityPrincipal(principal) || !data || data.organizationId !== principal.organizationId) invalid();
@@ -86,6 +101,41 @@ export async function readAccountLedger(query: AccountLedgerQuery, previous?: Ac
   if (rows.length>data.count || totalDebit>debit || totalCredit>credit ||
       (data.hasMore ? rows.length>=data.count : rows.length!==data.count || running!==closing || totalDebit!==debit || totalCredit!==credit)) invalid();
   return {...data,rows};
+}
+export async function readFinancialStatements(period: StatementPeriod): Promise<FinancialStatements> {
+  const data=await queryLedger({from:period.from,to:period.to},"shop_financial_statements") as FinancialStatements;
+  if (data.from!==period.from || data.to!==period.to || !Array.isArray(data.accounts) ||
+      !Number.isSafeInteger(data.categoryReviewCount) || data.categoryReviewCount<0 ||
+      !data.trial || !data.income || !data.position) invalid();
+
+  const balances: Record<StatementAccountKind,bigint>={Asset:0n,Liability:0n,Equity:0n,Income:0n,Expense:0n,Review:0n};
+  const codes=new Set<string>();
+  let opening=0n,debits=0n,credits=0n,closing=0n,income=0n,expense=0n;
+  for(const account of data.accounts) {
+    if (!account || !/^\d{4}(?:-\d{6,})?$/.test(account.accountNumber) ||
+        codes.has(account.accountNumber) || typeof account.name!=="string" || !account.name ||
+        !Object.hasOwn(balances,account.kind)) invalid();
+    codes.add(account.accountNumber);
+    const start=amount(account.openingMinor), debit=amount(account.debitMinor);
+    const credit=amount(account.creditMinor), end=amount(account.closingMinor);
+    if (debit<0n || credit<0n || start+debit-credit!==end) invalid();
+    opening+=start;debits+=debit;credits+=credit;closing+=end;
+    balances[account.kind]+=end;
+    if(account.kind==="Income") income+=credit-debit;
+    if(account.kind==="Expense") expense+=debit-credit;
+  }
+  const trial=data.trial, profit=data.income, position=data.position;
+  const retained=-balances.Income-balances.Expense;
+  if (opening!==0n || closing!==0n || debits!==credits ||
+      amount(trial.openingMinor)!==opening || amount(trial.debitMinor)!==debits ||
+      amount(trial.creditMinor)!==credits || amount(trial.closingMinor)!==closing ||
+      amount(profit.incomeMinor)!==income || amount(profit.expenseMinor)!==expense ||
+      amount(profit.netMinor)!==income-expense ||
+      amount(position.assetMinor)!==balances.Asset || amount(position.liabilityMinor)!==-balances.Liability ||
+      amount(position.equityMinor)!==-balances.Equity || amount(position.retainedResultMinor)!==retained ||
+      amount(position.reviewMinor)!==-balances.Review ||
+      balances.Asset!==-balances.Liability-balances.Equity+retained-balances.Review) invalid();
+  return data;
 }
 /** Format exact signed minor units without a floating-point conversion. */
 export function ledgerAmount(value: string, balance=false): string {
