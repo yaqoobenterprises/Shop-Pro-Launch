@@ -129,10 +129,9 @@ try {
     await form.getByRole('button', { name: 'Post entry', exact: true }).click();
     await form.getByRole('status').filter({ hasText: 'Entry posted.' }).waitFor();
     await checkLayout(page, 'Cash Book', width, theme);
-    for (const name of ['Transactions', 'Accounts', 'Reports', 'LedgerMate']) {
+    for (const name of ['Transactions', 'Accounts', 'Reports']) {
       await navigate(page, name);
       if (name === 'Transactions') await page.getByText(description, { exact: true }).first().waitFor();
-      if (name === 'LedgerMate') await page.getByText(/Answers use local transactions; conversational AI requires sign-in/).waitFor();
       await checkLayout(page, name, width, theme);
       if (name === 'Accounts') {
         await page.getByRole('button', { name: 'Move money', exact: true }).click();

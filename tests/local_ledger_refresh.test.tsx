@@ -126,6 +126,24 @@ describe('Full-screen settings navigation', () => {
 
 
 describe('Separate account ledger navigation', () => {
+  it('routes journal and settlement away from the Cash Book', () => {
+    function Navigation() {
+      const { currentView, setCurrentView, startPersonEntry, personEntry } = useApp();
+      return <><output>{currentView}</output><output>{personEntry?.action || 'No settlement'}</output>
+        <button onClick={()=>setCurrentView('chart' as typeof currentView)}>Chart</button>
+        <button onClick={()=>startPersonEntry({personId:'party', action:'RECEIVE'})}>Receive</button>
+        <button onClick={()=>setCurrentView('chat')}>Cash Book</button></>;
+    }
+    render(<AppProvider><Navigation /></AppProvider>);
+    fireEvent.click(screen.getByRole('button',{name:'Chart'}));
+    expect(screen.getByText('chart',{selector:'output'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Receive'}));
+    expect(screen.getByText('journal',{selector:'output'})).toBeInTheDocument();
+    expect(screen.getByText('RECEIVE',{selector:'output'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Cash Book'}));
+    expect(screen.getByText('chat',{selector:'output'})).toBeInTheDocument();
+    expect(screen.getByText('No settlement',{selector:'output'})).toBeInTheDocument();
+  });
   it('opens the account code in the Ledgers workspace and clears it when entering from the sidebar', () => {
     function Navigation() {
       const { currentView, accountSection, setCurrentView, openAccountLedger, ledgerTarget } = useApp();

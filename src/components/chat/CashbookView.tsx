@@ -31,6 +31,9 @@ type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["t
 export function CashbookView() {
   const { user, isDemoMode } = useAuth();
   const {journalEntry, personEntry}=useApp();
+  if (journalEntry && (isDemoMode || !user || !["OWNER", "MANAGER"].includes(user.role))) {
+    return <div className="sp-workspace-page"><WorkspacePageHeader view="journal" /><p>Owner or manager access is required.</p></div>;
+  }
   const key=[user?.id,user?.organization_id,isDemoMode,user?.role,journalEntry,personEntry?.personId,personEntry?.action].join(":");
   return <CashbookWorkspace key={key} />;
 }
@@ -40,7 +43,8 @@ function CashbookWorkspace() {
   const canPostParty = !isDemoMode && ["OWNER", "MANAGER"].includes(user?.role || "");
   const accounting=isFeatureEnabled("accounting");
   const { setCurrentView, openCustomerCredit, newEntryRequestId, newEntryKind, personEntry, journalEntry } = useApp();
-  const settlement = accounting && (personEntry?.action === "RECEIVE" || personEntry?.action === "PAY");
+  const settlement = personEntry?.action === "RECEIVE" || personEntry?.action === "PAY";
+  const entryOnly = journalEntry || settlement;
   const ordinaryEntry = accounting && !journalEntry && !settlement;
   const today = useBusinessDate();
   const [date, setDate] = useState(today);
@@ -75,7 +79,7 @@ function CashbookWorkspace() {
   const [error, setError] = useState("");
   const amountInput = useRef<HTMLInputElement>(null);
   const { busy, run } = useSubmissionGuard();
-  const day = useCashbookDay(date, today);
+  const day = useCashbookDay(date, today, !entryOnly);
   const party = usePartyQuickEntry(canPostParty && user?.organization_id ? user.organization_id + ":" + user.id : "", partyAction, today, date, setDate, () => {
     setFeedback("Entry posted."); setLastPost(undefined); void day.loadDayData();
   },personEntry?.personId,paymentMethod==="assetCredit",accounting,{amount,setAmount});
@@ -174,15 +178,13 @@ function CashbookWorkspace() {
   }
 
   return <div className="sp-workspace-page cashbook-page" data-accounting={accounting}>
-    <WorkspacePageHeader view="chat" description={formatDisplayDate(today)}
-      actions={accounting && isFeatureEnabled("chatQueries") ?
-        <button type="button" className="button button-secondary" onClick={()=>setCurrentView("ai")}>LedgerMate</button> : undefined} />
-    {!accounting && <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />}
-    <div className="cashbook-ledger-grid">
+    <WorkspacePageHeader view={entryOnly ? "journal" : "chat"} description={!entryOnly && formatDisplayDate(today)} />
+    {!accounting && !entryOnly && <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />}
+    <div className={entryOnly ? "journal-entry-shell" : "cashbook-ledger-grid"}>
       <section className="cashbook-form-panel" aria-labelledby="cashbook-new-entry">
         <form className="cashbook-direct-form" aria-label="New Cash Book entry" aria-busy={busy || party.busy} onSubmit={onSubmit}>
           <div className="cashbook-section-head">
-            <h2 id="cashbook-new-entry">{settlement ? personEntry.action === "RECEIVE" ? "Receive payment" : "Make payment" : journalEntry ? "Journal entry" : accounting ? "Quick Entry" : "New entry"}</h2>
+            <h2 id="cashbook-new-entry" className={journalEntry && !settlement ? "sr-only" : undefined}>{settlement ? personEntry.action === "RECEIVE" ? "Receive payment" : "Make payment" : journalEntry ? "Journal entry" : accounting ? "Quick Entry" : "New entry"}</h2>
             {!partyMode && <button type="button" className="cashbook-note-toggle" disabled={busy || Boolean(retained)}
               aria-expanded={noteOpen} aria-controls="cashbook-note" onClick={() => {
                 setNoteOpen(!noteOpen);
@@ -273,7 +275,7 @@ function CashbookWorkspace() {
           </>}
         </form>
       </section>
-      <div className="cashbook-activity-column">
+      {!entryOnly && <div className="cashbook-activity-column">
       {accounting && <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />}
       <CashbookRegister key={today} transactions={day.transactions} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
         accounts={accounts} busy={busy || party.busy || party.pending || day.loading || day.metadataLoading || Boolean(day.metadataError)} loading={day.loading} error={day.dayLoadError}
@@ -283,7 +285,7 @@ function CashbookWorkspace() {
           try { await postDraft({ id, accountId }); }
           catch (failure) { setError(failure instanceof Error ? failure.message : "Draft could not be posted."); }
         })} />
-      </div>
+      </div>}
     </div>
     <TransactionDetailModal transaction={receipt} isOpen={Boolean(receipt)} onClose={() => setReceipt(null)} onOpenCustomer={openCustomerCredit} />
   </div>;

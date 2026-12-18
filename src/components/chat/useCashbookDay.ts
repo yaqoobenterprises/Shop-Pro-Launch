@@ -14,7 +14,7 @@ interface Day {
 const emptyDay = (date: string): Day => ({ date, transactions: [], drafts: [] });
 const message = (error: unknown) => error instanceof Error && error.message.trim() ? error.message : "Check your connection and try again.";
 
-export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activityDate = selectedDate) {
+export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activityDate = selectedDate, includeActivity = true) {
   const cache = useWorkspaceReadCache();
   const entriesKey = `cashbook:posted:${activityDate}`;
   const [day, setDay] = useState<Day>(() => ({ ...emptyDay(selectedDate), transactions: cache?.get<Transaction[]>(entriesKey) || [] }));
@@ -31,6 +31,7 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activity
   const dayRequest = useRef(0), metadataRequest = useRef(0);
 
   const loadEntries = useCallback(async () => {
+    if (!includeActivity) return;
     const request = ++dayRequest.current;
     setLoading(true);
     const sameActivity = activityRef.current === activityDate;
@@ -60,7 +61,7 @@ export function useCashbookDay(selectedDate = getKarachiBusinessDate(), activity
     } finally {
       if (request === dayRequest.current) setLoading(false);
     }
-  }, [selectedDate, activityDate, cache, entriesKey]);
+  }, [selectedDate, activityDate, cache, entriesKey, includeActivity]);
 
   const loadMetadata = useCallback(async () => {
     const request = ++metadataRequest.current;

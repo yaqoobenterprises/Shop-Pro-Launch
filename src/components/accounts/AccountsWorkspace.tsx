@@ -4,7 +4,6 @@ import { WorkspaceToolbar } from "../layout/WorkspaceChrome";
 import { AccountsView } from "./AccountsView";
 import { CustomerCreditView } from "../credit/CustomerCreditView";
 import { SupplierBalances } from "./SupplierBalances";
-import { AccountLedgers } from "./AccountLedgers";
 import { isFeatureEnabled } from "../../config/features";
 import "./accounts-workspace.css";
 
@@ -21,24 +20,18 @@ export function AccountsWorkspace() {
 
 function AccountSections() {
   const { user, isDemoMode } = useAuth();
-  const { accountSection, setAccountSection, openAccountLedger: openLedger, ledgerTarget,creditCustomerId,startJournalEntry } = useApp();
+  const { accountSection, setAccountSection, openAccountLedger: openLedger, creditCustomerId } = useApp();
   const canViewParties = !isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER");
   const accounting=isFeatureEnabled("accounting");
-  const target=ledgerTarget?.number || ledgerTarget?.sourceId;
-  if(accounting && canViewParties && user && (target || accountSection==="chart")) {
-    return <AccountLedgers key={target || "chart"} initialNumber={ledgerTarget?.number} initialSourceId={ledgerTarget?.sourceId}
-      organizationId={user.organization_id} embedded />;
-  }
   const section = canViewParties ? accountSection : "assets";
   const tabs=accounting ?
-    [{id:"assets" as const,label:"Cash & bank"},{id:"chart" as const,label:"Chart of accounts"},...sections.filter(item=>item.id!=="assets" && item.id===section)] : sections;
+    [{id:"assets" as const,label:"Cash & bank"},...sections.filter(item=>item.id!=="assets" && item.id===section)] : sections;
   return <>
-    {canViewParties && <WorkspaceToolbar className="accounts-section-toolbar">
+    {canViewParties && (!accounting || section!=="assets") && <WorkspaceToolbar className="accounts-section-toolbar">
       <div role="group" aria-label="Account types" className="account-filter">
         {tabs.map(item => <button key={item.id} type="button"
           aria-pressed={section === item.id} onClick={() => setAccountSection(item.id)}>{item.label}</button>)}
       </div>
-      {accounting && <button type="button" className="button button-secondary" onClick={startJournalEntry}>Journal entry</button>}
     </WorkspaceToolbar>}
     {section === "receivables" ? <CustomerCreditView embedded onLedger={number=>openLedger({number})} /> :
       section === "payables" ? <SupplierBalances key={creditCustomerId || ""} initialId={creditCustomerId} onLedger={number=>openLedger({number})} /> :

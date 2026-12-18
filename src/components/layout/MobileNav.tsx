@@ -10,7 +10,7 @@ export const MobileNav: React.FC = () => {
   const navigation = useWorkspaceNavigation();
   const { currentView, setCurrentView } = useApp();
   const [open, setOpen] = useState(false);
-  const primary = navigation.filter(n => ["dashboard", "chat", "sales", "accounts"].includes(n.id));
+  const primary = navigation.filter(n => ["dashboard", "chat", "sales", "accounts", "people"].includes(n.id));
   return <nav className="sp-mobile-nav" aria-label="Mobile navigation">
     {primary.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-current={id === currentView ? "page" : undefined} onClick={() => setCurrentView(id)}><Icon size={20} /><span>{label}</span></button>)}
     <Sheet open={open} onOpenChange={setOpen}><SheetTrigger asChild><button type="button" aria-label="More navigation options" aria-current={primary.some(item => item.id === currentView) ? undefined : "page"}><MoreHorizontal size={20} /><span>More</span></button></SheetTrigger><SheetContent side="left" className="w-[min(320px,90vw)] overflow-y-auto sp-mobile-navigation-sheet">

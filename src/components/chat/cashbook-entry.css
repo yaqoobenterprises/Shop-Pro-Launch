@@ -129,6 +129,7 @@ button.cashbook-record--posted:hover { background: var(--sp-surface-subtle) }
 .cashbook-page[data-accounting=true] .cashbook-activity-body {contain:none;min-height:0;max-height:440px}
 .cashbook-page[data-accounting=true] .cashbook-records li+li {border-top:1px solid var(--sp-border)}
 .cashbook-entry-types.cashbook-entry-picker {grid-template-columns:repeat(2,minmax(0,1fr))}
+.journal-entry-shell {width:min(100%,640px);align-self:start}
 .cashbook-entry-picker button {min-height:44px}
 .cashbook-entry-options {display:flex;gap:6px;flex-wrap:wrap;margin-block-start:8px}
 .cashbook-entry-options button {min-height:42px;padding:5px 14px;border:1px solid var(--sp-border);border-radius:8px;font-size:.875rem;font-weight:650;color:var(--sp-text-secondary)}
