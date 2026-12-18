@@ -31,8 +31,8 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
   const creditSource = Boolean(transaction.source_kind && transaction.source_kind !== 'cashbook');
   const editable = canManage && !creditSource;
   const typeLabel = receiptTypeLabel(transaction);
-  const Icon = transaction.type === "income" || transaction.type === 'customer_receipt' ? ArrowDownLeft
-    : transaction.type === "expense" ? ArrowUpRight
+  const Icon = transaction.type === "income" || transaction.type === 'customer_receipt' || transaction.type === 'loan_borrowed' ? ArrowDownLeft
+    : transaction.type === "expense" || transaction.type === "loan_lent" ? ArrowUpRight
     : transaction.type === "capital_in" ? Landmark
     : transaction.type === "withdrawal" ? Wallet : Scale;
   const tone = isVoided ? "voided" : transaction.type === "income" ? "income"
@@ -61,7 +61,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
         </div>
       </div>}
       <TransactionReceiptDetails transaction={transaction} />
-      {creditSource && <p className="text-sm text-text-muted">{transaction.source_kind === 'credit_bill' ? 'This expense is recorded without directly reducing Cash/Bank.' : transaction.source_kind === 'supplier_payment' ? 'This payment reduces Cash/Bank and settles debt or creates an advance. It does not generate expense again.' : transaction.source_kind === 'credit_sale'
+      {creditSource && <p className="text-sm text-text-muted">{transaction.source_kind === 'loan_lent' ? 'Loan principal reduces Cash/Bank and increases receivables; no expense is recorded.' : transaction.source_kind === 'loan_borrowed' ? 'Loan principal increases Cash/Bank and payables; no income is recorded.' : transaction.source_kind === 'credit_bill' ? 'This expense is recorded without directly reducing Cash/Bank.' : transaction.source_kind === 'supplier_payment' ? 'This payment reduces Cash/Bank and settles debt or creates an advance. It does not generate expense again.' : transaction.source_kind === 'credit_sale'
         ? 'This sale generates income without directly increasing Cash/Bank.'
         : 'This payment increases Cash/Bank and clears debt or creates an advance. It does not generate income again.'} Manage corrections in Accounts.</p>}
       <TransactionReceiptAudit key={transaction.id} transaction={transaction} />

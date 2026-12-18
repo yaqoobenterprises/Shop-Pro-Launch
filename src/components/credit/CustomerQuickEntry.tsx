@@ -59,7 +59,7 @@ function QuickEntryWorkspace({ storageKey, onClose, onPosted }: { storageKey: st
   if (form) return <CustomerCreditForm form={form} accounts={accounts} accountError={accountError}
     onRetryAccounts={() => void loadAccounts()} busy={posting.busy} unconfirmed={Boolean(posting.pending)}
     error={posting.error} onSubmit={request => void posting.submit(request)} onClose={onClose} />;
-  return <Modal isOpen isBusy={posting.busy} onClose={onClose} title="Customer quick entry" description="Choose an existing receivable account, then record a sale or collection.">
+  return <Modal isOpen isBusy={posting.busy} onClose={onClose} title="Receivable quick entry" description="Choose an account, then record a sale, cash lent or a collection.">
     {posting.pending ? <div className="credit-info"><p role="status">An earlier posting needs confirmation. Check it before recording another entry.</p>
       <Button type="button" isLoading={posting.busy} onClick={() => void posting.submit()}>Check posting</Button></div> : <>
       <form className="credit-filters" onSubmit={event => { event.preventDefault(); if (term === search.trim()) void load(); else setTerm(search.trim()); }}>
@@ -78,6 +78,7 @@ function QuickEntryWorkspace({ storageKey, onClose, onPosted }: { storageKey: st
       <div className="credit-form-actions">
         <Button type="button" variant="secondary" onClick={() => { onClose(); setCurrentView("credit"); }}>Manage accounts</Button>
         <Button type="button" disabled={!customer || loading} onClick={() => { if (customer) setForm({ kind: "SALE", customer }); }}>New credit sale</Button>
+        <Button type="button" variant="secondary" disabled={!customer || loading} onClick={() => { if (customer) setForm({ kind: "LEND", customer }); }}>Cash lent</Button>
         <Button type="button" variant="secondary" disabled={!customer || loading} onClick={() => { if (customer) setForm({ kind: "RECEIVE", customer }); }}>Receive payment</Button>
       </div>
     </>}

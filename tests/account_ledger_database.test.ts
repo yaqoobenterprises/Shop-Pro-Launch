@@ -4,6 +4,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { uuid_ossp } from '@electric-sql/pglite/contrib/uuid_ossp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { calculateReportTotals } from '../src/lib/reportTotals';
+import { assertReportBreakdowns, assertReportTotals } from '../src/lib/reportReconciliation';
+import { postedAccountChange } from '../src/lib/receiptPresentation';
+import type { Transaction } from '../src/types/ledger';
+import type { ReportTrendBucket, ReportCategoryBucket } from '../src/lib/reportAnalytics';
 
 const db = new PGlite({ extensions: { uuid_ossp } });
 const owner = randomUUID(), cashier = randomUUID(), other = randomUUID();
@@ -109,6 +114,96 @@ describe('Simple double-entry account ledgers', () => {
     expect(corrected.closingMinor).toBe('10000');
     expect(corrected.rows).toHaveLength(3);
     expect(corrected.rows.at(-1)?.balanceMinor).toBe('10000');
+  });
+  const cashBalance=()=>value<string>('SELECT balance_paisa::text AS result FROM public.payment_accounts WHERE id=$1',[account]);
+  const supplierPost=(action:string,data:object,operation=randomUUID())=>value<{supplier:Contact;documentId:string;paymentId:string}>(
+    'SELECT public.supplier_credit_write($1,$2,$3) AS result',[operation,action,JSON.stringify(data)]);
+  const reportFor=async(name:string)=>{
+    const filters=JSON.stringify({startDate:day,endDate:day,searchQuery:name,status:'active'});
+    const report=await value<{revision:string;report:{totals:ReturnType<typeof calculateReportTotals>;trend:ReportTrendBucket[];categories:ReportCategoryBucket[]}}>(
+      'SELECT public.cashbook_read_report($1) AS result',[filters]);
+    const {records}=await value<{records:Transaction[]}>('SELECT public.cashbook_read_page($1,$2) AS result',[filters,report.revision]);
+    assertReportTotals(calculateReportTotals(records),report.report.totals);
+    assertReportBreakdowns(report.report.totals,report.report.trend,report.report.categories,new Set(report.report.trend.map(row=>row.key)));
+    return {totals:report.report.totals,records};
+  };
+  it('lends cash once, posts the receivable and money legs, then settles with no P&L effect',async()=>{
+    const {customer}=await create({name:'Cash lent '+randomUUID()});
+    const number=await code(customer.id),before=BigInt(await cashBalance()),operation=randomUUID();
+    const input={customerId:customer.id,amountMinor:'25000',accountId:account,date:day};
+    const first=await write('LEND',input,operation);
+    expect(first.customer.dueMinor).toBe('25000');
+    expect(await write('LEND',input,operation)).toEqual(first);
+    await expect(write('LEND',{...input,amountMinor:'25001'},operation)).rejects.toThrow(/different details/);
+    expect(BigInt(await cashBalance())-before).toBe(-25000n);
+    expect(await ledger(number,{to:day})).toMatchObject({debitMinor:'25000',creditMinor:'0',closingMinor:'25000',count:1});
+    const moneyCode=await code(account);
+    expect((await ledger(number,{to:day})).rows[0]).toMatchObject({debitNumber:'1100',creditNumber:moneyCode});
+    expect((await detail(customer.id)).history[0]).toMatchObject({kind:'LOAN',remainingMinor:'25000'});
+    await receive(customer.id,'10000');
+    expect((await ledger(number,{to:day})).closingMinor).toBe('15000');
+    const report=await reportFor(customer.name);
+    expect(report.totals).toMatchObject({income_paisa:0,expense_paisa:0,net_profit_paisa:0,loan_lent_paisa:25000,customer_receipts_paisa:10000});
+    expect(report.records.reduce((sum,row)=>sum+(postedAccountChange(row)??0),0)).toBe(-15000);
+    await receive(customer.id,'15000');
+    expect((await ledger(number)).closingMinor).toBe('0');
+    expect(BigInt(await cashBalance())).toBe(before);
+  });
+  it('borrows cash once, posts payable and money legs, and repays without expense',async()=>{
+    const {supplier}=await supplierPost('CREATE',{name:'Cash borrowed '+randomUUID()});
+    const number=await code(supplier.id),before=BigInt(await cashBalance()),operation=randomUUID();
+    const input={supplierId:supplier.id,amountMinor:'40000',accountId:account,date:day};
+    const first=await supplierPost('BORROW',input,operation);
+    expect(first.supplier.dueMinor).toBe('40000');
+    expect(await supplierPost('BORROW',input,operation)).toEqual(first);
+    expect(BigInt(await cashBalance())-before).toBe(40000n);
+    expect(await ledger(number,{to:day})).toMatchObject({debitMinor:'0',creditMinor:'40000',closingMinor:'-40000',count:1});
+    expect((await ledger(number)).rows[0]).toMatchObject({debitNumber:await code(account),creditNumber:'2100'});
+    await supplierPost('PAY',{...input,amountMinor:'15000'});
+    expect((await ledger(number)).closingMinor).toBe('-25000');
+    const report=await reportFor(supplier.name);
+    expect(report.totals).toMatchObject({income_paisa:0,expense_paisa:0,net_profit_paisa:0,loan_borrowed_paisa:40000,supplier_payments_paisa:15000});
+    expect(report.records.reduce((sum,row)=>sum+(postedAccountChange(row)??0),0)).toBe(25000);
+    await supplierPost('PAY',{...input,amountMinor:'25000'});
+    expect((await ledger(number)).closingMinor).toBe('0');
+    expect(BigInt(await cashBalance())).toBe(before);
+  });
+  it('cancels original cash lending and borrowing exactly once while preserving distinct repayments',async()=>{
+    const {customer}=await create(),{supplier}=await supplierPost('CREATE',{name:'Loan cancellation '+randomUUID()});
+    const before=BigInt(await cashBalance()),customerCode=await code(customer.id),supplierCode=await code(supplier.id);
+    const lent=await write('LEND',{customerId:customer.id,amountMinor:'10000',accountId:account,date:day});
+    await receive(customer.id,'6000');
+    const borrowed=await supplierPost('BORROW',{supplierId:supplier.id,amountMinor:'12000',accountId:account,date:day});
+    await supplierPost('PAY',{supplierId:supplier.id,amountMinor:'5000',accountId:account,date:day});
+    const cancelL={customerId:customer.id,entryId:lent.documentId,reason:'Incorrect lending entry'},operation=randomUUID();
+    const cancelled=await write('VOID_DOCUMENT',cancelL,operation);
+    expect(await write('VOID_DOCUMENT',cancelL,operation)).toEqual(cancelled);
+    expect(cancelled.customer).toMatchObject({dueMinor:'0',advanceMinor:'6000'});
+    const cancelledBorrow=await supplierPost('VOID_DOCUMENT',{supplierId:supplier.id,entryId:borrowed.documentId,reason:'Incorrect borrowing entry'});
+    expect(cancelledBorrow.supplier).toMatchObject({dueMinor:'0',advanceMinor:'5000'});
+    expect((await ledger(customerCode)).closingMinor).toBe('-6000');
+    expect((await ledger(supplierCode)).closingMinor).toBe('5000');
+    expect(BigInt(await cashBalance())-before).toBe(1000n);
+    expect((await reportFor(customer.name)).totals.loan_lent_paisa).toBe(0);
+    expect((await reportFor(supplier.name)).totals.loan_borrowed_paisa).toBe(0);
+  });
+  it('rejects invalid loan amounts, foreign cash accounts, cashiers and old unbalanced cancellation routes',async()=>{
+    const {customer}=await create(),before=await cashBalance();
+    await identity(other);
+    const foreign=await value<string>('SELECT id AS result FROM public.payment_accounts WHERE is_default AND organization_id=public.get_auth_org_id()');
+    await identity();
+    const input={customerId:customer.id,amountMinor:'1000',accountId:account,date:day};
+    await expect(write('LEND',{...input,accountId:foreign})).rejects.toThrow(/active cash\/bank account/);
+    await expect(write('LEND',{...input,amountMinor:'0'})).rejects.toThrow(/positive amount/);
+    await expect(write('LEND',{...input,date:'2099-01-01'})).rejects.toThrow(/future/);
+    await identity(cashier);
+    try {await expect(write('LEND',input)).rejects.toThrow();} finally {await identity();}
+    expect(await cashBalance()).toBe(before);
+    const lent=await write('LEND',input);
+    await expect(value('SELECT public.party_write($1,$2,$3,$4) AS result',[shop,randomUUID(),'VOID_DOCUMENT',JSON.stringify({partyId:customer.id,id:lent.documentId,reason:'Wrong path'})])).rejects.toThrow(/Cancel this loan from its account statement/);
+    expect((await detail(customer.id)).contact.dueMinor).toBe('1000');
+    await write('VOID_DOCUMENT',{customerId:customer.id,entryId:lent.documentId,reason:'Correct cancellation'});
+    expect(await cashBalance()).toBe(before);
   });
   it('reconciles the cash and bank control and every individual cash balance', async()=>{
     const total=await value<string>('SELECT coalesce(sum(balance_paisa),0)::text AS result FROM public.payment_accounts WHERE organization_id=$1',[shop]);

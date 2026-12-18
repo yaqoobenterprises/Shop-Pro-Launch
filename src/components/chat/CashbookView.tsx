@@ -142,8 +142,8 @@ export function CashbookView() {
                 if (!noteOpen) requestAnimationFrame(() => noteInput.current?.focus());
               }}>{noteOpen ? 'Hide note' : description ? 'Edit note' : 'Add a note'}</button>
           </div>
-          {!isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER") && <button type="button" className="cashbook-link" disabled={busy || Boolean(retained)} onClick={() => setCreditOpen(true)}>Credit sale or receive payment</button>}
-          {!isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER") && <button type="button" className="cashbook-link" disabled={busy || Boolean(retained)} onClick={() => setPayableOpen(true)}>Credit expense or pay account</button>}
+          {!isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER") && <button type="button" className="cashbook-link" disabled={busy || Boolean(retained)} onClick={() => setCreditOpen(true)}>Receivable entry (sale, lend, receive)</button>}
+          {!isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER") && <button type="button" className="cashbook-link" disabled={busy || Boolean(retained)} onClick={() => setPayableOpen(true)}>Payable entry (expense, borrow, pay)</button>}
           <fieldset disabled={busy || Boolean(retained)}>
             <legend className="sr-only">Entry details</legend>
             <div className="cashbook-entry-types" role="group" aria-label="Entry type">

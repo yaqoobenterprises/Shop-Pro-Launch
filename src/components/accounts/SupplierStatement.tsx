@@ -33,6 +33,7 @@ export function SupplierStatement({ id, onBack, onLedger, onManage }: { id: stri
       <div><span className="credit-eyebrow">{data.contact.accountNumber}</span><h2>{data.contact.name}</h2></div>
       <div className="credit-actions">{onLedger && <Button type="button" variant="secondary" onClick={()=>onLedger(data.contact.accountNumber)}>View ledger</Button>}{data.contact.active ? <>
         <Button type="button" onClick={() => setPosting({ action: "BILL", supplier: data.contact })}>Credit expense</Button>
+        <Button type="button" variant="secondary" onClick={() => setPosting({ action: "BORROW", supplier: data.contact })}>Cash borrowed</Button>
         <Button type="button" variant="secondary" onClick={() => setPosting({ action: "PAY", supplier: data.contact })}>Make payment</Button>
         <Button type="button" variant="secondary" onClick={() => onManage("EDIT", data.contact)}>Edit</Button>
         <Button type="button" variant="ghost" disabled={data.contact.dueMinor !== "0" || data.contact.advanceMinor !== "0"} onClick={() => onManage("ARCHIVE", data.contact)}>Remove account</Button>
@@ -46,8 +47,8 @@ export function SupplierStatement({ id, onBack, onLedger, onManage }: { id: stri
       <div className="credit-table-scroll" role="region" aria-label="Payable documents" tabIndex={0}><table className="credit-table">
         <thead><tr><th>Date / entry</th><th>Amount</th><th>Outstanding</th><th>Reference</th><th>Actions</th></tr></thead>
         <tbody>{data.documents.map(row => <tr key={row.id} data-voided={Boolean(row.voidedAt)}>
-          <td>{formatDisplayDate(row.date)} · {row.kind}{row.voidedAt && " · Cancelled"}</td><td>{formatCreditAmount(row.amountMinor)}</td>
-          <td>{formatCreditAmount(row.remainingMinor)}</td><td>{row.reference || row.note || "—"}</td><td>{data.contact.active && !row.voidedAt && !row.stockLinked && row.kind === 'BILL' && <button type="button" className="credit-link" onClick={() => setPosting({ action: 'VOID_DOCUMENT', supplier: data.contact, entryId: row.id })}>Cancel</button>}</td></tr>)}</tbody>
+          <td>{formatDisplayDate(row.date)} · {row.kind === "LOAN" ? "Cash borrowed" : row.kind === "BILL" ? "Credit expense" : row.kind}{row.voidedAt && " · Cancelled"}</td><td>{formatCreditAmount(row.amountMinor)}</td>
+          <td>{formatCreditAmount(row.remainingMinor)}</td><td>{row.reference || row.note || "—"}</td><td>{data.contact.active && !row.voidedAt && !row.stockLinked && (row.kind === 'BILL' || row.kind === 'LOAN') && <button type="button" className="credit-link" onClick={() => setPosting({ action: 'VOID_DOCUMENT', supplier: data.contact, entryId: row.id })}>Cancel</button>}</td></tr>)}</tbody>
       </table></div>
       {!data.documents.length && <p>No documents on this page.</p>}
       {data.documentsMore && data.documentsCursor && <Button type="button" variant="secondary" onClick={() => void load({ documentsAfter: data.documentsCursor! })}>Older documents</Button>}

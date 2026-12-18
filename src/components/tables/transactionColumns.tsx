@@ -17,7 +17,7 @@ export function transactionColumns(onView?: (tx: Transaction) => void, onVoid?: 
     { accessorKey: "type", header: "Type", size: 100, cell: ({ row: { original: tx } }) => <span className={`reports-modern__type-badge type-${tx.type}`}>{receiptTypeLabel(tx)}</span> },
     { accessorKey: "account_name", header: accountLabel, size: 140, cell: ({ getValue }) => String(getValue() || "Account name unavailable") },
     { accessorKey: "amount_paisa", header: "Amount", size: 140, cell: ({ row: { original: tx } }) => {
-      const incoming = tx.type === "income" || tx.type === "customer_receipt" || tx.type === "capital_in" || (tx.type === "adjustment" && tx.adjustment_dir === "in");
+      const incoming = tx.type === "income" || tx.type === "customer_receipt" || tx.type === "loan_borrowed" || tx.type === "capital_in" || (tx.type === "adjustment" && tx.adjustment_dir === "in");
       return <strong className={`num ${tx.status === "voided" ? "line-through text-text-muted" : incoming ? "positive" : ""}`}>{incoming ? "+" : ""}{receiptAmount(tx)}</strong>;
     } },
     { accessorKey: "status", header: "Status", size: 90, cell: ({ getValue }) => <span className={`status-badge ${getValue() === "voided" ? "voided" : ""}`}>{getValue() === "voided" ? "Voided" : "Active"}</span> },

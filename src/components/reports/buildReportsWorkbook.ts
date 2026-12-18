@@ -33,6 +33,8 @@ const typeLabel = (type: string): string => ({
   adjustment: "Cash adjustments",
   customer_receipt: "Customer payments / advances",
   supplier_payment: "Payable payments / advances",
+  loan_lent: "Cash lent",
+  loan_borrowed: "Cash borrowed",
 }[type] || "All transaction types");
 
 export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: WorkbookSheet[]; fileName: string } => {
@@ -78,6 +80,10 @@ export const buildReportsWorkbook = (input: ReportsWorkbookInput): { sheets: Wor
     ...(totals.credit_sales_paisa || totals.customer_receipts_paisa ? [
       { values: ["Credit sales", rupees(totals.credit_sales_paisa ?? 0), null, "Included in income; does not directly post cash"], kind: "data" as const },
       { values: ["Customer payments / advances", rupees(totals.customer_receipts_paisa ?? 0), null, "Cash received; excluded from income"], kind: "data" as const },
+    ] : []),
+    ...(totals.loan_lent_paisa || totals.loan_borrowed_paisa ? [
+      { values: ["Cash lent", rupees(totals.loan_lent_paisa ?? 0), null, "Cash out; not expense"], kind: "data" as const },
+      { values: ["Cash borrowed", rupees(totals.loan_borrowed_paisa ?? 0), null, "Cash in; not income"], kind: "data" as const },
     ] : []),
     ...(totals.credit_bills_paisa || totals.supplier_payments_paisa ? [
       { values: ["Credit expenses", rupees(totals.credit_bills_paisa ?? 0), null, "Included in expenses; no direct cash movement"], kind: "data" as const },

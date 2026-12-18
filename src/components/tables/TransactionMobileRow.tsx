@@ -7,9 +7,9 @@ import { receiptAmount, receiptTypeLabel } from "../../lib/receiptPresentation";
 
 
 export function TransactionMobileRow({ transaction: tx, onView }: { transaction: Transaction; onView: (tx: Transaction) => void }) {
-  const incoming = tx.type === "income" || tx.type === "customer_receipt" || tx.type === "capital_in" || (tx.type === "adjustment" && tx.adjustment_dir === "in");
+  const incoming = tx.type === "income" || tx.type === "customer_receipt" || tx.type === "loan_borrowed" || tx.type === "capital_in" || (tx.type === "adjustment" && tx.adjustment_dir === "in");
   const voided = tx.status === "voided";
-  const outgoing = tx.type === 'expense' || tx.type === 'supplier_payment' || tx.type === 'withdrawal' || tx.type === 'adjustment' && tx.adjustment_dir === 'out';
+  const outgoing = tx.type === 'expense' || tx.type === 'supplier_payment' || tx.type === 'loan_lent' || tx.type === 'withdrawal' || tx.type === 'adjustment' && tx.adjustment_dir === 'out';
   const Icon = voided ? Ban : incoming ? ArrowDownLeft : outgoing ? ArrowUpRight : ArrowLeftRight;
   const amount = `${incoming ? '+' : ''}${receiptAmount(tx)}`;
   return <button type="button" className="cashbook-mobile-entry" data-voided={voided} data-long-amount={amount.length > 18} data-direction={incoming ? 'in' : outgoing ? 'out' : 'unknown'} onClick={() => onView(tx)}>
