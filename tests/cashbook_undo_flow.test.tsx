@@ -3,11 +3,13 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CashbookView } from '../src/components/chat/CashbookView';
 import { ledgerService } from '../src/services/ledgerService';
+import { readCustomers, postCustomerCredit, CustomerCreditError } from '../src/services/customerCreditService';
+import { readSuppliers, postSupplierCredit } from '../src/services/partyBalanceService';
 import { SEED_CATEGORIES } from '../src/parser';
 import { getKarachiBusinessDate } from '../src/lib/dates';
 
 const setCurrentView = vi.fn();
-vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner', role: 'OWNER' } }) }));
+vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner', role: 'OWNER', organization_id: 'shop' } }) }));
 vi.mock('../src/context/AppContext', () => ({ useApp: () => ({ setCurrentView, newEntryRequestId: 0 }) }));
 vi.mock('../src/services/ledgerService', () => ({ OFFLINE_SYNC_COMPLETE_EVENT: 'offline-sync-complete', ledgerService: {
   getTransactionsForDate: vi.fn(), getTransactionDrafts: vi.fn(), getDailySummary: vi.fn(),
@@ -16,8 +18,17 @@ vi.mock('../src/services/ledgerService', () => ({ OFFLINE_SYNC_COMPLETE_EVENT: '
   subscribeToLiveTransactions: vi.fn(() => () => {}),
 } }));
 
+vi.mock('../src/services/customerCreditService', async original => ({ ...(await original<typeof import('../src/services/customerCreditService')>()), readCustomers: vi.fn(), postCustomerCredit: vi.fn() }));
+vi.mock('../src/services/partyBalanceService', () => ({ readSuppliers: vi.fn(), postSupplierCredit: vi.fn() }));
+const receivable = { id: 'customer', name: 'Raza', accountNumber: '1100-000001', dueMinor: '0', active: true };
+const payable = { id: 'creditor', name: 'Ali', accountNumber: '2100-000001', dueMinor: '0', active: true };
 beforeEach(() => {
+  sessionStorage.clear();
   vi.resetAllMocks();
+  vi.mocked(readCustomers).mockResolvedValue({ rows: [receivable], hasMore: false } as never);
+  vi.mocked(readSuppliers).mockResolvedValue({ rows: [payable], hasMore: false } as never);
+  vi.mocked(postCustomerCredit).mockResolvedValue({} as never);
+  vi.mocked(postSupplierCredit).mockResolvedValue({} as never);
   vi.mocked(ledgerService.subscribeToLiveTransactions).mockReturnValue(() => {});
   vi.mocked(ledgerService.getTransactionsForDate).mockResolvedValue([]);
   vi.mocked(ledgerService.getDailySummary).mockImplementation(async date => ({ business_date: date || getKarachiBusinessDate(), income_paisa: 80000, expense_paisa: 35000, net_profit_paisa: 45000, capital_in_paisa: 0, withdrawal_paisa: 0, adjustment_in_paisa: 0, adjustment_out_paisa: 0, transaction_count: 12 }));
@@ -175,5 +186,61 @@ describe('Cash Book category shortcuts', () => {
     fireEvent.click(post);
     await screen.findByText('Entry posted.');
     expect(ledgerService.createTransactionDraft).toHaveBeenCalledWith(expect.objectContaining({ type: 'capital_in', categoryId: null, note: 'Owner contribution' }), 'owner');
+  });
+});
+
+describe('Unified Quick Entry account routing', () => {
+  async function choose(label: string, option: RegExp | string) {
+    const select = await screen.findByRole('combobox', { name: label, exact: true });
+    await waitFor(() => expect(select).toBeEnabled());
+    fireEvent.click(select);
+    fireEvent.click(await screen.findByRole('option', { name: option }));
+  }
+  it.each([
+    ['Liabilities', 'Cash borrowed', 'Payable account', /Ali/, 'BORROW', 'supplier', 'Receiving account'],
+    ['Liabilities', 'Pay payable', 'Payable account', /Ali/, 'PAY', 'supplier', 'Paying account'],
+    ['Liabilities', 'Cash lent', 'Receivable account', /Raza/, 'LEND', 'customer', 'Paying account'],
+    ['Liabilities', 'Receive receivable', 'Receivable account', /Raza/, 'RECEIVE', 'customer', 'Receiving account'],
+    ['Income', 'Receivable (credit sale)', 'Receivable account', /Raza/, 'SALE', 'customer', ''],
+    ['Expense', 'Payable (credit expense)', 'Payable account', /Ali/, 'BILL', 'supplier', ''],
+  ] as const)('posts %s / %s inline to the correct account family', async (tab, option, partyLabel, partyName, action, family, moneyLabel) => {
+    render(<CashbookView />);
+    expect(screen.queryByText(/Receivable entry \(sale/)).toBeNull();
+    expect(screen.queryByText(/Payable entry \(expense/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: tab, exact: true }));
+    await choose(tab === 'Liabilities' ? 'Liability entry type' : 'Account type', option);
+    await choose(partyLabel, partyName);
+    expect(screen.queryByRole('combobox', { name: partyLabel === 'Payable account' ? 'Receivable account' : 'Payable account' })).toBeNull();
+    if (moneyLabel) expect(screen.getByRole('combobox', { name: moneyLabel })).toHaveTextContent('Till');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '123.45' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post entry' }));
+    await screen.findByText('Entry posted.');
+    const data = { amountMinor: '12345', ...(moneyLabel ? { accountId: 'cash' } : {}) };
+    if (family === 'customer') {
+      expect(postCustomerCredit).toHaveBeenCalledExactlyOnceWith(expect.any(String), { action, data: expect.objectContaining({ ...data, customerId: 'customer' }) });
+      expect(postSupplierCredit).not.toHaveBeenCalled();
+    } else {
+      expect(postSupplierCredit).toHaveBeenCalledExactlyOnceWith(expect.any(String), action, expect.objectContaining({ ...data, supplierId: 'creditor' }));
+      expect(postCustomerCredit).not.toHaveBeenCalled();
+    }
+    expect(ledgerService.createTransactionDraft).not.toHaveBeenCalled();
+  });
+  it('retains the same loan posting across a remount after an uncertain response', async () => {
+    vi.mocked(postCustomerCredit).mockRejectedValueOnce(new CustomerCreditError('Connection interrupted', true));
+    const view = render(<CashbookView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Liabilities', exact: true }));
+    await choose('Liability entry type', 'Cash lent');
+    await choose('Receivable account', /Raza/);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post entry' }));
+    await screen.findByText('Connection interrupted');
+    const first = vi.mocked(postCustomerCredit).mock.calls[0];
+    view.unmount();
+    render(<CashbookView />);
+    expect(screen.getByRole('button', { name: 'Income', exact: true })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Check posting' }));
+    await screen.findByText('Entry posted.');
+    expect(vi.mocked(postCustomerCredit).mock.calls[1]).toEqual(first);
+    expect(sessionStorage.getItem('shop-pro:customer-credit:shop:owner')).toBeNull();
   });
 });

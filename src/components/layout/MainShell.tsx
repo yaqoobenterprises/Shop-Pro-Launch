@@ -48,6 +48,8 @@ const AccountsView = lazy(() =>
   import("../../components/accounts/AccountsWorkspace").then((module) => ({ default: module.AccountsWorkspace })),
 );
 
+const LedgersWorkspace = lazy(() => import("../accounts/LedgersWorkspace").then(module => ({ default: module.LedgersWorkspace })));
+
 export const MainShell: React.FC = () => {
   useWorkspaceScrollbars();
   useWorkspacePreload();
@@ -130,6 +132,8 @@ export const MainShell: React.FC = () => {
         return <TransactionsExplorerView onOpenCustomer={openCustomerCredit} />;
       case "reports":
         return <LedgerReportsView />;
+      case "ledgers":
+        return <LedgersWorkspace />;
       case "accounts":
         return <AccountsView />;
       default:

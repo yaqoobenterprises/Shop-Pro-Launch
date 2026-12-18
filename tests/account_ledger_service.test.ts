@@ -23,6 +23,10 @@ describe("verified account-ledger reads",()=>{
     expect(mocks.rpc).toHaveBeenCalledWith("simple_account_ledger",{p_query:{mode:"catalog",search:"Ahmed"}});
     response(page);expect(await readAccountLedger(query)).toEqual(page);
   });
+  it("explains a database that does not yet have the ledger migration", async () => {
+    mocks.result.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "Function not in schema cache" } });
+    await expect(readAccountCatalog()).rejects.toThrow(/pending database migrations/);
+  });
   it("rejects invalid arithmetic and cross-shop responses",async()=>{
     response({...page,closingMinor:"3001"});await expect(readAccountLedger(query)).rejects.toThrow(/verified/);
     response({...page,rows:[{...row,balanceMinor:"3001"}]});await expect(readAccountLedger(query)).rejects.toThrow(/verified/);

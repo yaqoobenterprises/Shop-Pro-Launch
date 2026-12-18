@@ -7,6 +7,7 @@ export const english = {
   "nav.credit": "Customer Credit",
   "nav.reports": "Reports",
   "nav.accounts": "Accounts",
+  "nav.ledgers": "Ledgers",
   "nav.settings": "Settings",
   "nav.lockRegister": "Lock Register",
   "nav.profileSettings": "Profile & Settings",

@@ -71,7 +71,7 @@ export function AccountLedgers({ initialNumber = "", initialSourceId, organizati
   const select=(number:string)=>{setAccountNumber(number);clearSelection();};
   const selected=catalog.find(a=>a.accountNumber===accountNumber);
   return <div className="sp-workspace-page credit-workspace simple-ledger">
-    <WorkspacePageHeader view="accounts" description="Account codes and double-entry ledgers." />
+    <WorkspacePageHeader view="ledgers" description="Account codes and double-entry ledgers." />
     <form className="credit-filters" onSubmit={event=>{event.preventDefault();if(term===search.trim())void loadCatalog();else setTerm(search.trim());}}>
       <Input label="Find account by name or code" value={search} maxLength={100} onChange={event=>setSearch(event.target.value)} />
       <Button type="submit" variant="secondary" disabled={catalogLoading}>Search</Button>

@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useBusinessDate } from "../../hooks/useBusinessDate";
-import { useSubmissionGuard } from "../../hooks/useSubmissionGuard";
+import { useSupplierPosting } from "./useSupplierPosting";
 import { parseInputToPaisa } from "../../lib/money";
 import { ledgerService } from "../../services/ledgerService";
-import { CustomerCreditError, formatCreditAmount } from "../../services/customerCreditService";
-import { readSuppliers, postSupplierCredit, type SupplierBalance, type SupplierPostingAction } from "../../services/partyBalanceService";
+import { formatCreditAmount } from "../../services/customerCreditService";
+import { readSuppliers, type SupplierBalance, type SupplierPostingAction } from "../../services/partyBalanceService";
 import type { LedgerAccount } from "../../types/ledger";
 import { Modal } from "../common/Modal";
 import { Input } from "../common/Input";
@@ -13,7 +13,6 @@ import { Select } from "../common/Select";
 import { Button } from "../common/Button";
 import "../credit/customer-credit.css";
 
-type Attempt = { operation: string; action: SupplierPostingAction; input: Record<string,string> };
 export function SupplierQuickEntry({ onClose, onPosted, supplier: initial, initialAction = "BILL", entryId }: {
   onClose: () => void; onPosted: () => void; supplier?: SupplierBalance;
   initialAction?: SupplierPostingAction; entryId?: string;
@@ -42,11 +41,7 @@ function SupplierEntryForm({ storageKey, onClose, onPosted, initial, initialActi
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
-  const [pending, setPending] = useState<Attempt | null>(() => {
-    try { return JSON.parse(sessionStorage.getItem(storageKey) || "null") as Attempt | null; }
-    catch { return null; }
-  });
-  const { busy, run } = useSubmissionGuard();
+  const { pending, error: postingError, busy, submit: post } = useSupplierPosting(storageKey, onPosted);
   useEffect(() => {
     let active = true;
     Promise.all([initial ? Promise.resolve({ rows: [initial], hasMore: false }) : readSuppliers(term),
@@ -63,30 +58,15 @@ function SupplierEntryForm({ storageKey, onClose, onPosted, initial, initialActi
   const cancelling = action === "VOID_DOCUMENT" || action === "VOID_PAYMENT";
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void run(async () => {
-      setError("");
-      const parsed = parseInputToPaisa(amount);
-      if (!pending && (!supplier || (cancelling ? !entryId || note.trim().length < 3 : !parsed.isValid || parsed.paisa <= 0 || parsed.paisa > 99_999_999_999_999 || !date || date > today || (action !== "BILL" && !accounts.some(item => item.id === accountId))))) {
-        setError("Choose a valid account and enter valid details."); return;
-      }
-      const input: Record<string,string> = cancelling ? { supplierId, entryId: entryId || "", reason: note.trim() } : {
-        supplierId, amountMinor: String(parsed.paisa), date, note, ...(action === "BILL" ? { classification: "OPERATING_EXPENSE" } : { accountId }),
-      };
-      const attempt = pending ?? { operation: crypto.randomUUID(), action, input };
-      try { sessionStorage.setItem(storageKey, JSON.stringify(attempt)); } catch { setError("Allow session storage to safely recover this posting."); return; }
-      setPending(attempt);
-      try {
-        await postSupplierCredit(attempt.operation, attempt.action, attempt.input);
-        try { sessionStorage.removeItem(storageKey); } catch { /* Replaying the same operation is safe. */ }
-        setPending(null); onPosted();
-      } catch (failure) {
-        if (!pending && failure instanceof CustomerCreditError && !failure.uncertain) {
-          try { sessionStorage.removeItem(storageKey); } catch { /* Retain the original operation. */ }
-          setPending(null);
-        }
-        setError(failure instanceof Error ? failure.message : "Posting could not be confirmed.");
-      }
-    });
+    setError("");
+    const parsed = parseInputToPaisa(amount);
+    if (!pending && (!supplier || (cancelling ? !entryId || note.trim().length < 3 : !parsed.isValid || parsed.paisa <= 0 || parsed.paisa > 99_999_999_999_999 || !date || date > today || (action !== "BILL" && !accounts.some(item => item.id === accountId))))) {
+      setError("Choose a valid account and enter valid details."); return;
+    }
+    const input: Record<string,string> = cancelling ? { supplierId, entryId: entryId || "", reason: note.trim() } : {
+      supplierId, amountMinor: String(parsed.paisa), date, note, ...(action === "BILL" ? { classification: "OPERATING_EXPENSE" } : { accountId }),
+    };
+    void post(action, input);
   };
   return <Modal isOpen isBusy={busy} onClose={onClose} title={cancelling ? "Cancel payable entry" : "Payable quick entry"} description={cancelling ? "Reverse an incorrect entry. Cancelling cash borrowed reverses its original cash inflow." : "Record a credit expense, cash borrowed or a payment."}>
     {!initial && !pending && <form className="credit-filters" onSubmit={event => { event.preventDefault(); if (term !== search.trim()) { setTerm(search.trim()); setSupplierId(""); setLoading(true); } }}>
@@ -112,7 +92,7 @@ function SupplierEntryForm({ storageKey, onClose, onPosted, initial, initialActi
         <Input label={cancelling ? "Cancellation reason" : "Note (optional)"} required={cancelling} maxLength={500} value={note} onChange={event => setNote(event.target.value)} />
       </fieldset>}
       {loading && !pending && <p role="status">Loading accounts…</p>}
-      {(error || loadError) && <p role="alert" className="credit-error">{error || loadError}</p>}
+      {(error || postingError || loadError) && <p role="alert" className="credit-error">{error || postingError || loadError}</p>}
       <div className="credit-form-actions"><Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Close</Button>
         <Button type="submit" isLoading={busy} disabled={!pending && (loading || Boolean(loadError) || !supplier)}>{pending ? "Check posting" : cancelling ? "Confirm cancellation" : "Post entry"}</Button></div>
     </form>

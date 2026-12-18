@@ -7,14 +7,14 @@ interface Attempt { operation: string; request: CreditRequest }
 export function useCustomerPosting(storageKey: string, onPosted: (receipt: CreditPostingReceipt) => void) {
   const [pending,setPending] = useState<Attempt | null>(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null') as Attempt | null;
+      const saved = storageKey ? JSON.parse(sessionStorage.getItem(storageKey) || 'null') as Attempt | null : null;
       return saved?.operation && saved.request?.action && saved.request.data ? saved : null;
     } catch { return null; }
   });
   const [error,setError] = useState('');
   const { busy,run } = useSubmissionGuard();
   const submit = (request?: CreditRequest) => run(async () => {
-    if (!pending && !request) return;
+    if (!storageKey || (!pending && !request)) return;
     const attempt = pending ?? { operation:crypto.randomUUID(),request:request as CreditRequest };
     setError('');
     try { sessionStorage.setItem(storageKey,JSON.stringify(attempt)); }

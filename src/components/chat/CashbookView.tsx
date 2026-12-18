@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowDownLeft, ArrowUpRight, Check, CirclePlus } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowDownLeft, ArrowUpRight, Check, CirclePlus, ArrowLeftRight } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { useBusinessDate } from "../../hooks/useBusinessDate";
@@ -21,31 +21,40 @@ import { DatePicker } from "../common/DatePicker";
 import { useCashbookDay } from "./useCashbookDay";
 import "./cashbook-entry.css";
 
-const CustomerQuickEntry = lazy(() => import("../credit/CustomerQuickEntry").then(module => ({ default: module.CustomerQuickEntry })));
-
-const SupplierQuickEntry = lazy(() => import("../accounts/SupplierQuickEntry").then(module => ({ default: module.SupplierQuickEntry })));
+import { PartyQuickFields, usePartyQuickEntry, partyActionLabels, type PartyAction } from "./PartyQuickEntry";
 
 const types = [
   { value: "income", label: "Income", Icon: ArrowDownLeft },
   { value: "expense", label: "Expense", Icon: ArrowUpRight },
   { value: "capital_in", label: "Capital", Icon: CirclePlus },
+  { value: "liabilities", label: "Liabilities", Icon: ArrowLeftRight },
 ] as const;
 
-export type CashbookEntryType = typeof types[number]["value"];
+export type CashbookEntryType = Exclude<typeof types[number]["value"], "liabilities">;
+type EntryTab = typeof types[number]["value"];
 type RetainedDraft = { id: string; accountId: string; type?: TransactionDraft["type"] };
 
 export function CashbookView() {
   const { user, isDemoMode } = useAuth();
+  return <CashbookWorkspace key={user?.id + ":" + user?.organization_id + ":" + isDemoMode + ":" + user?.role} />;
+}
+
+function CashbookWorkspace() {
+  const { user, isDemoMode } = useAuth();
+  const canPostParty = !isDemoMode && ["OWNER", "MANAGER"].includes(user?.role || "");
   const { setCurrentView, openCustomerCredit, newEntryRequestId, newEntryKind } = useApp();
   const today = useBusinessDate();
   const [date, setDate] = useState(today);
   const previousToday = useRef(today);
   useEffect(() => { const old = previousToday.current; previousToday.current = today; setDate(value => value === old ? today : value); }, [today]);
-  const [typeChoice, setTypeChoice] = useState<{ request: number; type: CashbookEntryType }>();
-  const type = typeChoice?.request === newEntryRequestId && typeChoice ? typeChoice.type
+  const [typeChoice, setTypeChoice] = useState<{ request: number; type: EntryTab }>();
+  const tab = typeChoice?.request === newEntryRequestId && typeChoice ? typeChoice.type
     : newEntryRequestId ? newEntryKind || "income" : "income";
-  const [creditOpen, setCreditOpen] = useState(false);
-  const [payableOpen, setPayableOpen] = useState(false);
+  const type: CashbookEntryType = tab === "liabilities" ? "income" : tab;
+  const [method, setMethod] = useState<{ request: number; tab: EntryTab; credit: boolean }>();
+  const [debtAction, setDebtAction] = useState<PartyAction>("BORROW");
+  const creditMethod = method?.request === newEntryRequestId && method?.tab === tab && method.credit;
+  const partyAction: PartyAction | undefined = canPostParty ? tab === "liabilities" ? debtAction : creditMethod ? tab === "income" ? "SALE" : tab === "expense" ? "BILL" : undefined : undefined : undefined;
   const [amount, setAmount] = useState("");
   const [accountChoice, setAccountChoice] = useState("");
   const [categoryChoice, setCategoryChoice] = useState("");
@@ -61,6 +70,11 @@ export function CashbookView() {
   const amountInput = useRef<HTMLInputElement>(null);
   const { busy, run } = useSubmissionGuard();
   const day = useCashbookDay(date, today);
+  const party = usePartyQuickEntry(canPostParty && user?.organization_id ? user.organization_id + ":" + user.id : "", partyAction, today, date, setDate, () => {
+    setFeedback("Entry posted."); setLastPost(undefined); void day.loadDayData();
+  });
+  const partyMode = Boolean(partyAction || party.pending || party.busy);
+  const entryLocked = busy || Boolean(retained) || party.busy || party.pending;
   const accounts = day.accounts.filter(account => account.is_active);
   const account = accountChoice ? accounts.find(item => item.id === accountChoice)
     : accounts.find(item => item.is_default) || accounts[0];
@@ -90,6 +104,7 @@ export function CashbookView() {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (partyMode) { if (!busy && !retained) { setFeedback(""); party.submit(); } return; }
     if (!retained && (day.metadataLoading || day.metadataError)) return;
     void run(async () => {
       setFeedback("");
@@ -133,25 +148,38 @@ export function CashbookView() {
     <CashbookDailyMetrics today={today} revision={day.transactions} refreshing={day.loading} />
     <div className="cashbook-ledger-grid">
       <section className="cashbook-form-panel" aria-labelledby="cashbook-new-entry">
-        <form className="cashbook-direct-form" aria-label="New Cash Book entry" aria-busy={busy} onSubmit={onSubmit}>
+        <form className="cashbook-direct-form" aria-label="New Cash Book entry" aria-busy={busy || party.busy} onSubmit={onSubmit}>
           <div className="cashbook-section-head">
             <h2 id="cashbook-new-entry">New entry</h2>
-            <button type="button" className="cashbook-note-toggle" disabled={busy || Boolean(retained)}
+            {!partyMode && <button type="button" className="cashbook-note-toggle" disabled={busy || Boolean(retained)}
               aria-expanded={noteOpen} aria-controls="cashbook-note" onClick={() => {
                 setNoteOpen(!noteOpen);
                 if (!noteOpen) requestAnimationFrame(() => noteInput.current?.focus());
-              }}>{noteOpen ? 'Hide note' : description ? 'Edit note' : 'Add a note'}</button>
+              }}>{noteOpen ? 'Hide note' : description ? 'Edit note' : 'Add a note'}</button>}
           </div>
-          {!isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER") && <button type="button" className="cashbook-link" disabled={busy || Boolean(retained)} onClick={() => setCreditOpen(true)}>Receivable entry (sale, lend, receive)</button>}
-          {!isDemoMode && (user?.role === "OWNER" || user?.role === "MANAGER") && <button type="button" className="cashbook-link" disabled={busy || Boolean(retained)} onClick={() => setPayableOpen(true)}>Payable entry (expense, borrow, pay)</button>}
-          <fieldset disabled={busy || Boolean(retained)}>
-            <legend className="sr-only">Entry details</legend>
-            <div className="cashbook-entry-types" role="group" aria-label="Entry type">
-              {types.map(({ value, label, Icon }) => <button key={value} type="button" data-kind={value}
-                aria-pressed={(retained?.type || type) === value} onClick={() => { setTypeChoice({ request: newEntryRequestId, type: value }); setCategoryChoice(""); }}>
+          <fieldset disabled={entryLocked}>
+            <legend className="sr-only">Entry type and account</legend>
+            <div className="cashbook-entry-types" data-four-tabs={canPostParty} role="group" aria-label="Entry type">
+              {types.filter(item => item.value !== "liabilities" || canPostParty).map(({ value, label, Icon }) => <button key={value} type="button" data-kind={value}
+                aria-pressed={(retained?.type || tab) === value} onClick={() => { setTypeChoice({ request: newEntryRequestId, type: value }); setCategoryChoice(""); setMethod(undefined); party.resetSelection(); setFeedback(""); setError(""); }}>
                 <Icon size={16} aria-hidden="true" />{label}
               </button>)}
             </div>
+            {canPostParty && (tab === "income" || tab === "expense") && !party.pending && <div className="cashbook-entry-fields">
+              <div className="cashbook-field cashbook-category-field"><span>Account type</span><Select aria-label="Account type" className="cashbook-custom-control" value={creditMethod ? "credit" : "cash"} onChange={event => { setMethod({ request: newEntryRequestId, tab, credit: event.target.value === "credit" }); party.resetSelection(); setFeedback(""); setError(""); }}>
+                <option value="cash">Cash / Bank</option><option value="credit">{tab === "income" ? "Receivable (credit sale)" : "Payable (credit expense)"}</option>
+              </Select></div>
+            </div>}
+            {canPostParty && tab === "liabilities" && !party.pending && <div className="cashbook-entry-fields"><div className="cashbook-field cashbook-category-field"><span>Entry type</span><Select aria-label="Liability entry type" className="cashbook-custom-control" value={debtAction} onChange={event => { setDebtAction(event.target.value as PartyAction); party.resetSelection(); setFeedback(""); }}>
+              {(["BORROW", "PAY", "LEND", "RECEIVE"] as const).map(action => <option key={action} value={action}>{partyActionLabels[action]}</option>)}
+            </Select></div></div>}
+          </fieldset>
+          {partyMode ? <>
+            <PartyQuickFields action={partyAction} entry={party} disabled={busy || Boolean(retained)} />
+            {feedback && <p className="cashbook-inline-status" role="status">{feedback}</p>}
+          </> : <>
+          <fieldset disabled={busy || Boolean(retained)}>
+            <legend className="sr-only">Entry details</legend>
             <div className="cashbook-entry-fields">
               <label className="cashbook-amount-field"><span>Amount</span>
                 <span className="cashbook-amount-input">
@@ -213,10 +241,11 @@ export function CashbookView() {
               resetForm(); setError(""); setFeedback("Draft retained in Activity.");
             }}>Leave as draft</button>}
           </div>
+          </>}
         </form>
       </section>
       <CashbookRegister key={today} transactions={day.transactions} drafts={day.drafts.filter(draft => draft.id !== retained?.id && !postedDrafts.includes(draft.id))}
-        accounts={accounts} busy={busy || day.loading || day.metadataLoading || Boolean(day.metadataError)} loading={day.loading} error={day.dayLoadError}
+        accounts={accounts} busy={busy || party.busy || party.pending || day.loading || day.metadataLoading || Boolean(day.metadataError)} loading={day.loading} error={day.dayLoadError}
         onView={setReceipt} onEntries={() => setCurrentView("sales")} onRetry={() => void day.loadEntries()}
         onPost={(id, accountId) => void run(async () => {
           setError(""); setFeedback("");
@@ -224,12 +253,6 @@ export function CashbookView() {
           catch (failure) { setError(failure instanceof Error ? failure.message : "Draft could not be posted."); }
         })} />
     </div>
-    {creditOpen && !isDemoMode && user && ["OWNER", "MANAGER"].includes(user.role) && <Suspense fallback={<p role="status">Opening credit entry…</p>}>
-      <CustomerQuickEntry key={`${user.id}:${user.organization_id}`} onClose={() => setCreditOpen(false)} onPosted={() => { setCreditOpen(false); setFeedback("Customer entry posted."); void day.loadDayData(); }} />
-    </Suspense>}
-    {payableOpen && !isDemoMode && user && ["OWNER", "MANAGER"].includes(user.role) && <Suspense fallback={<p role="status">Opening payable entry…</p>}>
-      <SupplierQuickEntry key={user.id + ":" + user.organization_id} onClose={() => setPayableOpen(false)} onPosted={() => { setPayableOpen(false); setFeedback("Payable entry posted."); void day.loadDayData(); }} />
-    </Suspense>}
     <TransactionDetailModal transaction={receipt} isOpen={Boolean(receipt)} onClose={() => setReceipt(null)} onOpenCustomer={openCustomerCredit} />
   </div>;
 }

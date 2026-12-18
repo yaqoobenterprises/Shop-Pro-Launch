@@ -7,6 +7,7 @@ export const urdu = {
   "nav.credit": "Customer Credit",
   "nav.reports": "رپورٹس",
   "nav.accounts": "اکاؤنٹس",
+  "nav.ledgers": "لیجرز",
   "nav.settings": "سیٹنگز",
   "nav.lockRegister": "رجسٹر لاک کریں",
   "nav.profileSettings": "پروفائل اور سیٹنگز",
