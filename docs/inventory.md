@@ -12,7 +12,7 @@ The inventory review used GitHub main at `411b89e88fcbb5234376319af81eac1ad907b6
 | Overview and reports | Income and expenses come from Cash Book transaction categories. Capital, withdrawals and internal transfers are separate. The old report export called the difference “Net profit.” The changed label names the source and calculation. |
 | Recovery | The legacy application-table export has no inventory coverage. An isolated database-level restore must preserve document, stock and payment links before this feature is used for the live books. |
 
-The [December audit](audit/2026-12-02.md) has earlier findings on cashbook posting retries, bulk import, identity and recovery. The inventory review confirmed that Quick Expense has since moved to the shared posting service.
+Quick Expense uses the shared posting service. Recheck posting retries, bulk import, identity and recovery against current code before changing inventory flows.
 
 ## Recording stock and payments
 

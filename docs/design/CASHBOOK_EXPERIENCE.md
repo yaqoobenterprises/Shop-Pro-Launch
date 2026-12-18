@@ -8,7 +8,7 @@ A calm, confident shop workspace with warmth and small moments of satisfaction. 
 
 Palette direction: warm paper, deep ink, and a jade action accent, with distinct expense/warning colors and a carefully balanced dark theme. Keep the locally hosted Manrope foundation unless usability testing gives a reason to replace it. Use the current financial meanings consistently and validate contrast in both themes.
 
-Daily work should feel enjoyable and worth returning to. Build that satisfaction into the task: enter an amount and purpose, see an exact preview, receive an honest acknowledgement and see the current figures update. Use small receipt/entry responses, purposeful motion and a clear sense of completion. Keep the experience clean, lively and professional; respect reduced motion and never delay work for an effect. The [expense-entry batch](EXPENSE_ENTRY_PROGRESS.md) applies this direction to one frequent workflow.
+Daily work should feel enjoyable and worth returning to. Build that satisfaction into the task: enter an amount and purpose, see an exact preview, receive an honest acknowledgement and see the current figures update. Use small receipt/entry responses, purposeful motion and a clear sense of completion. Keep the experience clean, lively and professional; respect reduced motion and never delay work for an effect.
 
 The owner requested a further Overview design pass on 3 December: clearer business understanding through purposeful graphs, donuts, lines and animations. Follow [the Overview insights brief](OVERVIEW_INSIGHTS_BRIEF.md); existing recovery QA is preserved and does not represent final design approval.
 
@@ -66,4 +66,4 @@ Show trust information where it explains a financial decision. A connectivity in
 - Cloud history and pending device work can each be recovered through a rehearsed procedure.
 - Field performance and bundle budgets are measured on representative hardware. Demo screenshots are not a performance benchmark.
 
-See the [audit](../audit/2026-12-02.md) for evidence and release blockers.
+Use the current application, focused tests, and production rollout guidance for release decisions.

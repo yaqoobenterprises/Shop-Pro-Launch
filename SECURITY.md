@@ -1,6 +1,6 @@
 # Security
 
-The current evidence and remediation plan are in the [2 December 2026 audit](docs/audit/2026-12-02.md). A passing automated suite or empty advisor result is not a full security certification.
+A passing automated suite or empty advisor result is not a full security certification. Check current GitHub alerts, Supabase advisors, deployed permissions, and application tests before a security-sensitive release.
 
 ## Report a vulnerability
 
