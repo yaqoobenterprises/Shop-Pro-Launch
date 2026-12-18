@@ -117,7 +117,8 @@ button.cashbook-record--posted:hover { background: var(--sp-surface-subtle) }
 .cashbook-pagination button { display: grid; place-items: center; width: 44px; height: 44px; background: var(--sp-surface-subtle); color: var(--sp-text); border-radius: 10px }
 .cashbook-pagination button:enabled:hover { background: var(--sp-surface-selected) }
 
-.cashbook-activity-column {display:grid;align-content:start;min-width:0;gap:14px}
+.cashbook-page[data-accounting=false] .cashbook-activity-column {display:contents}
+.cashbook-page[data-accounting=true] .cashbook-activity-column {display:grid;align-content:start;min-width:0;gap:14px}
 .cashbook-page[data-accounting=true] .cashbook-ledger-grid {align-items:start;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}
 .cashbook-page[data-accounting=true] :is(.cashbook-form-panel,.cashbook-daily,.cashbook-register) {border:1px solid var(--sp-border)}
 .cashbook-page[data-accounting=true] .cashbook-form-panel {padding:clamp(16px,2.2vw,26px)}
