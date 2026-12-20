@@ -47,9 +47,9 @@ describe('reports, closing locks and sync', () => {
     expect(card.map(r=>[r.qty,r.value,r.running_qty,r.running_value])).toEqual([
       ['10.000',1010,'10.000',1010],['-3.000',-303,'7.000',707],['1.000',101,'8.000',808],
     ]);
-    expect(card[0].entry_id).toBeNull();
-    expect((await report(f.db,'stock_on_hand',f.org,'2020-01-01'))[0]).toMatchObject({item_id:f.item,qty:'10.000',value: 1010,unit_cost:'101.0000000000000000'});
-    const stock=(await report(f.db,'stock_on_hand',f.org,'2020-02-02'))[0];
+    expect(card[0]!.entry_id).toBeNull();
+    expect((await report(f.db,'stock_on_hand',f.org,'2020-01-01'))[0]!).toMatchObject({item_id:f.item,qty:'10.000',value: 1010,unit_cost:'101.0000000000000000'});
+    const stock=(await report(f.db,'stock_on_hand',f.org,'2020-02-02'))[0]!;
     expect([stock.qty,stock.value,Number(stock.unit_cost)]).toEqual(['8.000',808,101]);
   });
   it('close/reopen preserve P&L, enforce both edit dates and all delete/restore locks, and handle prior closes', async () => {
@@ -143,7 +143,7 @@ describe('mixed-ledger invariant', () => {
         ['transfer',{amount,from_account_id:f.byRole.cash,to_account_id:f.byCode[1010]}],
         ['journal',{lines:[{account_id:f.byRole.cash,debit:amount,credit:0},{account_id:f.byCode[4020],debit:0,credit:amount}]}],
       ];
-      await f.post(...choices[kind]);
+      await f.post(...choices[kind]!);
       const balances=await f.balances();
       expect(balances.reduce((s,a)=>s+BigInt(a.debit)-BigInt(a.credit),0n),`entry ${n+1}`).toBe(0n);
     }

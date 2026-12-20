@@ -1,0 +1,58 @@
+import { useEffect, useId, useState, type InputHTMLAttributes } from "react";
+import { formatMoney, parseAmount } from "../lib/money";
+export function AmountInput({
+  value,
+  onValueChange,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> & {
+  value?: number;
+  onValueChange: (paisa: number) => void;
+}) {
+  const generated = useId(),
+    id = props.id ?? generated;
+  const [text, setText] = useState(value ? formatMoney(value) : ""),
+    [error, setError] = useState(false);
+  useEffect(() => {
+    setText(value ? formatMoney(value) : "");
+  }, [value]);
+  return (
+    <div className="field">
+      <div className="amount-wrap">
+        <span className="amount-prefix" aria-hidden="true">
+          Rs
+        </span>
+        <input
+          {...props}
+          id={id}
+          className={`input amount-input number ${props.className ?? ""}`}
+          inputMode="decimal"
+          value={text}
+          aria-invalid={error || props["aria-invalid"]}
+          aria-describedby={
+            error && !props["aria-invalid"]
+              ? `${id}-parse-error`
+              : props["aria-describedby"]
+          }
+          onChange={(e) => {
+            setText(e.target.value);
+            setError(false);
+          }}
+          onBlur={(e) => {
+            const result = parseAmount(text);
+            setError(!result.ok);
+            if (result.ok) {
+              setText(formatMoney(result.paisa));
+              onValueChange(result.paisa);
+            }
+            props.onBlur?.(e);
+          }}
+        />
+      </div>
+      {error && !props["aria-invalid"] && (
+        <span id={`${id}-parse-error`} className="error" role="alert">
+          Enter an amount
+        </span>
+      )}
+    </div>
+  );
+}

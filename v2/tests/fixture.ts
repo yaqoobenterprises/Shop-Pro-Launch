@@ -6,7 +6,7 @@ export const uid = () => randomUUID();
 export const DAY = '2020-06-15';
 export async function rpc<T = any>(db: PGlite, name: string, ...args: unknown[]): Promise<T> {
   const placeholders = args.map((_, i) => `$${i + 1}`).join(',');
-  return (await db.query<{ result: T }>(`select public.${name}(${placeholders}) result`, args)).rows[0].result;
+  return (await db.query<{ result: T }>(`select public.${name}(${placeholders}) result`, args)).rows[0]!.result;
 }
 export async function report(db: PGlite, name: string, ...args: unknown[]) {
   return (await db.query<Record<string, any>>(`select * from public.${name}(${args.map((_, i) => `$${i + 1}`).join(',')})`, args)).rows;
