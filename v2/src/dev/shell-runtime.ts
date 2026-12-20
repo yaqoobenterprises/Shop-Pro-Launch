@@ -5,6 +5,7 @@ import { DataRuntime } from "../data/runtime";
 import { openLocalStore } from "../data/store";
 import type { PullPage } from "../data/types";
 import fixture from "./shell-fixture.json";
+import { sampleBook, bookPage, transactionVolumeBook } from "./daily-fixture";
 export async function createShellRuntime() {
   const screen = new URLSearchParams(location.search).get("screen") ?? "overview";
   const org = fixture.organization, userId = fixture.userId;
@@ -18,7 +19,9 @@ export async function createShellRuntime() {
   const defaultSession = current ?? { access_token: "synthetic", refresh_token: "synthetic", expires_at: 4102444800, expires_in: 3600, token_type: "bearer", user: { id: userId, email: "ali@example.test", user_metadata: { name: "Ali Raza" }, app_metadata: {}, aud: "authenticated", created_at: "2020-01-01T00:00:00Z" } } as Session;
   const listeners = new Set<(event: AuthChangeEvent, session: Session | null) => void>();
   const emit = (event: AuthChangeEvent, session: Session | null) => { current = session; for (const cb of listeners) cb(event, session); };
-  const page: PullPage = { cursor: 1, more: false, organization: org, accounts: fixture.accounts, people: fixture.people, items: fixture.items, entries: [] } as PullPage;
+  const requested = new URLSearchParams(location.search);
+  const daily = requested.get("daily") === "1";
+  const page: PullPage = daily ? bookPage(requested.get("volume") === "10000" ? transactionVolumeBook(10000) : sampleBook(screen === "first-run")) : { cursor: 1, more: false, organization: org, accounts: fixture.accounts, people: fixture.people, items: fixture.items, entries: [] } as PullPage;
   const client = {
     auth: {
       onAuthStateChange: (cb: (event: AuthChangeEvent, session: Session | null) => void) => { listeners.add(cb); return { data: { subscription: { unsubscribe: () => listeners.delete(cb) } } }; },
@@ -43,14 +46,15 @@ export async function createShellRuntime() {
   } as unknown as SupabaseClient;
   const store = await openLocalStore(userId, org.id);
   if (screen !== "offline-first-open") await store.update(s => {
-    s.organizations = [org]; s.accounts = fixture.accounts as typeof s.accounts; s.people = fixture.people as typeof s.people; s.items = fixture.items;
+    s.organizations = [org]; s.accounts = page.accounts; s.people = page.people; s.items = page.items; s.entries = page.entries.map(server => ({ id: server.id, server }));
     if (screen !== "first-sync") s.meta.synced_at = "2026-12-20T00:00:00Z"; else { delete s.meta.synced_at; s.meta.cursor = 999; }
-    s.outbox = screen === "rejected" ? [0, 1].map(n => ({ op_id: `fixture-rejected-${n}`, fn: "post_entry", status: "rejected", attempts: 1, created_at: `2026-12-20T00:00:0${n}Z`, args: { p: { id: `fixture-entry-${n}`, kind: n ? "expense" : "sale", date: "2026-09-30", input: { amount: n ? 45000 : 125000 } } }, error: { code: "date_locked", message: "Books are closed through 30 Sep 2026", retryable: false } })) : [];
+    s.outbox = screen === "rejected" ? [0, 1].map(n => ({ op_id: `91910000-0000-4000-8000-00000000000${n}`, fn: "post_entry", status: "rejected", attempts: 1, created_at: `2026-12-20T00:00:0${n}Z`, args: { p: { id: `91910000-0000-4000-8000-00000000000${n}`, kind: n ? "expense" : "sale", date: "2026-09-30", input: { amount: n ? 45000 : 125000, money_account_id: page.accounts.find(a => a.role === "cash")!.id, [n ? "expense_account_id" : "income_account_id"]: page.accounts.find(a => a.code === (n ? 5020 : 4010))!.id } } }, error: { code: "date_locked", message: "Books are closed through 30 Sep 2026", retryable: false } })) : [];
   }); store.close();
   const auth = new Auth(client, current);
   const storage = { getItem: () => hasBusiness && screen !== "offline-first-open" ? org.id : null, setItem: () => {} };
   const runtime = new DataRuntime(auth, storage);
-  const path = ["rejected", "first-sync", "offline-first-open"].includes(screen) ? "overview" : screen;
-  history.replaceState(null, "", `/${path}`);
+  const path = ["rejected", "first-sync", "offline-first-open", "first-run"].includes(screen) ? "overview" : screen;
+  requested.delete("screen"); requested.delete("daily"); requested.delete("volume");
+  history.replaceState(null, "", `/${path}${requested.size ? `?${requested}` : ""}`);
   return runtime;
 }

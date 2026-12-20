@@ -54,6 +54,7 @@ export function DateInput({
     >
       <Popover.Trigger asChild>
         <button
+          type="button"
           {...triggerProps}
           id={id}
           className={`pick number ${className}`}

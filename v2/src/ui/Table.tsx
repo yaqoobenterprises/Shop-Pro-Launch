@@ -21,13 +21,24 @@ export function Table<
   columns,
   onRowClick,
   label = "Entries",
+  virtualize = false,
 }: {
   data: T[];
   columns: Column<T>[];
   onRowClick?: (row: T) => void;
   label?: string;
+  virtualize?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const virtualized = virtualize || data.length > 200;
+  const virtual = useVirtualizer({ count: data.length, getScrollElement: () => ref.current,
+    estimateSize: () => 44, overscan: 8, enabled: virtualized });
+  const items = virtualized ? virtual.getVirtualItems() : data.map((_, index) => ({ index, key: index, start: 0, end: 0 }));
+  const first = items[0], last = items.at(-1);
+  // TanStack Table only needs to materialize the visible window. Building 10k
+  // row/cell models before virtualizing defeats the search rendering budget.
+  const visible = useMemo(() => virtualized ? data.slice(first?.index ?? 0, (last?.index ?? -1) + 1) : data,
+    [data, virtualized, first?.index, last?.index]);
   const defs = useMemo<ColumnDef<T>[]>(
     () =>
       columns.map((c) => ({
@@ -42,33 +53,20 @@ export function Table<
     [columns],
   );
   const table = useReactTable({
-    data,
+    data: visible,
     columns: defs,
     getCoreRowModel: getCoreRowModel(),
     getRowId: (r) => r.id,
   });
-  const rows = table.getRowModel().rows,
-    virtual = useVirtualizer({
-      count: rows.length,
-      getScrollElement: () => ref.current,
-      estimateSize: () => 44,
-      overscan: 8,
-      enabled: rows.length > 200,
-    });
-  if (!rows.length) return <Empty title="No entries in this period" />;
-  const items =
-    rows.length > 200
-      ? virtual.getVirtualItems()
-      : rows.map((_, index) => ({ index, key: index, start: 0, end: 0 }));
-  const first = items[0],
-    last = items.at(-1);
+  const rows = table.getRowModel().rows;
+  if (!data.length) return <Empty title="No entries in this period" />;
   return (
     <div
       className="table-scroll"
       ref={ref}
-      style={rows.length > 200 ? { maxHeight: 352 } : undefined}
+      style={virtualized ? { maxHeight: 352 } : undefined}
     >
-      <table aria-label={label} aria-rowcount={rows.length + 1}>
+      <table aria-label={label} aria-rowcount={data.length + 1}>
         <thead>
           {table.getHeaderGroups().map((g) => (
             <tr key={g.id}>
@@ -85,7 +83,7 @@ export function Table<
           ))}
         </thead>
         <tbody>
-          {rows.length > 200 && first && first.start > 0 && (
+          {virtualized && first && first.start > 0 && (
             <tr aria-hidden="true">
               <td
                 colSpan={columns.length}
@@ -93,12 +91,14 @@ export function Table<
               />
             </tr>
           )}
-          {items.map((item) => {
-            const row = rows[item.index];
+          {items.map((item, localIndex) => {
+            const row = rows[virtualized ? localIndex : item.index];
             return (
               row && (
                 <tr
                   key={row.id}
+                  data-index={item.index}
+                  ref={virtualized ? virtual.measureElement : undefined}
                   aria-rowindex={item.index + 2}
                   className={`${row.original.rowKind ?? ""} ${onRowClick ? "clickable" : ""}`}
                   tabIndex={onRowClick ? 0 : undefined}
@@ -123,7 +123,7 @@ export function Table<
               )
             );
           })}
-          {rows.length > 200 && last && virtual.getTotalSize() > last.end && (
+          {virtualized && last && virtual.getTotalSize() > last.end && (
             <tr aria-hidden="true">
               <td
                 colSpan={columns.length}

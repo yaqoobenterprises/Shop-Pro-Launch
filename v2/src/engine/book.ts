@@ -123,6 +123,11 @@ export class Book {
       fail("setup", "Set up the business accounts first")
     );
   }
+  /** Isolated provisional copy retaining the clock and business date. */
+  fork(): Book {
+    return new Book({ organization: this.organization, accounts: [...this.accounts.values()], people: [...this.people.values()],
+      items: [...this.items.values()], entries: [...this.entries.values()], lines: [...this.lines.values()].flat() }, { today: this.today, now: this.clock });
+  }
   account(
     id: string | null,
     expected?: AccountType,

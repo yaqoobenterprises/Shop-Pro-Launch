@@ -114,7 +114,7 @@ for (const [width, height] of [
               };
             });
           }, state);
-        expect(fieldStyles).toHaveLength(6);
+        expect(fieldStyles).toHaveLength(7);
         for (const style of fieldStyles) {
           expect(style.width).toBe("1px");
           expect(style.height).toBe("36px");
@@ -140,7 +140,7 @@ for (const [width, height] of [
       ).toBeVisible();
       await expect(periodHeader.getByRole("button")).toHaveClass(/secondary/);
       await page.screenshot({
-        path: `review/02/ui-${width}-${height}-${theme}.png`,
+        path: `review/06/ui-${width}-${height}-${theme}.png`,
         fullPage: true,
       });
       // Exercise focus-managed overlays in the real browser as well.

@@ -50,6 +50,24 @@ it("real browser signup, setup with Rs 15,000, sync, sign-out and sign-in keeps 
     expect(rows.find(a => a.code === 3000)?.balance).toBe(1500000);
     const entries = await actor.from("entries").select("id,kind,amount").eq("org_id", orgs.data![0]!.id);
     expect(entries.data).toHaveLength(1); expect(entries.data![0]).toMatchObject({ kind: "opening", amount: 1500000 });
+    // Task 06: actual production form → outbox → local Supabase → reports → Undo.
+    await page.getByRole("complementary", { name: "Workspace" }).getByRole("button", { name: "New entry", exact: true }).click();
+    await page.getByLabel("Amount", { exact: true }).fill("1200+350");
+    await page.getByRole("button", { name: "Post entry", exact: true }).click();
+    await page.getByRole("status").filter({ hasText: "Sale · Rs 1,550" }).waitFor();
+    await page.getByRole("complementary", { name: "Workspace" }).getByRole("link", { name: "Overview", exact: true }).click();
+    await page.locator(".kpi-cell").filter({ has: page.getByText("Income", { exact: true }) }).getByText("Rs 1,550", { exact: true }).waitFor();
+    await page.getByRole("complementary", { name: "Workspace" }).getByText("Synced", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await page.locator(".kpi-cell").filter({ has: page.getByText("Income", { exact: true }) }).getByText("Rs 0", { exact: true }).waitFor();
+    await page.getByRole("complementary", { name: "Workspace" }).getByText("Synced", { exact: true }).waitFor();
+    const pulled = await actor.rpc("pull_changes", { p_org: orgs.data![0]!.id, p_after: 0, p_limit: 500 });
+    expect(pulled.error).toBeNull();
+    const pulledEntries = (pulled.data as { entries: { kind: string; amount: number; deleted_at: string | null; lines: unknown[] }[] }).entries;
+    const undone = pulledEntries.find(e => e.kind === "sale");
+    expect(undone).toMatchObject({ amount: 155000, lines: [] }); expect(undone?.deleted_at).toBeTruthy();
+    const serverProfit = await actor.rpc("profit_and_loss", { p_org: orgs.data![0]!.id, p_from: "2000-01-01", p_to: "2099-12-31" });
+    expect(serverProfit.error).toBeNull(); expect((serverProfit.data as { amount: number }[]).every(r => r.amount === 0)).toBe(true);
     await page.getByRole("button", { name: "Account menu", exact: true }).click();
     await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
     await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();

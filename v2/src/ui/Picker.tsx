@@ -16,6 +16,8 @@ export function Picker({
   disabled,
   id,
   className = "",
+  addLabel,
+  onAdd,
   ...triggerProps
 }: {
   options: PickOption[];
@@ -24,6 +26,8 @@ export function Picker({
   label?: string;
   disabled?: boolean;
   id?: string;
+  addLabel?: string;
+  onAdd?: () => void;
 } & Pick<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "aria-invalid" | "aria-describedby" | "aria-labelledby" | "className"
@@ -33,6 +37,7 @@ export function Picker({
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button
+          type="button"
           {...triggerProps}
           id={id}
           className={`pick ${className}`}
@@ -72,6 +77,7 @@ export function Picker({
               ))}
             </Command.List>
           </Command>
+          {onAdd && <button type="button" className="button ghost" onClick={() => { setOpen(false); onAdd(); }}>{addLabel ?? "Add new"}</button>}
           <Popover.Arrow fill="var(--surface)" />
         </Popover.Content>
       </Popover.Portal>

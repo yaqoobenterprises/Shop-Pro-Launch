@@ -16,11 +16,13 @@ export function PeriodPicker({
   onValueChange,
   fyStartMonth = 7,
   disabled,
+  allDates = false,
 }: {
   value: Period;
   onValueChange: (value: Period) => void;
   fyStartMonth?: number;
   disabled?: boolean;
+  allDates?: boolean;
 }) {
   const [open, setOpen] = useState(false),
     [custom, setCustom] = useState(false),
@@ -35,6 +37,7 @@ export function PeriodPicker({
     );
   const iso = (v: Date) => format(v, "yyyy-MM-dd");
   const presets: [string, Period][] = [
+    ...(allDates ? [["All dates", { from: "2000-01-01", to: "9999-12-31" }] as [string, Period]] : []),
     ["Today", { from: today, to: today }],
     ["This month", { from: iso(month), to: today }],
     [

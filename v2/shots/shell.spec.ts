@@ -15,15 +15,15 @@ for (const [width, height] of [[1366, 768], [1920, 1080]] as const)
       await page.evaluate(() => document.fonts.ready);
       if (["overview", "rejected"].includes(screen)) {
         await expect(page.getByRole("button", { name: "Switch business" })).toHaveText("Raza General Store");
-        await expect(page.getByText("This page comes in a later update")).toBeVisible();
+        await expect(page.getByRole("link", { name: "Record your first sale", exact: true })).toBeVisible();
       }
       if (screen === "rejected") { await page.getByRole("button", { name: "2 not saved" }).click(); await expect(page.getByRole("dialog", { name: "Entries not saved" })).toBeVisible(); }
       await page.addScriptTag({ content: axe.source });
       const violations = await page.evaluate(async () => (await (window as unknown as { axe: typeof axe }).axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] })).violations.filter(v => v.impact === "serious" || v.impact === "critical"));
       expect(violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-      mkdirSync("review/05", { recursive: true });
-      const path = `review/05/${screen}-${width}-${height}-${theme}.png`;
+      mkdirSync("review/06", { recursive: true });
+      const path = `review/06/shell-${screen}-${width}-${height}-${theme}.png`;
       await page.screenshot({ path, fullPage: true }); await info.attach(`${screen} ${theme}`, { path, contentType: "image/png" });
     });
 test("shell mobile navigation, palette, shortcuts, theme and removal", async ({ page }) => {
