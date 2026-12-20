@@ -6,10 +6,12 @@
     "node": ">=22"
   },
   "scripts": {
+    "typecheck": "tsc -p .",
     "test": "vitest run"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
+    "@types/node": "^22.20.8",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"
   }
