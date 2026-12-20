@@ -56,6 +56,13 @@ it("offline close and reopen cannot queue a request", async () => {
   expect((screen.getByRole("button", { name: "Close books" }) as HTMLButtonElement).disabled).toBe(true);
   await expect(s.writes.write("close_books", { through: "2026-12-20" })).rejects.toMatchObject({ code: "offline" }); await expect(s.writes.write("reopen_books")).rejects.toMatchObject({ code: "offline" }); expect(s.local.getSnapshot().outbox).toHaveLength(0);
 });
+it("a corrupted balance sheet exposes the exact paisa difference", async () => {
+  const s = await mount("items"); await screen.findByRole("table", { name: "Items" });
+  const book = s.writes.getSnapshot()!, cash = book.roleAccount("cash").id, line = [...book.lines.values()].flat().find(l => l.account_id === cash)!;
+  book.indexes.put(book.entries.get(line.entry_id)!, { ...line, debit: line.debit + 1 });
+  await act(async () => { s.router.navigate("/balance"); });
+  expect((await screen.findByRole("alert")).textContent).toBe("The books don't balance by Rs 0.01. Contact support");
+});
 it("security enrol, verify, current-code removal and password errors use Auth with errors in place", async () => {
   const s = await mount("settings&tab=security");
   const enrol = vi.spyOn(s.runtime.auth, "enrollTotp"), verify = vi.spyOn(s.runtime.auth, "verifyTotp"), remove = vi.spyOn(s.runtime.auth, "unenrollTotp").mockRejectedValue(new Error("Use the newest code")), password = vi.spyOn(s.runtime.auth, "changePassword").mockRejectedValue(new Error("Current password is wrong"));
