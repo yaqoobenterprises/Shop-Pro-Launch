@@ -58,10 +58,13 @@ project, real account, or production financial data was changed.
 
 ## Verification and remaining work
 
-Focused data/auth/replay tests: 21 passed. Docker start/reset apply all eight
+Focused data/auth/replay tests: 22 passed. Docker start/reset apply all eight
 migrations; required database/auth/REST/gateway containers are running.
-All six gates passed (234 tests after the final drawings/bank/item regression,
-typecheck, tokens, build, size and 5 Playwright checks). Formal Docker `test:live`, CI
+All six gates passed (234 tests, typecheck, tokens, build, size and 5 Playwright
+checks). Final network-backoff hardening adds a failed-pull regression: pulls
+also honor 1/2/5/10/30-second deadlines, including early focus/run requests.
+It passes the focused suite and typecheck; the complete 235-test suite is
+run again on the live branch and in CI. Formal Docker `test:live`, CI
 integration and final recovery timings belong to the second PR.
 
 Runtime dependency audit: 0 vulnerabilities. The full audit still reports

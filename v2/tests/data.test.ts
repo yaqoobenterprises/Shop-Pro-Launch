@@ -547,6 +547,28 @@ describe("durable offline data and ordered sync", () => {
       sent.every((args) => JSON.stringify(args) === JSON.stringify(sent[0])),
     ).toBe(true);
   });
+  it("backs off failed pulls at 1, 2, 5, 10 and 30 seconds, including early focus/run requests", async () => {
+    const s = await sandbox();
+    let reads = 0;
+    s.transport.rpc = async <T>() => {
+      reads++;
+      throw new AppError("network", "Unavailable", true);
+    };
+    await s.book.post(s.draft());
+    s.connect();
+    await s.sync.run();
+    expect(reads).toBe(1);
+    for (const [index, delay] of [1000, 2000, 5000, 10000, 30000].entries()) {
+      s.advance(delay - 1);
+      await s.sync.run();
+      expect(reads).toBe(index + 1);
+      s.advance(1);
+      await s.sync.run();
+      expect(reads).toBe(index + 2);
+    }
+    expect(s.store.getSnapshot().meta.cursor).toBe(0);
+    expect(s.store.getSnapshot().outbox[0]?.attempts).toBe(0);
+  });
   it("does not apply a late pull after stop or auth/org disposal", async () => {
     const s = await sandbox(),
       page = await rpc<PullPage>(f.db, "pull_changes", s.org, 0, 500);

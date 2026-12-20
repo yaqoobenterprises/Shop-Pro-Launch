@@ -7,6 +7,7 @@ import type { LocalStore } from "./store";
 import type { OutboxItem, PullPage, ServerEntry, Transport } from "./types";
 
 const tails = new Map<string, Promise<void>>();
+const backoff = [1000, 2000, 5000, 10000, 30000];
 async function exclusive(name: string, action: () => Promise<void>) {
   if (typeof navigator !== "undefined" && navigator.locks)
     return navigator.locks.request(name, action);
@@ -39,6 +40,8 @@ export class Sync {
   private busy = false;
   private unavailable = false;
   private retry?: ReturnType<typeof setTimeout>;
+  private readFailures = 0;
+  private resumeAt = 0;
   private interval?: ReturnType<typeof setInterval>;
   private events?: EventTarget;
   private unsubscribe: () => void;
@@ -107,6 +110,12 @@ export class Sync {
         this.refreshStatus();
         return;
       }
+      if (this.resumeAt > this.now()) {
+        this.unavailable = true;
+        this.schedule(this.resumeAt - this.now());
+        this.refreshStatus();
+        return;
+      }
       this.busy = true;
       this.unavailable = false;
       this.refreshStatus();
@@ -122,6 +131,8 @@ export class Sync {
             if (i.status === "sending") i.status = "queued";
         });
         await this.pull(alive);
+        this.readFailures = 0;
+        this.resumeAt = 0;
         while (alive() && this.online()) {
           const state = this.store.getSnapshot(),
             held = heldItems(state.outbox);
@@ -171,11 +182,7 @@ export class Sync {
               if (!i) return;
               if (e.retryable) {
                 i.status = "queued";
-                i.retry_at =
-                  this.now() +
-                  [1000, 2000, 5000, 10000, 30000][
-                    Math.min(i.attempts - 1, 4)
-                  ]!;
+                i.retry_at = this.now() + backoff[Math.min(i.attempts - 1, 4)]!;
               } else {
                 i.status = "rejected";
                 i.error = {
@@ -256,7 +263,11 @@ export class Sync {
         if (alive()) {
           const e = appError(error);
           this.unavailable = true;
-          if (e.retryable) this.schedule(1000);
+          if (e.retryable) {
+            const delay = backoff[Math.min(this.readFailures++, 4)]!;
+            this.resumeAt = this.now() + delay;
+            this.schedule(delay);
+          }
         }
       } finally {
         this.busy = false;
