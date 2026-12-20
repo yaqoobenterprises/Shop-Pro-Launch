@@ -25,3 +25,13 @@
 .totp-qr { display: block; background: var(--surface); border-radius: var(--r-md); }
 @media (max-width: 1023px) { .balance-sides { grid-template-columns: 1fr; } }
 @media (max-width: 719px) { .settings-layout { grid-template-columns: 1fr; } .settings-tabs { flex-direction: row; flex-wrap: wrap; } .book-picker-row { grid-template-columns: 1fr; } .journal-input-row, .journal-input-row:has(.field:nth-child(4)) { grid-template-columns: 1fr 1fr; } .journal-input-row > .field:first-child { grid-column: 1 / -1; } }
+/* Chart of accounts: every group's table uses the same columns so codes, balances and actions line up down the page. */
+@media (min-width: 720px) {
+  .accounts-card table { table-layout: fixed; }
+  .accounts-card th:nth-child(1) { width: 96px; }
+  .accounts-card th:nth-child(3) { width: 160px; }
+  .accounts-card th:nth-child(4) { width: 112px; text-align: right; }
+  .accounts-card td:nth-child(4) { text-align: right; }
+}
+.system-mark { display: inline-flex; color: var(--ink-3); }
+.system-mark svg { width: 14px; height: 14px; }

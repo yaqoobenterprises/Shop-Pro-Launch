@@ -21,11 +21,11 @@ export default function AccountsPage() {
   const groups = accountsReport(book, book.today, archived);
   return <div className="daily-stack"><HeaderActions><Button variant="primary" onClick={() => setEditing(null)}>Add account</Button></HeaderActions>
     <label className="checkbox-label"><input type="checkbox" checked={archived} onChange={e => set({ archived: e.target.checked ? "1" : null })} />Show archived</label>
-    {groups.map(g => <Card key={g.type} title={labels[g.type]}><Table label={labels[g.type]} data={g.rows.map(r => ({ ...r, id: r.account_id }))} onRowClick={r => router.navigate(`/ledger?account=${r.id}`)} columns={[
+    {groups.map(g => <Card key={g.type} title={labels[g.type]} className="accounts-card"><Table label={labels[g.type]} data={g.rows.map(r => ({ ...r, id: r.account_id }))} onRowClick={r => router.navigate(`/ledger?account=${r.id}`)} columns={[
       { key: "code", label: "Code", mobile: "meta", render: r => r.code > 0 ? r.code : <span role="img" aria-label="Waiting to sync"><Clock3 /></span> },
-      { key: "name", label: "Name", mobile: "title", render: r => <span className="row"><Link href={`/ledger?account=${r.id}`}>{r.name}</Link>{r.account.is_system && <span className="row meta"><LockKeyhole aria-hidden="true" />Built-in account</span>}{r.account.archived_at && <span className="meta">Archived</span>}</span> },
+      { key: "name", label: "Name", mobile: "title", render: r => <span className="row"><Link href={`/ledger?account=${r.id}`}>{r.name}</Link>{r.account.is_system && <span className="system-mark" title="Built-in account, used by quick entries"><LockKeyhole aria-hidden="true" /><span className="sr-only">Built-in account</span></span>}{r.account.archived_at && <span className="meta">Archived</span>}</span> },
       { key: "balance", label: "Balance (Rs)", numeric: true, render: r => formatMoney(r.balance) },
-      { key: "id", label: "Actions", mobile: "action", render: r => !r.account.is_system ? <Button variant="ghost" size="sm" onClick={e => { e.stopPropagation(); setEditing(r.account); }}>Edit {r.name}</Button> : null },
+      { key: "id", label: "Actions", mobile: "action", render: r => !r.account.is_system ? <Button variant="ghost" size="sm" onClick={e => { e.stopPropagation(); setEditing(r.account); }} aria-label={`Edit ${r.name}`}>Edit</Button> : null },
     ]} /><div className="transaction-footer"><strong>{labels[g.type]} total</strong><strong className="number">{money(g.total)}</strong></div><ReportNote /></Card>)}
     {editing !== undefined && <AccountDrawer account={editing ?? undefined} onClose={() => setEditing(undefined)} />}
   </div>;

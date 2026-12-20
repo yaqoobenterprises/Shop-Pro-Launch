@@ -33,7 +33,8 @@ verify_enabled = true
 [studio]
 enabled = false
 [storage]
-enabled = false
+enabled = true
+file_size_limit = "256KiB"
 [realtime]
 enabled = false
 [analytics]

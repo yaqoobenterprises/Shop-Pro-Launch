@@ -22,8 +22,8 @@ export default function LedgerPage() {
     </div><h2>{title}</h2><Figures cells={[{ label: "Opening balance", value: balanceWords(r.opening, r.normal) }, { label: "Debits", value: formatMoney(r.debit, { rs: true }) }, { label: "Credits", value: formatMoney(r.credit, { rs: true }) }, { label: "Closing balance", value: balanceWords(r.closing, r.normal) }]} /><ReportNote to={p.to} />
     <Card title="Ledger"><Table label="Ledger" data={r.rows} onRowClick={row => { if (row.entry_id) set({ edit: row.entry_id }); }} columns={[
       { key: "date", label: "Date", mobile: "meta", render: row => dateLabel(row.date) }, { key: "memo", label: "Particulars", mobile: "title", render: row => row.entry_id ? describeEntry(book, book.entries.get(row.entry_id)!).title : row.memo },
-      { key: "entry_no", label: "Entry", render: row => row.entry_id ? <EntryNumber entry={book.entries.get(row.entry_id)!} /> : null }, { key: "debit", label: "Debit (Rs)", numeric: true, render: row => formatMoney(row.debit) },
-      { key: "credit", label: "Credit (Rs)", numeric: true, render: row => formatMoney(row.credit) }, { key: "balance", label: "Balance (Rs)", numeric: true, render: row => balanceWords(row.balance, r.normal).replace("Rs ", "") },
+      { key: "entry_no", label: "Entry", render: row => row.entry_id ? <EntryNumber entry={book.entries.get(row.entry_id)!} /> : null }, { key: "debit", label: "Debit (Rs)", numeric: true, render: row => row.debit ? formatMoney(row.debit) : "" },
+      { key: "credit", label: "Credit (Rs)", numeric: true, render: row => row.credit ? formatMoney(row.credit) : "" }, { key: "balance", label: "Balance (Rs)", numeric: true, render: row => balanceWords(row.balance, r.normal).replace("Rs ", "") },
     ]} /><ReportNote to={p.to} /></Card>
   </div>;
 }

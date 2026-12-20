@@ -7,7 +7,7 @@ import { Card } from "../../ui/Card";
 import { KpiStrip } from "../../ui/KpiStrip";
 import { Table } from "../../ui/Table";
 import { Button } from "../../ui/Button";
-import { Input } from "../../ui/Input";
+import { SearchInput } from "../../ui/Input";
 import { Empty } from "../../ui/Empty";
 import { Link } from "../navigation";
 import { describeEntry } from "../describe";
@@ -35,7 +35,7 @@ export default function ItemsPage() {
         { key: "runningQtyMilli", label: "Balance", numeric: true, mobile: "value", render: r => formatQty(r.runningQtyMilli) }, { key: "running_value", label: "Value (Rs)", numeric: true, render: r => formatMoney(r.running_value) },
       ]} /><ReportNote from={period.from} to={period.to} /></Card>
     </> : <><KpiStrip cells={[{ label: "Stock value", paisa: report.value, meta: "At average cost" }, { label: "Items", value: report.count, meta: "Active items" }, { label: "Out of stock", value: report.out, meta: "Zero or below" }]} /><ReportNote />
-      <div className="daily-toolbar"><Input aria-label="Search items" value={q} onChange={e => set({ q: e.target.value || null }, true)} /><label className="checkbox-label"><input type="checkbox" checked={showArchived} onChange={e => set({ archived: e.target.checked ? "1" : null })} />Show archived</label></div>
+      <div className="daily-toolbar"><SearchInput aria-label="Search items" placeholder="Search items" value={q} onChange={e => set({ q: e.target.value || null }, true)} /><label className="checkbox-label"><input type="checkbox" checked={showArchived} onChange={e => set({ archived: e.target.checked ? "1" : null })} />Show archived</label></div>
       <Card title="Stock"><Table label="Items" data={rows} onRowClick={r => set({ id: r.id, q: null })} columns={[
         { key: "item_id", label: "Item", render: r => <strong>{r.item.name}{r.item.archived_at ? " · Archived" : ""}</strong> }, { key: "qtyMilli", label: "On hand", numeric: true, mobile: "meta", mobileLabel: "On hand:", render: r => `${formatQty(r.qtyMilli)} ${r.item.unit}` },
         { key: "unit_cost", label: "Avg cost (Rs)", numeric: true, render: r => costs(r.unit_cost) }, { key: "item_id", label: "Sale price (Rs)", numeric: true, render: r => formatMoney(r.item.sale_price) }, { key: "value", label: "Value (Rs)", numeric: true, render: r => formatMoney(r.value) },
