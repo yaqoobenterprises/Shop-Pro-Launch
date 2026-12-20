@@ -211,7 +211,7 @@ export function project(source: LocalState): {
           book.post({
             ...p,
             input: inputFromSql(p.input),
-            created_at: item.created_at,
+            created_at: typeof p.created_at === "string" ? p.created_at : item.created_at,
           } as unknown as Draft);
       } else if (item.fn === "update_entry")
         book.update(id, {
@@ -310,6 +310,59 @@ export class BookStore extends Atom<Book | null> {
   async restore(id: string): Promise<string> {
     return this.entryWrite("restore_entry", id);
   }
+  async discardRejected(op_id: string): Promise<void> {
+    await this.store.update(state => {
+      const item = state.outbox.find(i => i.op_id === op_id);
+      if (!item || item.status !== "rejected") throw new AppError("review", "This entry no longer needs review");
+      state.outbox = state.outbox.filter(i => i.op_id !== op_id);
+      // No server row or other operation is removed, including dependent drafts.
+      for (const dependent of state.outbox) if (dependent.after_op_id === op_id) delete dependent.after_op_id;
+      persistProjection(state);
+    });
+    this.kick();
+  }
+  async retryRejected(op_id: string, draft: Draft): Promise<string> {
+    const request = crypto.randomUUID();
+    await this.store.update(state => {
+      const at = state.outbox.findIndex(i => i.op_id === op_id && i.status === "rejected");
+      const old = state.outbox[at];
+      if (!old || !["post_entry", "update_entry"].includes(old.fn)) throw new AppError("review", "This entry no longer needs review");
+      const oldId = target(old)!, id = old.fn === "post_entry" ? request : oldId;
+      const book = project(state).book;
+      if (!book) throw new AppError("business", "Choose a business first");
+      if (old.fn === "post_entry") book.post({ ...draft, id }); else book.update(id, draft);
+      const version = state.entries.find(r => r.id === id)?.server?.edit_version;
+      const p = { ...draft, id, input: inputToSql(draft.input), ...(old.fn === "post_entry" ? { device_id: state.meta.deviceId } : { op_id: request, version }) };
+      state.outbox[at] = { op_id: request, fn: old.fn, args: { p_org: state.meta.orgId, p }, created_at: old.created_at, status: "queued", attempts: 0 };
+      for (const item of state.outbox) if (item.after_op_id === op_id) {
+        item.after_op_id = request; delete item.prepared;
+        if (id !== oldId) { if (object(item.args.p).id === oldId) object(item.args.p).id = id; if (item.args.p_id === oldId) item.args.p_id = id; }
+      }
+      persistProjection(state);
+      if (old.fn === "post_entry") state.entries.find(r => r.id === id)!.post_request = requestKey(p);
+    });
+    this.kick();
+    return request;
+  }
+  /** Person and optional opening are committed together, in queue order. */
+  async addPerson(p: { id: string; name: string; kind: Person["kind"]; phone: string }, opening?: Draft): Promise<void> {
+    if (!p.name.trim()) throw new EngineError("name", "Enter a name");
+    await this.store.update(state => {
+      if (state.people.some(r => r.id === p.id) || state.outbox.some(i => i.op_id === p.id)) return;
+      state.outbox.push({ op_id: p.id, fn: "save_person", args: { p_org: state.meta.orgId, p: { ...p, op_id: p.id } },
+        created_at: nextCreatedAt(state.outbox), status: "queued", attempts: 0 });
+      if (opening) {
+        const book = project(state).book;
+        if (!book) throw new AppError("business", "Choose a business first");
+        book.post(opening);
+        const args = { p_org: state.meta.orgId, p: { ...opening, device_id: state.meta.deviceId, input: inputToSql(opening.input) } };
+        state.outbox.push({ op_id: opening.id, fn: "post_entry", args, created_at: nextCreatedAt(state.outbox), status: "queued", attempts: 0 });
+      }
+      persistProjection(state);
+      if (opening) state.entries.find(r => r.id === opening.id)!.post_request = requestKey(state.outbox.find(i => i.op_id === opening.id)!.args.p);
+    });
+    this.kick();
+  }
   private async entryWrite(
     fn: WriteFunction,
     id: string,
@@ -344,7 +397,7 @@ export class BookStore extends Atom<Book | null> {
       if (!book) throw new AppError("business", "Choose a business first");
       const created_at = nextCreatedAt(state.outbox),
         before = book.entries.get(id);
-      if (fn === "post_entry") book.post({ ...(draft as Draft), created_at });
+      if (fn === "post_entry") book.post({ ...(draft as Draft), created_at: draft?.created_at ?? created_at });
       else if (fn === "update_entry") book.update(id, draft!);
       else if (fn === "delete_entry") book.remove(id);
       else book.restore(id);

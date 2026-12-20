@@ -1,0 +1,119 @@
+import { Book } from "./book";
+import type { Draft, Entry, Person } from "./types";
+import { accountBalances, ageing, ledger, personBalances, profitAndLoss } from "./reports";
+import { averageValue, round, safe, valueAt } from "./math";
+import { compare } from "./indexes";
+import { object } from "./validation";
+
+export type Period = { from: string; to: string };
+const sum = (values: number[]) => safe(values.reduce((s, n) => s + BigInt(n), 0n));
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+export function previousPeriod(p: Period): Period {
+  const length = Date.parse(p.to) - Date.parse(p.from) + 86400000;
+  return { from: iso(new Date(Date.parse(p.from) - length)), to: iso(new Date(Date.parse(p.from) - 86400000)) };
+}
+export function profitSummary(book: Book, p: Period) {
+  const rows = profitAndLoss(book, p.from, p.to);
+  const income = sum(rows.filter(r => r.type === "income").map(r => r.amount));
+  const expenses = sum(rows.filter(r => r.type === "expense").map(r => r.amount));
+  return { income, expenses, net: sum([income, -expenses]), rows };
+}
+export function pendingCount(book: Book, p: Period) {
+  return [...book.entries.values()].filter(e => e.pending && e.date >= p.from && e.date <= p.to).length;
+}
+export function entryFlow(e: Entry): "in" | "out" | "none" {
+  if (["sale", "receive", "owner_in", "loan_in"].includes(e.kind)) return "in";
+  if (["purchase", "expense", "pay", "owner_out", "loan_out"].includes(e.kind)) return "out";
+  return "none";
+}
+export function flowTotals(entries: Entry[]) {
+  return { incoming: sum(entries.filter(e => !e.deleted_at && entryFlow(e) === "in").map(e => e.amount)),
+    outgoing: sum(entries.filter(e => !e.deleted_at && entryFlow(e) === "out").map(e => e.amount)) };
+}
+export function peopleSummary(book: Book, to: string) {
+  const balances = personBalances(book, to);
+  const rows = [...book.people.values()].map(person => {
+    const role = (name: string) => sum(balances.filter(r => r.person_id === person.id && book.accounts.get(r.account_id)?.role === name).map(r => r.balance));
+    const receivable = role("receivable"), payable = role("payable"), loan = role("loan");
+    const customerAdvance = role("customer_advance"), supplierAdvance = role("supplier_advance");
+    return { person, receivable, payable, loan, customerAdvance, supplierAdvance,
+      advance: sum([customerAdvance, supplierAdvance]),
+      balance: sum([receivable, supplierAdvance, -payable, -customerAdvance, -loan]) };
+  }).sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance) || a.person.name.localeCompare(b.person.name));
+  return { rows, receivable: sum(rows.map(r => r.receivable)), payable: sum(rows.map(r => sum([r.payable, r.loan]))),
+    net: sum(rows.map(r => r.balance)) };
+}
+export function dailySeries(book: Book, p: Period) {
+  const monthly = Date.parse(p.to) - Date.parse(p.from) >= 62 * 86400000;
+  const buckets = new Map<string, { income: number[]; expenses: number[] }>();
+  for (let d = new Date(p.from); iso(d) <= p.to;) {
+    const key = iso(d).slice(0, monthly ? 7 : 10);
+    buckets.set(key, { income: [], expenses: [] });
+    if (monthly) { d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1); } else d.setUTCDate(d.getUTCDate() + 1);
+  }
+  for (const lines of book.lines.values()) for (const l of lines) {
+    if (l.date < p.from || l.date > p.to || book.entries.get(l.entry_id)?.kind === "close") continue;
+    const a = book.accounts.get(l.account_id)!;
+    const bucket = buckets.get(l.date.slice(0, monthly ? 7 : 10))!;
+    if (a.type === "income") bucket.income.push(sum([l.credit, -l.debit]));
+    if (a.type === "expense") bucket.expenses.push(sum([l.debit, -l.credit]));
+  }
+  return [...buckets].map(([date, b]) => {
+    const income = sum(b.income), expense = sum(b.expenses);
+    return { date, income, expense, net: sum([income, -expense]) };
+  });
+}
+export function overviewReport(book: Book, p: Period) {
+  const current = profitSummary(book, p), previous = previousPeriod(p), was = profitSummary(book, previous);
+  const cash = accountBalances(book, p.to).filter(r => r.role === "cash" || r.role === "bank");
+  const cashWas = sum(accountBalances(book, previous.to).filter(r => r.role === "cash" || r.role === "bank").map(r => r.balance));
+  const people = peopleSummary(book, p.to);
+  const late = ageing(book, "receivable", p.to).flatMap(r => {
+    const amount = sum([r.d31_60, r.d61_90, r.d90_plus]);
+    if (!amount) return [];
+    const charges = book.indexes.rows(`p:${book.roleAccount("receivable").id}:${r.person_id}`).filter(l => l.date <= p.to && l.debit > 0).reverse();
+    let left = BigInt(r.total), oldest = p.to;
+    for (const l of charges) { if (left <= 0n) break; oldest = l.date; left -= BigInt(l.debit); }
+    const days = Math.floor((Date.parse(p.to) - Date.parse(oldest)) / 86400000);
+    return [{ person: book.people.get(r.person_id)!, amount, days }];
+  });
+  return { ...current, previous, was, cash, cashTotal: sum(cash.map(r => r.balance)), cashWas, people, late,
+    series: dailySeries(book, p), pending: pendingCount(book, p), balancePending: pendingCount(book, { from: "2000-01-01", to: p.to }) };
+}
+/** A copied Book runs the exact post/update path, including position and date-sensitive costing. */
+export function previewDraft(book: Book, draft: Draft, editing = false) {
+  const copy = book.fork();
+  const entry = editing ? copy.update(draft.id, draft) : copy.post(draft);
+  const lines = copy.lines.get(entry.id) ?? [];
+  return { entry, lines, debit: sum(lines.map(l => l.debit)), credit: sum(lines.map(l => l.credit)) };
+}
+export function itemRowTotals(rows: { qtyMilli: number; price: number }[]) {
+  const amounts = rows.map(r => valueAt(r.qtyMilli, r.price));
+  return { amounts, total: sum(amounts) };
+}
+export function itemDefaultCost(book: Book, item: string, date: string) {
+  const before = { date, no: null, created_at: "9999-12-31T23:59:59Z", id: "\uffff" } as Entry;
+  return averageValue(book.stock(item, before), 1000);
+}
+export function popularAccounts(book: Book, type: "income" | "expense") {
+  const counts = new Map<string, number>();
+  for (const e of [...book.entries.values()].sort(compare).slice(-500)) if (!e.deleted_at) {
+    const i = object(e.input), id = i[type === "income" ? "income_account_id" : "expense_account_id"];
+    if (typeof id === "string") counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return [...book.accounts.values()].filter(a => a.type === type && !a.archived_at && !a.role)
+    .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.code - b.code);
+}
+export function personStatement(book: Book, person: Person, p: Period) {
+  const rows = ledger(book, null, person.id, p.from, p.to);
+  const lines = [...book.lines.values()].flat().filter(l => l.person_id === person.id && !!book.accounts.get(l.account_id)?.control && l.date >= p.from && l.date <= p.to)
+    .sort((a, b) => compare(book.entries.get(a.entry_id)!, book.entries.get(b.entry_id)!) || a.id - b.id);
+  const fy = Number(book.today.slice(0, 4)) - (Number(book.today.slice(5, 7)) < book.organization.fy_start_month ? 1 : 0);
+  const fyStart = `${fy}-${String(book.organization.fy_start_month).padStart(2, "0")}-01`;
+  const volume = sum([...book.entries.values()].filter(e => !e.deleted_at && e.person_ids.includes(person.id) && e.date >= fyStart && e.date <= book.today &&
+    (person.kind === "customer" ? e.kind === "sale" : person.kind === "supplier" ? ["purchase", "expense"].includes(e.kind) : e.kind === "loan_in") && (person.kind === "lender" || !object(e.input).money_account_id)).map(e => e.amount));
+  return { rows: rows.map((r, i) => ({ ...r, account_id: i ? lines[i - 1]!.account_id : null })), closing: rows.at(-1)!.balance, volume };
+}
+export function percentageChange(now: number, before: number): number | null {
+  return before ? safe(round((BigInt(now) - BigInt(before)) * 100n, BigInt(Math.abs(before)))) : null;
+}

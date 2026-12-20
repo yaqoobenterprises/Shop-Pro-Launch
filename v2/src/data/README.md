@@ -55,6 +55,12 @@ Acknowledgements retain that edit counter for dependent queued writes. A
 backdated posting may change `version` and lines without invalidating a queued
 edit or delete. Sync row ordering continues to use `version`.
 
+Task 06 adds `discardRejected` (outbox-only), atomic validated `retryRejected`
+with a fresh request identity, and `addPerson` with an optional control-account
+opening in the same local transaction. Queue order uses `created_at`, not IDB
+primary-key order. Quick drafts retain a stable `created_at` for preview/replay
+position; queue timestamps remain separately monotonic.
+
 
 Task 05 startup opens the remembered user's IndexedDB books before SDK
 construction or cloud requests. Auth retains the cached identity on retryable

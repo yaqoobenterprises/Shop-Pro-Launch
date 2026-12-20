@@ -38,6 +38,8 @@ export function Chart({
   const y = (value: number) => 180 - ((value - min) / span) * 152,
     x = (i: number) => 64 + ((i + 0.5) * (width - 100)) / rows.length;
   const active = hot === null ? undefined : rows[hot];
+  const labelEvery = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor((width - 100) / 64))));
+  const barWidth = Math.max(1, Math.min(16, (width - 100) / rows.length / 2 - 2));
   return (
     <figure ref={container} className="chart" style={{ margin: 0 }}>
       <svg
@@ -93,9 +95,9 @@ export function Chart({
                 <rect
                   key={key}
                   className="chart-bar"
-                  x={x(i) + (j ? 2 : -18)}
+                  x={x(i) + (j ? 1 : -barWidth - 1)}
                   y={Math.min(y(0), y(r[key]))}
-                  width="16"
+                  width={barWidth}
                   height={Math.max(1, Math.abs(y(0) - y(r[key])))}
                   rx="6"
                   fill={j ? "var(--chart-out)" : "var(--chart-in)"}
@@ -112,7 +114,7 @@ export function Chart({
                 />
               ))}
             <text x={x(i)} y="206" textAnchor="middle" className="chart-axis">
-              {r.label}
+              {i % labelEvery === 0 || i === rows.length - 1 ? r.label : ""}
             </text>
             <rect
               className="chart-hit"

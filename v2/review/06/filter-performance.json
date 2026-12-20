@@ -1,0 +1,51 @@
+{
+  "entries": 10000,
+  "indexMs": 156.2550000000001,
+  "results": [
+    {
+      "q": "c",
+      "milliseconds": 5.190400000000409,
+      "count": 10000
+    },
+    {
+      "q": "co",
+      "milliseconds": 6.911099999999351,
+      "count": 10000
+    },
+    {
+      "q": "cou",
+      "milliseconds": 5.458999999999833,
+      "count": 10000
+    },
+    {
+      "q": "coun",
+      "milliseconds": 3.5931000000000495,
+      "count": 10000
+    },
+    {
+      "q": "counter",
+      "milliseconds": 15.872699999999895,
+      "count": 10000
+    },
+    {
+      "q": "counter 999",
+      "milliseconds": 3.5570000000006985,
+      "count": 11
+    },
+    {
+      "q": "50.50",
+      "milliseconds": 2.599600000000464,
+      "count": 1
+    },
+    {
+      "q": "sales",
+      "milliseconds": 2.087199999999939,
+      "count": 10000
+    },
+    {
+      "q": "missing",
+      "milliseconds": 2.6718000000000757,
+      "count": 0
+    }
+  ]
+}

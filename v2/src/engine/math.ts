@@ -1,10 +1,14 @@
 export class EngineError extends Error {
+  readonly field: string | undefined;
   constructor(
     public readonly code: string,
     message: string,
   ) {
     super(message);
     this.name = "EngineError";
+    this.field = ({ amount: "amount", account: "category", money_account: "account",
+      person: "person", item: "items", qty: "items", memo: "memo", date: "date",
+      date_future: "date", date_locked: "date" } as Record<string, string>)[code];
   }
 }
 export function fail(code: string, message: string): never {

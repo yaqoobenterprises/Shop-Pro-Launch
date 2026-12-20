@@ -76,6 +76,7 @@ export default function UiPage() {
   const { theme, setTheme } = useTheme(),
     [state, setState] = useState<(typeof states)[number]>("Default"),
     [amount, setAmount] = useState(5295000),
+    [expression, setExpression] = useState("1200+350"),
     [person, setPerson] = useState("kashif"),
     [date, setDate] = useState("2026-12-20"),
     [period, setPeriod] = useState({ from: "2026-12-01", to: "2026-12-20" }),
@@ -322,6 +323,7 @@ export default function UiPage() {
                 <span className="meta number">
                   {formatMoney(amount, { rs: true })}
                 </span>
+                <Field label="Calculator expression" error={error ? "Enter an amount" : undefined}><AmountInput textValue={expression} onTextChange={setExpression} onValueChange={() => {}} disabled={disabled || loading} className={stateClass} /></Field>
               </div>
             </Story>
             <Story name="Picker">
@@ -331,6 +333,8 @@ export default function UiPage() {
                   error={error ? "Choose a customer" : undefined}
                 >
                   <Picker
+                    addLabel="New person"
+                    onAdd={() => toast("Add person selected")}
                     id="customer-picker"
                     label="Choose customer"
                     value={person}
@@ -403,6 +407,7 @@ export default function UiPage() {
                 <header className="row spread" data-period-header>
                   <h3>Daily book</h3>
                   <PeriodPicker
+                    allDates
                     value={period}
                     onValueChange={setPeriod}
                     disabled={disabled}
@@ -438,6 +443,7 @@ export default function UiPage() {
                     label: "Receivable",
                     paisa: empty ? 0 : 5295000,
                     meta: "12 customers",
+                    href: "#data",
                   },
                   {
                     label: "Payable",
@@ -559,8 +565,8 @@ export default function UiPage() {
                     empty
                       ? []
                       : [
-                          { label: "Receivable", paisa: 5295000 },
-                          { label: "Payable", paisa: 2850000 },
+                          { label: "Receivable", paisa: 5295000, onSelect: () => toast("Receivable selected") },
+                          { label: "Payable", paisa: 2850000, onSelect: () => toast("Payable selected") },
                         ]
                   }
                 />,

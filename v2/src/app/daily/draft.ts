@@ -1,0 +1,62 @@
+import type { Book } from "../../engine/book";
+import type { Draft, Entry, EntryKind, PersonKind } from "../../engine/types";
+import { EngineError } from "../../engine/types";
+import { object } from "../../engine/validation";
+import { formatMoney, parseAmount } from "../../lib/money";
+import { formatQty, parseQty } from "../../lib/qty";
+import { popularAccounts } from "../../engine/daily-reports";
+export const primaryKinds = ["sale", "expense", "receive", "pay"] as const;
+export const moreKinds = ["purchase", "transfer", "owner_in", "owner_out", "loan_in", "loan_out"] as const;
+export const quickKinds: readonly EntryKind[] = [...primaryKinds, ...moreKinds];
+export const personKinds: Partial<Record<EntryKind, PersonKind>> = { sale: "customer", receive: "customer", expense: "supplier", purchase: "supplier", pay: "supplier", loan_in: "lender", loan_out: "lender" };
+export type ItemRow = { key: string; item: string; qty: string; price: string };
+export type FormDraft = { id: string; created_at: string; kind: EntryKind; mode: "amount" | "items"; amount: string; rows: ItemRow[]; category: string;
+  method: "cash" | "bank" | "credit"; account: string; to: string; person: string; date: string; memo: string; original?: unknown };
+export const newRow = (): ItemRow => ({ key: crypto.randomUUID(), item: "", qty: "", price: "" });
+export const itemsMode = (q: FormDraft) => q.kind === "purchase" || (q.kind === "sale" && q.mode === "items");
+export const canCredit = (kind: EntryKind) => ["sale", "expense", "purchase"].includes(kind);
+export const needsPerson = (q: FormDraft) => (canCredit(q.kind) && q.method === "credit") || ["receive", "pay", "loan_in", "loan_out"].includes(q.kind);
+export function freshDraft(book: Book, kind: EntryKind = "sale", date = book.today): FormDraft {
+  const cash = book.roleAccount("cash").id, banks = [...book.accounts.values()].filter(a => a.role === "bank" && !a.archived_at);
+  return { id: crypto.randomUUID(), created_at: new Date().toISOString(), kind, mode: kind === "purchase" ? "items" : "amount", amount: "", rows: kind === "purchase" ? [newRow()] : [],
+    category: popularAccounts(book, kind === "expense" ? "expense" : "income")[0]?.id ?? "", method: "cash", account: cash, to: banks[0]?.id ?? "", person: "", date, memo: "" };
+}
+export function formFromEntry(book: Book, e: Pick<Entry, "id" | "kind" | "input" | "date" | "memo">): FormDraft {
+  const i = object(e.input), rows = Array.isArray(i.items) ? i.items.map(raw => {
+    const r = object(raw);
+    return { key: crypto.randomUUID(), item: String(r.item_id ?? ""), qty: formatQty(Number(r.qtyMilli)), price: formatMoney(Number(r.unit_price ?? r.unit_cost ?? 0)) };
+  }) : [];
+  const money = book.accounts.get(String(i.money_account_id ?? ""));
+  return { ...freshDraft(book, e.kind, e.date), id: e.id, amount: i.amount ? formatMoney(Number(i.amount)) : "", rows, mode: rows.length ? "items" : "amount",
+    category: String(i.income_account_id ?? i.expense_account_id ?? ""), method: money ? money.role === "cash" ? "cash" : "bank" : canCredit(e.kind) ? "credit" : "cash",
+    account: String(i.money_account_id ?? i.from_account_id ?? ""), to: String(i.to_account_id ?? ""), person: String(i.person_id ?? ""), memo: e.memo, original: e.input };
+}
+export function pricePaisa(text: string): number {
+  if (/^0(?:\.0{1,2})?$/.test(text.trim())) return 0;
+  const parsed = parseAmount(text);
+  if (!parsed.ok) throw new EngineError("amount", "Enter an amount");
+  return parsed.paisa;
+}
+export function toDraft(q: FormDraft): Draft {
+  if (!quickKinds.includes(q.kind)) return { id: q.id, kind: q.kind, date: q.date, memo: q.memo, input: q.original };
+  const input: Record<string, unknown> = {};
+  if (itemsMode(q)) {
+    input.items = q.rows.map(r => {
+      let qtyMilli: number;
+      try { qtyMilli = parseQty(r.qty); } catch { throw new EngineError("qty", "Enter a quantity with at most 3 decimals"); }
+      let price: number;
+      try { price = pricePaisa(r.price); } catch { throw new EngineError("item", `Enter a ${q.kind === "purchase" ? "cost" : "price"} on every row`); }
+      return { item_id: r.item, qtyMilli, [q.kind === "purchase" ? "unit_cost" : "unit_price"]: price };
+    });
+  } else {
+    const parsed = parseAmount(q.amount);
+    if (!parsed.ok) throw new EngineError("amount", "Enter an amount");
+    input.amount = parsed.paisa;
+  }
+  if (q.kind === "sale" && !itemsMode(q)) input.income_account_id = q.category;
+  if (q.kind === "expense") input.expense_account_id = q.category;
+  if (needsPerson(q)) input.person_id = q.person;
+  if (q.kind === "transfer") { input.from_account_id = q.account; input.to_account_id = q.to; }
+  else input.money_account_id = q.method === "credit" && canCredit(q.kind) ? null : q.account;
+  return { id: q.id, created_at: q.created_at, kind: q.kind, date: q.date, memo: q.memo, input };
+}

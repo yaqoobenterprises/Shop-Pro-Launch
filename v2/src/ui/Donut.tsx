@@ -5,7 +5,7 @@ export function Donut({
   items,
   label = "Total",
 }: {
-  items: { label: string; paisa: number }[];
+  items: { label: string; paisa: number; onSelect?: () => void }[];
   label?: string;
 }) {
   const id = useId(),
@@ -55,6 +55,7 @@ export function Donut({
                 strokeDasharray={`${Math.max(0.5, length - (positive.length > 1 ? 3 : 0))} ${circumference}`}
                 transform={`rotate(${rotation} 60 60)`}
                 opacity={hot !== null && hot !== i ? 0.35 : 1}
+                onClick={item.onSelect}
               />
             );
           })}
@@ -71,6 +72,8 @@ export function Donut({
           <button
             key={item.label}
             className="button ghost spread"
+            type="button"
+            onClick={item.onSelect}
             onPointerEnter={() => setHot(i)}
             onPointerLeave={() => setHot(null)}
             onFocus={() => setHot(i)}

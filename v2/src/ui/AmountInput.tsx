@@ -4,10 +4,14 @@ export function AmountInput({
   value,
   onValueChange,
   optional = false,
+  textValue,
+  onTextChange,
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> & {
   value?: number;
   optional?: boolean;
+  textValue?: string;
+  onTextChange?: (text: string) => void;
   onValueChange: (paisa: number) => void;
 }) {
   const generated = useId(),
@@ -32,7 +36,7 @@ export function AmountInput({
           id={id}
           className={`input amount-input number ${props.className ?? ""}`}
           inputMode="decimal"
-          value={text}
+          value={textValue ?? text}
           aria-invalid={error || props["aria-invalid"]}
           aria-describedby={
             error && !props["aria-invalid"]
@@ -41,22 +45,28 @@ export function AmountInput({
           }
           onChange={(e) => {
             setText(e.target.value);
+            onTextChange?.(e.target.value);
             setError(false);
           }}
           onBlur={(e) => {
-            if (optional && !text.trim()) {
+            const current = textValue ?? text;
+            if (optional && !current.trim()) {
               setError(false); onValueChange(0); props.onBlur?.(e); return;
             }
-            const result = parseAmount(text);
+            const result = parseAmount(current);
             setError(!result.ok);
             if (result.ok) {
               setText(formatMoney(result.paisa));
+              onTextChange?.(formatMoney(result.paisa));
               onValueChange(result.paisa);
             }
             props.onBlur?.(e);
           }}
         />
       </div>
+      {onTextChange && /[+*/]|\d\s*-/.test(textValue ?? text) && parseAmount(textValue ?? text).ok && (
+        <span className="meta expression-result">= {formatMoney((parseAmount(textValue ?? text) as { ok: true; paisa: number }).paisa)}</span>
+      )}
       {error && !props["aria-invalid"] && (
         <span id={`${id}-parse-error`} className="error" role="alert">
           Enter an amount

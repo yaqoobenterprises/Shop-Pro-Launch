@@ -3,7 +3,7 @@ import { formatMoney } from "../lib/money";
 export function KpiStrip({
   cells,
 }: {
-  cells: { label: string; paisa: number; meta: string; tone?: "pos" | "neg" }[];
+  cells: { label: string; paisa: number; meta: string; tone?: "pos" | "neg"; href?: string }[];
 }) {
   if (cells.length < 2 || cells.length > 4)
     throw new RangeError("Choose 2–4 KPI cells");
@@ -14,6 +14,7 @@ export function KpiStrip({
     >
       {cells.map((c) => (
         <div key={c.label} className="kpi-cell">
+          {c.href && <a href={c.href} className="kpi-link" aria-label={`View ${c.label.toLowerCase()}`} />}
           <span className="meta">{c.label}</span>
           <strong className={`figure number ${c.tone ? `tone-${c.tone}` : ""}`}>
             {formatMoney(c.paisa, { rs: true })}

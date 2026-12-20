@@ -5,6 +5,7 @@ import { DataRuntime } from "./data/runtime";
 import "./styles/tokens.css";
 import "./styles/ui.css";
 import "./styles/app.css";
+import "./styles/daily.css";
 async function start() {
   const root = createRoot(document.getElementById("root")!);
   if (import.meta.env.DEV && window.location.pathname === "/dev/ui") {
