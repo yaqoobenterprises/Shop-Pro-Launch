@@ -2,7 +2,7 @@
 
 Everything for v2 lives in `v2/`. Do not change files outside `v2/` unless the task says so. The old app at the repo root is frozen.
 
-Source of truth, in order: the task file you were given (`v2/tasks/NN-*.md`), then this file, then `docs/v2/DATABASE_PLAN.md`. When they differ, the higher one wins: follow it and list the difference in your report. Stop and ask only if the task contradicts itself or breaks a non-negotiable below.
+Source of truth, in order: the task file you were given (`v2/tasks/NN-*.md`), then this file, then `v2/DESIGN.md` (all UI work), then `docs/v2/DATABASE_PLAN.md`. When they differ, the higher one wins: follow it and list the difference in your report. Stop and ask only if the task contradicts itself or breaks a non-negotiable below.
 
 ## Non-negotiables
 
