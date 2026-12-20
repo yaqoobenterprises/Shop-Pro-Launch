@@ -3,6 +3,7 @@ import { useBook, useRejected, useSync } from "../data/hooks";
 import type { SyncStatus } from "../data/status";
 import { Button } from "../ui/Button";
 import { formatMoney } from "../lib/money";
+import { displayDate } from "../engine/validation";
 export function syncLabel(status: SyncStatus) {
   if (status.rejected) return `${status.rejected} not saved`;
   if (status.state === "offline") return `Offline · ${status.pending} pending`;
@@ -19,7 +20,7 @@ export function SyncIndicator({ onReview }: { onReview?: (opId: string) => void 
         const kind = p?.kind ?? entry?.kind ?? item.fn.replaceAll("_", " ");
         const date = p?.date ?? entry?.date;
         const amount = p?.input?.amount ?? entry?.amount;
-        return <li key={item.op_id}><div className="rejected-meta"><span>{kind.replaceAll("_", " ")}{date ? ` · ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Karachi" }).format(new Date(`${date}T12:00:00Z`))}` : ""}</span>{amount !== undefined && <span className="number">{formatMoney(amount, { rs: true })}</span>}</div><p>{item.error?.message}</p>{onReview && <Button size="sm" variant="ghost" onClick={() => onReview(item.op_id)}>Review</Button>}</li>;
+        return <li key={item.op_id}><div className="rejected-meta"><span>{kind.replaceAll("_", " ")}{date ? ` · ${displayDate(date)}` : ""}</span>{amount !== undefined && <span className="number">{formatMoney(amount, { rs: true })}</span>}</div><p>{item.error?.message}</p>{onReview && <Button size="sm" variant="ghost" onClick={() => onReview(item.op_id)}>Review</Button>}</li>;
       })}</ul><Popover.Close asChild><Button size="sm">Close</Button></Popover.Close>
     </Popover.Content></Popover.Portal></Popover.Root> : <span>{label}</span>}
   </div>;
