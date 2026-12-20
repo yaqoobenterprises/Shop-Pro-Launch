@@ -34,6 +34,13 @@ Branch: `v2/03-engine`. Code goes in `v2/src/engine/`. Pure TypeScript: no DOM, 
    - **Seeds:** run the suite with 3 different seeds.
 7. **Unit tests** for `qty.ts` (`parseQty('2.5') === 2500`, more than 3 decimals rejected, and so on) and for the BigInt value and cost maths.
 
+## Pre-approved database change
+
+- **Why:** `private.issue_cost` and `private.unit_cost` divide first (`value / qty`) and then multiply. With numeric precision, that can differ by 1 paisa from the exact result in rare cases.
+- **TS side:** compute it exactly. Issue cost is `round(value × q / qty)` for the part covered by stock, plus the last-cost part, with a single BigInt rational and one rounding.
+- **SQL side:** add migration `20261220000007_exact_cost.sql`, which rewrites both SQL functions to the same single-division form. This is approved in advance.
+- **Test:** add a test with a case where the two-step form is off by 1 paisa.
+
 ## Not in this task
 Storage, sync, Supabase client, UI.
 
