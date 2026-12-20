@@ -79,7 +79,7 @@ describe('posting kinds: exact paisa and stock quantities', () => {
     expected.sort((a, b) => Number(a[0]) - Number(b[0]));
     const e = await rpc(f.db, 'close_books', f.org, DAY, uid());
     expect(await f.lines(e.id)).toEqual(expected);
-    expect((await f.balances()).filter(a => ['income', 'expense'].includes(a.type)).every(a => a.balance === '0')).toBe(true);
+    expect((await f.balances()).filter(a => ['income', 'expense'].includes(a.type)).every(a => a.balance === 0)).toBe(true);
   });
 });
 
@@ -114,7 +114,7 @@ describe('settlement, inventory and rebuild recovery', () => {
     const rest = await f.post('sale', { items: [{ item_id: item, qty: 5, unit_price: 20000 }], money_account_id: f.byRole.cash });
     expect((await f.lines(rest.id)).find(l => l[0] === 5000)).toEqual([5000,57500,0,null,null,null]);
     const stock = (await report(f.db,'stock_on_hand',f.org,DAY)).find(i => i.item_id === item)!;
-    expect([stock.qty,stock.value]).toEqual(['0.000','0']);
+    expect([stock.qty,stock.value]).toEqual(['0.000',0]);
     const negative = await f.post('sale', { items: [{ item_id: item, qty: 2, unit_price: 20000 }], money_account_id: f.byRole.cash });
     expect((await f.lines(negative.id)).find(l => l[0] === 5000)).toEqual([5000,26000,0,null,null,null]);
     expect((await report(f.db,'stock_on_hand',f.org,DAY)).find(i => i.item_id === item)!.qty).toBe('-2.000');

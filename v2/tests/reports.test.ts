@@ -11,19 +11,19 @@ describe('reports, closing locks and sync', () => {
     await f.post('receive',{amount:3000,money_account_id:f.byRole.cash,person_id:c},'2020-02-01');
     await f.post('receive',{amount:9000,money_account_id:f.byRole.cash,person_id:c},'2020-03-01');
     const balances=await report(f.db,'account_balances',f.org,'2020-02-02');
-    expect(balances.find(a=>a.role==='receivable')!.balance).toBe('7000');
-    expect(balances.find(a=>a.code===4010)!.balance).toBe('10000');
-    expect(await report(f.db,'person_balances',f.org,'2020-02-02')).toEqual([{person_id:c,account_id:f.byRole.receivable,balance:'7000'}]);
-    expect(await report(f.db,'person_balances',f.org,'2020-03-02')).toEqual([{person_id:c,account_id:f.byRole.customer_advance,balance:'2000'}]);
+    expect(balances.find(a=>a.role==='receivable')!.balance).toBe(7000);
+    expect(balances.find(a=>a.code===4010)!.balance).toBe(10000);
+    expect(await report(f.db,'person_balances',f.org,'2020-02-02')).toEqual([{person_id:c,account_id:f.byRole.receivable,balance: 7000}]);
+    expect(await report(f.db,'person_balances',f.org,'2020-03-02')).toEqual([{person_id:c,account_id:f.byRole.customer_advance,balance: 2000}]);
     const ledger=await report(f.db,'ledger',f.org,f.byRole.receivable,c,'2020-02-01','2020-03-01');
-    expect(ledger[0]).toMatchObject({entry_id:null,debit:'10000',credit:'0',balance:'10000'});
-    expect(ledger.map(l=>l.balance)).toEqual(['10000','7000','0']);
+    expect(ledger[0]).toMatchObject({entry_id:null,debit: 10000,credit: 0,balance: 10000});
+    expect(ledger.map(l=>l.balance)).toEqual([10000,7000,0]);
     const combined=await report(f.db,'ledger',f.org,null,c,'2020-02-01','2020-03-01');
-    expect(combined.map(l=>l.balance)).toEqual(['10000','7000','0','-2000']);
+    expect(combined.map(l=>l.balance)).toEqual([10000,7000,0,-2000]);
     const liability=await report(f.db,'ledger',f.org,f.byRole.customer_advance,c,'2020-03-02',DAY);
-    expect(liability[0]).toMatchObject({entry_id:null,debit:'0',credit:'2000',balance:'2000'});
+    expect(liability[0]).toMatchObject({entry_id:null,debit: 0,credit: 2000,balance: 2000});
     const cash=await report(f.db,'ledger',f.org,f.byRole.cash,null,'2020-01-01',DAY);
-    expect(cash.at(-1)!.balance).toBe('12000');
+    expect(cash.at(-1)!.balance).toBe(12000);
     await expect(report(f.db,'ledger',f.org,null,null,DAY,DAY)).rejects.toMatchObject({hint:'person'});
   });
   it('FIFO ageing leaves newest charges in the exact 30/60/90-day buckets for customers and suppliers', async () => {
@@ -35,7 +35,7 @@ describe('reports, closing locks and sync', () => {
       const payment=kind==='customer'?'receive':'pay';
       await f.post(payment,{amount:1500,person_id:p.id,money_account_id:f.byRole.cash},'2020-05-30');
       const rows=await report(f.db,'ageing',f.org,kind==='customer'?'receivable':'payable','2020-05-30');
-      expect(rows.find(r=>r.person_id===p.id)).toEqual({person_id:p.id,total:'26500',d0_30:'13000',d31_60:'9000',d61_90:'4500',d90_plus:'0'});
+      expect(rows.find(r=>r.person_id===p.id)).toEqual({person_id:p.id,total: 26500,d0_30: 13000,d31_60: 9000,d61_90: 4500,d90_plus: 0});
     }
     await expect(report(f.db,'ageing',f.org,'cash',DAY)).rejects.toMatchObject({hint:'account'});
   });
@@ -45,12 +45,12 @@ describe('reports, closing locks and sync', () => {
     await f.post('stock_adjust',{item_id:f.item,qty:1},'2020-02-02');
     const card=await report(f.db,'stock_card',f.org,f.item,'2020-02-01','2020-02-02');
     expect(card.map(r=>[r.qty,r.value,r.running_qty,r.running_value])).toEqual([
-      ['10.000','1010','10.000','1010'],['-3.000','-303','7.000','707'],['1.000','101','8.000','808'],
+      ['10.000',1010,'10.000',1010],['-3.000',-303,'7.000',707],['1.000',101,'8.000',808],
     ]);
     expect(card[0].entry_id).toBeNull();
-    expect((await report(f.db,'stock_on_hand',f.org,'2020-01-01'))[0]).toMatchObject({item_id:f.item,qty:'10.000',value:'1010',unit_cost:'101.0000000000000000'});
+    expect((await report(f.db,'stock_on_hand',f.org,'2020-01-01'))[0]).toMatchObject({item_id:f.item,qty:'10.000',value: 1010,unit_cost:'101.0000000000000000'});
     const stock=(await report(f.db,'stock_on_hand',f.org,'2020-02-02'))[0];
-    expect([stock.qty,stock.value,Number(stock.unit_cost)]).toEqual(['8.000','808',101]);
+    expect([stock.qty,stock.value,Number(stock.unit_cost)]).toEqual(['8.000',808,101]);
   });
   it('close/reopen preserve P&L, enforce both edit dates and all delete/restore locks, and handle prior closes', async () => {
     const sale=await f.post('sale',{amount:10000,income_account_id:f.byCode[4010],money_account_id:f.byRole.cash},'2020-06-01');
@@ -62,7 +62,7 @@ describe('reports, closing locks and sync', () => {
     expect(await rpc(f.db,'close_books',f.org,'2020-06-02',op)).toEqual(close);
     await expect(rpc(f.db,'close_books',f.org,'2020-06-03',op)).rejects.toMatchObject({hint:'idempotency'});
     const balances=await report(f.db,'account_balances',f.org,'2020-06-02');
-    expect(balances.filter(a=>['income','expense'].includes(a.type)).every(a=>a.balance==='0')).toBe(true);
+    expect(balances.filter(a=>['income','expense'].includes(a.type)).every(a=>a.balance===0)).toBe(true);
     const profit=pnl.reduce((s,r)=>s+(r.type==='income'?1:-1)*Number(r.amount),0);
     expect(Number(balances.find(a=>a.role==='profit')!.balance)).toBe(profit);
     expect(await report(f.db,'profit_and_loss',f.org,'2020-01-01','2020-06-02')).toEqual(pnl);
@@ -82,7 +82,7 @@ describe('reports, closing locks and sync', () => {
     expect((await rpc(f.db,'pull_changes',f.org,0,1000)).organization.lock_date).toBe('2020-06-02');
     await rpc(f.db,'reopen_books',f.org,uid());
     expect((await rpc(f.db,'pull_changes',f.org,0,1000)).organization.lock_date).toBeNull();
-    expect((await report(f.db,'account_balances',f.org,'2020-06-03')).find(a=>a.role==='profit')!.balance).toBe('0');
+    expect((await report(f.db,'account_balances',f.org,'2020-06-03')).find(a=>a.role==='profit')!.balance).toBe(0);
     await expect(rpc(f.db,'restore_entry',f.org,second.id,uid())).rejects.toMatchObject({hint:'locked'});
     await expect(rpc(f.db,'reopen_books',f.org,uid())).rejects.toMatchObject({hint:'not_closed'});
     await expect(rpc(f.db,'close_books',f.org,'2999-01-01',uid())).rejects.toMatchObject({hint:'date_future'});
@@ -96,7 +96,7 @@ describe('reports, closing locks and sync', () => {
     expect(close.lines.find((l:any)=>l.account_id===profit)).toMatchObject({debit:12345,credit:0});
     const empty=await rpc(f.db,'close_books',c,'2020-06-16',uid()); expect(empty.lines).toEqual([]);
     await rpc(f.db,'reopen_books',c,uid()); await rpc(f.db,'reopen_books',c,uid());
-    expect((await report(f.db,'profit_and_loss',c,DAY,DAY)).find(a=>a.code===5020)!.amount).toBe('12345');
+    expect((await report(f.db,'profit_and_loss',c,DAY,DAY)).find(a=>a.code===5020)!.amount).toBe(12345);
   });
   it('sync pages advance safely, hydrate latest unique states and include delete/restore tombstones', async () => {
     const e=await f.post('owner_in',{amount:12,money_account_id:f.byRole.cash});

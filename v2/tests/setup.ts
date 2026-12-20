@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Fresh database with Supabase auth stubs and every v2 migration applied. */
-export async function freshDb() {
+export async function freshDb(through?: string) {
   const db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
@@ -16,7 +16,7 @@ export async function freshDb() {
     grant select on auth.mfa_factors to authenticated;
   `);
   const dir = join(import.meta.dirname, '..', 'supabase', 'migrations');
-  for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql') && (!through || f <= through)).sort()) {
     await db.exec(readFileSync(join(dir, f), 'utf8'));
   }
   return db;

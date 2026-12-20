@@ -13,7 +13,7 @@ describe('chronology, rounding and database helper boundaries', () => {
     expect((await f.lines(first.id)).find(l=>l[0]===5000)?.[1]).toBe(1);
     const last=await f.post('sale',{items:[{item_id:item,qty:2,unit_price:100}],money_account_id:f.byRole.cash});
     expect((await f.lines(last.id)).find(l=>l[0]===5000)?.[1]).toBe(1);
-    expect((await report(f.db,'stock_on_hand',f.org,DAY))[0]).toMatchObject({qty:'0.000',value:'0'});
+    expect((await report(f.db,'stock_on_hand',f.org,DAY))[0]).toMatchObject({qty:'0.000',value: 0});
     const gain=await f.post('stock_adjust',{item_id:item,qty:0.5,unit_cost:null});
     expect(await f.lines(gain.id)).toEqual([[1200,1,0,null,item,'0.500'],[5000,0,1,null,null,null]]);
     const free=await f.post('purchase',{items:[{item_id:item,qty:0.001,unit_cost:0}],money_account_id:f.byRole.cash});
@@ -23,9 +23,9 @@ describe('chronology, rounding and database helper boundaries', () => {
     const item=(await rpc(f.db,'save_item',f.org,{id:uid(),name:'Repeated',income_account_id:f.byCode[4010]})).id;
     const e=await f.post('purchase',{items:[{item_id:item,qty:1,unit_cost:100},{item_id:item,qty:2,unit_cost:200}],money_account_id:f.byRole.cash});
     const card=await report(f.db,'stock_card',f.org,item,DAY,DAY);
-    expect(card.map(r=>[r.qty,r.running_qty,r.running_value])).toEqual([['0','0','0'],['1.000','1.000','100'],['2.000','3.000','500']]);
+    expect(card.map(r=>[r.qty,r.running_qty,r.running_value])).toEqual([['0','0',0],['1.000','1.000',100],['2.000','3.000',500]]);
     const ledger=await report(f.db,'ledger',f.org,f.byRole.inventory,null,DAY,DAY);
-    expect(ledger.filter(l=>l.entry_id===e.id).map(l=>[l.debit,l.balance])).toEqual([['100','101'],['400','501']]);
+    expect(ledger.filter(l=>l.entry_id===e.id).map(l=>[l.debit,l.balance])).toEqual([[100,101],[400,501]]);
   });
   it('changing a sale person rebuilds both old and new chains', async () => {
     const a=(await rpc(f.db,'save_person',f.org,{id:uid(),kind:'customer',name:'Old person'})).id;
@@ -35,7 +35,7 @@ describe('chronology, rounding and database helper boundaries', () => {
     await f.edit(sale,{input:{amount:100,person_id:b,income_account_id:f.byCode[4010]}});
     expect(await f.lines(receive.id)).toEqual([[1000,100,0,null,null,null],[2150,0,100,a,null,null]]);
     expect(await report(f.db,'person_balances',f.org,'2020-01-02')).toEqual(expect.arrayContaining([
-      {person_id:a,account_id:f.byRole.customer_advance,balance:'100'},{person_id:b,account_id:f.byRole.receivable,balance:'100'},
+      {person_id:a,account_id:f.byRole.customer_advance,balance: 100},{person_id:b,account_id:f.byRole.receivable,balance: 100},
     ]));
   });
   it('journal person references rebuild later payment splits and enforce historical nonnegative controls', async () => {
@@ -133,8 +133,8 @@ describe('chronology, rounding and database helper boundaries', () => {
     expect(close.lines.filter((l:any)=>l.account_id===income).map((l:any)=>l.debit)).toEqual([max,max]);
     expect(close.lines.filter((l:any)=>l.account_id===profit).map((l:any)=>l.credit)).toEqual([max,max]);
     const balances=await report(f.db,'account_balances',org,DAY);
-    expect(balances.find(a=>a.account_id===income)!.balance).toBe('0');
-    expect(balances.find(a=>a.account_id===profit)!.balance).toBe('199999999998');
+    expect(balances.find(a=>a.account_id===income)!.balance).toBe(0);
+    expect(balances.find(a=>a.account_id===profit)!.balance).toBe(199999999998);
     expect(balances.reduce((s,a)=>s+BigInt(a.debit)-BigInt(a.credit),0n)).toBe(0n);
   });
 });

@@ -12,8 +12,8 @@ export async function report(db: PGlite, name: string, ...args: unknown[]) {
   return (await db.query<Record<string, any>>(`select * from public.${name}(${args.map((_, i) => `$${i + 1}`).join(',')})`, args)).rows;
 }
 /** Both tenants are created through real RPCs; no elevated fixture financial writes. */
-export async function fixture() {
-  const db = await freshDb();
+export async function fixture(through?: string) {
+  const db = await freshDb(through);
   const userA = uid(), userB = uid();
   await signIn(db, userB);
   const orgB = await rpc<string>(db, 'create_organization', 'Business B', 'Owner B');
