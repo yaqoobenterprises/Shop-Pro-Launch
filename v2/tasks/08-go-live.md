@@ -104,6 +104,6 @@ Cleaning the old project was abandoned after two safe rollbacks. **Production is
 4. **STOP:** wait for `yes`, then push.
 5. Postchecks, then step 3 (verify the database).
 6. **Auth settings** (step 4 values) through the Management API, using the CLI login. First print the current and new value of each field, then **STOP** for `yes`. Change only those fields. The production URL is the Vercel production domain; read it from the Vercel project.
-7. Steps 5–8 as written. Vercel env: `VITE_SUPABASE_URL=https://iqbkrcgntlaphsjxwtnn.supabase.co`, and `VITE_SUPABASE_PUBLISHABLE_KEY` set to the project's publishable key (`sb_publishable_…`; not a secret). The code reads `VITE_SUPABASE_ANON_KEY ?? VITE_SUPABASE_PUBLISHABLE_KEY`.
+7. Steps 5–8 as written. Vercel env: `VITE_SUPABASE_URL=https://iqbkrcgntlaphsjxwtnn.supabase.co`, and `VITE_SUPABASE_ANON_KEY` set to the project's **publishable** key (`sb_publishable_…`; not a secret). The main client reads only `VITE_SUPABASE_ANON_KEY`. Never use the secret key.
 8. For step 8, update the GitHub `production-backups` secrets `BACKUP_DATABASE_URL` and `BACKUP_DATABASE_PASSWORD` to the new project's session pooler. Jamal types the values into `gh secret set` himself.
 9. Update `v2/docs/go-live.md` to the new project.
