@@ -5,7 +5,7 @@ import { flowTotals } from "../../engine/daily-reports";
 import { formatMoney } from "../../lib/money";
 import { Card } from "../../ui/Card";
 import { Table } from "../../ui/Table";
-import { Input } from "../../ui/Input";
+import { SearchInput } from "../../ui/Input";
 import { Button } from "../../ui/Button";
 import { PeriodPicker } from "../../ui/PeriodPicker";
 import { toast } from "../../ui/Toast";
@@ -35,7 +35,7 @@ export default function TransactionsPage() {
   const changed = useChanged(allEntries);
   const indexedById = useMemo(() => new Map(index.map(r => [r.entry.id, r])), [index]);
   const data: TxRow[] = useMemo(() => groupedTransactions(entries).flatMap(day => [
-    { id: `day:${day.date}`, no: "", description: dateLabel(day.date), person: "", account: "", amount: `${formatMoney(day.incoming, { sign: true })} · ${formatMoney(-day.outgoing)}`, rowKind: "subtotal" as const },
+    { id: `day:${day.date}`, no: "", description: dateLabel(day.date), person: "", account: "", amount: flowTotal(day.incoming, day.outgoing), rowKind: "subtotal" as const },
     ...day.entries.map(entry => { const r = indexedById.get(entry.id)!; return { id: entry.id, no: "", description: r.description.title, person: r.description.who, account: r.accounts, amount: r.signedAmount, entry }; }),
   ]), [book, entries, indexedById]);
   const table = useMemo(() => <Table virtualize label="Transactions" data={data} onRowClick={r => { if (r.entry && !r.entry.deleted_at) set({ edit: r.entry.id }); }} columns={[
@@ -48,14 +48,19 @@ export default function TransactionsPage() {
   return <div className="daily-stack">
     <HeaderActions><Button onClick={() => download("transactions.csv", transactionsCsv(book, entries))}>Export CSV</Button></HeaderActions>
     <div className="daily-toolbar"><div className="filter-chips">{transactionTypes.map(([value, label]) => <button type="button" className="filter-chip" key={value} aria-pressed={type === value} onClick={() => set({ type: value === "all" ? null : value })}>{label}</button>)}</div>
-      <Input ref={input} aria-label="Search transactions" className="transaction-search" value={search} onChange={e => { const value = e.target.value; setSearch(value); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => set({ q: value || null }, true), 120); }} />
+      <SearchInput ref={input} aria-label="Search transactions" placeholder="Search person, note or #" value={search} onChange={e => { const value = e.target.value; setSearch(value); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => set({ q: value || null }, true), 120); }} />
       <PeriodPicker value={p} fyStartMonth={book.organization.fy_start_month} allDates onValueChange={p => set(periodQuery(p))} />
       <label className="checkbox-label"><input type="checkbox" checked={showDeleted} onChange={e => set({ deleted: e.target.checked ? "1" : null })} />Show deleted</label>
       {active && <Button variant="ghost" onClick={() => { if (timer.current) clearTimeout(timer.current); setSearch(""); set({ q: null, type: null, deleted: null, from: null, to: null, period: null }); }}>Clear</Button>}
     </div>
     <Card>{table}
-      <div className="transaction-footer"><span>{entries.length} {entries.length === 1 ? "entry" : "entries"}</span><strong className="number">{formatMoney(totals.incoming, { sign: true })} · {formatMoney(-totals.outgoing)}</strong></div>
+      <div className="transaction-footer"><span>{entries.length} {entries.length === 1 ? "entry" : "entries"}</span><strong className="number">{flowTotal(totals.incoming, totals.outgoing)}</strong></div>
       <PendingNote count={entries.filter(e => e.pending).length} />
     </Card>
   </div>;
+}
+/** "+8,050 in · −350 out", dropping a side that is zero so day headers do not read "+3,225 · 0". */
+function flowTotal(incoming: number, outgoing: number) {
+  const parts = [incoming ? `${formatMoney(incoming, { sign: true })} in` : "", outgoing ? `${formatMoney(-outgoing)} out` : ""].filter(Boolean);
+  return parts.join(" · ") || "0";
 }

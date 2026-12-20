@@ -88,8 +88,8 @@ export default function AuthPage() {
       <Button type="submit" variant="primary" loading={busy} disabled={codePage && code.length !== 6}>{mode === "/sign-up" ? "Create account" : mode === "/forgot" ? "Send reset link" : mode === "/reset" ? "Save password" : codePage ? "Verify" : "Sign in"}</Button>
     </form>}
     <div className="auth-links">
-      {mode === "/sign-in" && <Link href="/sign-up">Create account</Link>}
-      {(mode === "/sign-up" || mode === "/forgot" || exists) && <Link href="/sign-in">Sign in</Link>}
+      {mode === "/sign-in" && <span className="meta">New to Shop Pro? <Link href="/sign-up">Create account</Link></span>}
+      {(mode === "/sign-up" || mode === "/forgot" || exists) && <span className="meta">{mode === "/forgot" ? "Remembered it?" : "Already have an account?"} <Link href="/sign-in">Sign in</Link></span>}
       {mode === "/verify" && <><Button variant="ghost" size="sm" disabled={cooldown > 0 || busy} onClick={() => { void resend(); }}>{cooldown ? `Resend in ${cooldown} s` : "Resend"}</Button><Link href="/sign-up">Change email</Link></>}
       {mode === "/mfa" && <Button variant="ghost" onClick={() => { void auth.signOut(); }}>Sign out</Button>}
     </div>

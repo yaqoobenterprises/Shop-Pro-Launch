@@ -32,6 +32,7 @@ export function AmountInput({
           Rs
         </span>
         <input
+          placeholder="0"
           {...props}
           id={id}
           className={`input amount-input number ${props.className ?? ""}`}

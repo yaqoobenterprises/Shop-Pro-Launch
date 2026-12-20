@@ -270,8 +270,10 @@ a:hover {
 .amount-prefix {
   position: absolute;
   left: var(--space-3);
-  top: var(--space-2);
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--ink-2);
+  pointer-events: none;
 }
 .amount-wrap:has(.input:disabled) .amount-prefix {
   color: var(--ink-3);
@@ -408,7 +410,8 @@ a:hover {
   overflow: auto;
 }
 .table-scroll.virtual {
-  height: min(352px, var(--table-total, 352px));
+  /* Long lists use the screen height they have, so a page never shows four rows above empty space. */
+  height: min(max(352px, calc(100dvh - 300px)), var(--table-total, 352px));
 }
 table {
   border-collapse: collapse;
@@ -958,3 +961,32 @@ tr.final {
 .photo-button .photo-edit { position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 9999px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--ink-2); }
 
 .field-hint { font-size: var(--text-xs); color: var(--ink-2); }
+/* Search boxes: icon inside, fixed comfortable width on desktop, full row on phones. */
+.search-input {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 260px;
+  flex: none;
+}
+.search-input > svg {
+  position: absolute;
+  left: var(--space-3);
+  width: 16px;
+  height: 16px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.search-input > .input {
+  padding-left: calc(var(--space-3) + 24px);
+}
+.search-input > .input::placeholder,
+.input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+@media (max-width: 719px) {
+  .search-input {
+    width: 100%;
+  }
+}

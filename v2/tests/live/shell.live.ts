@@ -34,7 +34,7 @@ it("real browser signup, setup with Rs 15,000, sync, sign-out and sign-in keeps 
     expect(await page.getByLabel("Your name", { exact: true }).inputValue()).toBe("Browser owner");
     await page.getByLabel("Business name", { exact: true }).fill(business);
     await page.getByLabel("Cash in hand", { exact: true }).fill("15,000");
-    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await page.getByRole("button", { name: "Open my books", exact: true }).click();
     await page.getByRole("heading", { name: "Overview", exact: true }).waitFor();
     await page.getByRole("button", { name: "Switch business", exact: true }).filter({ hasText: business }).waitFor();
     await page.getByRole("complementary", { name: "Workspace" }).getByText("Synced", { exact: true }).waitFor();
