@@ -60,3 +60,26 @@ remain documented there. This is a first local logical-restore rehearsal,
 not proof of hosted recovery, external storage or provider configuration.
 
 Questions: none.
+
+
+## Task 04c re-verification
+
+Rebased on the fixed `v2/04a-data`. The live RPC fixtures now send
+`edit_version` in the unchanged `version` / `p_version` request fields.
+The convergence test keeps its 20 offline entries and new customer, queues
+an edit of the existing credit sale immediately after A's backdated receipt,
+and makes B's first of five online entries another backdated receipt.
+It proves re-derivation changes sync version only, A's edit succeeds at the
+original edit version, neither queue rejects anything, and both books match
+server lines, account/person balances and both ageing reports. The sale's
+final amount is exactly 55,000 paisa and its edit counter increments once.
+
+Final `npm run test:live`: all 6 tests passed in 21.84 seconds, including real
+JWT/MFA/RLS/grant checks, concurrency, close serialization and restore.
+Dump: **692 ms**. Restore: **1,997 ms** into
+`shop_pro_v2_restore_1797753807330`; all seven reports (both ageing roles)
+were identical. The ignored timing artifact also records one successful
+offline edit. This remains a local Docker rehearsal, not hosted evidence.
+
+The v2 gates and 239 unit tests are recorded in `04c-report.md`.
+No new dependencies or further database changes. Questions: none.

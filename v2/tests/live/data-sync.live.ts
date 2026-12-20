@@ -137,7 +137,7 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
           p: {
             id: entry.id,
             op_id: id(),
-            version: entry.version,
+            version: entry.edit_version,
             date: entry.date,
             input: entry.input,
           },
@@ -145,7 +145,7 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
       ],
       [
         "delete_entry",
-        { p_org: org, p_id: entry.id, p_version: entry.version, p_op_id: id() },
+        { p_org: org, p_id: entry.id, p_version: entry.edit_version, p_op_id: id() },
       ],
       ["restore_entry", { p_org: org, p_id: entry.id, p_op_id: id() }],
       ["close_books", { p_org: org, p_through: "2020-06-15", p_op_id: id() }],
@@ -258,7 +258,7 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
         ),
       ).toBe(0n);
   });
-  it("accepts exactly one parallel update from the same server version", async () => {
+  it("accepts exactly one parallel update from the same edit version", async () => {
     const a = await actor(settings, admin),
       b = await a.login(),
       { org, cash } = await organization(a.client),
@@ -273,7 +273,7 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
           p: {
             id: e.id,
             op_id: id(),
-            version: e.version,
+            version: e.edit_version,
             date: e.date,
             memo: "",
             input: { amount: 200 + i, money_account_id: cash },
@@ -338,7 +338,7 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
         .every((r) => r.balance === 0),
     ).toBe(true);
   });
-  it("converges two devices after 20 offline entries and rehearses a full dump/restore", async () => {
+  it("converges two devices after offline receipt/edit and another device's backdated receipt, and rehearses a full dump/restore", async () => {
     const a = await actor(settings, admin),
       b = await a.login(),
       { org, cash, income } = await organization(a.client);
@@ -361,7 +361,7 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
         input: { item_id: item.id, qty: 2, unit_cost: 1000 },
       },
     });
-    await call(a.client, "post_entry", {
+    const sale = await call<ServerEntry>(a.client, "post_entry", {
       p_org: org,
       p: {
         id: id(),
@@ -429,22 +429,35 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
                 },
               };
         await bookA.post(draft);
+        if (n === 0) {
+          // Queue the edit after our receipt has provisionally re-derived S.
+          expect(bookA.getSnapshot()!.entries.get(sale.id)?.edit_version).toBe(sale.edit_version);
+          await bookA.update(sale.id, {
+            date: sale.date,
+            memo: "Offline sale edit",
+            input: { amount: 55000, income_account_id: income, person_id: existing },
+          });
+          const queued = storeA.getSnapshot().outbox.find(i => i.fn === "update_entry")!;
+          expect((queued.args.p as { version: number }).version).toBe(sale.edit_version);
+        }
       }
-      expect(storeA.getSnapshot().outbox).toHaveLength(21);
+      expect(storeA.getSnapshot().outbox).toHaveLength(22);
       for (let n = 0; n < 5; n++) {
         await bookB.post({
           id: id(),
-          kind: "sale",
-          date: "2020-02-15",
-          input: {
-            amount: 2000 + n,
-            income_account_id: income,
-            person_id: existing,
-          },
+          kind: n === 0 ? "receive" : "sale",
+          date: n === 0 ? "2020-01-31" : "2020-02-15",
+          input: n === 0
+            ? { amount: 2000, money_account_id: cash, person_id: existing }
+            : { amount: 2000 + n, income_account_id: income, person_id: existing },
         });
         await syncB.run();
       }
       expect(storeB.getSnapshot().outbox).toEqual([]);
+      const rederived = bookB.getSnapshot()!.entries.get(sale.id)!;
+      expect(rederived.version).toBeGreaterThan(sale.version);
+      expect(rederived.edit_version).toBe(sale.edit_version);
+      expect(storeA.getSnapshot().outbox).toHaveLength(22);
       onlineA = true;
       await syncA.run();
       await syncB.run();
@@ -488,6 +501,9 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
         )
         .sort();
       for (const book of [bookA.getSnapshot()!, bookB.getSnapshot()!]) {
+        expect(book.entries.get(sale.id)?.amount).toBe(55000);
+        expect(book.entries.get(sale.id)?.memo).toBe("Offline sale edit");
+        expect(book.entries.get(sale.id)?.edit_version).toBe(sale.edit_version + 1);
         expect(
           [...book.lines]
             .flatMap(([entry, lines]) => lines.map((l) => lineKey(entry, l)))
@@ -584,6 +600,8 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
         database: restored,
         offlineEntries: 20,
         onlineEntries: 5,
+        offlineEdits: 1,
+        editSucceeded: true,
         reportsIdentical: true,
       };
       writeFileSync(
