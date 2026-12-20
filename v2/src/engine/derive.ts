@@ -1,0 +1,271 @@
+import type { Book } from "./book";
+import type { Entry, Line, Account } from "./types";
+import { averageValue, fail, issueCost, LIMIT, safe, valueAt } from "./math";
+import { object, uuid, integer, quantity } from "./validation";
+
+/** Derive without changing the book. Local lines participate in later lines' costing. */
+export function derive(
+  book: Book,
+  e: Entry,
+): { lines: Line[]; amount: number } {
+  try {
+    return deriveLines(book, e);
+  } catch (error) {
+    if (error instanceof RangeError) fail("amount", "Enter an amount");
+    throw error;
+  }
+}
+function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
+  if (e.kind === "close")
+    return { lines: book.lines.get(e.id) ?? [], amount: e.amount };
+  if (!e.input || typeof e.input !== "object" || Array.isArray(e.input))
+    fail("invalid", "Check the entry details");
+  const i = object(e.input),
+    lines: Line[] = [];
+  let person = uuid(i, "person_id"),
+    money = uuid(i, "money_account_id"),
+    total = 0;
+  if (money) book.moneyAccount(money);
+  const role = (r: Parameters<Book["roleAccount"]>[0]) =>
+    book.roleAccount(r).id;
+  const put = (
+    account: string,
+    p: string | null,
+    item: string | null,
+    q: number | null,
+    dr: number,
+    cr: number,
+  ) => {
+    if (!dr && !cr && (!item || !q)) return;
+    if (![dr, cr].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= LIMIT))
+      fail("amount", "Enter an amount");
+    lines.push({
+      id: lines.length + 1,
+      org_id: e.org_id,
+      entry_id: e.id,
+      entry_no: e.no,
+      date: e.date,
+      account_id: account,
+      person_id: p,
+      item_id: item,
+      qtyMilli: q,
+      debit: dr,
+      credit: cr,
+    });
+  };
+  const bal = (r: Parameters<typeof role>[0], p: string | null) =>
+    safe(
+      BigInt(book.balance(role(r), p, e)) +
+        lines
+          .filter((l) => l.account_id === role(r) && (!p || l.person_id === p))
+          .reduce((v, l) => v + BigInt(l.debit) - BigInt(l.credit), 0n),
+    );
+  const stock = (id: string) => {
+    const s = { ...book.stock(id, e) };
+    for (const l of lines)
+      if (l.item_id === id && l.account_id === role("inventory")) {
+        s.qtyMilli = safe(BigInt(s.qtyMilli) + BigInt(l.qtyMilli ?? 0));
+        s.value = safe(BigInt(s.value) + BigInt(l.debit) - BigInt(l.credit));
+        if ((l.qtyMilli ?? 0) > 0 && l.debit > 0) {
+          s.lastValue = l.debit;
+          s.lastQtyMilli = l.qtyMilli!;
+        }
+      }
+    return s;
+  };
+  const control = (a: Account, p: string | null) => book.controlPerson(a, p);
+  if (e.kind === "sale" || e.kind === "purchase") {
+    if ("items" in i) {
+      if (!Array.isArray(i.items)) fail("item", "Choose an item");
+      for (const source of i.items) {
+        const row = object(source),
+          it = book.item(uuid(row, "item_id")),
+          q = quantity(row);
+        const value = valueAt(
+          q,
+          integer(row, e.kind === "sale" ? "unit_price" : "unit_cost", 0),
+        );
+        total = safe(BigInt(total) + BigInt(value));
+        if (total > LIMIT) fail("amount", "Enter an amount");
+        if (e.kind === "sale") {
+          book.account(it.income_account_id, "income");
+          put(it.income_account_id, null, null, null, 0, value);
+          const cost = issueCost(stock(it.id), q);
+          put(role("cogs"), null, null, null, cost, 0);
+          put(role("inventory"), null, it.id, -q, 0, cost);
+        } else put(role("inventory"), null, it.id, q, value, 0);
+      }
+    }
+    if (e.kind === "purchase" && (!Array.isArray(i.items) || !i.items.length))
+      fail("item", "Choose an item");
+    if (e.kind === "sale" && "amount" in i) {
+      const amount = integer(i, "amount"),
+        a = book.account(uuid(i, "income_account_id"), "income");
+      put(a.id, null, null, null, 0, amount);
+      total = safe(BigInt(total) + BigInt(amount));
+    }
+    if ((e.kind === "sale" && total <= 0) || total > LIMIT)
+      fail("amount", "Enter an amount");
+    if (person)
+      book.person(person, e.kind === "sale" ? "customer" : "supplier");
+  } else if (
+    e.kind === "stock_adjust" ||
+    (e.kind === "opening" && "item_id" in i)
+  ) {
+    const it = book.item(uuid(i, "item_id")),
+      q = quantity(i, e.kind === "stock_adjust");
+    let value: number;
+    if (q > 0) {
+      if (i.unit_cost !== undefined && i.unit_cost !== null)
+        value = valueAt(q, integer(i, "unit_cost", 0));
+      else if (e.kind === "opening") fail("amount", "Enter an amount");
+      else value = averageValue(stock(it.id), q);
+      put(role("inventory"), null, it.id, q, value, 0);
+      put(
+        role(e.kind === "opening" ? "capital" : "cogs"),
+        null,
+        null,
+        null,
+        0,
+        value,
+      );
+    } else {
+      value = issueCost(stock(it.id), -q);
+      put(role("cogs"), null, null, null, value, 0);
+      put(role("inventory"), null, it.id, q, 0, value);
+    }
+    total = value;
+  } else if (e.kind === "journal") {
+    if (!Array.isArray(i.lines) || i.lines.length < 2 || i.lines.length > 60)
+      fail("invalid", "Enter 2 to 60 lines");
+    for (const source of i.lines) {
+      const row = object(source),
+        a = book.account(uuid(row, "account_id"));
+      if (a.role === "inventory")
+        fail("account", "Use a stock adjustment for inventory");
+      person = uuid(row, "person_id");
+      control(a, person);
+      const dr = integer(row, "debit", 0),
+        cr = integer(row, "credit", 0);
+      if (dr > 0 === cr > 0) fail("amount", "Enter one amount on each line");
+      put(a.id, person, null, null, dr, cr);
+      total = safe(BigInt(total) + BigInt(dr));
+    }
+    const diff = lines.reduce(
+      (v, l) => v + BigInt(l.debit) - BigInt(l.credit),
+      0n,
+    );
+    if (diff) {
+      const n = diff < 0n ? -diff : diff;
+      const rs = `${(n / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${(n % 100n).toString().padStart(2, "0")}`;
+      fail("unbalanced", `Debits and credits differ by Rs ${rs}`);
+    }
+  } else {
+    total = integer(i, "amount");
+    switch (e.kind) {
+      case "expense": {
+        const a = book.account(uuid(i, "expense_account_id"), "expense", true);
+        put(a.id, null, null, null, total, 0);
+        if (person) book.person(person, "supplier");
+        break;
+      }
+      case "receive": {
+        book.person(person, "customer");
+        book.moneyAccount(money);
+        const split = Math.min(total, Math.max(0, bal("receivable", person)));
+        put(money!, null, null, null, total, 0);
+        put(role("receivable"), person, null, null, 0, split);
+        put(role("customer_advance"), person, null, null, 0, total - split);
+        break;
+      }
+      case "pay": {
+        book.person(person, "supplier");
+        book.moneyAccount(money);
+        const split = Math.min(total, Math.max(0, -bal("payable", person)));
+        put(role("payable"), person, null, null, split, 0);
+        put(role("supplier_advance"), person, null, null, total - split, 0);
+        put(money!, null, null, null, 0, total);
+        break;
+      }
+      case "transfer": {
+        money = book.moneyAccount(uuid(i, "from_account_id")).id;
+        const other = book.moneyAccount(uuid(i, "to_account_id")).id;
+        if (money === other)
+          fail("money_account", "Choose two different accounts");
+        put(other, null, null, null, total, 0);
+        put(money, null, null, null, 0, total);
+        break;
+      }
+      case "owner_in":
+      case "owner_out":
+      case "loan_in":
+      case "loan_out": {
+        book.moneyAccount(money);
+        let other: string;
+        if (e.kind === "loan_in" || e.kind === "loan_out") {
+          book.person(person, "lender");
+          other = role("loan");
+        } else {
+          person = null;
+          other = role(e.kind === "owner_in" ? "capital" : "drawings");
+        }
+        if (e.kind === "owner_in" || e.kind === "loan_in") {
+          put(money!, null, null, null, total, 0);
+          put(other, person, null, null, 0, total);
+        } else {
+          put(other, person, null, null, total, 0);
+          put(money!, null, null, null, 0, total);
+        }
+        break;
+      }
+      case "opening": {
+        const a = book.account(uuid(i, "account_id"));
+        if (
+          a.type === "income" ||
+          a.type === "expense" ||
+          ["capital", "profit", "inventory", "cogs"].includes(a.role ?? "")
+        )
+          fail(
+            "account",
+            "Opening balances are for assets, liabilities and equity",
+          );
+        control(a, person);
+        const side = i.side ?? a.normal;
+        if (side !== "dr" && side !== "cr")
+          fail("invalid", "Choose debit or credit");
+        const dr = side === "dr" ? total : 0,
+          cr = total - dr;
+        put(a.id, person, null, null, dr, cr);
+        put(role("capital"), null, null, null, cr, dr);
+        break;
+      }
+      default:
+        fail("kind", "Choose an entry type");
+    }
+  }
+  if (e.kind === "sale") {
+    if (money) put(money, null, null, null, total, 0);
+    else {
+      if (!person) fail("person", "Choose a customer for a credit sale");
+      book.person(person, "customer");
+      const split = Math.min(
+        total,
+        Math.max(0, -bal("customer_advance", person)),
+      );
+      put(role("customer_advance"), person, null, null, split, 0);
+      put(role("receivable"), person, null, null, total - split, 0);
+    }
+  } else if (e.kind === "purchase" || e.kind === "expense") {
+    if (money) put(money, null, null, null, 0, total);
+    else {
+      book.person(person, "supplier");
+      const split = Math.min(
+        total,
+        Math.max(0, bal("supplier_advance", person)),
+      );
+      put(role("supplier_advance"), person, null, null, 0, split);
+      put(role("payable"), person, null, null, 0, total - split);
+    }
+  }
+  return { lines, amount: total };
+}
