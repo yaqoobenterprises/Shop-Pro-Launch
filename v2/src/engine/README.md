@@ -45,3 +45,7 @@ measurement.
 
 No storage, sync transport, UI, network or authorization implementation
 lives here. The database remains the financial authority.
+
+`Entry.edit_version` starts at 1 and increments for update/remove/restore.
+`Book.update` keeps its optional `version` argument, interpreted as the edit
+version. Rebuilding dependent entries changes only the sync `version`.

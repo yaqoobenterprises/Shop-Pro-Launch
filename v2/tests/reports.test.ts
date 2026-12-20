@@ -56,7 +56,7 @@ describe('reports, closing locks and sync', () => {
     const sale=await f.post('sale',{amount:10000,income_account_id:f.byCode[4010],money_account_id:f.byRole.cash},'2020-06-01');
     await f.post('expense',{amount:2500,expense_account_id:f.byCode[5020],money_account_id:f.byRole.cash},'2020-06-02');
     const deleted=await f.post('owner_in',{amount:1,money_account_id:f.byRole.cash},'2020-06-02');
-    await rpc(f.db,'delete_entry',f.org,deleted.id,deleted.version,uid());
+    await rpc(f.db,'delete_entry',f.org,deleted.id,deleted.edit_version,uid());
     const pnl=await report(f.db,'profit_and_loss',f.org,'2020-01-01','2020-06-02');
     const op=uid(); const close=await rpc(f.db,'close_books',f.org,'2020-06-02',op);
     expect(await rpc(f.db,'close_books',f.org,'2020-06-02',op)).toEqual(close);
@@ -68,10 +68,10 @@ describe('reports, closing locks and sync', () => {
     expect(await report(f.db,'profit_and_loss',f.org,'2020-01-01','2020-06-02')).toEqual(pnl);
     for(const date of ['2020-06-01','2020-06-02']) await expect(f.post('owner_in',{amount:1,money_account_id:f.byRole.cash},date)).rejects.toMatchObject({hint:'date_locked',message:'Books are closed through 02 Jun 2020'});
     await expect(f.edit(sale,{date:'2020-06-03'})).rejects.toMatchObject({hint:'date_locked'});
-    await expect(rpc(f.db,'delete_entry',f.org,sale.id,sale.version,uid())).rejects.toMatchObject({hint:'date_locked'});
+    await expect(rpc(f.db,'delete_entry',f.org,sale.id,sale.edit_version,uid())).rejects.toMatchObject({hint:'date_locked'});
     await expect(rpc(f.db,'restore_entry',f.org,deleted.id,uid())).rejects.toMatchObject({hint:'date_locked'});
     await expect(f.edit(close,{memo:'No'})).rejects.toMatchObject({hint:'locked'});
-    await expect(rpc(f.db,'delete_entry',f.org,close.id,close.version,uid())).rejects.toMatchObject({hint:'locked'});
+    await expect(rpc(f.db,'delete_entry',f.org,close.id,close.edit_version,uid())).rejects.toMatchObject({hint:'locked'});
     const later=await f.post('sale',{amount:100,income_account_id:f.byCode[4010],money_account_id:f.byRole.cash},'2020-06-03');
     await expect(f.edit(later,{date:'2020-06-01'})).rejects.toMatchObject({hint:'date_locked'});
     const second=await rpc(f.db,'close_books',f.org,'2020-06-03',uid());
@@ -115,7 +115,7 @@ describe('reports, closing locks and sync', () => {
     const edited=await f.edit(e,{memo:'Latest'}); await f.edit(edited,{memo:'Final state'});
     const changes=await rpc(f.db,'pull_changes',f.org,cursor,1000);
     expect(changes.entries).toHaveLength(1); expect(changes.entries[0].memo).toBe('Final state');
-    const current=await f.get(e.id); await rpc(f.db,'delete_entry',f.org,e.id,current.version,uid());
+    const current=await f.get(e.id); await rpc(f.db,'delete_entry',f.org,e.id,current.edit_version,uid());
     const removed=await rpc(f.db,'pull_changes',f.org,changes.cursor);
     expect(removed.entries[0].deleted_at).toBeTruthy(); expect(removed.entries[0].lines).toEqual([]);
     await rpc(f.db,'restore_entry',f.org,e.id,uid());

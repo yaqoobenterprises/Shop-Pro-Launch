@@ -391,6 +391,7 @@ export class Book {
       created_at,
       updated_at: created_at,
       version: 1,
+      edit_version: 1,
       deleted_at: null,
       pending: true,
     };
@@ -423,7 +424,7 @@ export class Book {
     draft: Partial<Omit<Draft, "id">> & { version?: number },
   ): Entry {
     const old = this.editable(id);
-    if (draft.version !== undefined && draft.version !== old.version)
+    if (draft.version !== undefined && draft.version !== old.edit_version)
       fail("conflict", "Changed on another device");
     if (draft.kind !== undefined && draft.kind !== old.kind)
       fail("kind", "The entry type cannot change");
@@ -433,6 +434,7 @@ export class Book {
       id,
       pending: true,
       version: old.version + 1,
+      edit_version: old.edit_version + 1,
       updated_at: this.clock(),
     };
     this.checkDate(old.date);
@@ -466,6 +468,7 @@ export class Book {
         deleted_at: this.clock(),
         pending: true,
         version: old.version + 1,
+        edit_version: old.edit_version + 1,
       };
       this.entries.set(id, e);
       this.rebuild(e, e.person_ids, e.item_ids, id);
@@ -482,6 +485,7 @@ export class Book {
         deleted_at: null,
         pending: true,
         version: old.version + 1,
+        edit_version: old.edit_version + 1,
       };
       this.entries.set(id, e);
       this.rebuild(e, e.person_ids, e.item_ids, id);
@@ -546,6 +550,7 @@ export class Book {
         created_at: now,
         updated_at: now,
         version: 1,
+        edit_version: 1,
         deleted_at: null,
         pending: true,
       };

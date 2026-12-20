@@ -36,7 +36,7 @@ export async function fixture(through?: string) {
   const get = async (id: string) => (await db.query<any>('select * from public.entries where id = $1', [id])).rows[0];
   const edit = async (entry: { id: string }, changes: Record<string, unknown>) => {
     const current = await get(entry.id);
-    return rpc(db, 'update_entry', org, { id: current.id, op_id: uid(), version: current.version, date: current.date, memo: current.memo, input: current.input, ...changes });
+    return rpc(db, 'update_entry', org, { id: current.id, op_id: uid(), version: current.edit_version ?? current.version, date: current.date, memo: current.memo, input: current.input, ...changes });
   };
   const lines = async (id: string) => (await db.query<any>(`select a.code, l.person_id, l.item_id, l.qty, l.debit, l.credit
     from public.entry_lines l join public.accounts a on a.id = l.account_id where l.entry_id = $1 order by a.code, l.id`, [id])).rows

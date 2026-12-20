@@ -1,0 +1,86 @@
+import type {
+  Account,
+  Entry,
+  Item,
+  Line,
+  Organization,
+  Person,
+} from "../engine/types";
+export type SqlLine = Omit<Line, "qtyMilli"> & { qty: string | number | null };
+export type ServerEntry = Omit<Entry, "pending"> & { lines: SqlLine[] };
+export type PendingEntry = Entry & { lines: Line[] };
+export interface EntryRecord {
+  id: string;
+  server?: ServerEntry;
+  pending?: PendingEntry;
+  post_request?: string;
+}
+export const writeFunctions = [
+  "post_entry",
+  "update_entry",
+  "delete_entry",
+  "restore_entry",
+  "save_person",
+  "save_account",
+  "save_item",
+  "save_organization",
+  "save_profile",
+  "close_books",
+  "reopen_books",
+] as const;
+export type WriteFunction = (typeof writeFunctions)[number];
+export interface Failure {
+  code: string;
+  message: string;
+  retryable: boolean;
+}
+export interface OutboxItem {
+  op_id: string;
+  fn: WriteFunction;
+  args: Record<string, unknown>;
+  created_at: string;
+  status: "queued" | "sending" | "rejected";
+  error?: Failure;
+  after_op_id?: string;
+  prepared?: boolean;
+  attempts: number;
+  retry_at?: number;
+}
+export interface LocalState {
+  meta: {
+    userId: string;
+    orgId: string;
+    deviceId: string;
+    cursor: number;
+    revision: number;
+    // Predecessor RPC edit versions, never sync versions.
+    acknowledgements: Record<string, number>;
+  };
+  organizations: Organization[];
+  accounts: Account[];
+  people: Person[];
+  items: Item[];
+  entries: EntryRecord[];
+  outbox: OutboxItem[];
+}
+export interface PullPage {
+  cursor: number;
+  more: boolean;
+  organization: Organization;
+  accounts: Account[];
+  people: Person[];
+  items: Item[];
+  entries: ServerEntry[];
+}
+export interface Transport {
+  rpc<T>(
+    fn: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<T>;
+  entry(
+    orgId: string,
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<ServerEntry | null>;
+}

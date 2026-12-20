@@ -1,0 +1,308 @@
+import { object } from "../engine/validation";
+import { applyPage, persistProjection, saveServerEntry } from "./book-store";
+import { heldItems, ordered, target } from "./outbox";
+import { appError, AppError } from "./supabase";
+import { Status } from "./status";
+import type { LocalStore } from "./store";
+import type { OutboxItem, PullPage, ServerEntry, Transport } from "./types";
+
+const tails = new Map<string, Promise<void>>();
+const backoff = [1000, 2000, 5000, 10000, 30000];
+async function exclusive(name: string, action: () => Promise<void>) {
+  if (typeof navigator !== "undefined" && navigator.locks)
+    return navigator.locks.request(name, action);
+  const previous = tails.get(name) ?? Promise.resolve(),
+    next = previous.catch(() => {}).then(action);
+  tails.set(name, next);
+  try {
+    await next;
+  } finally {
+    if (tails.get(name) === next) tails.delete(name);
+  }
+}
+export interface SyncOptions {
+  online?: () => boolean;
+  visible?: () => boolean;
+  now?: () => number;
+  ready?: () => Promise<boolean>;
+  events?: EventTarget;
+}
+export class Sync {
+  readonly status = new Status();
+  private online: () => boolean;
+  private visible: () => boolean;
+  private now: () => number;
+  private active = true;
+  private generation = 0;
+  private controller = new AbortController();
+  private running?: Promise<void>;
+  private again = false;
+  private busy = false;
+  private unavailable = false;
+  private retry?: ReturnType<typeof setTimeout>;
+  private readFailures = 0;
+  private resumeAt = 0;
+  private interval?: ReturnType<typeof setInterval>;
+  private events?: EventTarget;
+  private unsubscribe: () => void;
+  constructor(
+    readonly store: LocalStore,
+    private transport: Transport,
+    private options: SyncOptions = {},
+  ) {
+    this.online =
+      options.online ??
+      (() => typeof navigator === "undefined" || navigator.onLine);
+    this.visible =
+      options.visible ??
+      (() =>
+        typeof document === "undefined" ||
+        document.visibilityState === "visible");
+    this.now = options.now ?? Date.now;
+    this.unsubscribe = store.subscribe(() => this.refreshStatus());
+    this.refreshStatus();
+  }
+  private refreshStatus() {
+    this.status.update(
+      this.store.getSnapshot(),
+      this.online() && !this.unavailable,
+      this.busy,
+    );
+  }
+  private trigger = () => {
+    void this.run().catch(() => {
+      this.unavailable = true;
+      this.refreshStatus();
+    });
+  };
+  start() {
+    if (this.interval) return;
+    this.events =
+      this.options.events ??
+      (typeof window === "undefined" ? undefined : window);
+    this.events?.addEventListener("online", this.trigger);
+    this.events?.addEventListener("focus", this.trigger);
+    this.interval = setInterval(() => {
+      if (this.visible()) this.trigger();
+    }, 30000);
+    this.trigger();
+  }
+  stop() {
+    this.active = false;
+    this.generation++;
+    this.controller.abort();
+    clearTimeout(this.retry);
+    clearInterval(this.interval);
+    this.events?.removeEventListener("online", this.trigger);
+    this.events?.removeEventListener("focus", this.trigger);
+    this.unsubscribe();
+  }
+  async run(): Promise<void> {
+    if (!this.active) return;
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    const generation = this.generation;
+    const alive = () => this.active && this.generation === generation;
+    const work = async () => {
+      if (!alive() || !this.online()) {
+        this.refreshStatus();
+        return;
+      }
+      if (this.resumeAt > this.now()) {
+        this.unavailable = true;
+        this.schedule(this.resumeAt - this.now());
+        this.refreshStatus();
+        return;
+      }
+      this.busy = true;
+      this.unavailable = false;
+      this.refreshStatus();
+      try {
+        if (this.options.ready && !(await this.options.ready())) {
+          this.unavailable = true;
+          return;
+        }
+        await this.store.reload();
+        if (!alive()) return;
+        await this.store.update((state) => {
+          for (const i of state.outbox)
+            if (i.status === "sending") i.status = "queued";
+        });
+        await this.pull(alive);
+        this.readFailures = 0;
+        this.resumeAt = 0;
+        while (alive() && this.online()) {
+          const state = this.store.getSnapshot(),
+            held = heldItems(state.outbox);
+          const item = ordered(state.outbox).find(
+            (i) => i.status !== "rejected" && !held.has(i.op_id),
+          );
+          if (!item) break;
+          if ((item.retry_at ?? 0) > this.now()) {
+            this.schedule(item.retry_at! - this.now());
+            this.unavailable = true;
+            break;
+          }
+          let sending: OutboxItem | undefined;
+          await this.store.update((current) => {
+            const i = current.outbox.find((i) => i.op_id === item.op_id);
+            if (!i || i.status === "rejected") return;
+            if (
+              !i.prepared &&
+              i.after_op_id &&
+              (i.fn === "update_entry" || i.fn === "delete_entry")
+            ) {
+              const version = current.meta.acknowledgements[i.after_op_id];
+              if (version === undefined) return;
+              if (i.fn === "update_entry")
+                i.args.p = { ...object(i.args.p), version };
+              else i.args.p_version = version;
+            }
+            i.prepared = true;
+            i.status = "sending";
+            i.attempts++;
+            delete i.retry_at;
+            sending = structuredClone(i);
+          });
+          if (!sending || !alive()) break;
+          let result: unknown;
+          try {
+            result = await this.transport.rpc(
+              sending.fn,
+              sending.args,
+              this.controller.signal,
+            );
+          } catch (error) {
+            if (!alive()) return;
+            const e = appError(error);
+            await this.store.update((current) => {
+              const i = current.outbox.find((i) => i.op_id === item.op_id);
+              if (!i) return;
+              if (e.retryable) {
+                i.status = "queued";
+                i.retry_at = this.now() + backoff[Math.min(i.attempts - 1, 4)]!;
+              } else {
+                i.status = "rejected";
+                i.error = {
+                  code: e.code,
+                  message: e.message,
+                  retryable: false,
+                };
+              }
+              persistProjection(current);
+            });
+            if (e.retryable) {
+              this.unavailable = true;
+              this.schedule(
+                this.store
+                  .getSnapshot()
+                  .outbox.find((i) => i.op_id === item.op_id)!.retry_at! -
+                  this.now(),
+              );
+              break;
+            }
+            if (e.code === "conflict") {
+              const id = target(sending),
+                row = id
+                  ? await this.transport.entry(
+                      state.meta.orgId,
+                      id,
+                      this.controller.signal,
+                    )
+                  : null;
+              if (!alive()) return;
+              await this.store.update((current) => {
+                if (row) saveServerEntry(current, row);
+                else
+                  current.entries = current.entries.filter((e) => e.id !== id);
+                persistProjection(current);
+              });
+            }
+            await this.pull(alive);
+            continue;
+          }
+          if (!alive()) return;
+          await this.store.update((current) => {
+            current.outbox = current.outbox.filter(
+              (i) => i.op_id !== item.op_id,
+            );
+            const row = object(result);
+            if (Array.isArray(row.lines) && typeof row.id === "string") {
+              saveServerEntry(current, result as ServerEntry);
+              current.meta.acknowledgements[item.op_id] = (
+                result as ServerEntry
+              ).edit_version;
+            } else if (
+              ["save_person", "save_account", "save_item"].includes(item.fn)
+            ) {
+              if (row.org_id !== current.meta.orgId)
+                throw new AppError(
+                  "sync_scope",
+                  "The server returned another business's data",
+                );
+              const table =
+                item.fn === "save_person"
+                  ? "people"
+                  : item.fn === "save_item"
+                    ? "items"
+                    : "accounts";
+              const at = current[table].findIndex((v) => v.id === row.id);
+              if (at < 0) (current[table] as unknown[]).push(result);
+              else (current[table] as unknown[])[at] = result;
+            }
+            const needed = new Set(current.outbox.map((i) => i.after_op_id));
+            for (const key of Object.keys(current.meta.acknowledgements))
+              if (!needed.has(key)) delete current.meta.acknowledgements[key];
+            persistProjection(current);
+          });
+          await this.pull(alive);
+        }
+      } catch (error) {
+        if (alive()) {
+          const e = appError(error);
+          this.unavailable = true;
+          if (e.retryable) {
+            const delay = backoff[Math.min(this.readFailures++, 4)]!;
+            this.resumeAt = this.now() + delay;
+            this.schedule(delay);
+          }
+        }
+      } finally {
+        this.busy = false;
+        if (alive()) this.refreshStatus();
+      }
+    };
+    this.running = exclusive(this.store.name, async () => {
+      do {
+        this.again = false;
+        await work();
+      } while (this.again && alive());
+    }).finally(() => {
+      this.running = undefined;
+    });
+    return this.running;
+  }
+  private schedule(ms: number) {
+    clearTimeout(this.retry);
+    if (this.active) this.retry = setTimeout(this.trigger, Math.max(0, ms));
+  }
+  private async pull(alive: () => boolean) {
+    let more = true;
+    while (more && alive()) {
+      const state = this.store.getSnapshot(),
+        cursor = state.meta.cursor;
+      const page = await this.transport.rpc<PullPage>(
+        "pull_changes",
+        { p_org: state.meta.orgId, p_after: cursor, p_limit: 500 },
+        this.controller.signal,
+      );
+      if (!alive()) return;
+      if (page.more && page.cursor <= cursor)
+        throw new AppError("sync_data", "The sync position did not move");
+      await this.store.update((current) => applyPage(current, page));
+      more = page.more;
+    }
+  }
+}

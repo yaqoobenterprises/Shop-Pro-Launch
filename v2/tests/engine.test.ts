@@ -402,6 +402,7 @@ describe("provisional book mutations and indexed balances", () => {
         created_at: "2020-06-15T00:00:00Z",
         updated_at: "2020-06-15T00:00:00Z",
         version: 1,
+        edit_version: 1,
         deleted_at: null,
         pending: false,
       };
