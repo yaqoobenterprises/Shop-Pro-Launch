@@ -19,6 +19,9 @@ The behaviour guide still requires: "Opening or reloading: no blank page; last d
    - Never reload by itself while the user is typing or has unsent form input.
 3. **Headers:** `sw.js` keeps `Cache-Control: no-cache`. The CSP still passes: the worker is same-origin, and `default-src 'self'` covers `worker-src`. Add `worker-src 'self'` explicitly to `vercel.json` and its test.
 
+## Landing page (added after task 11)
+`/` runs `root-route.js` before the app: a signed-out visitor goes to `/welcome` (`welcome.html`, `welcome.js`, `landing-auth.js`, `/landing/img/*`, `/fonts/*`). The worker must keep this behaviour: precache these files too, serve the cached `welcome.html` for `/welcome` when offline, and never break the root redirect.
+
 ## Tests
 - **Playwright against the production build** (`vite preview` with `vercel.json` headers):
   1. Load the app and sign in with the fake runtime, then set the context offline and reload. The shell and the last data render, with no blank page.
