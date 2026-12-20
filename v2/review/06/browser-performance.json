@@ -1,0 +1,31 @@
+{
+  "entries": 10000,
+  "debounceMs": 120,
+  "results": [
+    {
+      "q": "c",
+      "elapsed": 167.40000000037253,
+      "afterDebounce": 47.40000000037253
+    },
+    {
+      "q": "co",
+      "elapsed": 157.19999999925494,
+      "afterDebounce": 37.19999999925494
+    },
+    {
+      "q": "cou",
+      "elapsed": 169.19999999925494,
+      "afterDebounce": 49.19999999925494
+    },
+    {
+      "q": "counter 999",
+      "elapsed": 191.30000000074506,
+      "afterDebounce": 71.30000000074506
+    },
+    {
+      "q": "missing",
+      "elapsed": 163.90000000037253,
+      "afterDebounce": 43.90000000037253
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+@import "tailwindcss";
+@import "@fontsource-variable/onest";
+:root {
+  color-scheme: light;
+  --bg: #f4f4f5;
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;
+  --surface-3: #e7e7ea;
+  --line: #ececef;
+  --line-strong: #8a8a93;
+  --ink: #18181b;
+  --ink-2: #52525b;
+  --ink-3: #71717a;
+  --accent: #1d6b4e;
+  --accent-ink: #ffffff;
+  --accent-soft: #e6f0eb;
+  --pos: #13774f;
+  --neg: #b4432c;
+  --neg-soft: #f8e6e1;
+  --warn: #9a640f;
+  --chart-in: var(--accent);
+  --chart-out: var(--line-strong);
+  --font-body: "Onest Variable", sans-serif;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 20px;
+  --text-fig: 22px;
+  --size-fig: 22px;
+  --line-xs: 16px;
+  --line-sm: 18px;
+  --line-base: 20px;
+  --line-md: 22px;
+  --line-lg: 28px;
+  --line-fig: 28px;
+  --weight-body: 450;
+  --weight-title: 600;
+  --tracking-body: -0.006em;
+  --tracking-title: -0.02em;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --shadow-1: 0 1px 2px rgb(24 24 27 / 0.04);
+  --shadow-pop: 0 12px 32px rgb(24 24 27 / 0.14);
+  --card-shadow: var(--shadow-1);
+  --sidebar: 224px;
+  --content-max: 1680px;
+  --control: 36px;
+  --control-sm: 30px;
+  --nav: 34px;
+  --row: 44px;
+  --touch: 40px;
+  --drawer-md: 480px;
+  --drawer-lg: 720px;
+  --dialog-xl: 960px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --hover-ms: 120ms;
+  --popover-ms: 160ms;
+  --drawer-ms: 240ms;
+  --toast-ms: 200ms;
+  --page-ms: 200ms;
+  --chart-ms: 300ms;
+}
+
+/* Explicit and system themes share exactly the same values. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f0f11;
+  --surface: #18181b;
+  --surface-2: #1f1f23;
+  --surface-3: #2b2b30;
+  --line: #26262b;
+  --line-strong: #66666f;
+  --ink: #f4f4f5;
+  --ink-2: #a1a1aa;
+  --ink-3: #8b8b94;
+  --accent: #7fcfa6;
+  --accent-ink: #0f2a1f;
+  --accent-soft: #1c2e26;
+  --pos: #74d1a2;
+  --neg: #f0927b;
+  --neg-soft: #3a221d;
+  --warn: #e9b45b;
+  --chart-out: var(--line-strong);
+  --card-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --bg: #0f0f11;
+    --surface: #18181b;
+    --surface-2: #1f1f23;
+    --surface-3: #2b2b30;
+    --line: #26262b;
+    --line-strong: #66666f;
+    --ink: #f4f4f5;
+    --ink-2: #a1a1aa;
+    --ink-3: #8b8b94;
+    --accent: #7fcfa6;
+    --accent-ink: #0f2a1f;
+    --accent-soft: #1c2e26;
+    --pos: #74d1a2;
+    --neg: #f0927b;
+    --neg-soft: #3a221d;
+    --warn: #e9b45b;
+    --chart-out: var(--line-strong);
+    --card-shadow: none;
+  }
+}
+@media (min-width: 1600px) {
+  :root {
+    --text-fig: 24px;
+    --size-fig: 24px;
+    --line-fig: 30px;
+  }
+}
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-pos: var(--pos);
+  --color-neg: var(--neg);
+  --color-neg-soft: var(--neg-soft);
+  --color-warn: var(--warn);
+  --color-chart-in: var(--chart-in);
+  --color-chart-out: var(--chart-out);
+  --font-sans: var(--font-body);
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 20px;
+  --text-fig: var(--size-fig);
+  --text-xs--line-height: var(--line-xs);
+  --text-sm--line-height: var(--line-sm);
+  --text-base--line-height: var(--line-base);
+  --text-md--line-height: var(--line-md);
+  --text-lg--line-height: var(--line-lg);
+  --text-fig--line-height: var(--line-fig);
+  --font-weight-normal: var(--weight-body);
+  --font-weight-semibold: var(--weight-title);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --spacing: 4px;
+  --shadow-card: var(--card-shadow);
+  --shadow-popover: var(--shadow-pop);
+}

@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/node_modules/**', '**/.vercel/**', 'coverage/**', 'backups/**', 'artifacts/**'],
+    ignores: ['**/dist/**', '**/node_modules/**', '**/.vercel/**', 'coverage/**', 'backups/**', 'artifacts/**', 'v2/**'],
   },
   {
     files: ['**/*.{js,mjs,cjs,ts,tsx}'],

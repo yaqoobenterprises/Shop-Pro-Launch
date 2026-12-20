@@ -1,0 +1,141 @@
+import { useMemo, useRef } from "react";
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+} from "@tanstack/react-table";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import type { ReactNode } from "react";
+import { Empty } from "./Empty";
+type Column<T> = {
+  key: keyof T;
+  label: string;
+  numeric?: boolean;
+  render?: (row: T) => ReactNode;
+};
+export function Table<
+  T extends { id: string; rowKind?: "subtotal" | "final" },
+>({
+  data,
+  columns,
+  onRowClick,
+  label = "Entries",
+  virtualize = false,
+}: {
+  data: T[];
+  columns: Column<T>[];
+  onRowClick?: (row: T) => void;
+  label?: string;
+  virtualize?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const virtualized = virtualize || data.length > 200;
+  const virtual = useVirtualizer({ count: data.length, getScrollElement: () => ref.current,
+    estimateSize: () => 44, overscan: 8, enabled: virtualized });
+  const items = virtualized ? virtual.getVirtualItems() : data.map((_, index) => ({ index, key: index, start: 0, end: 0 }));
+  const first = items[0], last = items.at(-1);
+  // TanStack Table only needs to materialize the visible window. Building 10k
+  // row/cell models before virtualizing defeats the search rendering budget.
+  const visible = useMemo(() => virtualized ? data.slice(first?.index ?? 0, (last?.index ?? -1) + 1) : data,
+    [data, virtualized, first?.index, last?.index]);
+  const defs = useMemo<ColumnDef<T>[]>(
+    () =>
+      columns.map((c, index) => ({
+        id: `${String(c.key)}:${index}`,
+        accessorFn: (r) => r[c.key],
+        header: c.label,
+        cell: (context) =>
+          c.render
+            ? c.render(context.row.original)
+            : String(context.getValue() ?? ""),
+      })),
+    [columns],
+  );
+  const table = useReactTable({
+    data: visible,
+    columns: defs,
+    getCoreRowModel: getCoreRowModel(),
+    getRowId: (r) => r.id,
+  });
+  const rows = table.getRowModel().rows;
+  if (!data.length) return <Empty title="No entries in this period" />;
+  return (
+    <div
+      className="table-scroll"
+      ref={ref}
+      style={virtualized ? { maxHeight: 352 } : undefined}
+    >
+      <table aria-label={label} aria-rowcount={data.length + 1}>
+        <thead>
+          {table.getHeaderGroups().map((g) => (
+            <tr key={g.id}>
+              {g.headers.map((h, i) => (
+                <th
+                  key={h.id}
+                  scope="col"
+                  className={columns[i]?.numeric ? "numeric" : ""}
+                >
+                  {flexRender(h.column.columnDef.header, h.getContext())}
+                </th>
+              ))}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {virtualized && first && first.start > 0 && (
+            <tr aria-hidden="true">
+              <td
+                colSpan={columns.length}
+                style={{ height: first.start, padding: 0 }}
+              />
+            </tr>
+          )}
+          {items.map((item, localIndex) => {
+            const row = rows[virtualized ? localIndex : item.index];
+            return (
+              row && (
+                <tr
+                  key={row.id}
+                  data-index={item.index}
+                  ref={virtualized ? virtual.measureElement : undefined}
+                  aria-rowindex={item.index + 2}
+                  className={`${row.original.rowKind ?? ""} ${onRowClick ? "clickable" : ""}`}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onClick={() => onRowClick?.(row.original)}
+                  onKeyDown={(e) => {
+                    if (onRowClick && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      onRowClick(row.original);
+                    }
+                  }}
+                >
+                  {row.getVisibleCells().map((c, i) => (
+                    <td
+                      key={c.id}
+                      data-label={columns[i]?.label}
+                      className={columns[i]?.numeric ? "numeric" : ""}
+                    >
+                      {flexRender(c.column.columnDef.cell, c.getContext())}
+                    </td>
+                  ))}
+                </tr>
+              )
+            );
+          })}
+          {virtualized && last && virtual.getTotalSize() > last.end && (
+            <tr aria-hidden="true">
+              <td
+                colSpan={columns.length}
+                style={{
+                  height: virtual.getTotalSize() - last.end,
+                  padding: 0,
+                }}
+              />
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}

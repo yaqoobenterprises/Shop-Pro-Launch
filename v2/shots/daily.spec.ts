@@ -1,0 +1,90 @@
+import { test, expect, type Page } from "@playwright/test";
+import axe from "axe-core";
+import { mkdirSync, writeFileSync } from "node:fs";
+const customer = "229b022f-438d-4143-9ea0-19dcb7466a4d";
+const scenarios = ["sale", "credit", "purchase", "preview", "error", "rejection", "overview", "first-run", "transactions", "people", "person"];
+async function prepare(page: Page, scenario: string) {
+  await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
+  const route = scenario === "person" ? `people&id=${customer}` : scenario === "rejection" ? "rejected" : ["sale", "credit", "purchase", "preview", "error"].includes(scenario) ? "entry" : scenario;
+  await page.goto(`/dev/shell?daily=1&screen=${route}${scenario === "credit" ? `&method=credit&person=${customer}` : scenario === "purchase" ? "&kind=purchase" : scenario === "transactions" ? "&type=sale&q=Ahmed" : ""}`);
+  await expect(page.locator("#page-title")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Switch business" })).toHaveText("Raza General Store");
+  if (["sale", "preview"].includes(scenario)) await page.getByLabel("Amount", { exact: true }).fill("1200+350");
+  if (scenario === "credit") {
+    await page.getByLabel("Amount", { exact: true }).fill("2500");
+    await page.getByRole("button", { name: /^Date:/ }).click();
+    await page.getByRole("button", { name: "02 Dec 2026", exact: true }).click();
+    await expect(page.getByText("Advance Rs 2,000 applied first")).toBeVisible();
+  }
+  if (scenario === "purchase") {
+    await page.getByRole("button", { name: "Item 1", exact: true }).click();
+    await page.getByRole("option", { name: /Basmati rice/ }).click();
+    await page.getByLabel("Quantity 1", { exact: true }).fill("2.5");
+    await page.getByRole("button", { name: "Add item", exact: true }).click();
+    await page.getByRole("button", { name: "Item 2", exact: true }).click();
+    await page.getByRole("option", { name: /Cooking oil/ }).click();
+    await page.getByLabel("Quantity 2", { exact: true }).fill("2.5");
+  }
+  if (scenario === "preview" || scenario === "purchase") await page.locator("summary").click();
+  if (scenario === "error") { await page.getByLabel("Amount", { exact: true }).fill("12..5"); await page.getByRole("button", { name: "Post entry" }).click(); await expect(page.getByRole("alert")).toContainText("Enter an amount"); }
+  if (scenario === "rejection") {
+    await page.getByRole("button", { name: "2 not saved" }).click();
+    await page.getByRole("button", { name: "Review" }).first().click();
+    await expect(page.getByRole("dialog", { name: "Review entry" })).toBeVisible();
+  }
+  await page.evaluate(() => document.fonts.ready);
+}
+for (const [width, height] of [[1366, 768], [1920, 1080]] as const) for (const theme of ["light", "dark"] as const) for (const scenario of scenarios) {
+  test(`daily ${scenario} ${width} ${theme}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(t => localStorage.setItem("shop-pro-theme", t), theme);
+    await prepare(page, scenario);
+    await page.addScriptTag({ content: axe.source });
+    const violations = await page.evaluate(async () => (await (window as unknown as { axe: typeof axe }).axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] })).violations.filter(v => v.impact === "serious" || v.impact === "critical").map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
+    expect(violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    mkdirSync("review/06", { recursive: true }); const path = `review/06/${scenario}-${width}-${height}-${theme}.png`;
+    await page.screenshot({ path, fullPage: true }); await info.attach(`${scenario} ${theme}`, { path, contentType: "image/png" });
+  });
+}
+test("phone keyboard posting and offline Undo keep the layout within the viewport", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { configurable: true, value: false }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dev/shell?daily=1&screen=entry");
+  await page.getByLabel("Amount", { exact: true }).fill("1200+350");
+  await page.getByLabel("Amount", { exact: true }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Sale · Rs 1,550" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Waiting to sync" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText("Undone", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+});
+test("10,000 entries remain virtualized and search renders below 100 ms after debounce", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { configurable: true, value: false }));
+  await page.goto("/dev/shell?daily=1&screen=transactions&volume=10000&period=all");
+  await expect(page.getByRole("table", { name: "Transactions" })).toHaveAttribute("aria-rowcount", "10002", { timeout: 30000 });
+  expect(await page.locator("tbody tr").count()).toBeLessThan(40);
+  const results = [];
+  for (const q of ["c", "co", "cou", "counter 999", "missing"]) {
+    const result = await page.evaluate(async q => {
+      const input = document.querySelector<HTMLInputElement>('[aria-label="Search transactions"]')!;
+      input.focus();
+      const start = performance.now();
+      const done = new Promise<{ elapsed: number; afterDebounce: number }>(resolve => {
+        const frame = () => {
+          if (new URLSearchParams(location.search).get("q") !== q) { requestAnimationFrame(frame); return; }
+          const elapsed = performance.now() - start;
+          resolve({ elapsed, afterDebounce: Math.max(0, elapsed - 120) });
+        };
+        requestAnimationFrame(frame);
+      });
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, q);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      return done;
+    }, q);
+    await expect(page.getByLabel("Search transactions")).toBeFocused(); results.push({ q, ...result });
+  }
+  mkdirSync("review/06", { recursive: true }); writeFileSync("review/06/browser-performance.json", JSON.stringify({ entries: 10000, debounceMs: 120, results }, null, 2));
+  console.info(`10k browser search ${JSON.stringify(results)}`);
+  for (const result of results) expect(result.afterDebounce, result.q).toBeLessThan(100);
+});

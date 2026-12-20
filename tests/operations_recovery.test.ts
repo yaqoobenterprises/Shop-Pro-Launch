@@ -1,11 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import { databaseConfig, pgEnvironment, invariantCounts, tableFingerprints } from '../scripts/recovery/database.mjs';
+import { databaseConfig, pgEnvironment, invariantCounts, tableFingerprints, approvedProject } from '../scripts/recovery/database.mjs';
 import { backupDirectory } from '../scripts/recovery/snapshot.mjs';
 import { privateRepository } from '../scripts/recovery/archive.mjs';
 import { assertFreshBackup, probePublicApplication } from '../scripts/operations/health.mjs';
 
 describe('recovery boundaries', () => {
+  it('selects the approved hosted project explicitly', () => {
+    expect(approvedProject({})).toBe('xarbzazjzcaezcpstiga');
+    expect(approvedProject({ SHOP_PRO_PROJECT_REF: 'iqbkrcgntlaphsjxwtnn' })).toBe('iqbkrcgntlaphsjxwtnn');
+    for (const bad of ['IQBK', 'iqbkrcgntlaphsjxwtnn.evil', 'abc']) expect(() => approvedProject({ SHOP_PRO_PROJECT_REF: bad })).toThrow();
+    const v2 = { project: 'iqbkrcgntlaphsjxwtnn' };
+    expect(databaseConfig('postgresql://postgres.iqbkrcgntlaphsjxwtnn@aws-1-eu-west-2.pooler.supabase.com:5432/postgres', v2).host).toBe('aws-1-eu-west-2.pooler.supabase.com');
+    expect(() => databaseConfig('postgresql://postgres.xarbzazjzcaezcpstiga@aws-1-eu-west-2.pooler.supabase.com:5432/postgres', v2)).toThrow();
+  });
+
   it.each([
     'postgresql://postgres@attacker.example/postgres',
     'postgresql://postgres.xarbzazjzcaezcpstiga@wrong.pooler.supabase.com.attacker.example:5432/postgres',

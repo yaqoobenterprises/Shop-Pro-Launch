@@ -1,0 +1,74 @@
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useBook, useRejected, useWorkspace } from "../../data/hooks";
+import { EngineError, type Entry } from "../../engine/types";
+import type { OutboxItem } from "../../data/types";
+import { inputFromSql, object } from "../../engine/validation";
+import { Drawer } from "../../ui/Drawer";
+import { Dialog } from "../../ui/Dialog";
+import { Button } from "../../ui/Button";
+import { toast } from "../../ui/Toast";
+import { EntryForm } from "./EntryForm";
+import { formFromEntry, toDraft } from "./draft";
+import { kindLabels } from "../describe";
+import { useQuery } from "./shared";
+const BookEntryEditor = lazy(() => import("../books/BookEntryEditor"));
+export function entryError(error: unknown, kind?: string): Record<string, string> {
+  if (error instanceof EngineError) return { [error.field === "category" && kind === "transfer" ? "to" : error.field ?? "form"]: error.message };
+  return { form: error instanceof Error ? error.message : "Could not save. Try again." };
+}
+export function EntryDrawer({ entry, rejected, onClose }: { entry?: Entry; rejected?: OutboxItem; onClose: () => void }) {
+  const book = useBook(b => b)!, { book: writes } = useWorkspace();
+  const p = object(rejected?.args.p), conflict = rejected?.error?.code === "conflict";
+  const source = conflict && entry ? entry : rejected ? { id: String(p.id), kind: p.kind as Entry["kind"] ?? entry?.kind ?? "sale", date: String(p.date ?? entry?.date ?? book.today), memo: String(p.memo ?? ""), input: inputFromSql(p.input ?? entry?.input) } : entry!;
+  const [q, setQ] = useState(() => formFromEntry(book, source)), [errors, setErrors] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<"delete" | "discard" | null>(null), guard = useRef(false), serverVersion = useRef(entry?.version);
+  useEffect(() => {
+    if (conflict && entry && serverVersion.current !== entry.version) { setQ(formFromEntry(book, entry)); serverVersion.current = entry.version; }
+  }, [entry, conflict, book]);
+  async function save() {
+    if (guard.current || !writes) return;
+    guard.current = true; setBusy(true); setErrors({});
+    try {
+      const { created_at: _createdAt, ...draft } = toDraft(q);
+      if (rejected) await writes.retryRejected(rejected.op_id, draft);
+      else await writes.update(q.id, draft);
+      toast(rejected ? "Posted again" : "Saved"); onClose();
+    } catch (e) { setErrors(entryError(e, q.kind)); }
+    finally { guard.current = false; setBusy(false); }
+  }
+  async function confirmed() {
+    if (guard.current || !writes) return;
+    guard.current = true; setBusy(true);
+    try {
+      if (confirm === "discard" && rejected) { await writes.discardRejected(rejected.op_id); toast("Discarded"); }
+      else if (entry) { await writes.remove(entry.id); toast("Entry deleted", { label: "Undo", onClick: () => { void writes.restore(entry.id).then(() => toast("Undone")).catch(e => toast(e.message)); } }); }
+      onClose();
+    } catch (e) { setErrors(entryError(e)); }
+    finally { guard.current = false; setBusy(false); setConfirm(null); }
+  }
+  return <Drawer title={rejected ? "Review entry" : `${kindLabels[q.kind]}${entry?.no ? ` #${entry.no}` : ""}`} size="lg" open onOpenChange={open => { if (!open && !busy) onClose(); }} footer={<>
+    <Button variant="danger" disabled={busy} onClick={() => setConfirm(rejected ? "discard" : "delete")}>{rejected ? "Discard" : "Delete"}</Button>
+    <Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void save()}>{rejected ? "Post again" : "Save"}</Button>
+  </>}>
+    {rejected && <p role="alert" className="review-message">{conflict ? "Someone else changed this entry. Your changes are kept below" : rejected.error?.message}</p>}
+    <EntryForm value={q} onChange={setQ} onSubmit={() => void save()} errors={errors} busy={busy} editing={!!entry && (!rejected || rejected.fn === "update_entry")} id="edit-entry-form" />
+    {conflict && <section className="kept-draft" aria-label="Your changes"><h3>Your changes</h3><p className="meta">Copy these details into the server version above.</p><textarea aria-label="Your original draft" readOnly value={JSON.stringify({ ...p, input: inputFromSql(p.input) }, null, 2)} /></section>}
+    {confirm && <Dialog open title={confirm === "discard" ? "Discard this rejected entry?" : `Delete entry ${entry?.no ? `#${entry.no}` : "waiting to sync"}?`} description={confirm === "discard" ? "Only this rejected request will be removed." : undefined} onOpenChange={v => { if (!v) setConfirm(null); }} footer={<><Button onClick={() => setConfirm(null)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => void confirmed()}>{confirm === "discard" ? "Discard" : "Delete"}</Button></>}>{null}</Dialog>}
+  </Drawer>;
+}
+export function DailyOverlays() {
+  const { params, set } = useQuery(), rejected = useRejected(), book = useBook(b => b), { store } = useWorkspace();
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!store) { seen.current = null; return; }
+    if (!seen.current) { seen.current = new Set(rejected.map(i => i.op_id)); return; }
+    const incoming = rejected.find(i => !seen.current!.has(i.op_id) && ["post_entry", "update_entry"].includes(i.fn));
+    seen.current = new Set(rejected.map(i => i.op_id));
+    if (incoming) set({ review: incoming.op_id, edit: null });
+  }, [rejected, store]);
+  const review = rejected.find(i => i.op_id === params.get("review")), editId = params.get("edit"), id = review ? String(object(review.args.p).id ?? review.args.p_id ?? "") : editId;
+  const entry = id ? book?.entries.get(id) : undefined;
+  if (!book || (!entry && !review)) return null;
+  if ((entry && (entry.kind === "journal" || (!review && entry.kind === "stock_adjust"))) || object(review?.args.p).kind === "journal") return <Suspense fallback={null}><BookEntryEditor key={review?.op_id ?? entry!.id} entry={entry} rejected={review} onClose={() => set({ edit: null, review: null }, true)} /></Suspense>;
+  return <EntryDrawer key={review?.op_id ?? entry!.id} entry={entry} rejected={review} onClose={() => set({ edit: null, review: null }, true)} />;
+}

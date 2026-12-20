@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { App } from "../src/app/App";
+import { Router } from "../src/app/router";
+import { createShellRuntime } from "../src/dev/shell-runtime";
+import { accountBalances } from "../src/engine/reports";
+import { bookPage, sampleBook } from "../src/dev/daily-fixture";
+import { applyPage } from "../src/data/book-store";
+import { ordered } from "../src/data/outbox";
+import { toast, Toast } from "../src/ui/Toast";
+import fixture from "../src/dev/shell-fixture.json";
+vi.mock("../src/ui/Toast", async original => { const m = await original<typeof import("../src/ui/Toast")>(); return { ...m, toast: vi.fn(m.toast) }; });
+const stops: (() => void)[] = [];
+beforeAll(async () => {
+  configure({ asyncUtilTimeout: 5000 });
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  await Promise.all([import("../src/app/pages/EntryPage"), import("../src/app/daily/EntryDrawer")]);
+});
+afterEach(async () => {
+  cleanup(); stops.splice(0).reverse().forEach(f => f());
+  for (const r of vi.mocked(toast).mock.results) if (typeof r.value === "function") r.value();
+  vi.useRealTimers(); vi.clearAllMocks(); vi.restoreAllMocks();
+  const dbs = await indexedDB.databases();
+  for (const d of dbs) if (d.name?.startsWith(`shop-pro-v2:${fixture.userId}:`)) await new Promise<void>(resolve => { const req = indexedDB.deleteDatabase(d.name!); req.onsuccess = () => resolve(); });
+});
+async function mount(path = "entry", search = "") {
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  history.replaceState(null, "", `/dev/shell?screen=${path}${search}`);
+  const runtime = await createShellRuntime(); stops.push(() => { runtime.dispose(); runtime.auth.dispose(); });
+  const router = new Router(); stops.push(() => router.dispose()); render(<App runtime={runtime} router={router} />);
+  await waitFor(() => expect(runtime.workspace$.getSnapshot().book?.getSnapshot()).toBeTruthy());
+  await screen.findByRole("heading", { name: path === "entry" ? "Quick entry" : path === "rejected" ? "Overview" : path === "people" ? "People" : path === "transactions" ? "Transactions" : "Overview" });
+  return { runtime, router, writes: runtime.workspace$.getSnapshot().book!, local: runtime.workspace$.getSnapshot().store! };
+}
+it.each(["click-click", "enter-enter", "click-enter"])("%s posts once with one durable outbox item", async gesture => {
+  const s = await mount(), input = await screen.findByLabelText("Amount", { exact: true });
+  fireEvent.change(input, { target: { value: "1200+350" } });
+  const button = screen.getByRole("button", { name: "Post entry" });
+  if (gesture === "enter-enter") { fireEvent.keyDown(input, { key: "Enter" }); fireEvent.keyDown(input, { key: "Enter" }); }
+  else { fireEvent.click(button); if (gesture === "click-click") fireEvent.click(button); else fireEvent.keyDown(input, { key: "Enter" }); }
+  await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));
+  expect([...s.writes.getSnapshot()!.entries.values()]).toHaveLength(1);
+  expect([...s.writes.getSnapshot()!.entries.values()][0]?.amount).toBe(155000);
+  expect(screen.getByRole("img", { name: "Waiting to sync" })).toBeTruthy();
+  expect(screen.getByText("Includes 1 pending entry")).toBeTruthy();
+});
+it("lost local reply retries the original draft id and input before resetting", async () => {
+  const s = await mount(), input = await screen.findByLabelText("Amount", { exact: true }), original = s.writes.post.bind(s.writes);
+  let first = true;
+  const spy = vi.spyOn(s.writes, "post").mockImplementation(async d => { const result = await original(d); if (first) { first = false; throw new Error("Reply was lost. Try again."); } return result; });
+  fireEvent.change(input, { target: { value: "1550" } }); fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+  await screen.findByText("Reply was lost. Try again."); expect((input as HTMLInputElement).value).toBe("1550");
+  fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+  await waitFor(() => expect(spy).toHaveBeenCalledTimes(2)); expect(spy.mock.calls[0]?.[0].id).toBe(spy.mock.calls[1]?.[0].id);
+  expect(s.local.getSnapshot().outbox).toHaveLength(1);
+});
+it("engine field error keeps input and queues nothing", async () => {
+  const s = await mount(), input = await screen.findByLabelText("Amount", { exact: true });
+  fireEvent.change(input, { target: { value: "12..50" } }); fireEvent.keyDown(input, { key: "Enter" });
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Enter an amount");
+  expect(input.getAttribute("aria-invalid")).toBe("true"); expect((input as HTMLInputElement).value).toBe("12..50"); expect(s.local.getSnapshot().outbox).toHaveLength(0);
+});
+it("date and picker Enter never implicitly submit the entry form", async () => {
+  const s = await mount(), amount = await screen.findByLabelText("Amount");
+  fireEvent.change(amount, { target: { value: "1550" } });
+  await userEvent.click(screen.getByRole("button", { name: /^Date:/ }));
+  await userEvent.click(screen.getByRole("button", { name: "02 Dec 2026" }));
+  expect(s.local.getSnapshot().outbox).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button", { name: /^Choose income account/ }));
+  await userEvent.keyboard("{Enter}");
+  expect(s.local.getSnapshot().outbox).toHaveLength(0);
+  expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("1,550");
+});
+it("post Undo changes only the posted entry and restores every offline balance", async () => {
+  const s = await mount(), input = await screen.findByLabelText("Amount", { exact: true }), before = accountBalances(s.writes.getSnapshot()!, "2099-01-01");
+  fireEvent.change(input, { target: { value: "1550" } }); fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+  await screen.findByRole("button", { name: "Undo" }); fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await screen.findByText("Undone"); expect(accountBalances(s.writes.getSnapshot()!, "2099-01-01")).toEqual(before);
+  expect(ordered(s.local.getSnapshot().outbox).map(i => i.fn)).toEqual(["post_entry", "delete_entry"]);
+});
+it("Undo stops being offered after five seconds", () => {
+  vi.useFakeTimers(); render(<Toast />); const action = vi.fn();
+  act(() => { toast("Sale · Rs 490", { label: "Undo", onClick: action }); });
+  expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy(); act(() => { vi.advanceTimersByTime(5001); });
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull(); expect(action).not.toHaveBeenCalled();
+});
+it("delete confirmation and Undo restore the same entry offline", async () => {
+  const s = await mount(), input = await screen.findByLabelText("Amount");
+  fireEvent.change(input, { target: { value: "490" } }); fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+  await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));
+  const id = [...s.writes.getSnapshot()!.entries.keys()][0]!;
+  for (const r of vi.mocked(toast).mock.results) if (typeof r.value === "function") act(() => r.value());
+  await act(async () => { s.router.navigate(`/entry?edit=${id}`); });
+  const drawer = await screen.findByRole("dialog", { name: "Sale" });
+  fireEvent.click(within(drawer).getByRole("button", { name: "Delete" }));
+  const confirm = await screen.findByRole("dialog", { name: "Delete entry waiting to sync?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
+  await screen.findByRole("button", { name: "Undo" }); expect(s.writes.getSnapshot()!.entries.get(id)?.deleted_at).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Undo" })); await screen.findByText("Undone");
+  expect(s.writes.getSnapshot()!.entries.get(id)).toMatchObject({ deleted_at: null, amount: 49000 });
+});
+it("rejected review exposes message and Post again creates a fresh request", async () => {
+  const s = await mount("rejected");
+  await screen.findAllByRole("button", { name: "2 not saved" });
+  await userEvent.click(screen.getAllByRole("button", { name: "2 not saved" })[0]!);
+  fireEvent.click(screen.getAllByRole("button", { name: "Review" })[0]!);
+  const drawer = await screen.findByRole("dialog", { name: "Review entry" });
+  expect(within(drawer).getByRole("alert").textContent).toBe("Books are closed through 30 Sep 2026");
+  fireEvent.click(within(drawer).getByRole("button", { name: "Post again" }));
+  await waitFor(() => expect(s.local.getSnapshot().outbox.filter(i => i.status === "queued")).toHaveLength(1));
+  expect(s.local.getSnapshot().outbox.find(i => i.status === "queued")!.op_id).not.toMatch(/^91910000/);
+});
+it("conflict opens server version and keeps the user's draft visible to copy", async () => {
+  const s = await mount("overview"), remote = sampleBook(), page = bookPage(remote), e = page.entries.find(e => e.kind === "sale")!;
+  await act(async () => { await s.local.update(state => { applyPage(state, page); state.outbox.push({ op_id: "conflict-ui", fn: "update_entry", attempts: 1, status: "rejected", created_at: "2026-12-20T12:00:00Z", args: { p: { id: e.id, kind: e.kind, date: e.date, memo: "My preserved changes", input: e.input } }, error: { code: "conflict", message: "Changed on another device", retryable: false } }); }); });
+  const drawer = await screen.findByRole("dialog", { name: "Review entry" });
+  expect(within(drawer).getByText("Someone else changed this entry. Your changes are kept below")).toBeTruthy();
+  expect((within(drawer).getByLabelText("Your original draft") as HTMLTextAreaElement).value).toContain("My preserved changes");
+  expect((within(drawer).getByLabelText("Note") as HTMLInputElement).value).toBe(e.memo);
+});
+it("query filters survive Back and unknown people have a recovery link", async () => {
+  const s = await mount("transactions"); await screen.findByLabelText("Search transactions");
+  fireEvent.click(screen.getByRole("button", { name: "Sales" }));
+  expect(location.search).toContain("type=sale");
+  fireEvent.click(screen.getByRole("button", { name: "Expenses" })); expect(location.search).toContain("type=expense");
+  await act(async () => { history.back(); }); await waitFor(() => expect(location.search).toContain("type=sale"));
+  await act(async () => { s.router.navigate("/people?id=unknown"); });
+  expect(await screen.findByText("This person no longer exists")).toBeTruthy();
+});
+it("Add person drawer saves opening offline in order and existing edit has no opening/type", async () => {
+  const s = await mount("people"); fireEvent.click(await screen.findByRole("button", { name: "Add person" }));
+  const drawer = await screen.findByRole("dialog", { name: "Add person" });
+  fireEvent.change(within(drawer).getByLabelText("Name"), { target: { value: "Daily customer" } });
+  fireEvent.change(within(drawer).getByLabelText("Opening balance"), { target: { value: "4500" } });
+  fireEvent.click(within(drawer).getByRole("button", { name: "Add person" }));
+  await waitFor(() => expect(ordered(s.local.getSnapshot().outbox).map(i => i.fn)).toEqual(["save_person", "post_entry"]));
+  const person = [...s.writes.getSnapshot()!.people.values()].find(p => p.name === "Daily customer")!;
+  await act(async () => { s.router.navigate(`/people?id=${person.id}`); }); fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const edit = await screen.findByRole("dialog", { name: "Edit person" });
+  expect(within(edit).queryByLabelText("Opening balance")).toBeNull(); expect(within(edit).queryByRole("tablist", { name: "Person type" })).toBeNull();
+});

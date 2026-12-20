@@ -13,7 +13,15 @@ export async function fileHash(path) {
   return hash.digest('hex');
 }
 
-export function databaseConfig(connection, { isolated = false, project = 'xarbzazjzcaezcpstiga' } = {}) {
+// The hosted project a backup may read. v1 lived in xarbzazjzcaezcpstiga; v2 runs in
+// a new project selected explicitly with SHOP_PRO_PROJECT_REF (a 20-letter ref).
+export function approvedProject(env = process.env) {
+  const ref = env.SHOP_PRO_PROJECT_REF;
+  if (ref === undefined || ref === '') return 'xarbzazjzcaezcpstiga';
+  if (!/^[a-z]{20}$/.test(ref)) throw new Error('SHOP_PRO_PROJECT_REF must be a Supabase project ref.');
+  return ref;
+}
+export function databaseConfig(connection, { isolated = false, project = approvedProject() } = {}) {
   const url = new URL(connection);
   if (!['postgres:', 'postgresql:'].includes(url.protocol)) throw new Error('A PostgreSQL connection is required.');
   const local = ['127.0.0.1', 'localhost'].includes(url.hostname);
@@ -103,15 +111,4 @@ export async function sequencePositions(client) {
     WHERE schemaname=ANY($1) ORDER BY schemaname,sequencename`, [SCHEMAS])).rows;
 }
 
-export async function invariantCounts(client, auditSql) {
-  // Reuse the reviewed aggregate diagnostics inside the caller's snapshot.
-  const sql = auditSql.replace(/^BEGIN READ ONLY;\s*$/m, '').replace(/^ROLLBACK;\s*$/m, '');
-  const results = await client.query(sql);
-  const result = (Array.isArray(results) ? results : [results]).find(item => item.rows[0]?.audit_counts);
-  if (!result) throw new Error('No financial audit result was returned.');
-  const counts = result.rows[0].audit_counts;
-  if (!Object.keys(counts).length || Object.values(counts).some(value => !Number.isSafeInteger(value) || value !== 0)) {
-    throw new Error('A financial/security invariant failed; do not mark this recovery point verified.');
-  }
-  return counts;
-}
+export { invariantCounts } from './audit.mjs';

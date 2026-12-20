@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import { performance } from "node:perf_hooks";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { Book } from "../src/engine/book";
+import { EngineError, kinds, type Draft } from "../src/engine/types";
+import { accountBalances, ledger, profitAndLoss } from "../src/engine/reports";
+import { dailySeries, flowTotals, itemDefaultCost, itemRowTotals, overviewReport, peopleSummary, percentageChange, personStatement, popularAccounts, previewDraft, previousPeriod } from "../src/engine/daily-reports";
+import { dailyRows, sampleBook } from "../src/dev/daily-fixture";
+import { describeEntry, kindLabels } from "../src/app/describe";
+import { freshDraft, formFromEntry, toDraft } from "../src/app/daily/draft";
+import { csvCell, decimalMoney, reminderText, statementCsv, statementPrintHtml, transactionsCsv } from "../src/app/daily/export";
+import { filterTransactions, groupedTransactions, transactionIndex } from "../src/app/daily/transactions";
+function setup() {
+  const b = sampleBook(true), cash = b.roleAccount("cash").id, bank = [...b.accounts.values()].find(a => a.role === "bank")!.id;
+  const income = [...b.accounts.values()].find(a => a.code === 4010)!.id, expense = [...b.accounts.values()].find(a => a.code === 5020)!.id;
+  const customer = [...b.people.values()].find(p => p.kind === "customer")!.id, supplier = [...b.people.values()].find(p => p.kind === "supplier")!.id, lender = [...b.people.values()].find(p => p.kind === "lender")!.id;
+  return { b, cash, bank, income, expense, customer, supplier, lender };
+}
+describe("daily entry drafts and exact engine previews", () => {
+  it.each([
+    ["sale", "cash", 155000, "cash", "income"], ["expense", "bank", 155000, "expense", "bank"],
+    ["receive", "cash", 155000, "cash", "customer_advance"], ["pay", "cash", 155000, "supplier_advance", "cash"],
+    ["transfer", "cash", 155000, "bank", "cash"], ["owner_in", "cash", 155000, "cash", "capital"],
+    ["owner_out", "cash", 155000, "drawings", "cash"], ["loan_in", "cash", 155000, "cash", "loan"],
+    ["loan_out", "cash", 155000, "loan", "cash"],
+  ] as const)("%s builds the engine contract and posts exact paisa", (kind, method, amount, debit, credit) => {
+    const s = setup(), q = { ...freshDraft(s.b, kind), amount: "1200+350", method, account: method === "bank" ? s.bank : s.cash, category: kind === "sale" ? s.income : s.expense,
+      person: kind === "receive" ? s.customer : kind === "pay" ? s.supplier : s.lender, to: s.bank };
+    if (kind === "loan_out") s.b.post({ id: crypto.randomUUID(), kind: "loan_in", date: "2026-12-01", input: { amount: 500000, person_id: s.lender, money_account_id: s.cash } });
+    const draft = toDraft(q), preview = previewDraft(s.b, draft), entry = s.b.post(draft);
+    expect(entry.amount).toBe(amount); expect(preview.lines).toEqual(s.b.lines.get(entry.id));
+    const account = (name: string) => name === "income" ? s.income : name === "expense" ? s.expense : name === "bank" ? s.bank : s.b.roleAccount(name as "cash").id;
+    expect(preview.lines.find(l => l.account_id === account(debit))?.debit).toBe(amount);
+    expect(preview.lines.find(l => l.account_id === account(credit))?.credit).toBe(amount);
+    expect(preview.debit).toBe(preview.credit);
+    const roundTrip = toDraft(formFromEntry(s.b, entry)); expect(roundTrip.input).toEqual(draft.input);
+  });
+  it("credit sale consumes a customer advance before receivable and previews as of its date", () => {
+    const s = setup();
+    s.b.post({ id: crypto.randomUUID(), kind: "receive", date: "2026-12-01", input: { amount: 200000, person_id: s.customer, money_account_id: s.cash } });
+    const q = { ...freshDraft(s.b), method: "credit" as const, person: s.customer, amount: "2500", category: s.income, account: "" };
+    const d = toDraft(q), preview = previewDraft(s.b, d); const entry = s.b.post(d);
+    expect(preview.lines).toEqual(s.b.lines.get(entry.id));
+    expect(preview.lines.find(l => l.account_id === s.b.roleAccount("customer_advance").id)?.debit).toBe(200000);
+    expect(preview.lines.find(l => l.account_id === s.b.roleAccount("receivable").id)?.debit).toBe(50000);
+    const backdated = { ...d, id: crypto.randomUUID(), date: "2026-11-01" };
+    const earlier = previewDraft(s.b, backdated); s.b.post(backdated);
+    expect(earlier.lines.find(l => l.account_id === s.b.roleAccount("receivable").id)?.debit).toBe(250000);
+    expect(earlier.lines).toEqual(s.b.lines.get(backdated.id));
+    const edit = { ...d, input: { ...d.input as object, amount: 300000 } };
+    const changed = previewDraft(s.b, edit, true); s.b.update(d.id, edit);
+    expect(changed.lines).toEqual(s.b.lines.get(d.id)); expect(changed.entry.amount).toBe(300000);
+  });
+  it("purchase two rows with 2.5 units and item sale use exact qtyMilli and engine costs", () => {
+    const s = setup(), items = [...s.b.items.values()];
+    const q = { ...freshDraft(s.b, "purchase"), rows: items.map(i => ({ key: i.id, item: i.id, qty: "2.5", price: "50.50" })) };
+    const d = toDraft(q), p = previewDraft(s.b, d); s.b.post(d);
+    expect(p.entry.amount).toBe(25250); expect(p.lines).toEqual(s.b.lines.get(d.id));
+    expect(p.lines.filter(l => l.qtyMilli).map(l => l.qtyMilli)).toEqual([2500, 2500]);
+    expect(itemDefaultCost(s.b, items[0]!.id, s.b.today)).toBe(5050);
+    expect(itemRowTotals([{ qtyMilli: 2500, price: 5050 }, { qtyMilli: 2500, price: 5050 }])).toEqual({ amounts: [12625, 12625], total: 25250 });
+    const sale = { ...freshDraft(s.b), mode: "items" as const, rows: [{ key: "one", item: items[0]!.id, qty: "1.25", price: "100" }] };
+    const sd = toDraft(sale), sp = previewDraft(s.b, sd); s.b.post(sd);
+    expect(sp.entry.amount).toBe(12500); expect(sp.lines).toEqual(s.b.lines.get(sd.id));
+    expect(sp.lines.find(l => l.account_id === s.b.roleAccount("cogs").id)?.debit).toBe(6313);
+    expect(() => toDraft({ ...q, rows: [{ ...q.rows[0]!, qty: "2.5001" }] })).toThrow(EngineError);
+    expect(() => toDraft({ ...q, rows: [{ ...q.rows[0]!, price: "bad" }] })).toThrow(EngineError);
+  });
+  it("preview leaves original Book untouched and validates date, account and field failures", () => {
+    const s = setup(), before = accountBalances(s.b, s.b.today), q = { ...freshDraft(s.b), amount: "1550" };
+    previewDraft(s.b, toDraft(q)); expect(accountBalances(s.b, s.b.today)).toEqual(before); expect(s.b.entries.size).toBe(0);
+    for (const [code, field] of [["date_locked", "date"], ["person", "person"], ["amount", "amount"], ["item", "items"], ["account", "category"]]) expect(new EngineError(code!, "Check").field).toBe(field);
+    expect(() => toDraft({ ...q, amount: "bad" })).toThrow("Enter an amount");
+    expect(() => previewDraft(s.b, { ...toDraft(q), date: "2099-01-01" })).toThrow("Dates can't be in the future");
+  });
+});
+describe("daily reports, descriptions and exports", () => {
+  it.each(kinds)("describeEntry handles %s with its derived amount", kind => {
+    const s = setup(), e = s.b.post({ id: crypto.randomUUID(), kind: "sale", date: s.b.today, input: { amount: 5050, income_account_id: s.income, money_account_id: s.cash } });
+    const entry = { ...e, kind, input: {}, person_ids: [s.customer] };
+    const d = describeEntry(s.b, entry);
+    expect(d).toEqual({ title: kindLabels[kind], who: "Ahmed Khan", sub: kind === "transfer" ? "Transfer ·  → " : `${kindLabels[kind]} · Credit`, flow: ["sale", "receive", "owner_in", "loan_in"].includes(kind) ? "in" : ["purchase", "expense", "pay", "owner_out", "loan_out"].includes(kind) ? "out" : "none", amount: 5050 });
+  });
+  it("overview KPI values and pending notes equal authoritative report inputs", () => {
+    const b = sampleBook(), p = { from: "2026-12-01", to: "2026-12-20" }, r = overviewReport(b, p);
+    const rows = profitAndLoss(b, p.from, p.to), balances = accountBalances(b, p.to);
+    expect(r.income).toBe(rows.filter(r => r.type === "income").reduce((n, r) => n + r.amount, 0));
+    expect(r.expenses).toBe(rows.filter(r => r.type === "expense").reduce((n, r) => n + r.amount, 0));
+    expect(r.cashTotal).toBe(balances.filter(r => r.role === "cash" || r.role === "bank").reduce((n, r) => n + r.balance, 0));
+    expect(r.pending).toBe([...b.entries.values()].filter(e => e.date >= p.from).length);
+    const series = dailySeries(b, p); expect(series.reduce((n, r) => n + r.income, 0)).toBe(r.income); expect(series.reduce((n, r) => n + r.expense, 0)).toBe(r.expenses);
+    expect(dailySeries(b, { from: "2026-10-01", to: "2026-12-20" }).map(r => r.date)).toEqual(["2026-10", "2026-11", "2026-12"]);
+    expect(overviewReport(sampleBook(true), p).income).toBe(0);
+    expect(popularAccounts(b, "income")[0]?.code).toBe(4010);
+    expect(percentageChange(112000, 100000)).toBe(12); expect(percentageChange(10000, 0)).toBeNull();
+    const sale = [...b.entries.values()].find(e => e.kind === "sale" && e.date === p.to)!;
+    b.remove(sale.id); expect(overviewReport(b, p).pending).toBe(r.pending);
+  });
+  it.each([
+    ["2026-12-01", "2026-12-31", "2026-10-31", "2026-11-30"],
+    ["2026-11-01", "2026-11-30", "2026-10-02", "2026-10-31"],
+  ])("equal length inclusive previous period %s to %s", (from, to, previousFrom, previousTo) => expect(previousPeriod({ from: from!, to: to! })).toEqual({ from: previousFrom, to: previousTo }));
+  it("person controls, statement running balances, FY volume and reminder stay exact", () => {
+    const b = sampleBook(), customer = [...b.people.values()].find(p => p.kind === "customer")!, p = { from: "2000-01-01", to: b.today };
+    const report = personStatement(b, customer, p), engine = ledger(b, null, customer.id, p.from, p.to);
+    expect(report.rows.map(({ account_id: _, ...r }) => r)).toEqual(engine);
+    expect(report.closing).toBe(450000); expect(report.volume).toBe(1100000);
+    expect(peopleSummary(b, b.today).rows.find(r => r.person.id === customer.id)?.receivable).toBe(450000);
+    expect(reminderText(customer.name, b.organization.name, 450000)).toBe("Assalam o Alaikum Ahmed Khan. Balance with Raza General Store: Rs 4,500 due.");
+    expect(statementCsv(b, customer)).toContain("4500.00");
+    const html = statementPrintHtml(b, { ...customer, name: '<img onerror="oops">' });
+    expect(html).toContain("&lt;img"); expect(html).not.toContain('<img onerror='); expect(html).toContain("Closing balance: Rs 4,500");
+    const lender = [...b.people.values()].find(p => p.kind === "lender")!;
+    b.post({ id: crypto.randomUUID(), kind: "loan_in", date: b.today, input: { amount: 500000, person_id: lender.id, money_account_id: b.roleAccount("cash").id } });
+    expect(personStatement(b, lender, p).volume).toBe(500000);
+  });
+  it("transaction filters cover type groups, all search fields, deleted visibility and day totals", () => {
+    const b = sampleBook(), index = transactionIndex(b), p = { from: "2000-01-01", to: "9999-12-31" };
+    for (const q of ["Counter sale", "15", "Ahmed", "1550", "Sale", "Meezan"]) expect(filterTransactions(index, q, "all", p).length, q).toBeGreaterThan(0);
+    expect(filterTransactions(index, "no match", "all", p)).toHaveLength(0);
+    expect(filterTransactions(index, "", "payment", p).every(r => ["receive", "pay"].includes(r.entry.kind))).toBe(true);
+    const entry = [...b.entries.values()].find(e => e.kind === "sale" && !e.person_id)!; b.remove(entry.id);
+    const changed = transactionIndex(b);
+    expect(filterTransactions(changed, "", "all", p).some(r => r.entry.id === entry.id)).toBe(false);
+    expect(filterTransactions(changed, "", "all", p, true).some(r => r.entry.id === entry.id)).toBe(true);
+    for (const group of groupedTransactions([...b.entries.values()])) expect({ incoming: group.incoming, outgoing: group.outgoing }).toEqual(flowTotals(group.entries));
+  });
+  it("CSV uses BOM, one row per line, exact decimals and prototype formula/quote escaping", () => {
+    expect(csvCell("=SUM(1)")).toBe('"\'=SUM(1)"'); expect(csvCell('A "quote"')).toBe('"A ""quote"""');
+    for (const first of ["+", "-", "@", "\t", "\r"]) expect(csvCell(`${first}test`)).toContain(`'${first}`);
+    expect(csvCell("-500.00")).toBe("-500.00"); expect(csvCell("50.50")).toBe("50.50"); expect(csvCell("-1+1")).toBe('"\'-1+1"');
+    expect(decimalMoney(5050)).toBe("50.50"); expect(decimalMoney(-1)).toBe("-0.01"); expect(() => decimalMoney(1.5)).toThrow();
+    const b = sampleBook(), exported = transactionsCsv(b, [...b.entries.values()]);
+    expect(exported.startsWith("\ufeff")).toBe(true); expect(exported.split("\r\n")).toHaveLength([...b.lines.values()].flat().length + 1);
+  });
+  it("10,000 fixture entries filter below 100 ms per search", () => {
+    const b = new Book(dailyRows(), { today: "2026-12-20" }), cash = b.roleAccount("cash").id, income = [...b.accounts.values()].find(a => a.code === 4010)!.id;
+    for (let n = 1; n <= 10000; n++) b.post({ id: crypto.randomUUID(), kind: "sale", date: "2026-12-20", memo: `Counter ${n}`, input: { amount: 5050 + n, income_account_id: income, money_account_id: cash } }, { no: n, created_at: "2026-12-20T00:00:00Z" });
+    const start = performance.now(), index = transactionIndex(b), indexMs = performance.now() - start;
+    const results = ["c", "co", "cou", "coun", "counter", "counter 999", "50.50", "sales", "missing"].map(q => {
+      const t = performance.now(), rows = filterTransactions(index, q, "all", { from: "2026-12-01", to: "2026-12-20" });
+      return { q, milliseconds: performance.now() - t, count: rows.length };
+    });
+    mkdirSync(".artifacts", { recursive: true }); writeFileSync(".artifacts/06-transactions-performance.json", JSON.stringify({ entries: 10000, indexMs, results }, null, 2));
+    console.info(`Daily transactions 10k index ${indexMs.toFixed(2)} ms; filter max ${Math.max(...results.map(r => r.milliseconds)).toFixed(2)} ms`);
+    for (const r of results) expect(r.milliseconds).toBeLessThan(100);
+  });
+});

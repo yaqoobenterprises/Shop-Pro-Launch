@@ -1,0 +1,46 @@
+name: v2
+on:
+  push:
+    branches: [v2-foundation, 'v2/**']
+    paths: ['v2/**', '.github/workflows/v2.yml']
+  pull_request:
+    paths: ['v2/**', '.github/workflows/v2.yml']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: v2 } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: v2/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run check:tokens
+      - run: npm run build
+      - run: npm run check:size
+      - run: npx playwright install --with-deps chromium
+      - run: npm run shots
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: v2 } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: v2/package-lock.json }
+      - run: npm ci
+      - uses: supabase/setup-cli@v3
+        with: { version: '3.7.0' }
+      - run: npm run db:start
+      - run: npm run db:reset
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:live
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: v2-restore-timings
+          path: v2/.artifacts/restore-timings.json
+          if-no-files-found: error
+      - run: npm run db:stop
+        if: always()
