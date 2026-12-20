@@ -4,6 +4,7 @@ import { useBook, useBusiness, useOrg, useRuntime, useSession, useSync, useWorks
 import { deleteLocalStores, pendingLocalWork } from "../data/store";
 import { Button } from "../ui/Button";
 import { Avatar } from "../ui/Avatar";
+import { usePhotoUrl, useProfilePhotoPath } from "../data/photos";
 import { Menu } from "../ui/Menu";
 import { Drawer } from "../ui/Drawer";
 import { Dialog } from "../ui/Dialog";
@@ -36,6 +37,7 @@ export function Shell({ title, children, onReview }: { title: string; children: 
   const openPalette = useCallback((open: boolean) => { captureRoute(open); setPalette(open); }, [captureRoute]);
   const name = String(session?.user.user_metadata?.name || session?.user.email?.split("@")[0] || "Account");
   const email = session?.user.email ?? "";
+  const photo = usePhotoUrl(useProfilePhotoPath(session?.user.id));
   const go = useCallback((path: string) => { setDrawer(false); router.navigate(path); }, [router]);
   const pending = async () => session ? pendingLocalWork(session.user.id) : 0;
   const newEntryVariant = ["/entry", "/people", "/items", "/journal", "/accounts"].includes(route.path) ? "secondary" : "primary";
@@ -79,7 +81,7 @@ export function Shell({ title, children, onReview }: { title: string; children: 
     };
     document.addEventListener("keydown", handler); return () => document.removeEventListener("keydown", handler);
   }, [router, openPalette]);
-  const account = <Menu onOpenChange={captureRoute} onCloseAutoFocus={focusAfterNavigation} trigger={<button type="button" className="account-button" aria-label="Account menu"><Avatar name={name} /><span className="account-copy"><strong>{name}</strong><span>{email}</span></span></button>} items={[
+  const account = <Menu onOpenChange={captureRoute} onCloseAutoFocus={focusAfterNavigation} trigger={<button type="button" className="account-button" aria-label="Account menu"><Avatar name={name} src={photo} /><span className="account-copy"><strong>{name}</strong><span>{email}</span></span></button>} items={[
     { label: "Settings", onSelect: () => go("/settings") },
     { label: dark ? "Light theme" : "Dark theme", onSelect: toggle },
     { label: "Keyboard shortcuts", onSelect: () => setKeys(true) },

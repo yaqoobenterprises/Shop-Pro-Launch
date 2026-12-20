@@ -6,7 +6,7 @@ const commands = {
   start: [
     "start",
     "--exclude",
-    "edge-runtime,imgproxy,postgres-meta,supavisor,studio,storage-api,realtime,logflare,vector,mailpit",
+    "edge-runtime,imgproxy,postgres-meta,supavisor,studio,realtime,logflare,vector,mailpit",
   ],
   reset: ["db", "reset", "--yes"],
   stop: ["stop"],

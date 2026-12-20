@@ -7,6 +7,8 @@ import { KpiStrip } from "../../ui/KpiStrip";
 import { Card } from "../../ui/Card";
 import { Table } from "../../ui/Table";
 import { Avatar } from "../../ui/Avatar";
+import { PhotoButton, PhotoPicker } from "../PhotoPicker";
+import { personPhotoPath, removePhoto, uploadPhoto, usePhotoUrl } from "../../data/photos";
 import { Button } from "../../ui/Button";
 import { Menu } from "../../ui/Menu";
 import { Input } from "../../ui/Input";
@@ -19,6 +21,7 @@ import { EntryNumber, HeaderActions, PendingNote, dateLabel, money, useQuery } f
 import { download, statementCsv, printStatement, reminderText } from "../daily/export";
 export default function PeoplePage() {
   const book = useBook(b => b)!, router = useRouter(), { params, set } = useQuery(), save = useSavePerson();
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [adding, setAdding] = useState(false), [editing, setEditing] = useState<Person | null>(null);
   const id = params.get("id"), kind = params.get("kind") ?? "all", q = params.get("q") ?? "";
   const report = useMemo(() => peopleSummary(book, book.today), [book]);
@@ -41,7 +44,13 @@ export default function PeoplePage() {
       { label: person.archived_at ? "Restore" : "Archive", onSelect: () => { void save({ id: person.id, archived: !person.archived_at }).then(() => toast(person.archived_at ? "Restored" : "Archived")).catch(e => toast(e.message)); } },
     ]} /><Link className="button primary md" href={`/entry?kind=${action[0]}&person=${person.id}`}>{action[1]}</Link></> : !id ? <Button variant="primary" onClick={() => setAdding(true)}>Add person</Button> : null}</HeaderActions>
     {id && !person ? <Empty title="This person no longer exists" action={<Link href="/people">People</Link>} /> : person && balance && stmt ? <>
-      <div className="person-hero"><Link href="/people">← People</Link><div className="row"><Avatar name={person.name} size={40} /><div><h2>{person.name}</h2><p className="meta">{personLabels[person.kind]}{person.phone ? ` · ${person.phone}` : ""}{person.archived_at ? " · Archived" : ""}</p></div></div></div>
+      <div className="person-hero"><Link href="/people">← People</Link><div className="row"><PhotoButton name={person.name} path={person.photo_path} label={`Change photo for ${person.name}`} onClick={() => setPhotoOpen(true)} /><div><h2>{person.name}</h2><p className="meta">{personLabels[person.kind]}{person.phone ? ` · ${person.phone}` : ""}{person.archived_at ? " · Archived" : ""}</p></div></div></div>
+      <PhotoPicker open={photoOpen} onOpenChange={setPhotoOpen} title={`Photo · ${person.name}`} name={person.name} path={person.photo_path} onSave={async photo => {
+        const previous = person.photo_path;
+        if (photo) { const path = personPhotoPath(book.organization.id, person.id); await uploadPhoto(path, photo); await save({ id: person.id, photo_path: path }); }
+        else await save({ id: person.id, photo_path: null });
+        void removePhoto(previous); toast(photo ? "Photo saved" : "Photo removed");
+      }} />
       <div><KpiStrip cells={[{ label: balance.balance >= 0 ? "Owes you" : "You owe", paisa: Math.abs(balance.balance), meta: personLabels[person.kind] }, { label: "Credit volume this FY", paisa: stmt.volume, meta: "Financial year to date" }]} /><PendingNote count={pending} /></div>
       <div className="person-parts">{[["Receivable", balance.receivable], ["Advance received", balance.customerAdvance], ["Payable", balance.payable], ["Advance paid", balance.supplierAdvance], ["Loan", balance.loan]].filter(([, v]) => v).map(([label, value]) => <div key={label}><span className="meta">{label}</span><strong className="number">{money(Number(value))}</strong></div>)}</div>
       <Card title="Statement" action={<div className="row"><Button size="sm" variant="ghost" onClick={() => download("statement.csv", statementCsv(book, person))}>CSV</Button><Button size="sm" variant="ghost" onClick={() => { if (!printStatement(book, person)) toast("Allow pop-ups to print the statement"); }}>Print</Button></div>}>
@@ -59,7 +68,7 @@ export default function PeoplePage() {
       <div><KpiStrip cells={[{ label: "Receivable", paisa: report.receivable, meta: "Customers" }, { label: "Payable", paisa: report.payable, meta: "Suppliers & lenders" }, { label: "Net", paisa: report.net, meta: "After advances" }]} /><PendingNote count={pending} /></div>
       <div className="daily-toolbar"><div className="filter-chips">{[["all", "All"], ["customer", "Customers"], ["supplier", "Suppliers"], ["lender", "Lenders"]].map(([value, label]) => <button type="button" key={value} className="filter-chip" aria-pressed={kind === value} onClick={() => set({ kind: value === "all" ? null : value! })}>{label} <span className="meta">{counts(value!)}</span></button>)}</div><Input aria-label="Search people" value={q} onChange={e => set({ q: e.target.value || null }, true)} /></div>
       <Card><Table label="People" data={rows} onRowClick={r => set({ id: r.id, q: null, kind: null })} columns={[
-        { key: "name", label: "Name", render: r => <span className="row"><Avatar name={r.name} size={24} /><strong>{r.name}</strong></span> },
+        { key: "name", label: "Name", render: r => <span className="row"><PersonAvatar name={r.name} path={book.people.get(r.id)?.photo_path} /><strong>{r.name}</strong></span> },
         { key: "type", label: "Type", mobile: "meta" }, { key: "phone", label: "Phone" },
         { key: "receivable", label: "Receivable", numeric: true, render: r => formatMoney(r.receivable) },
         { key: "payable", label: "Payable", numeric: true, render: r => formatMoney(r.payable || r.loan) },
@@ -69,4 +78,8 @@ export default function PeoplePage() {
     </>}
     {(adding || editing) && <PersonDrawer person={editing ?? undefined} onClose={() => { setAdding(false); setEditing(null); }} />}
   </div>;
+}
+
+function PersonAvatar({ name, path }: { name: string; path: string | null | undefined }) {
+  return <Avatar name={name} src={usePhotoUrl(path)} size={24} />;
 }

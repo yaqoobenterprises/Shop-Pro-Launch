@@ -84,3 +84,7 @@ h1[tabindex="-1"]:focus { outline: none; }
   .opening-fields { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+.auth-home { color: inherit; text-decoration: none; border-radius: var(--r-sm); }
+.auth-home:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.auth-panel h1 + .auth-description { margin-top: calc(-1 * var(--space-4)); }
