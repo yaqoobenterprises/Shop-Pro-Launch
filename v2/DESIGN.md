@@ -26,6 +26,7 @@ Delivered as CSS custom properties in `src/styles/tokens.css` and mapped into th
 | `--surface-2` | `#f4f4f5` | `#1f1f23` | inputs, hovers, segmented track |
 | `--surface-3` | `#e7e7ea` | `#2b2b30` | pressed, progress track |
 | `--line` | `#ececef` | `#26262b` | dividers, table rules |
+| `--line-strong` | `#8a8a93` | `#66666f` | field borders, the expense chart series (≥ 3:1 on surface and bg) |
 | `--ink` | `#18181b` | `#f4f4f5` | text, figures |
 | `--ink-2` | `#52525b` | `#a1a1aa` | labels, secondary text |
 | `--ink-3` | `#71717a` | `#8b8b94` | meta, table headers (≥ 4.5:1 on surface) |
@@ -37,7 +38,7 @@ Delivered as CSS custom properties in `src/styles/tokens.css` and mapped into th
 | `--neg-soft` | `#f8e6e1` | `#3a221d` | error field background, overdue badge |
 | `--warn` | `#9a640f` | `#e9b45b` | 31–60 days, pending sync |
 | `--chart-in` | `= --accent` | `= --accent` | income series |
-| `--chart-out` | `#c9c9cf` | `#4a4a52` | expense series |
+| `--chart-out` | `= --line-strong` | `= --line-strong` | expense series (meets 3:1 graphical contrast) |
 
 Money-in and money-out signs in lists are plain ink with `+` or `−`. Colour is reserved for profit, loss, overdue and errors.
 
@@ -102,7 +103,8 @@ Each component lives in `src/ui/` and is dumb: props in, events out, with no dat
 | Component | Spec |
 | --- | --- |
 | `Button` | Variants: `primary` (accent), `secondary` (surface-2), `ghost`, `danger` (neg text on neg-soft). Sizes are md 36 and sm 30. Icon-only variant is square, with `aria-label` required. Loading state keeps the width and shows a spinner. |
-| `Field` | Label above, 12px ink-2, never a placeholder used as the label. One error line below in neg. Groups `Input`, `AmountInput`, `Select`, `DateInput`. |
+| `Field` | Label above, 12px ink-2, never a placeholder used as the label. One error line below in neg. Groups `Input`, `AmountInput`, `Select`, `DateInput`, `Picker`. **One field look for all of them:** `surface` background, 1px `line-strong` border, r-md, 36px. Hover: border `ink-3`. Focus: border `accent` plus the focus ring. Error: border `neg`, background `neg-soft`. Disabled: `surface-2`, text `ink-3`. |
+| `Select` | Short fixed lists (entry type, month). Radix Select with the same trigger as a field and the same popover as `Picker`. Never a native `<select>`. |
 | `AmountInput` | Right-aligned, tabular, with a "Rs" prefix. Accepts `1,250`, `1250.5` and calculator expressions (`1200+350`), and shows the parsed value on blur. Emits integer paisa. |
 | `Picker` | Searchable list in a popover (Radix Popover + cmdk). Used for accounts, people and items. Shows the code or kind as meta. Keyboard: arrows, Enter, Esc. |
 | `DateInput` / `PeriodPicker` | Calendar popover. Presets: Today, This month, Last month, This FY, Last FY, Custom. |

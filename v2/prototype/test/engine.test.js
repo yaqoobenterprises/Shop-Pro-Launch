@@ -53,4 +53,23 @@ const before=b.balance(1000);b.add({kind:'sale',date:U.today(),input:{category:4
 const pp=U.prevPeriod({from:'2026-12-01',to:'2026-12-20'});ok(pp.from==='2026-11-01'&&pp.to==='2026-11-20','prev month-to-date');
 ok(U.prevPeriod({from:'2026-03-01',to:'2026-03-31'}).to==='2026-02-28','prev clamps month end');
 ok(U.compact(125000000)==='1.3M','compact M');
+
+// inventory: same case as the database tests
+{const s2=S.emptyState();const b2=E.makeBook(s2);const T=U.today(),D=U.addDays(T,-3);
+const x=b2.saveItem(null,{name:'Pen',unit:'pcs',price:5000,income:4010});
+b2.add({kind:'purchase',date:D,input:{items:[{item:x.id,qty:10,price:10000}],amount:100000,method:'cash',account:1000}});
+b2.add({kind:'purchase',date:D,input:{items:[{item:x.id,qty:10,price:13000}],amount:130000,method:'cash',account:1000}});
+const e1=b2.add({kind:'sale',date:U.addDays(D,1),input:{items:[{item:x.id,qty:15,price:20000}],amount:300000,method:'cash',account:1000}});
+ok(e1.lines.find(l=>l.acc===5000).dr===172500,'COGS 15 of 20 at average = 1,725.00');
+const e2=b2.add({kind:'sale',date:U.addDays(D,2),input:{items:[{item:x.id,qty:5,price:20000}],amount:100000,method:'cash',account:1000}});
+ok(e2.lines.find(l=>l.acc===5000).dr===57500,'last 5 clear remaining value exactly');
+const st=b2.itemStock(x.id);ok(st.qty===0&&st.value===0,'stock and value back to zero');
+const e3=b2.add({kind:'sale',date:T,input:{items:[{item:x.id,qty:2,price:20000}],amount:40000,method:'cash',account:1000}});
+ok(e3.lines.find(l=>l.acc===5000).dr===26000&&b2.itemStock(x.id).qty===-2,'no stock: allowed, cost from last purchase');
+b2.update(e1.id,{kind:'sale',date:U.addDays(D,1),input:{items:[{item:x.id,qty:10,price:20000}],amount:200000,method:'cash',account:1000}});
+ok(b2.itemStock(x.id).qty===3,'edit re-derives later stock');
+const a=b2.add({kind:'adjust',date:T,input:{item:x.id,qty:-1},memo:'Damaged'});ok(a.lines.length===2&&a.lines[0].acc===5000,'stock loss posts to COGS');
+let threw=false;try{b2.add({kind:'journal',date:T,lines:[{acc:1200,dr:100},{acc:1000,cr:100}]})}catch(e){threw=/stock adjustment/.test(e.message)}ok(threw,'journal cannot touch inventory');
+const tb2=b2.trialBalance(T);ok(tb2.dr===tb2.cr,'trial balance with stock');}
+{const inv=b.balance(1200),sum=s.items.reduce((t,x)=>t+b.itemStock(x.id).value,0);ok(inv===sum,'inventory account = sum of item values '+U.money(inv));}
 console.log(fails?fails+' FAILED':'ALL PASS 2');}

@@ -108,5 +108,6 @@ SP.util = (() => {
   const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-PK')} ${n === 1 ? one : many}`;
   const by = (f) => (a, b) => { const x = f(a), y = f(b); return x < y ? -1 : x > y ? 1 : 0; };
 
-  return { TZ, MAX_PAISA, today, parse, iso, addDays, addMonths, monthStart, monthEnd, daysBetween, validDate, weekday, MONTHS, MON, fmtDate, relDate, fyStart, fyLabel, toPaisa, isExpr, prevPeriod, validPaisa, num, money, n, sn, compact, esc, uid, clone, initials, hash, rng, plural, by };
+  const qty = (q) => (Math.round(q * 1000) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 });
+  return { qty, TZ, MAX_PAISA, today, parse, iso, addDays, addMonths, monthStart, monthEnd, daysBetween, validDate, weekday, MONTHS, MON, fmtDate, relDate, fyStart, fyLabel, toPaisa, isExpr, prevPeriod, validPaisa, num, money, n, sn, compact, esc, uid, clone, initials, hash, rng, plural, by };
 })();

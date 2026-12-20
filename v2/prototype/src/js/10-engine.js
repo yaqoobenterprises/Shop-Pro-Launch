@@ -25,12 +25,16 @@ SP.engine = (() => {
     { code: 3000, name: "Owner's capital", type: 'equity', group: 'Owner', sys: 'capital' },
     { code: 3100, name: "Owner's drawings", type: 'equity', group: 'Owner', normal: 'dr', sys: 'drawings' },
     { code: 3200, name: 'Profit account', type: 'equity', group: 'Owner', sys: 'profit' },
+    { code: 1200, name: 'Inventory', type: 'asset', group: 'Stock', sys: 'inv' },
+    { code: 5000, name: 'Cost of goods sold', type: 'expense', group: 'Cost of sales', sys: 'cogs' },
   ];
-  const C = { cash: 1000, ar: 1100, supAdv: 1150, ap: 2100, custAdv: 2150, loan: 2200, capital: 3000, drawings: 3100, profit: 3200 };
+  const C = { cash: 1000, ar: 1100, supAdv: 1150, ap: 2100, custAdv: 2150, loan: 2200, capital: 3000, drawings: 3100, profit: 3200, inv: 1200, cogs: 5000 };
 
   const KINDS = {
     sale: { label: 'Sale', flow: 'in', icon: 'arrowIn' },
     expense: { label: 'Expense', flow: 'out', icon: 'arrowOut' },
+    purchase: { label: 'Purchase', flow: 'out', icon: 'box' },
+    adjust: { label: 'Stock adjustment', flow: 'move', icon: 'box' },
     receive: { label: 'Payment in', flow: 'in', icon: 'arrowIn' },
     pay: { label: 'Payment out', flow: 'out', icon: 'arrowOut' },
     transfer: { label: 'Transfer', flow: 'move', icon: 'swap' },
@@ -42,7 +46,7 @@ SP.engine = (() => {
     journal: { label: 'Journal entry', flow: 'move', icon: 'journal' },
     close: { label: 'Books closed', flow: 'move', icon: 'lock' },
   };
-  const DERIVED = new Set(['sale', 'expense', 'receive', 'pay', 'transfer', 'ownerIn', 'ownerOut', 'loanIn', 'loanOut', 'opening', 'close']);
+  const DERIVED = new Set(['sale', 'purchase', 'adjust', 'expense', 'receive', 'pay', 'transfer', 'ownerIn', 'ownerOut', 'loanIn', 'loanOut', 'opening', 'close']);
 
   class BookError extends Error { constructor(msg, field) { super(msg); this.field = field; } }
 
@@ -60,11 +64,50 @@ SP.engine = (() => {
     const L = (code, side, amt, pid) => ({ acc: code, [side]: amt, ...(pid ? { pid } : {}) });
     const due = (run, code, pid) => { const a = acc(code); return sideSign(a) * (run.get(code + '|' + pid) || 0); };
 
+    const item = (id) => (state.items || []).find((x) => x.id === id);
+    const q3 = (x) => Math.round(x * 1000) / 1000;
+    /** Stock on hand before this entry: quantity, value (paisa) and average unit cost. */
+    const stockOf = (run, id) => { const qty = run.get('q|' + id) || 0, value = run.get('v|' + id) || 0; return { qty, value, cost: qty > 0 ? value / qty : run.get('lc|' + id) || 0 }; };
+    /** Cost of taking q units out at average cost; the last unit clears the remaining value exactly. */
+    const issueCost = (run, id, q) => { const s = stockOf(run, id); return Math.max(0, s.qty > 0 && q >= s.qty ? s.value + Math.round((q - s.qty) * s.cost) : Math.round(q * s.cost)); };
+    const IL = (code, side, amt, it, qty) => ({ acc: code, [side]: amt, item: it, qty });
+    const payDebit = (i, amt, run) => { // credit side of a purchase or credit expense
+      if (i.method !== 'credit') return [L(i.account, 'cr', amt)];
+      const adv = Math.min(amt, Math.max(0, due(run, C.supAdv, i.person)));
+      return [adv && L(C.supAdv, 'cr', adv, i.person), amt - adv && L(C.ap, 'cr', amt - adv, i.person)].filter(Boolean);
+    };
+
     function buildLines(e, run) {
       const i = e.input || {};
       const amt = i.amount;
       switch (e.kind) {
+        case 'purchase': {
+          const lines = i.items.map((r) => IL(C.inv, 'dr', Math.round(r.qty * r.price), r.item, r.qty)).filter((l) => l.dr || l.qty);
+          return [...lines, ...(amt ? payDebit(i, amt, run) : [])];
+        }
+        case 'adjust': {
+          const it = i.item, qty = i.qty;
+          if (qty > 0) { const v = Math.round(qty * (i.cost ?? stockOf(run, it).cost)); return [IL(C.inv, 'dr', v, it, qty), v && L(C.cogs, 'cr', v)].filter(Boolean); }
+          const v = issueCost(run, it, -qty);
+          return [v && L(C.cogs, 'dr', v), IL(C.inv, 'cr', v, it, qty)].filter(Boolean);
+        }
         case 'sale': {
+          if (i.items?.length) {
+            const lines = [];
+            if (i.method === 'credit') { const adv = Math.min(amt, Math.max(0, due(run, C.custAdv, i.person))); if (adv) lines.push(L(C.custAdv, 'dr', adv, i.person)); if (amt - adv) lines.push(L(C.ar, 'dr', amt - adv, i.person)); }
+            else lines.push(L(i.account, 'dr', amt));
+            let cogs = 0; const invs = [], income = new Map(), loc = new Map(), stock = { get: (k) => (loc.has(k) ? loc.get(k) : run.get(k)), set: (k, v) => loc.set(k, v) };
+            for (const r of i.items) {
+              const code = item(r.item)?.income || C.cogs, v = Math.round(r.qty * r.price);
+              income.set(code, (income.get(code) || 0) + v);
+              const c = issueCost(stock, r.item, r.qty);
+              cogs += c; invs.push(IL(C.inv, 'cr', c, r.item, -r.qty));
+              stock.set('q|' + r.item, q3((stock.get('q|' + r.item) || 0) - r.qty)); stock.set('v|' + r.item, (stock.get('v|' + r.item) || 0) - c);
+            }
+            if (cogs) lines.push(L(C.cogs, 'dr', cogs));
+            for (const [code, v] of income) if (v) lines.push(L(code, 'cr', v));
+            return [...lines, ...invs];
+          }
           if (i.method === 'credit') {
             const adv = Math.min(amt, Math.max(0, due(run, C.custAdv, i.person)));
             return [adv && L(C.custAdv, 'dr', adv, i.person), amt - adv && L(C.ar, 'dr', amt - adv, i.person), L(i.category, 'cr', amt)].filter(Boolean);
@@ -92,6 +135,7 @@ SP.engine = (() => {
         case 'loanIn': return [L(i.account, 'dr', amt), L(C.loan, 'cr', amt, i.person)];
         case 'loanOut': return [L(C.loan, 'dr', amt, i.person), L(i.account, 'cr', amt)];
         case 'opening': {
+          if (i.item) { const v = Math.round(i.qty * i.cost); return [IL(C.inv, 'dr', v, i.item, i.qty), v && L(C.capital, 'cr', v)].filter(Boolean); }
           if (i.person) {
             const p = person(i.person);
             if (!p) throw new BookError('Choose a person');
@@ -122,12 +166,22 @@ SP.engine = (() => {
       const i = e.input || {};
       const need = (cond, msg, field) => { if (!cond) throw new BookError(msg, field); };
       if (e.kind === 'close') return;
+      const qtyOk = (q, signed) => Number.isFinite(q) && q !== 0 && Math.abs(q) <= 9999999.999 && q3(q) === q && (signed || q > 0);
+      if (e.kind === 'opening' && i.item) { need(item(i.item), 'Choose an item', 'item'); need(qtyOk(i.qty), 'Enter a quantity', 'qty'); need(Number.isSafeInteger(i.cost) && i.cost >= 0, 'Enter a cost', 'cost'); return; }
+      if (e.kind === 'adjust') { need(item(i.item), 'Choose an item', 'item'); need(qtyOk(i.qty, true), 'Enter a quantity', 'qty'); if (i.cost != null) need(Number.isSafeInteger(i.cost) && i.cost >= 0, 'Enter a cost', 'cost'); return; }
+      if (e.kind === 'purchase' || (e.kind === 'sale' && i.items?.length)) {
+        need(Array.isArray(i.items) && i.items.length, 'Add at least one item', 'items');
+        let t = 0;
+        for (const r of i.items) { need(item(r.item), 'Choose an item on every row', 'items'); need(qtyOk(r.qty), 'Enter a quantity on every row', 'items'); need(Number.isSafeInteger(r.price) && r.price >= 0, 'Enter a price on every row', 'items'); t += Math.round(r.qty * r.price); }
+        need(t === i.amount, 'Item totals changed. Check the rows', 'items');
+        if (e.kind === 'purchase') { need(t >= 0 && t <= U.MAX_PAISA, 'Check the total', 'items'); if (i.method === 'credit') { const p = person(i.person); need(p && p.kind === 'supplier', 'Choose a supplier', 'person'); } else if (t) { const a = acc(i.account); need(a && a.bank, 'Choose a cash or bank account', 'account'); } return; }
+      }
       need(U.validPaisa(i.amount), 'Enter an amount above zero', 'amount');
       const bank = (code, field = 'account') => { const a = acc(code); need(a && a.bank, 'Choose a cash or bank account', field); };
       const cat = (type) => { const a = acc(i.category); need(a && a.type === type, `Choose ${type === 'income' ? 'an income' : 'an expense'} category`, 'category'); };
       const who = (kind) => { const p = person(i.person); need(p && p.kind === kind, `Choose a ${kind}`, 'person'); };
       switch (e.kind) {
-        case 'sale': cat('income'); i.method === 'credit' ? who('customer') : bank(i.account); break;
+        case 'sale': if (!i.items?.length) cat('income'); i.method === 'credit' ? who('customer') : bank(i.account); break;
         case 'expense': cat('expense'); i.method === 'credit' ? who('supplier') : bank(i.account); break;
         case 'receive': who('customer'); bank(i.account); break;
         case 'pay': who('supplier'); bank(i.account); break;
@@ -141,14 +195,15 @@ SP.engine = (() => {
     function checkLines(e) {
       const lines = e.lines;
       if (e.kind === 'close') return;
-      if (!Array.isArray(lines) || lines.length < 2) throw new BookError('An entry needs at least two lines', 'lines');
+      if (!Array.isArray(lines) || lines.length < (e.kind === 'adjust' || (e.kind === 'opening' && e.input?.item) || e.kind === 'purchase' ? 1 : 2)) throw new BookError('An entry needs at least two lines', 'lines');
       if (lines.length > 60) throw new BookError('An entry can have up to 60 lines', 'lines');
       let dr = 0, cr = 0;
       for (const l of lines) {
         const a = acc(l.acc);
         if (!a) throw new BookError('Choose an account on every line', 'lines');
         const d = l.dr || 0, c = l.cr || 0;
-        if ((d > 0) === (c > 0) || !Number.isSafeInteger(d) || !Number.isSafeInteger(c) || d < 0 || c < 0 || d > U.MAX_PAISA || c > U.MAX_PAISA)
+        if (a.code === C.inv) { if (!item(l.item) || !Number.isFinite(l.qty) || !l.qty) throw new BookError('Use a purchase or stock adjustment for inventory', 'lines'); if ((d > 0 && c > 0) || !Number.isSafeInteger(d) || !Number.isSafeInteger(c) || d < 0 || c < 0) throw new BookError('Each line needs either a debit or a credit', 'lines'); }
+        else if ((d > 0) === (c > 0) || !Number.isSafeInteger(d) || !Number.isSafeInteger(c) || d < 0 || c < 0 || d > U.MAX_PAISA || c > U.MAX_PAISA)
           throw new BookError('Each line needs either a debit or a credit', 'lines');
         if (a.control) {
           const p = person(l.pid);
@@ -173,6 +228,7 @@ SP.engine = (() => {
           const v = (l.dr || 0) - (l.cr || 0);
           run.set(String(l.acc), (run.get(String(l.acc)) || 0) + v);
           if (l.pid) run.set(l.acc + '|' + l.pid, (run.get(l.acc + '|' + l.pid) || 0) + v);
+          if (l.item) { run.set('q|' + l.item, q3((run.get('q|' + l.item) || 0) + l.qty)); run.set('v|' + l.item, (run.get('v|' + l.item) || 0) + v); if (l.qty > 0 && l.dr > 0) run.set('lc|' + l.item, l.dr / l.qty); }
         }
         for (const l of e.lines) {
           if (!l.pid) continue;
@@ -200,6 +256,8 @@ SP.engine = (() => {
       for (const c of codes) { const a = acc(c); if (a?.archived && !used.has(a.code)) throw new BookError(`${a.name} is archived`); }
       const p = person(draft.input?.person);
       if (p?.archived && prev?.input?.person !== p.id) throw new BookError(`${p.name} is archived`, 'person');
+      const was = new Set([...(prev?.input?.items || []).map((r) => r.item), prev?.input?.item]);
+      for (const id of [...(draft.input?.items || []).map((r) => r.item), draft.input?.item]) { const it = item(id); if (it?.archived && !was.has(id)) throw new BookError(`${it.name} is archived`, 'items'); }
     }
     function normalize(draft) {
       const e = { kind: draft.kind, date: draft.date, memo: String(draft.memo || '').trim().slice(0, 140) };
@@ -257,6 +315,42 @@ SP.engine = (() => {
     }
 
     // ---------- people & accounts ----------
+    // ---------- items ----------
+    const items = (all) => (state.items || []).filter((x) => all || !x.archived);
+    /** Stock position of an item through a date (default: all). */
+    function itemStock(id, to) {
+      let qty = 0, value = 0, last = 0;
+      for (const e of state.entries) { if (to && e.date > to) continue; for (const l of e.lines) if (l.item === id) { qty = q3(qty + l.qty); value += (l.dr || 0) - (l.cr || 0); if (l.qty > 0 && l.dr > 0) last = l.dr / l.qty; } }
+      return { qty, value, cost: qty > 0 ? value / qty : last };
+    }
+    /** Movements of one item in date order, with running quantity and value. */
+    function stockCard(id) {
+      let rq = 0, rv = 0; const rows = [];
+      for (const e of sorted()) for (const l of e.lines) if (l.item === id) { const v = (l.dr || 0) - (l.cr || 0); rq = q3(rq + l.qty); rv += v; rows.push({ e, qty: l.qty, value: v, rq, rv }); }
+      return rows;
+    }
+    function saveItem(id, patch) {
+      const cur = id ? item(id) : null;
+      if (id && !cur) throw new BookError('Item not found');
+      const name = String(patch.name ?? cur?.name ?? '').trim();
+      if (!name) throw new BookError('Enter a name', 'name');
+      if (name.length > 60) throw new BookError('Keep the name under 60 characters', 'name');
+      if (items(true).some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) throw new BookError('An item with this name exists', 'name');
+      const sku = String(patch.sku ?? cur?.sku ?? '').trim().slice(0, 30);
+      if (sku && items(true).some((x) => x.id !== id && x.sku?.toLowerCase() === sku.toLowerCase())) throw new BookError('This SKU is already used', 'sku');
+      const unit = String(patch.unit ?? cur?.unit ?? 'pcs').trim().slice(0, 12) || 'pcs';
+      const price = patch.price ?? cur?.price ?? 0;
+      if (!Number.isSafeInteger(price) || price < 0 || price > U.MAX_PAISA) throw new BookError('Enter a price', 'price');
+      const income = +(patch.income ?? cur?.income);
+      if (acc(income)?.type !== 'income') throw new BookError('Choose an income account', 'income');
+      const archived = !!(patch.archived ?? cur?.archived);
+      if (archived && cur && itemStock(id).qty !== 0) throw new BookError('Bring the stock to zero before archiving');
+      const next = { id: cur?.id || U.uid('i'), name, sku, unit, price, income, archived };
+      state.items = state.items || [];
+      if (cur) Object.assign(cur, next); else state.items.push(next);
+      return cur || next;
+    }
+
     function addPerson({ name, kind, phone = '', note = '' }) {
       name = String(name || '').trim();
       if (!name) throw new BookError('Enter a name', 'name');
@@ -451,22 +545,26 @@ SP.engine = (() => {
       if (e.kind === 'expense') { title ||= accName(i.category); sub = i.method === 'credit' ? 'Bought on credit' : `Expense · ${accName(i.account)}`; }
       if (e.kind === 'receive') { title ||= `Payment from ${pname(i.person)}`; sub = `Payment in · ${accName(i.account)}`; }
       if (e.kind === 'pay') { title ||= `Payment to ${pname(i.person)}`; sub = `Payment out · ${accName(i.account)}`; }
+      if (e.kind === 'sale' && i.items?.length) { title = e.memo || i.items.map((r) => item(r.item)?.name || 'Item').join(', '); }
+      if (e.kind === 'purchase') { title ||= i.items.map((r) => item(r.item)?.name || 'Item').join(', '); sub = i.method === 'credit' ? 'Purchase on credit' : `Purchase · ${accName(i.account)}`; }
+      if (e.kind === 'adjust') { title ||= `${item(i.item)?.name || 'Item'} ${i.qty > 0 ? '+' : '−'}${U.qty(Math.abs(i.qty))}`; sub = 'Stock adjustment'; }
       if (e.kind === 'transfer') { title ||= `${accName(i.account)} → ${accName(i.to)}`; sub = 'Transfer'; }
       if (e.kind === 'ownerIn') { title ||= 'Capital introduced'; sub = `Capital in · ${accName(i.account)}`; }
       if (e.kind === 'ownerOut') { title ||= 'Owner drawings'; sub = `Drawings · ${accName(i.account)}`; }
       if (e.kind === 'loanIn') { title ||= `Loan from ${pname(i.person)}`; sub = `Loan · ${accName(i.account)}`; }
       if (e.kind === 'loanOut') { title ||= `Loan repaid to ${pname(i.person)}`; sub = `Loan · ${accName(i.account)}`; }
-      if (e.kind === 'opening') { title ||= i.person ? `Opening balance · ${pname(i.person)}` : `Opening balance · ${accName(i.account)}`; }
+      if (e.kind === 'opening') { title ||= i.item ? `Opening stock · ${item(i.item)?.name || 'Item'}` : i.person ? `Opening balance · ${pname(i.person)}` : `Opening balance · ${accName(i.account)}`; }
       if (e.kind === 'journal') title ||= 'Journal entry';
       if (e.kind === 'close') title ||= 'Books closed';
       const pid = i.person || e.lines.find((l) => l.pid)?.pid;
       if (pid) who = pname(pid);
       let amount = total;
-      if (e.kind === 'sale' || e.kind === 'expense' || e.kind === 'receive' || e.kind === 'pay' || e.kind === 'ownerIn' || e.kind === 'ownerOut' || e.kind === 'loanIn' || e.kind === 'loanOut' || e.kind === 'transfer' || e.kind === 'opening') amount = i.amount;
+      if (e.kind === 'adjust' || (e.kind === 'opening' && i.item)) amount = e.lines.reduce((s, l) => s + (l.acc === C.inv ? (l.dr || l.cr || 0) : 0), 0);
+      if (e.kind === 'purchase' || e.kind === 'sale' || e.kind === 'expense' || e.kind === 'receive' || e.kind === 'pay' || e.kind === 'ownerIn' || e.kind === 'ownerOut' || e.kind === 'loanIn' || e.kind === 'loanOut' || e.kind === 'transfer' || (e.kind === 'opening' && !i.item)) amount = i.amount;
       return { title, sub, flow, who, pid, amount, icon: k.icon, label: k.label, locked: !!(state.business.lockDate && e.date <= state.business.lockDate) };
     }
 
-    return { state, acc, person, pname, bankAccounts, accountsOf, rebuild, add, update, remove, restore, closeThrough, reopen, addPerson, updatePerson, addAccount, updateAccount, balance, typeTotal, cashTotal, personBalance, totals, pnl, balanceSheet, trialBalance, ledger, ageing, cashMovement, series, describe, sorted, buildLines, normalOf, sideSign };
+    return { state, acc, person, pname, item, items, itemStock, stockCard, saveItem, bankAccounts, accountsOf, rebuild, add, update, remove, restore, closeThrough, reopen, addPerson, updatePerson, addAccount, updateAccount, balance, typeTotal, cashTotal, personBalance, totals, pnl, balanceSheet, trialBalance, ledger, ageing, cashMovement, series, describe, sorted, buildLines, normalOf, sideSign };
   }
 
   return { TYPES, TYPE_ORDER, CORE, C, KINDS, DERIVED, BookError, makeBook, normalOf, sideSign };
