@@ -94,7 +94,7 @@ Never log passwords, codes or tokens.
 - **Sign out:**
   - With no pending items, sign out at once.
   - With pending items, show a `Dialog`: "3 entries haven't been sent yet. They stay on this computer and send when you sign in again." with Cancel and "Sign out".
-  - The dialog also has a checkbox "Remove my books from this computer" for shared computers. It is disabled while anything is pending. When checked, delete that user's IndexedDB databases (add `deleteLocalStores(userId)` in `store.ts`, with a test).
+  - **Removing books from a shared computer** is a separate account-menu item, "Remove books from this computer…", placed just above Sign out. It opens a `Dialog`: "Remove your books from this computer? They stay safe online. You'll need internet to open them here again." with Cancel and a danger "Remove and sign out" button. While anything is pending, that button is disabled and the dialog says "3 entries haven't been sent yet. Connect to the internet first." On confirm, sign out and delete that user's IndexedDB databases (add `deleteLocalStores(userId)` in `store.ts`, with a test). The pending sign-out dialog has no checkbox.
 - Reduce motion turns off every animation, including the content fade.
 
 ## 5. Data layer additions (keep them small)
@@ -116,7 +116,7 @@ No change to sync ordering, conflict or rejection semantics. Each addition gets 
 7. MFA: a user at aal1 with a verified factor is sent to `/mfa`. A wrong code shows the message, and the right code opens the app.
 8. Every auth error code in §3 shows its exact string, and typed input is kept.
 9. The status text in each state, including rejected winning.
-10. Sign-out: no dialog when nothing is pending. With pending, the dialog shows. The remove checkbox is disabled while pending and deletes the user's databases when used.
+10. Sign-out: no dialog when nothing is pending. With pending, the dialog shows. "Remove books from this computer…" is blocked while pending, and when confirmed it signs out and deletes only that user's databases.
 11. Back restores the query string and the scroll position.
 12. Shortcuts don't fire inside inputs. Ctrl K opens the palette, and choosing a page navigates.
 
