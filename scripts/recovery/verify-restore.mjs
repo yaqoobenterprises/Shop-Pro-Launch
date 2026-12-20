@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { connect, databaseConfig, fileHash, pgTool, quote, tableFingerprints, invariantCounts, SCHEMAS, sequencePositions } from './database.mjs';
+import { readAuditSql } from './audit.mjs';
 
 // There is deliberately no hosted restore mode and no DROP/clean/overwrite path.
 // The caller must provide a freshly-created, empty disposable local database.
@@ -45,7 +46,7 @@ export async function verifyRestore({ connection, directory }) {
       assert.ok(actual);
       if (expected.last_value !== null) assert.ok(actual.last_value !== null && BigInt(actual.last_value) >= BigInt(expected.last_value));
     }
-    const auditSql = await readFile(new URL('../audit_cashbook_readonly.sql', import.meta.url), 'utf8');
+    const auditSql = await readAuditSql();
     const currentInvariants = await invariantCounts(client, auditSql);
     for (const [name,count] of Object.entries(manifest.invariants)) assert.equal(currentInvariants[name],count);
     const security = (await client.query(`SELECT

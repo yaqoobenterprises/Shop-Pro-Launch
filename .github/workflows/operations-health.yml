@@ -1,7 +1,6 @@
 name: Production health and recovery freshness
 on:
-  schedule:
-    - cron: '43 */6 * * *'
+  # This checks v1 tables; keep manual-only after the v2 cutover.
   workflow_dispatch:
 permissions:
   contents: read

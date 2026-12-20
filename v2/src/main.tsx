@@ -2,11 +2,13 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { Router } from "./app/router";
 import { DataRuntime } from "./data/runtime";
+import { retireServiceWorkers } from "./retire-service-workers";
 import "./styles/tokens.css";
 import "./styles/ui.css";
 import "./styles/app.css";
 import "./styles/daily.css";
 async function start() {
+  if (import.meta.env.PROD) void retireServiceWorkers();
   const root = createRoot(document.getElementById("root")!);
   if (import.meta.env.DEV && window.location.pathname === "/dev/ui") {
     const { default: UiPage } = await import("./dev/UiPage"); root.render(<UiPage />); return;

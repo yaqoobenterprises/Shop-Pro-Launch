@@ -108,3 +108,10 @@ are part of this PR.
 Delivery: one draft PR into `v2-foundation`, with `tasks/08-report.md` listing
 files, test evidence, precedence differences, limitations and questions. Do
 not merge or begin Part B in this session.
+
+## Implementation finding
+
+The production CSP browser check detected Zod's caught `new Function` probe
+as a real `script-src` violation. Configure Zod's existing `jitless` option in
+`src/engine/types.ts` before constructing schemas. This preserves validation
+with the interpreter, avoids code generation, and keeps the requested CSP.
