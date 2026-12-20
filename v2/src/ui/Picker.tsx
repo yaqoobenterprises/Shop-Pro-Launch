@@ -1,7 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useState, type ButtonHTMLAttributes } from "react";
 export type PickOption = {
   value: string;
   label: string;
@@ -15,6 +15,8 @@ export function Picker({
   label = "Choose account",
   disabled,
   id,
+  className = "",
+  ...triggerProps
 }: {
   options: PickOption[];
   value?: string;
@@ -22,14 +24,18 @@ export function Picker({
   label?: string;
   disabled?: boolean;
   id?: string;
-}) {
+} & Pick<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  "aria-invalid" | "aria-describedby" | "aria-labelledby" | "className"
+>) {
   const [open, setOpen] = useState(false);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button
+          {...triggerProps}
           id={id}
-          className="pick"
+          className={`pick ${className}`}
           disabled={disabled}
           aria-label={
             options.find((o) => o.value === value)

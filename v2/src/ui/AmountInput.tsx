@@ -17,7 +17,11 @@ export function AmountInput({
   }, [value]);
   return (
     <div className="field">
-      <div className="amount-wrap">
+      <div
+        className="amount-wrap"
+        role="group"
+        aria-disabled={props.disabled || undefined}
+      >
         <span className="amount-prefix" aria-hidden="true">
           Rs
         </span>

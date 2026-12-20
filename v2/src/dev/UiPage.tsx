@@ -173,20 +173,16 @@ export default function UiPage() {
           </div>
           <div className="row">
             <CommandPalette items={empty ? [] : commands} disabled={disabled} />
-            <label className="sr-only" htmlFor="theme">
-              Theme
-            </label>
-            <select
-              id="theme"
-              className="input"
-              style={{ width: "auto" }}
+            <Segmented<Theme>
+              label="Theme"
               value={theme}
-              onChange={(e) => setTheme(e.target.value as Theme)}
-            >
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
+              onValueChange={setTheme}
+              options={[
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+                { value: "system", label: "System" },
+              ]}
+            />
           </div>
         </header>
         <div className="kit-toolbar row spread">
@@ -290,12 +286,23 @@ export default function UiPage() {
                     className={stateClass}
                   />
                 </Field>
-                <Field label="Entry type">
-                  <Select disabled={disabled}>
-                    <option>Sale</option>
-                    <option>Purchase</option>
-                    <option>Expense</option>
-                  </Select>
+                <Field
+                  label="Entry type"
+                  error={error ? "Choose an entry type" : undefined}
+                >
+                  <Select
+                    disabled={disabled}
+                    defaultValue="sale"
+                    options={
+                      empty
+                        ? []
+                        : [
+                            { value: "sale", label: "Sale" },
+                            { value: "purchase", label: "Purchase" },
+                            { value: "expense", label: "Expense" },
+                          ]
+                    }
+                  />
                 </Field>
               </div>
             </Story>
@@ -319,7 +326,10 @@ export default function UiPage() {
             </Story>
             <Story name="Picker">
               <div className="stack">
-                <Field label="Customer">
+                <Field
+                  label="Customer"
+                  error={error ? "Choose a customer" : undefined}
+                >
                   <Picker
                     id="customer-picker"
                     label="Choose customer"
@@ -349,7 +359,10 @@ export default function UiPage() {
                     onValueChange={setPerson}
                   />
                 </Field>
-                <Field label="Account">
+                <Field
+                  label="Account"
+                  error={error ? "Choose an account" : undefined}
+                >
                   <Picker
                     label="Choose account"
                     disabled={disabled}
@@ -377,21 +390,24 @@ export default function UiPage() {
             </Story>
             <Story name="DateInput / PeriodPicker">
               <div className="demo-controls">
-                <Field label="Entry date">
+                <Field
+                  label="Entry date"
+                  error={error ? "Choose a date" : undefined}
+                >
                   <DateInput
                     value={date}
                     onValueChange={setDate}
                     disabled={disabled}
                   />
                 </Field>
-                <div className="field">
-                  <span className="field-label">Report period</span>
+                <header className="row spread" data-period-header>
+                  <h3>Daily book</h3>
                   <PeriodPicker
                     value={period}
                     onValueChange={setPeriod}
                     disabled={disabled}
                   />
-                </div>
+                </header>
               </div>
             </Story>
             <Story name="Segmented">

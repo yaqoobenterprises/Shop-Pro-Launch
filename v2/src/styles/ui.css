@@ -31,8 +31,7 @@ kbd {
   color: var(--ink-2);
   font-size: var(--text-xs);
 }
-.state-hover .button:not(:disabled),
-.state-hover .pick {
+.state-hover .button:not(:disabled) {
   background: var(--accent-soft);
   color: var(--ink);
 }
@@ -153,8 +152,14 @@ a:hover {
 .button.forced-hover {
   background: var(--surface-3);
 }
-.button.primary:hover { background: var(--accent); border-color: var(--accent-ink); }
-.button.danger:hover { background: var(--neg-soft); border-color: var(--neg); }
+.button.primary:hover {
+  background: var(--accent);
+  border-color: var(--accent-ink);
+}
+.button.danger:hover {
+  background: var(--neg-soft);
+  border-color: var(--neg);
+}
 .button.sm {
   height: var(--control-sm);
 }
@@ -162,7 +167,9 @@ a:hover {
   width: var(--control);
   padding: 0;
 }
-.button.icon-only.sm { width: var(--control-sm); }
+.button.icon-only.sm {
+  width: var(--control-sm);
+}
 .button-loading {
   position: relative;
 }
@@ -195,15 +202,63 @@ a:hover {
 .pick {
   width: 100%;
   height: var(--control);
-  background: var(--surface-2);
-  border: 1px solid var(--ink-3);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
   padding: 0 var(--space-3);
 }
-.input[aria-invalid="true"] {
+.input:not(:disabled):hover,
+.pick:not(:disabled):hover,
+.state-hover .input:not(:disabled),
+.state-hover .pick:not(:disabled),
+.input.forced-hover:not(:disabled),
+.pick.forced-hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+.input:focus-visible,
+.pick:focus-visible,
+.pick[data-state="open"]:not(:disabled),
+.state-focus .input:not(:disabled),
+.state-focus .pick:not(:disabled),
+.input.forced-focus:not(:disabled),
+.pick.forced-focus:not(:disabled) {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.input[aria-invalid="true"]:not(:disabled),
+.pick[aria-invalid="true"]:not(:disabled) {
   border-color: var(--neg);
   background: var(--neg-soft);
 }
+.input:disabled,
+.pick:disabled {
+  background: var(--surface-2);
+  color: var(--ink-3);
+  border-color: var(--line-strong);
+  opacity: 1;
+}
+.select-content {
+  min-width: var(--radix-select-trigger-width);
+  max-height: var(--radix-select-content-available-height);
+}
+.select-content [data-radix-select-viewport] {
+  max-height: min(
+    280px,
+    calc(var(--radix-select-content-available-height) - var(--space-4))
+  );
+}
+.select-item[data-state="checked"] {
+  background: var(--accent-soft);
+}
+.select-item > span:last-child {
+  display: flex;
+  align-items: center;
+}
+.select-empty {
+  padding: var(--space-3);
+}
+
 .error {
   color: var(--neg);
   font-size: var(--text-xs);
@@ -217,6 +272,9 @@ a:hover {
   left: var(--space-3);
   top: var(--space-2);
   color: var(--ink-2);
+}
+.amount-wrap:has(.input:disabled) .amount-prefix {
+  color: var(--ink-3);
 }
 .amount-input {
   text-align: right;
@@ -813,8 +871,12 @@ tr.final {
   }
 }
 @media (pointer: coarse) {
-  .button.icon-only { min-width: var(--touch); }
-  .calendar { width: 322px; }
+  .button.icon-only {
+    min-width: var(--touch);
+  }
+  .calendar {
+    width: 322px;
+  }
   button,
   .button,
   .input,

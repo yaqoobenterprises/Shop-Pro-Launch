@@ -1,5 +1,5 @@
 import * as Popover from "@radix-ui/react-popover";
-import { useState } from "react";
+import { useState, type ButtonHTMLAttributes } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   addDays,
@@ -23,6 +23,8 @@ export function DateInput({
   id,
   min = "2000-01-01",
   max = businessToday(),
+  className = "",
+  ...triggerProps
 }: {
   value: string;
   onValueChange: (date: string) => void;
@@ -31,7 +33,10 @@ export function DateInput({
   id?: string;
   min?: string;
   max?: string;
-}) {
+} & Pick<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  "aria-invalid" | "aria-describedby" | "aria-labelledby" | "className"
+>) {
   const [open, setOpen] = useState(false),
     [month, setMonth] = useState(startOfMonth(parseISO(value || max)));
   const choose = (date: string) => {
@@ -49,8 +54,9 @@ export function DateInput({
     >
       <Popover.Trigger asChild>
         <button
+          {...triggerProps}
           id={id}
-          className="pick number"
+          className={`pick number ${className}`}
           aria-label={`${label}: ${value ? format(parseISO(value), "dd MMM yyyy") : "Choose date"}`}
           disabled={disabled}
         >

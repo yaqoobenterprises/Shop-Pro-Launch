@@ -17,6 +17,29 @@ for (const [width, height] of [
         page.getByRole("heading", { name: "UI kit", exact: true }),
       ).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const themes = page.getByRole("tablist", { name: "Theme", exact: true });
+      expect(await themes.getByRole("tab").allTextContents()).toEqual([
+        "Light",
+        "Dark",
+        "System",
+      ]);
+      await themes
+        .getByRole("tab", {
+          name: theme === "light" ? "Dark" : "Light",
+          exact: true,
+        })
+        .click();
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-theme",
+        theme === "light" ? "dark" : "light",
+      );
+      await themes
+        .getByRole("tab", {
+          name: theme === "light" ? "Light" : "Dark",
+          exact: true,
+        })
+        .click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       for (const state of [
         "Default",
         "Hover",
@@ -35,8 +58,87 @@ for (const [width, height] of [
             .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.html) }));
         });
         expect(failures, `${state} accessibility`).toEqual([]);
+        const fieldStyles = await page
+          .locator(
+            '[data-component="Field / Input / Select"] .input, [data-component="Field / Input / Select"] .pick, [data-component="AmountInput"] .input, [data-component="Picker"] .pick, [data-component="DateInput / PeriodPicker"] .pick',
+          )
+          .evaluateAll((nodes, preview) => {
+            const probe = document.createElement("span");
+            document.body.append(probe);
+            const color = (token: string) => {
+              probe.style.color = `var(${token})`;
+              return getComputedStyle(probe).color;
+            };
+            const colors = {
+              surface: color("--surface"),
+              disabled: color("--surface-2"),
+              line: color("--line-strong"),
+              hover: color("--ink-3"),
+              focus: color("--accent"),
+              error: color("--neg"),
+              errorBg: color("--neg-soft"),
+            };
+            probe.remove();
+            return nodes.map((node) => {
+              const style = getComputedStyle(node),
+                disabled = node.matches(":disabled"),
+                invalid = node.getAttribute("aria-invalid") === "true";
+              return {
+                width: style.borderTopWidth,
+                height: style.height,
+                radius: style.borderTopLeftRadius,
+                background: style.backgroundColor,
+                expectedBackground: disabled
+                  ? colors.disabled
+                  : invalid
+                    ? colors.errorBg
+                    : colors.surface,
+                border: style.borderTopColor,
+                expectedBorder: disabled
+                  ? colors.line
+                  : invalid
+                    ? colors.error
+                    : preview === "Focus"
+                      ? colors.focus
+                      : preview === "Hover"
+                        ? colors.hover
+                        : colors.line,
+                disabled,
+                invalid,
+                foreground: style.color,
+                expectedForeground: colors.hover,
+                ring: style.outlineWidth,
+                ringOffset: style.outlineOffset,
+                ringColor: style.outlineColor,
+                focusColor: colors.focus,
+              };
+            });
+          }, state);
+        expect(fieldStyles).toHaveLength(6);
+        for (const style of fieldStyles) {
+          expect(style.width).toBe("1px");
+          expect(style.height).toBe("36px");
+          expect(style.radius).toBe("8px");
+          expect(style.background).toBe(style.expectedBackground);
+          expect(style.border).toBe(style.expectedBorder);
+          if (state === "Error") expect(style.invalid).toBe(true);
+          if (state === "Disabled") expect(style.disabled).toBe(true);
+          if (style.disabled)
+            expect(style.foreground).toBe(style.expectedForeground);
+          if (state === "Focus") {
+            expect(style.ring).toBe("2px");
+            expect(style.ringOffset).toBe("2px");
+            expect(style.ringColor).toBe(style.focusColor);
+          }
+        }
       }
       await page.getByRole("tab", { name: "Default", exact: true }).click();
+      expect(await page.locator("select:visible").count()).toBe(0);
+      const periodHeader = page.locator("[data-period-header]");
+      await expect(
+        periodHeader.getByRole("heading", { name: "Daily book" }),
+      ).toBeVisible();
+      await expect(periodHeader.getByRole("button")).toHaveClass(/secondary/);
       await page.screenshot({
         path: `review/02/ui-${width}-${height}-${theme}.png`,
         fullPage: true,
@@ -82,6 +184,21 @@ test("phone layout and interactive overlays", async ({ page }) => {
       .evaluate((el) => el.getBoundingClientRect().width),
   ).toBeLessThanOrEqual(390);
   await page.keyboard.press("Escape");
+  const select = page
+    .locator('[data-component="Field / Input / Select"]')
+    .getByRole("combobox");
+  await select.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: "Sale", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(
+    page.getByRole("option", { name: "Expense", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(select).toContainText("Expense");
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("combobox").fill("Kashif");
