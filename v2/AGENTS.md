@@ -22,3 +22,9 @@ Source of truth, in order: the task file you were given (`v2/tasks/NN-*.md`), `d
 ## Report
 
 End with: files changed, what each test proves, anything you could not do, and any question. Keep it short.
+
+## Team workflow
+
+- One task = one branch `v2/NN-short-name` off `v2-foundation`, one pull request into `v2-foundation`. Never push to `main`.
+- CI (`.github/workflows/v2.yml`) must be green. Claude reviews every PR; merge only after Claude approves.
+- Small PRs: one task file each. If a task is too big, say so in the report instead of cutting corners.
