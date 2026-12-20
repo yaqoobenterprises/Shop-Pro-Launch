@@ -13,7 +13,15 @@ export async function fileHash(path) {
   return hash.digest('hex');
 }
 
-export function databaseConfig(connection, { isolated = false, project = 'xarbzazjzcaezcpstiga' } = {}) {
+// The hosted project a backup may read. v1 lived in xarbzazjzcaezcpstiga; v2 runs in
+// a new project selected explicitly with SHOP_PRO_PROJECT_REF (a 20-letter ref).
+export function approvedProject(env = process.env) {
+  const ref = env.SHOP_PRO_PROJECT_REF;
+  if (ref === undefined || ref === '') return 'xarbzazjzcaezcpstiga';
+  if (!/^[a-z]{20}$/.test(ref)) throw new Error('SHOP_PRO_PROJECT_REF must be a Supabase project ref.');
+  return ref;
+}
+export function databaseConfig(connection, { isolated = false, project = approvedProject() } = {}) {
   const url = new URL(connection);
   if (!['postgres:', 'postgresql:'].includes(url.protocol)) throw new Error('A PostgreSQL connection is required.');
   const local = ['127.0.0.1', 'localhost'].includes(url.hostname);

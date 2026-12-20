@@ -3,7 +3,7 @@ import { join, resolve, relative, isAbsolute } from 'node:path';
 import { rootCertificates } from 'node:tls';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { SCHEMAS, connect, databaseConfig, pgTool, tableFingerprints, invariantCounts, fileHash, sequencePositions } from './database.mjs';
+import { SCHEMAS, connect, databaseConfig, pgTool, tableFingerprints, invariantCounts, fileHash, sequencePositions, approvedProject } from './database.mjs';
 import { readAuditSql } from './audit.mjs';
 
 export function backupDirectory(directory) {
@@ -37,7 +37,7 @@ export async function snapshotDatabase({ connection, directory, isolated = false
       ...SCHEMAS.flatMap(schema => ['--schema', schema]), `--snapshot=${snapshot.id}`], config, { output: dump, caFile });
     const manifest = {
       format: 'shop-pro-native-snapshot-v1', id: randomUUID(), asOf: snapshot.at.toISOString(),
-      source: isolated ? 'ISOLATED' : 'xarbzazjzcaezcpstiga', schemas: SCHEMAS, tables, sequences, roles, extensions, invariants,
+      source: isolated ? 'ISOLATED' : approvedProject(), schemas: SCHEMAS, tables, sequences, roles, extensions, invariants,
       databaseVersion: (await client.query('SHOW server_version')).rows[0].server_version,
       dumpSha256: await fileHash(dump), storage: { objects: 0, bytes: 0, verifiedEmpty: true },
       coverage: ['application/private/Auth/Storage-metadata/migration tables', 'schema/functions/triggers/RLS/ACL definitions', 'shared-snapshot canonical row fingerprints'],

@@ -88,3 +88,22 @@ Gates: all v2 gates, plus the new tests. Report as usual and stop. Claude review
 
 ## Done when
 Part A is merged. Production serves v2 with the checks in step 7 passing. The first v2 backup has been restored successfully. `v2/docs/go-live.md` records what was done.
+
+## Addendum (20 Dec, 20:30): new production project
+Cleaning the old project was abandoned after two safe rollbacks. **Production is now the new, empty project `iqbkrcgntlaphsjxwtnn`** (region eu-west-2).
+- The old project `xarbzazjzcaezcpstiga` is **never changed again**. It stays as an archive, together with the verified local backup `snapshot-e0487402…`.
+- Code already updated by Claude on `v2-foundation`:
+  - the CSP in `v2/vercel.json` and its test;
+  - `SHOP_PRO_PROJECT_REF` for the backup tooling (`approvedProject()` in `scripts/recovery/database.mjs`, defaulting to the old ref);
+  - the workflow env.
+
+**Revised Part B:**
+1. **Backup and cleanup are no longer needed;** the project is empty. Instead, confirm it is empty with a read-only query: no tables in `public`, no rows in `supabase_migrations.schema_migrations`.
+2. Link `v2/supabase` to `iqbkrcgntlaphsjxwtnn`. Use the session pooler if the direct host is IPv6-only on this network.
+3. Run `db push --dry-run`. It must list exactly the 10 v2 migrations.
+4. **STOP:** wait for `yes`, then push.
+5. Postchecks, then step 3 (verify the database).
+6. **Auth settings** (step 4 values) through the Management API, using the CLI login. First print the current and new value of each field, then **STOP** for `yes`. Change only those fields. The production URL is the Vercel production domain; read it from the Vercel project.
+7. Steps 5–8 as written. Vercel env: `VITE_SUPABASE_URL=https://iqbkrcgntlaphsjxwtnn.supabase.co`, and `VITE_SUPABASE_PUBLISHABLE_KEY` set to the project's publishable key (`sb_publishable_…`; not a secret). The code reads `VITE_SUPABASE_ANON_KEY ?? VITE_SUPABASE_PUBLISHABLE_KEY`.
+8. For step 8, update the GitHub `production-backups` secrets `BACKUP_DATABASE_URL` and `BACKUP_DATABASE_PASSWORD` to the new project's session pooler. Jamal types the values into `gh secret set` himself.
+9. Update `v2/docs/go-live.md` to the new project.

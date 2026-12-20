@@ -16,7 +16,7 @@ test.beforeAll(async () => {
   process.env.NODE_ENV = 'production';
   try {
     await build({ configFile: false, envFile: false, logLevel: 'error', plugins: [react(), tailwindcss()],
-      define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://xarbzazjzcaezcpstiga.supabase.co'),
+      define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://iqbkrcgntlaphsjxwtnn.supabase.co'),
         'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('sb_publishable_local_test_only') },
       build: { outDir, emptyOutDir: true } });
   } finally { if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous; }
@@ -59,7 +59,7 @@ test('matches SPA paths while excluding assets and file extensions, with exact r
       'strict-transport-security': 'max-age=63072000; includeSubDomains', 'x-content-type-options': 'nosniff',
       'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY',
       'permissions-policy': 'camera=(), microphone=(), geolocation=()',
-      'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://xarbzazjzcaezcpstiga.supabase.co wss://xarbzazjzcaezcpstiga.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+      'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://iqbkrcgntlaphsjxwtnn.supabase.co wss://iqbkrcgntlaphsjxwtnn.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
     });
     expect(headers(path)['cache-control']).toBe(path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
   }
