@@ -34,6 +34,7 @@ jobs:
         with: { version: '3.7.0' }
       - run: npm run db:start
       - run: npm run db:reset
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:live
       - uses: actions/upload-artifact@v4
         if: success()

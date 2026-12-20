@@ -3,9 +3,11 @@ import { formatMoney, parseAmount } from "../lib/money";
 export function AmountInput({
   value,
   onValueChange,
+  optional = false,
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> & {
   value?: number;
+  optional?: boolean;
   onValueChange: (paisa: number) => void;
 }) {
   const generated = useId(),
@@ -42,6 +44,9 @@ export function AmountInput({
             setError(false);
           }}
           onBlur={(e) => {
+            if (optional && !text.trim()) {
+              setError(false); onValueChange(0); props.onBlur?.(e); return;
+            }
             const result = parseAmount(text);
             setError(!result.ok);
             if (result.ok) {

@@ -1,0 +1,13 @@
+# Task 05 screen review
+
+All six screens at both required sizes and themes. Captured by `npm run shots`
+with no serious or critical axe findings. All data is synthetic.
+
+| Screen | 1366 × 768 light | 1366 × 768 dark | 1920 × 1080 light | 1920 × 1080 dark |
+| --- | --- | --- | --- | --- |
+| Sign in | [![Sign in, 1366 × 768, light](./sign-in-1366-768-light.png)](./sign-in-1366-768-light.png) | [![Sign in, 1366 × 768, dark](./sign-in-1366-768-dark.png)](./sign-in-1366-768-dark.png) | [![Sign in, 1920 × 1080, light](./sign-in-1920-1080-light.png)](./sign-in-1920-1080-light.png) | [![Sign in, 1920 × 1080, dark](./sign-in-1920-1080-dark.png)](./sign-in-1920-1080-dark.png) |
+| Create account | [![Create account, 1366 × 768, light](./sign-up-1366-768-light.png)](./sign-up-1366-768-light.png) | [![Create account, 1366 × 768, dark](./sign-up-1366-768-dark.png)](./sign-up-1366-768-dark.png) | [![Create account, 1920 × 1080, light](./sign-up-1920-1080-light.png)](./sign-up-1920-1080-light.png) | [![Create account, 1920 × 1080, dark](./sign-up-1920-1080-dark.png)](./sign-up-1920-1080-dark.png) |
+| Business setup | [![Business setup, 1366 × 768, light](./setup-1366-768-light.png)](./setup-1366-768-light.png) | [![Business setup, 1366 × 768, dark](./setup-1366-768-dark.png)](./setup-1366-768-dark.png) | [![Business setup, 1920 × 1080, light](./setup-1920-1080-light.png)](./setup-1920-1080-light.png) | [![Business setup, 1920 × 1080, dark](./setup-1920-1080-dark.png)](./setup-1920-1080-dark.png) |
+| MFA | [![MFA, 1366 × 768, light](./mfa-1366-768-light.png)](./mfa-1366-768-light.png) | [![MFA, 1366 × 768, dark](./mfa-1366-768-dark.png)](./mfa-1366-768-dark.png) | [![MFA, 1920 × 1080, light](./mfa-1920-1080-light.png)](./mfa-1920-1080-light.png) | [![MFA, 1920 × 1080, dark](./mfa-1920-1080-dark.png)](./mfa-1920-1080-dark.png) |
+| Overview placeholder | [![Overview placeholder, 1366 × 768, light](./overview-1366-768-light.png)](./overview-1366-768-light.png) | [![Overview placeholder, 1366 × 768, dark](./overview-1366-768-dark.png)](./overview-1366-768-dark.png) | [![Overview placeholder, 1920 × 1080, light](./overview-1920-1080-light.png)](./overview-1920-1080-light.png) | [![Overview placeholder, 1920 × 1080, dark](./overview-1920-1080-dark.png)](./overview-1920-1080-dark.png) |
+| Entries not saved | [![Entries not saved, 1366 × 768, light](./rejected-1366-768-light.png)](./rejected-1366-768-light.png) | [![Entries not saved, 1366 × 768, dark](./rejected-1366-768-dark.png)](./rejected-1366-768-dark.png) | [![Entries not saved, 1920 × 1080, light](./rejected-1920-1080-light.png)](./rejected-1920-1080-light.png) | [![Entries not saved, 1920 × 1080, dark](./rejected-1920-1080-dark.png)](./rejected-1920-1080-dark.png) |

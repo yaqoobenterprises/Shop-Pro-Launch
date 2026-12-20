@@ -54,3 +54,19 @@ Conflict request fields `p.version` and `p_version` carry `entries.edit_version`
 Acknowledgements retain that edit counter for dependent queued writes. A
 backdated posting may change `version` and lines without invalidating a queued
 edit or delete. Sync row ordering continues to use `version`.
+
+
+Task 05 startup opens the remembered user's IndexedDB books before SDK
+construction or cloud requests. Auth retains the cached identity on retryable
+refresh failure, and Sync readiness retries with its existing backoff. Definitive
+failure clears the session; it never removes that user's queued work. Refresh
+operations are scoped to the current user so late results cannot end or block
+a newer session. `useAppPhase`, `useBusiness` and `useRejected` expose shell
+state; the business label always comes from the local organization row.
+
+`meta.synced_at` is written only with the final successful pull page, even if
+its cursor is zero. It distinguishes a first pull from a later offline opening.
+`deleteLocalStores(userId)` closes this client's handles and removes only that
+user's databases, refusing any outbox work (including rejected drafts).
+The setup workflow keeps its unresolved create identity and stable opening
+request IDs in user-scoped device metadata until all openings are queued.

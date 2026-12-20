@@ -1,6 +1,8 @@
-import { openDB, type IDBPDatabase } from "idb";
+import { openDB, deleteDB, type IDBPDatabase } from "idb";
 import { Atom } from "./observable";
 import type { LocalState } from "./types";
+import { AppError } from "./supabase";
+const connections = new Map<string, Set<() => void>>();
 export interface LocalStore {
   readonly name: string;
   getSnapshot(): LocalState;
@@ -25,6 +27,7 @@ export async function openLocalStore(
   if (!userId || !orgId) throw new Error("Choose a user and business");
   const name = `${namespace}:${encodeURIComponent(userId)}:${encodeURIComponent(orgId)}`;
   const db = await openDB(name, 1, {
+    blocking() { close(); },
     upgrade(db) {
       db.createObjectStore("meta");
       for (const table of tables)
@@ -79,6 +82,14 @@ export async function openLocalStore(
     channel.onmessage = () => {
       void reload();
     };
+  const close = () => {
+    closed = true;
+    channel?.close();
+    db.close();
+    connections.get(name)?.delete(close);
+  };
+  if (!connections.has(name)) connections.set(name, new Set());
+  connections.get(name)!.add(close);
   return {
     name,
     getSnapshot: atom.getSnapshot,
@@ -109,10 +120,31 @@ export async function openLocalStore(
         throw error;
       }
     },
-    close() {
-      closed = true;
-      channel?.close();
-      db.close();
-    },
+    close,
   };
+}
+
+async function userDatabases(userId: string) {
+  const prefix = `shop-pro-v2:${encodeURIComponent(userId)}:`;
+  const names = typeof indexedDB.databases === "function"
+    ? (await indexedDB.databases()).flatMap(d => d.name ? [d.name] : [])
+    : [...connections.keys()];
+  return names.filter(name => name.startsWith(prefix));
+}
+export async function pendingLocalWork(userId: string) {
+  let count = 0;
+  for (const name of await userDatabases(userId)) {
+    const db = await openDB(name);
+    try { count += await db.count("outbox"); } finally { db.close(); }
+  }
+  return count;
+}
+export async function deleteLocalStores(userId: string) {
+  if (await pendingLocalWork(userId))
+    throw new AppError("pending", "Connect to the internet to send your entries first");
+  for (const name of await userDatabases(userId)) {
+    for (const close of [...(connections.get(name) ?? [])]) close();
+    await deleteDB(name, { blocked() { /* Other open tabs receive versionchange and close. */ } });
+    connections.delete(name);
+  }
 }
