@@ -74,6 +74,14 @@ browser first paint after debounce **37.2–71.3 ms** (total **157.2–191.3 ms*
 Production navigation at 4× CPU was **27.0–75.5 ms**. CI emits its own search and
 navigation measurements in the test logs; local timings are not labeled CI data.
 
+Ubuntu CI evidence ([run 50615434254](https://github.com/yaqoobenterprises/Shop-Pro-Launch/actions/runs/50615434254)):
+**349 unit tests, 77 browser cases and 7 live tests passed**; 10,000-entry index
+**37.92 ms**, filtering **≤1.09 ms**, browser paint **10.6–15.8 ms** after debounce.
+The phone offline-Undo check explicitly disables network availability; the real
+online sale/Undo path remains in the live suite. The final local full browser
+run had one render-budget result at **101.3 ms**, while its isolated final rerun
+passed at **71.3 ms**; the CI measurement above is the task's runner budget.
+
 ## Scope differences and limitations
 
 Task defaults (this month), day/month chart buckets and supplier purchase action

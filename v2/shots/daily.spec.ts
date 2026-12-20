@@ -47,7 +47,8 @@ for (const [width, height] of [[1366, 768], [1920, 1080]] as const) for (const t
     await page.screenshot({ path, fullPage: true }); await info.attach(`${scenario} ${theme}`, { path, contentType: "image/png" });
   });
 }
-test("daily keyboard post, pending reload, query Back and people on a phone", async ({ page }) => {
+test("phone keyboard posting and offline Undo keep the layout within the viewport", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { configurable: true, value: false }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dev/shell?daily=1&screen=entry");
   await page.getByLabel("Amount", { exact: true }).fill("1200+350");
