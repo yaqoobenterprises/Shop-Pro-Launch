@@ -69,6 +69,7 @@ export interface Person extends Master {
   photo_path: string | null;
 }
 export interface Item extends Master {
+  note?: string | null;
   sku: string | null;
   unit: string;
   sale_price: number;

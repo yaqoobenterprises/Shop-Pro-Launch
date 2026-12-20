@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useBook, useRejected, useWorkspace } from "../../data/hooks";
 import { EngineError, type Entry } from "../../engine/types";
 import type { OutboxItem } from "../../data/types";
@@ -11,6 +11,7 @@ import { EntryForm } from "./EntryForm";
 import { formFromEntry, toDraft } from "./draft";
 import { kindLabels } from "../describe";
 import { useQuery } from "./shared";
+const BookEntryEditor = lazy(() => import("../books/BookEntryEditor"));
 export function entryError(error: unknown, kind?: string): Record<string, string> {
   if (error instanceof EngineError) return { [error.field === "category" && kind === "transfer" ? "to" : error.field ?? "form"]: error.message };
   return { form: error instanceof Error ? error.message : "Could not save. Try again." };
@@ -68,5 +69,6 @@ export function DailyOverlays() {
   const review = rejected.find(i => i.op_id === params.get("review")), editId = params.get("edit"), id = review ? String(object(review.args.p).id ?? review.args.p_id ?? "") : editId;
   const entry = id ? book?.entries.get(id) : undefined;
   if (!book || (!entry && !review)) return null;
+  if ((entry && (entry.kind === "journal" || (!review && entry.kind === "stock_adjust"))) || object(review?.args.p).kind === "journal") return <Suspense fallback={null}><BookEntryEditor key={review?.op_id ?? entry!.id} entry={entry} rejected={review} onClose={() => set({ edit: null, review: null }, true)} /></Suspense>;
   return <EntryDrawer key={review?.op_id ?? entry!.id} entry={entry} rejected={review} onClose={() => set({ edit: null, review: null }, true)} />;
 }

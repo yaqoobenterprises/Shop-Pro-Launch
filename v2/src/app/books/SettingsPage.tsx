@@ -1,0 +1,84 @@
+import * as Tabs from "@radix-ui/react-tabs";
+import { useEffect, useRef, useState } from "react";
+import { useBook, useRuntime, useSession, useWorkspace, useSync, useSaveProfile, useSaveOrganization, useCloseBooks, useReopenBooks } from "../../data/hooks";
+import { useTheme, type Theme } from "../../lib/useTheme";
+import { Dialog } from "../../ui/Dialog";
+import { Field } from "../../ui/Field";
+import { Input } from "../../ui/Input";
+import { Select } from "../../ui/Select";
+import { DateInput } from "../../ui/DateInput";
+import { Button } from "../../ui/Button";
+import { Segmented } from "../../ui/Segmented";
+import { toast } from "../../ui/Toast";
+import { useRouter } from "../navigation";
+import { authMessage } from "../auth-errors";
+import { useQuery, dateLabel } from "./common";
+import { businessBackup, backupName, downloadBackup } from "./backup";
+import { download, transactionsCsv } from "../daily/export";
+const tabs = ["profile", "business", "security", "books", "data", "appearance"] as const;
+const label = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+export default function SettingsPage({ returnTo = "/overview" }: { returnTo?: string }) {
+  const router = useRouter(), { params, set } = useQuery(), selected = params.get("tab") ?? "profile", tab = tabs.includes(selected as typeof tabs[number]) ? selected : "profile";
+  return <Dialog title="Settings" size="xl" open onOpenChange={open => { if (!open) router.navigate(returnTo, true); }}>
+    <Tabs.Root value={tab} onValueChange={tab => set({ tab })} className="settings-layout"><Tabs.List aria-label="Settings sections" className="settings-tabs">{tabs.map(t => <Tabs.Trigger key={t} value={t}>{label(t)}</Tabs.Trigger>)}</Tabs.List>
+      {tabs.map(t => <Tabs.Content key={t} value={t} className="settings-content"><h3>{label(t)}</h3>{t === "profile" ? <Profile /> : t === "business" ? <Business /> : t === "security" ? <Security /> : t === "books" ? <Books /> : t === "data" ? <Data /> : <Appearance />}</Tabs.Content>)}
+    </Tabs.Root>
+  </Dialog>;
+}
+function useAction(authErrors = false) {
+  const guard = useRef(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  async function run(action: () => Promise<void>) { if (guard.current) return; guard.current = true; setBusy(true); setError(""); try { await action(); } catch (e) { setError(authErrors ? authMessage(e) : e instanceof Error ? e.message : "Could not save. Try again."); } finally { guard.current = false; setBusy(false); } }
+  return { busy, error, run };
+}
+function Profile() {
+  const session = useSession(), { store } = useWorkspace(), { auth } = useRuntime(), save = useSaveProfile(), a = useAction();
+  const edited = useRef(false);
+  const [name, setName] = useState(() => {
+    const pending = store?.getSnapshot().outbox.filter(i => i.fn === "save_profile" && i.status !== "rejected").at(-1)?.args.p as { name?: string } | undefined;
+    return pending?.name ?? String(session?.user.user_metadata.name ?? "");
+  });
+  useEffect(() => {
+    let active = true;
+    if (navigator.onLine && !store?.getSnapshot().outbox.some(i => i.fn === "save_profile")) {
+      void (async () => { try { const r = await auth.client.from("profiles").select("name").eq("user_id", session!.user.id).maybeSingle(); if (active && !edited.current && r.data?.name) setName(r.data.name); } catch { /* Cached or queued profile remains available offline. */ } })();
+    }
+    return () => { active = false; };
+  }, []);
+  return <form className="stack" onSubmit={e => { e.preventDefault(); void a.run(async () => { if (!name.trim()) throw new Error("Enter your name"); await save({ name: name.trim() }); toast("Profile saved"); }); }}>{a.error && <p className="error" role="alert">{a.error}</p>}<Field label="Your name"><Input value={name} maxLength={60} onChange={e => { edited.current = true; setName(e.target.value); }} /></Field><Field label="Email"><Input value={session?.user.email ?? ""} readOnly type="email" /></Field><Button type="submit" variant="primary" loading={a.busy}>Save profile</Button></form>;
+}
+function Business() {
+  const business = useBook(b => b!.organization), save = useSaveOrganization(), a = useAction();
+  const [name, setName] = useState(business.name), [phone, setPhone] = useState(business.phone ?? ""), [address, setAddress] = useState(business.address ?? ""), [fy, setFy] = useState(String(business.fy_start_month));
+  return <form className="stack" onSubmit={e => { e.preventDefault(); void a.run(async () => { if (!name.trim()) throw new Error("Enter a business name"); await save({ name: name.trim(), phone, address, fy_start_month: Number(fy) }); toast("Business saved"); }); }}>{a.error && <p role="alert" className="error">{a.error}</p>}
+    <Field label="Business name"><Input value={name} maxLength={80} onChange={e => setName(e.target.value)} /></Field><Field label="Business phone"><Input type="tel" value={phone} maxLength={30} onChange={e => setPhone(e.target.value)} /></Field><Field label="Address"><Input value={address} maxLength={200} onChange={e => setAddress(e.target.value)} /></Field>
+    <Field label="Financial year starts"><Select aria-label="Financial year start month" value={fy} onValueChange={setFy} options={Array.from({ length: 12 }, (_, n) => ({ value: String(n + 1), label: new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, n, 1))) }))} /></Field><Button type="submit" variant="primary" loading={a.busy}>Save business</Button>
+  </form>;
+}
+function Security() {
+  const { auth } = useRuntime(), a = useAction(true);
+  const [factors, setFactors] = useState<{ id: string; status: string }[]>([]), [enrol, setEnrol] = useState<{ id: string; qr: string; secret: string } | null>(null), [code, setCode] = useState(""), [removing, setRemoving] = useState<string | null>(null), [current, setCurrent] = useState(""), [password, setPassword] = useState("");
+  const reload = async () => { const r = await auth.client.auth.mfa.listFactors(); if (r.error) throw r.error; setFactors(r.data.totp.filter(f => f.status === "verified")); };
+  useEffect(() => { void a.run(reload); }, []);
+  return <div className="stack">{a.error && <p role="alert" className="error">{a.error}</p>}<h4>Two-step verification</h4>
+    {!enrol && !factors.length && <Button disabled={a.busy} onClick={() => void a.run(async () => { setEnrol(await auth.enrollTotp()); setCode(""); })}>Enable two-step verification</Button>}
+    {enrol && <form className="stack" onSubmit={e => { e.preventDefault(); void a.run(async () => { await auth.verifyTotp(enrol.id, code); setEnrol(null); setCode(""); await reload(); toast("Two-step verification enabled"); }); }}><img className="totp-qr" src={enrol.qr.startsWith("data:") ? enrol.qr : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(enrol.qr)}`} alt="Authenticator QR code" width={160} height={160} /><Field label="Authenticator secret"><Input value={enrol.secret} readOnly /></Field><Field label="Verification code"><Input value={code} onChange={e => setCode(e.target.value)} autoComplete="one-time-code" inputMode="numeric" maxLength={6} /></Field><Button type="submit" variant="primary" loading={a.busy}>Verify code</Button></form>}
+    {factors.map(f => <div className="spread" key={f.id}><span>Two-step verification is enabled</span><Button disabled={a.busy} onClick={() => { setRemoving(f.id); setCode(""); }}>Remove</Button></div>)}
+    {removing && <form className="stack" onSubmit={e => { e.preventDefault(); void a.run(async () => { await auth.unenrollTotp(removing, code); setRemoving(null); setCode(""); await reload(); toast("Two-step verification removed"); }); }}><Field label="Current verification code"><Input value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} onChange={e => setCode(e.target.value)} /></Field><Button type="submit" variant="danger" loading={a.busy}>Remove two-step verification</Button></form>}
+    <h4>Change password</h4><form className="stack" onSubmit={e => { e.preventDefault(); void a.run(async () => { await auth.changePassword(current, password); setCurrent(""); setPassword(""); toast("Password changed"); }); }}><Field label="Current password"><Input type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} /></Field><Field label="New password"><Input type="password" autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} /></Field><Button type="submit" loading={a.busy}>Change password</Button></form>
+  </div>;
+}
+function Books() {
+  const business = useBook(b => b!.organization), sync = useSync(), close = useCloseBooks(), reopen = useReopenBooks(), a = useAction();
+  const [date, setDate] = useState(business.lock_date ?? new Intl.DateTimeFormat("en-CA", { timeZone: business.timezone }).format(new Date())), [confirm, setConfirm] = useState<"close" | "reopen" | null>(null);
+  const offline = sync.state === "offline" || !navigator.onLine;
+  return <div className="stack"><p>{business.lock_date ? `Books closed through ${dateLabel(business.lock_date)}` : "Books are open"}</p>{a.error && <p className="error" role="alert">{a.error}</p>}
+    <DateInput label="Close through" value={date} onValueChange={setDate} />{offline && <p role="status">Connect to the internet to close or reopen the books</p>}
+    <div className="row"><Button variant="primary" disabled={offline || a.busy} onClick={() => setConfirm("close")}>Close books</Button>{business.lock_date && <Button disabled={offline || a.busy} onClick={() => setConfirm("reopen")}>Reopen</Button>}</div>
+    {confirm && <Dialog title={confirm === "close" ? `Close the books through ${dateLabel(date)}? Entries on or before this date can't be added or changed.` : "Reopen the books?"} open onOpenChange={v => { if (!v && !a.busy) setConfirm(null); }} footer={<><Button disabled={a.busy} onClick={() => setConfirm(null)}>Cancel</Button><Button variant="primary" disabled={offline} loading={a.busy} onClick={() => void a.run(async () => { if (confirm === "close") await close(date); else await reopen(); setConfirm(null); toast(confirm === "close" ? "Closing queued" : "Reopening queued"); })}>Confirm</Button></>}>{a.error && <p className="error" role="alert">{a.error}</p>}</Dialog>}
+  </div>;
+}
+function Data() {
+  const book = useBook(b => b)!, { store } = useWorkspace();
+  return <div className="stack"><p className="meta">Your copy of this business's synced records. Pending entries are not included.</p><Button variant="primary" onClick={() => { if (store) downloadBackup(backupName(book.organization.name, book.today), businessBackup(store.getSnapshot())); }}>Download backup</Button><Button onClick={() => download("journal.csv", transactionsCsv(book, [...book.entries.values()].filter(e => !e.deleted_at)))}>Export journal (CSV)</Button></div>;
+}
+function Appearance() { const { theme, setTheme } = useTheme(); return <Segmented label="Theme" value={theme} onValueChange={setTheme} options={["light", "dark", "system"].map(value => ({ value: value as Theme, label: label(value) }))} />; }

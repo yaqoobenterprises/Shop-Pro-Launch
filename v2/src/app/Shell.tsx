@@ -38,7 +38,7 @@ export function Shell({ title, children, onReview }: { title: string; children: 
   const email = session?.user.email ?? "";
   const go = useCallback((path: string) => { setDrawer(false); router.navigate(path); }, [router]);
   const pending = async () => session ? pendingLocalWork(session.user.id) : 0;
-  const newEntryVariant = ["/entry", "/people"].includes(route.path) ? "secondary" : "primary";
+  const newEntryVariant = ["/entry", "/people", "/items", "/journal", "/accounts"].includes(route.path) ? "secondary" : "primary";
   async function requestOut() { const n = await pending(); setCount(n); if (n) setOut(true); else await finish(false); }
   async function requestRemove() { setCount(await pending()); setError(""); setRemove(true); }
   async function finish(removing: boolean) {

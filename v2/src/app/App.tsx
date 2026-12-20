@@ -3,18 +3,23 @@ import { DataProvider, useAppPhase, useBook, useRuntime, useSession } from "../d
 import type { DataRuntime } from "../data/runtime";
 import { Skeleton } from "../ui/Skeleton";
 import { Shell } from "./Shell";
-import { RouterContext, useRoute, useRouter } from "./navigation";
+import { RouterContext, RouteContext, useRoute, useRouter } from "./navigation";
 import { Router, pages, publicPages, safeNext } from "./router";
 import { RouteBoundary } from "./RouteBoundary";
 import { Brand } from "./Brand";
-import { DailyOverlays } from "./daily/EntryDrawer";
+const DailyOverlays = lazy(() => import("./daily/EntryDrawer").then(m => ({ default: m.DailyOverlays })));
 const OverviewPage = lazy(() => import("./pages/OverviewPage"));
 const EntryPage = lazy(() => import("./pages/EntryPage"));
 const TransactionsPage = lazy(() => import("./pages/TransactionsPage"));
 const PeoplePage = lazy(() => import("./pages/PeoplePage"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const SetupPage = lazy(() => import("./pages/SetupPage"));
-const Placeholder = lazy(() => import("./pages/Placeholder"));
+const bookPages: Record<string, ReturnType<typeof lazy>> = {
+  "/items": lazy(() => import("./books/ItemsPage")), "/receivables": lazy(() => import("./books/DuesPage")), "/payables": lazy(() => import("./books/DuesPage")),
+  "/journal": lazy(() => import("./books/JournalPage")), "/ledger": lazy(() => import("./books/LedgerPage")), "/accounts": lazy(() => import("./books/AccountsPage")),
+  "/profit": lazy(() => import("./books/ProfitPage")), "/balance": lazy(() => import("./books/BalancePage")),
+};
+const SettingsPage = lazy(() => import("./books/SettingsPage"));
 export function guard(path: string, search: string, phase: string, signedIn: boolean) {
   const full = path + search, next = safeNext(new URLSearchParams(search).get("next"));
   if (path === "/") return "/overview";
@@ -29,11 +34,15 @@ export function guard(path: string, search: string, phase: string, signedIn: boo
 function ContentSkeleton() { return <div className="first-sync" aria-label="Opening your books"><Skeleton label="Loading your books" height={20} width="40%" /><Skeleton height={44} /><Skeleton height={44} /><Skeleton height={44} /></div>; }
 function Application() {
   const runtime = useRuntime(), router = useRouter(), route = useRoute();
+  const background = useRef(route.path === "/settings" ? { ...route, path: "/overview", search: "" } : route);
+  if (route.path !== "/settings") background.current = route;
+  const displayRoute = route.path === "/settings" ? background.current : route;
   const phase = useAppPhase(), session = useSession();
   const hasBook = useBook(b => !!b);
   const redirect = guard(route.path, route.search, phase, !!session);
   const isAuth = publicPages.has(route.path) || ["/reset", "/mfa", "/setup"].includes(route.path);
   const title = pages.find(([path]) => `/${path}` === route.path)?.[1] ?? "Page not found";
+  const displayTitle = pages.find(([path]) => `/${path}` === displayRoute.path)?.[1] ?? "Page not found", BookPage = bookPages[displayRoute.path];
   const authTitle: Record<string, string> = { "/sign-in": "Sign in", "/sign-up": "Create account", "/verify": "Verify email", "/mfa": "Two-step verification", "/forgot": "Forgot password", "/reset": "Reset password", "/setup": "Set up your business" };
   const focusedPath = useRef<string | null>(null);
   useLayoutEffect(() => { if (redirect) router.navigate(redirect, true); }, [redirect, router]);
@@ -46,11 +55,11 @@ function Application() {
   const previousMfa = useRef(phase === "mfa");
   useEffect(() => { if (previousMfa.current && phase !== "mfa") void runtime.refresh(); previousMfa.current = phase === "mfa"; }, [phase, runtime]);
   if (isAuth) return <RouteBoundary key={route.path}><Suspense fallback={<main className="auth-layout"><section className="auth-panel"><Brand /><ContentSkeleton /></section></main>}>{route.path === "/setup" ? <SetupPage /> : <AuthPage key={route.path} />}</Suspense></RouteBoundary>;
-  return <Shell title={title} onReview={review => router.navigate(`${route.path}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(route.search)), review })}`)}><RouteBoundary key={route.path}><div className="page-content" key={route.path}>
+  return <><RouteContext.Provider value={displayRoute}><Shell title={displayTitle} onReview={review => router.navigate(`${displayRoute.path}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(displayRoute.search)), review })}`)}><RouteBoundary key={displayRoute.path}><div className="page-content" key={displayRoute.path}>
     {phase === "offline-first-open" ? <p className="first-open" role="status">Connect to the internet to open your books on this device for the first time</p>
       : phase === "first-sync" || phase === "starting" || !hasBook ? <ContentSkeleton />
-      : <Suspense fallback={null}>{route.path === "/overview" ? <OverviewPage /> : route.path === "/entry" ? <EntryPage /> : route.path === "/transactions" ? <TransactionsPage /> : route.path === "/people" ? <PeoplePage /> : title === "Page not found" ? null : <Placeholder />}<DailyOverlays /></Suspense>}
-  </div></RouteBoundary></Shell>;
+      : <Suspense fallback={null}>{displayRoute.path === "/overview" ? <OverviewPage /> : displayRoute.path === "/entry" ? <EntryPage /> : displayRoute.path === "/transactions" ? <TransactionsPage /> : displayRoute.path === "/people" ? <PeoplePage /> : BookPage ? <BookPage /> : null}<DailyOverlays /></Suspense>}
+  </div></RouteBoundary></Shell></RouteContext.Provider>{route.path === "/settings" && hasBook && <Suspense fallback={null}><SettingsPage returnTo={displayRoute.path + displayRoute.search} /></Suspense>}</>;
 }
 export function App({ runtime, router }: { runtime: DataRuntime; router: Router }) {
   return <DataProvider runtime={runtime}><RouterContext.Provider value={router}><RouteBoundary><Application /></RouteBoundary></RouterContext.Provider></DataProvider>;
