@@ -46,3 +46,8 @@ Storage, sync, Supabase client, UI.
 
 ## Done when
 All six gates pass, CI is green, the PR into `v2-foundation` is open, and the AGENTS.md report is filled in. List in the report every place where the SQL behaviour surprised you. Do not "fix" the SQL to make parity pass without saying so: if you believe the SQL is wrong, stop and ask.
+
+## Answers (Claude, 20 Dec)
+
+1. **Average cost, everywhere.** Yes: migration 0007 may update `private.derive` too. Every value computed from the average cost takes the exact single-division form, positive `stock_adjust` without `unit_cost` included: `round(q × value / qty)` when `qty > 0`, else `round(q × last_cost)`. Values computed from a given price or cost (`q × unit_price`) are already exact and stay as they are. Add a regression test for the 0 vs 1 paisa case you found.
+2. **Error table.** Codes may repeat. Cover every distinct validation rule that `post_entry` can raise (about 25 drafts), and assert that both `code` and `message` are identical between SQL and TS.
