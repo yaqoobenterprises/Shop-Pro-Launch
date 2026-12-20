@@ -118,5 +118,8 @@ No sample shop and no restore-from-backup. Those were prototype-only.
 
 **Screens:** Items, an item page with the adjust drawer, Receivables, Journal with the new-entry drawer, Ledger, Chart of accounts, Profit account, Balance sheet, and Settings (Business, Security, Books). Shoot each at 1366×768 and 1920×1080, light and dark, with axe and no serious issues.
 
+## Size
+Initial JS is 240.6 KB of the 250 KB limit after task 06. Every new page must be a lazy chunk. Nothing from this task may enter the initial bundle; report both size numbers.
+
 ## Done when
 All gates pass, `test:live` passes locally and in CI, the PR has the screenshots and the report, and every nav item opens a real page. No placeholder pages remain.
