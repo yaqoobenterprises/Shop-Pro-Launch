@@ -128,6 +128,7 @@ describe("daily reports, descriptions and exports", () => {
   it("CSV uses BOM, one row per line, exact decimals and prototype formula/quote escaping", () => {
     expect(csvCell("=SUM(1)")).toBe('"\'=SUM(1)"'); expect(csvCell('A "quote"')).toBe('"A ""quote"""');
     for (const first of ["+", "-", "@", "\t", "\r"]) expect(csvCell(`${first}test`)).toContain(`'${first}`);
+    expect(csvCell("-500.00")).toBe("-500.00"); expect(csvCell("50.50")).toBe("50.50"); expect(csvCell("-1+1")).toBe('"\'-1+1"');
     expect(decimalMoney(5050)).toBe("50.50"); expect(decimalMoney(-1)).toBe("-0.01"); expect(() => decimalMoney(1.5)).toThrow();
     const b = sampleBook(), exported = transactionsCsv(b, [...b.entries.values()]);
     expect(exported.startsWith("\ufeff")).toBe(true); expect(exported.split("\r\n")).toHaveLength([...b.lines.values()].flat().length + 1);

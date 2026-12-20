@@ -4,7 +4,11 @@ import { personStatement } from "../../engine/daily-reports";
 import { describeEntry } from "../describe";
 import { dateLabel, money } from "./shared";
 export function csvCell(value: unknown): string {
-  return typeof value === "number" ? String(value) : `"${String(value ?? "").replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
+  if (typeof value === "number") return String(value);
+  const text = String(value ?? "");
+  // Plain decimal amounts (including negative balances) stay numbers; anything else that could start a formula is neutralised.
+  if (/^-?\d+(?:\.\d+)?$/.test(text)) return text;
+  return `"${text.replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
 }
 export const csv = (rows: unknown[][]) => "\ufeff" + rows.map(row => row.map(csvCell).join(",")).join("\r\n");
 export function decimalMoney(paisa: number): string {
