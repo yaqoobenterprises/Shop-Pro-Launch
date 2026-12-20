@@ -16,7 +16,8 @@
     "shots": "playwright test",
     "db:start": "node scripts/db.mjs start",
     "db:reset": "node scripts/db.mjs reset",
-    "db:stop": "node scripts/db.mjs stop"
+    "db:stop": "node scripts/db.mjs stop",
+    "test:live": "vitest run --config vitest.live.config.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",

@@ -8,6 +8,8 @@
 - `src/engine/{types,book}.ts`, `src/data/{book-store,sync,types}.ts` and their
   READMEs: mutations and acknowledgements use edit versions; sync ordering keeps
   the existing version. No new dependencies.
+- On `v2/04b-live`, `tests/live/data-sync.live.ts` and `tasks/04b-report.md`:
+  real JWT two-device receipt/edit regression and updated restore evidence.
 - `tests/edit-version.test.ts`, `data.test.ts`, engine parity/scenario coverage
   and existing SQL RPC callers; `tasks/04c-design.md`: design and regressions.
 
@@ -44,7 +46,16 @@ The same code is rebased into `v2/04b-live`, where the task's real two-device
 regression and Docker dump/restore timings are recorded in `04b-report.md`.
 Keep both PRs: [#197](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/197)
 and [#198](https://github.com/yaqoobenterprises/Shop-Pro-Launch/pull/198).
-Final CI checks are verified after pushing both branches.
+PR #197 is green: v2 tests, root application gates/browser verification,
+isolated Auth/accounting and Vercel checks succeeded. Supabase Preview is
+skipped by the integration. PR #198 is checked after its rebased push.
+
+On the rebased live branch, typecheck, tokens, build, size and all 5 Playwright
+checks passed again. Final `npm run test:live`: 6 passed in 21.84 s. A queued
+sale edit succeeds after both devices backdate receipts; all lines, balances
+and ageing converge. Dump 692 ms / restore 1,997 ms, with all reports identical.
+The final full unit rerun also passed: 239 tests / 21 files in 280.47 s,
+including all three 400-operation parity seeds.
 
 ## Limitations and questions
 
