@@ -43,7 +43,7 @@ describe('chronology, rounding and database helper boundaries', () => {
     const receipt=await f.post('receive',{amount:100,person_id:c,money_account_id:f.byRole.cash},'2020-01-03');
     const journal=await f.post('journal',{lines:[{account_id:f.byRole.receivable,person_id:c,debit:100,credit:0},{account_id:f.byRole.capital,debit:0,credit:100}]},'2020-01-01');
     expect(await f.lines(receipt.id)).toEqual([[1000,100,0,null,null,null],[1100,0,100,c,null,null]]);
-    await rpc(f.db,'delete_entry',f.org,journal.id,journal.version,uid());
+    await rpc(f.db,'delete_entry',f.org,journal.id,journal.edit_version,uid());
     expect(await f.lines(receipt.id)).toEqual([[1000,100,0,null,null,null],[2150,0,100,c,null,null]]);
     await rpc(f.db,'restore_entry',f.org,journal.id,uid());
     expect(await f.lines(receipt.id)).toEqual([[1000,100,0,null,null,null],[1100,0,100,c,null,null]]);

@@ -15,7 +15,7 @@ describe('review fixes', () => {
     expect((await f.lines(e.id)).every(l => l[3] === null)).toBe(true);
     await expect(rpc(f.db, 'save_person', f.org, { id: f.people.customer, kind: 'supplier' }))
       .rejects.toMatchObject({ hint: 'person', message: 'This person already has entries' });
-    await rpc(f.db, 'delete_entry', f.org, e.id, e.version, uid());
+    await rpc(f.db, 'delete_entry', f.org, e.id, e.edit_version, uid());
     expect((await rpc(f.db, 'save_person', f.org, { id: f.people.customer, kind: 'supplier' })).kind).toBe('supplier');
     await rpc(f.db, 'save_person', f.org, { id: f.people.customer, kind: 'customer' });
     const restored = await rpc(f.db, 'restore_entry', f.org, e.id, uid());
@@ -33,7 +33,7 @@ describe('review fixes', () => {
     expect(edited.person_ids).toEqual([b]);
     expect((await f.lines(receiptA.id)).some(l => l[0]===2150)).toBe(true);
     expect((await f.lines(receiptB.id)).some(l => l[0]===1100)).toBe(true);
-    await rpc(f.db,'delete_entry',f.org,e.id,edited.version,uid());
+    await rpc(f.db,'delete_entry',f.org,e.id,edited.edit_version,uid());
     expect((await f.lines(receiptB.id)).some(l => l[0]===2150)).toBe(true);
     await rpc(f.db,'restore_entry',f.org,e.id,uid());
     expect((await f.lines(receiptB.id)).some(l => l[0]===1100)).toBe(true);

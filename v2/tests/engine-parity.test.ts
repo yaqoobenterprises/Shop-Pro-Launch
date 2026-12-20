@@ -35,6 +35,7 @@ async function assertBooks(f: Fixture, book: Book) {
     expect(book.entries.get(e.id)?.amount, `amount ${e.kind} ${e.id}`).toBe(
       e.amount,
     );
+    expect(book.entries.get(e.id)?.edit_version).toBe(e.edit_version);
     expect(Boolean(book.entries.get(e.id)?.deleted_at)).toBe(
       Boolean(e.deleted_at),
     );

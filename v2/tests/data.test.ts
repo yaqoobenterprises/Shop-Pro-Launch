@@ -19,6 +19,8 @@ import { Atom } from "../src/data/observable";
 import { DataRuntime } from "../src/data/runtime";
 import type { Auth } from "../src/data/auth";
 import type { Session } from "@supabase/supabase-js";
+import { Book } from "../src/engine/book";
+import { accountBalances, personBalances, ageing } from "../src/engine/reports";
 import { inputToSql } from "../src/engine/validation";
 import type { Draft } from "../src/engine/types";
 import type { PullPage, ServerEntry, Transport } from "../src/data/types";
@@ -347,7 +349,7 @@ describe("durable offline data and ordered sync", () => {
     await rpc(f.db, "update_entry", s.org, {
       id: draft.id,
       op_id: uid(),
-      version: old.version,
+      version: old.edit_version,
       date: draft.date,
       memo: "Server wins",
       input: { amount: 300, money_account_id: s.cash },
@@ -364,7 +366,7 @@ describe("durable offline data and ordered sync", () => {
       "Server wins",
     );
   });
-  it("uses acknowledged server versions for queued edits, delete and restore", async () => {
+  it("uses acknowledged edit versions for queued edits, delete and restore", async () => {
     const s = await sandbox(),
       draft = s.draft();
     await s.book.post(draft);
@@ -386,10 +388,49 @@ describe("durable offline data and ordered sync", () => {
       "delete_entry",
       "restore_entry",
     ]);
-    expect((calls[1]?.args.p as { version: number }).version).toBeGreaterThan(
-      1,
-    );
+    expect((calls[1]?.args.p as { version: number }).version).toBe(1);
+    expect(calls[2]?.args.p_version).toBe(2);
+    expect(s.book.getSnapshot()!.entries.get(draft.id)?.edit_version).toBe(4);
   });
+  it.each(["update", "delete"] as const)("pushes an offline receipt then %s using edit versions and converges with the server", async (action) => {
+    const s = await sandbox(), person = uid();
+    await rpc(f.db, "save_person", s.org, { id: person, name: "Backdated customer", kind: "customer" });
+    const sale = await rpc<ServerEntry>(f.db, "post_entry", s.org, {
+      id: uid(), kind: "sale", date: "2020-02-10",
+      input: { amount: 10000, income_account_id: s.income, person_id: person },
+    });
+    const page = await rpc<PullPage>(f.db, "pull_changes", s.org, 0, 500);
+    await s.store.update(state => applyPage(state, page));
+    await s.book.post({ id: uid(), kind: "receive", date: "2020-02-01",
+      input: { amount: 3000, money_account_id: s.cash, person_id: person } });
+    if (action === "update")
+      await s.book.update(sale.id, { date: sale.date, memo: "Offline edit",
+        input: { ...sale.input as object, amount: 12000 } });
+    else await s.book.remove(sale.id);
+    const queued = s.store.getSnapshot().outbox[1]!;
+    expect(action === "update" ? (queued.args.p as {version: number}).version : queued.args.p_version).toBe(sale.edit_version);
+    // The server also re-derives the sale before A reconnects.
+    await rpc(f.db, "post_entry", s.org, { id: uid(), kind: "receive", date: "2020-02-02",
+      input: { amount: 1000, money_account_id: s.cash, person_id: person } });
+    s.connect();
+    await s.sync.run();
+    expect(s.store.getSnapshot().outbox).toEqual([]);
+    const writes = s.calls.filter(c => c.fn !== "pull_changes");
+    expect(writes.map(c => c.fn)).toEqual(["post_entry", action === "update" ? "update_entry" : "delete_entry"]);
+    const remote = new Book(await engineRows({ ...f, org: s.org }, true, true));
+    const local = s.book.getSnapshot()!;
+    const key = (l: import("../src/engine/types").Line) => JSON.stringify([
+      l.entry_id, l.account_id, l.person_id, l.item_id, l.qtyMilli, l.debit, l.credit,
+    ]);
+    expect([...local.lines.values()].flat().map(key).sort()).toEqual([...remote.lines.values()].flat().map(key).sort());
+    expect(local.entries.get(sale.id)?.edit_version).toBe(sale.edit_version + 1);
+    expect(local.entries.get(sale.id)?.amount).toBe(action === "update" ? 12000 : 10000);
+    expect(Boolean(local.entries.get(sale.id)?.deleted_at)).toBe(action === "delete");
+    expect(accountBalances(local, "2020-12-31")).toEqual(accountBalances(remote, "2020-12-31"));
+    expect(personBalances(local, "2020-12-31")).toEqual(personBalances(remote, "2020-12-31"));
+    expect(ageing(local, "receivable", "2020-12-31")).toEqual(ageing(remote, "receivable", "2020-12-31"));
+  });
+
   it("persists paged rows and cursor together and rolls back invalid pages", async () => {
     const s = await sandbox(),
       base = await rpc<PullPage>(f.db, "pull_changes", s.org, 0, 500),

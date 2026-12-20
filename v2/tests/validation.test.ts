@@ -84,7 +84,7 @@ describe('posting validation, atomicity and replay', () => {
     const opening = await f.post('opening',{account_id:f.byRole.receivable,person_id:f.people.customer,amount:100},'2020-01-01');
     const journal = await f.post('journal',{lines:[{account_id:f.byRole.cash,debit:100,credit:0},{account_id:f.byRole.receivable,person_id:f.people.customer,debit:0,credit:100}]},'2020-01-02');
     const before = await f.balances();
-    await expect(rpc(f.db,'delete_entry',f.org,opening.id,opening.version,uid())).rejects.toMatchObject({hint:'below_zero'});
+    await expect(rpc(f.db,'delete_entry',f.org,opening.id,opening.edit_version,uid())).rejects.toMatchObject({hint:'below_zero'});
     await expect(f.edit(opening,{input:{account_id:f.byRole.receivable,person_id:f.people.customer,amount:99}})).rejects.toMatchObject({hint:'below_zero'});
     expect(await f.balances()).toEqual(before); expect((await f.get(journal.id)).deleted_at).toBeNull();
   });
@@ -102,15 +102,15 @@ describe('posting validation, atomicity and replay', () => {
     expect(await rpc(f.db,'post_entry',f.org,p)).toEqual(e);
     await expect(rpc(f.db,'post_entry',f.org,{...p,memo:'different'})).rejects.toMatchObject({hint:'idempotency'});
     expect((await f.db.query('select count(*)::int n from public.entries where id=$1',[e.id])).rows).toEqual([{n:1}]);
-    const edit = {id:e.id,op_id:uid(),version:e.version,date:DAY,memo:'edited',input:p.input};
+    const edit = {id:e.id,op_id:uid(),version:e.edit_version,date:DAY,memo:'edited',input:p.input};
     const updated = await rpc(f.db,'update_entry',f.org,edit);
     expect(await rpc(f.db,'update_entry',f.org,edit)).toEqual(updated);
     await expect(rpc(f.db,'update_entry',f.org,{...edit,memo:'other'})).rejects.toMatchObject({hint:'idempotency'});
     await expect(rpc(f.db,'update_entry',f.org,{...edit,op_id:uid()})).rejects.toMatchObject({hint:'conflict'});
     await expect(f.edit(updated,{kind:'owner_out'})).rejects.toMatchObject({hint:'kind'});
-    const op=uid(); const deleted=await rpc(f.db,'delete_entry',f.org,e.id,updated.version,op);
-    expect(await rpc(f.db,'delete_entry',f.org,e.id,updated.version,op)).toEqual(deleted);
-    await expect(rpc(f.db,'delete_entry',f.org,e.id,updated.version+1,op)).rejects.toMatchObject({hint:'idempotency'});
+    const op=uid(); const deleted=await rpc(f.db,'delete_entry',f.org,e.id,updated.edit_version,op);
+    expect(await rpc(f.db,'delete_entry',f.org,e.id,updated.edit_version,op)).toEqual(deleted);
+    await expect(rpc(f.db,'delete_entry',f.org,e.id,updated.edit_version+1,op)).rejects.toMatchObject({hint:'idempotency'});
     await expect(f.edit(e,{})).rejects.toMatchObject({hint:'not_found'});
     await expect(rpc(f.db,'delete_entry',f.org,uid(),1,uid())).rejects.toMatchObject({hint:'not_found'});
     await expect(rpc(f.db,'restore_entry',f.org,uid(),uid())).rejects.toMatchObject({hint:'not_found'});

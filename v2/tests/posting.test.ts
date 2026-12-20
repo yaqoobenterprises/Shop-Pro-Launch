@@ -142,7 +142,7 @@ describe('settlement, inventory and rebuild recovery', () => {
     const sale = await f.post('sale',{amount:5000,income_account_id:f.byCode[4010],person_id:customer},'2020-03-01');
     const receive = await f.post('receive',{amount:3000,money_account_id:f.byRole.cash,person_id:customer},'2020-03-02');
     const before = await f.balances();
-    const deleted = await rpc(f.db,'delete_entry',f.org,sale.id,sale.version,uid());
+    const deleted = await rpc(f.db,'delete_entry',f.org,sale.id,sale.edit_version,uid());
     expect(deleted.deleted_at).toBeTruthy(); expect(deleted.lines).toEqual([]);
     expect(await f.lines(receive.id)).toEqual([[1000,3000,0,null,null,null],[2150,0,3000,customer,null,null]]);
     const op = uid(); const restored = await rpc(f.db,'restore_entry',f.org,sale.id,op);
@@ -155,7 +155,7 @@ describe('settlement, inventory and rebuild recovery', () => {
     const sale = await f.post('sale',{items:[{item_id:item,qty:2,unit_price:300}],money_account_id:f.byRole.cash},'2020-04-02');
     const edited = await f.edit(purchase,{input:{items:[{item_id:item,qty:3,unit_cost:103}],money_account_id:f.byRole.cash}});
     expect((await f.lines(sale.id)).find(l=>l[0]===5000)?.[1]).toBe(206);
-    await rpc(f.db,'delete_entry',f.org,purchase.id,edited.version,uid());
+    await rpc(f.db,'delete_entry',f.org,purchase.id,edited.edit_version,uid());
     expect((await f.lines(sale.id)).some(l=>l[0]===5000)).toBe(false);
     await rpc(f.db,'restore_entry',f.org,purchase.id,uid());
     expect((await f.lines(sale.id)).find(l=>l[0]===5000)?.[1]).toBe(206);

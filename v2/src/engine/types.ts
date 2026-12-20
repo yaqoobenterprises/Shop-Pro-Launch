@@ -75,6 +75,7 @@ export interface Item extends Master {
   income_account_id: string;
 }
 export interface Entry extends Row {
+  edit_version: number;
   org_id: string;
   no: number | null;
   date: string;

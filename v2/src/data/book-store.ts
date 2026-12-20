@@ -352,14 +352,14 @@ export class BookStore extends Atom<Book | null> {
       const parent = ordered(state.outbox)
         .filter((i) => target(i) === id && i.status !== "rejected")
         .at(-1);
-      const serverVersion = state.entries.find((r) => r.id === id)?.server
-        ?.version;
+      const editVersion = state.entries.find((r) => r.id === id)?.server
+        ?.edit_version;
       let args: Record<string, unknown>;
       if (fn === "delete_entry")
         args = {
           p_org: state.meta.orgId,
           p_id: id,
-          p_version: serverVersion ?? before?.version,
+          p_version: editVersion ?? before?.edit_version,
           p_op_id: op_id,
         };
       else if (fn === "restore_entry")
@@ -374,7 +374,7 @@ export class BookStore extends Atom<Book | null> {
               ? { device_id: state.meta.deviceId }
               : {
                   op_id,
-                  version: serverVersion ?? before?.version,
+                  version: editVersion ?? before?.edit_version,
                   memo: draft?.memo ?? "",
                 }),
             input: inputToSql(draft!.input),

@@ -124,6 +124,8 @@ function assertLines(book: Book, state: DatabaseState, label: string) {
   }
   for (const entry of state.entries) {
     const local = book.entries.get(entry.id);
+    if (entry.kind !== "close")
+      expect(local?.edit_version, `${label}: edit version`).toBe(entry.edit_version);
     expect(
       local?.amount,
       `${label}: amount for #${entry.no} ${entry.kind}`,
@@ -180,14 +182,14 @@ async function execute(f: Fixture, state: DatabaseState, op: Operation) {
       await rpc(f.db, "update_entry", f.org, {
         id: op.id,
         op_id: uid(),
-        version: op.version ?? entry!.version,
+        version: op.version ?? entry!.edit_version,
         date: op.date,
         memo: entry!.memo,
         input: inputToSql(op.input),
       });
       break;
     case "remove":
-      await rpc(f.db, "delete_entry", f.org, op.id, entry!.version, uid());
+      await rpc(f.db, "delete_entry", f.org, op.id, entry!.edit_version, uid());
       break;
     case "restore":
       await rpc(f.db, "restore_entry", f.org, op.id, uid());

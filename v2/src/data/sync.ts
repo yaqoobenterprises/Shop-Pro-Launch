@@ -233,7 +233,7 @@ export class Sync {
               saveServerEntry(current, result as ServerEntry);
               current.meta.acknowledgements[item.op_id] = (
                 result as ServerEntry
-              ).version;
+              ).edit_version;
             } else if (
               ["save_person", "save_account", "save_item"].includes(item.fn)
             ) {

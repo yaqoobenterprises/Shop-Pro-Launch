@@ -103,7 +103,7 @@ describe('master data validation and archive boundaries', () => {
     const a=await rpc(f.db,'save_account',f.org,{id:uid(),name:`Archive ${type}`,type});
     const opening=await f.post('opening',{account_id:a.id,amount:100});
     await expect(rpc(f.db,'save_account',f.org,{id:a.id,archived:true})).rejects.toMatchObject({hint:'has_balance'});
-    await rpc(f.db,'delete_entry',f.org,opening.id,opening.version,uid());
+    await rpc(f.db,'delete_entry',f.org,opening.id,opening.edit_version,uid());
     expect((await rpc(f.db,'save_account',f.org,{id:a.id,archived:true})).archived_at).toBeTruthy();
   });
   it('items validate name/SKU uniqueness, income account, prices, units, quantity before archive', async () => {

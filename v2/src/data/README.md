@@ -25,7 +25,7 @@ remains queued while excluded from valid Book projections.
 Operations use stable UUIDs and increasing local creation timestamps. Sending
 arguments are prepared and persisted once. When several offline changes
 target an entry, the next operation uses its predecessor's acknowledged server
-version, rather than guessing from provisional engine versions. Successful
+edit version, rather than guessing from provisional engine versions. Successful
 post request identities remain with the local entry to make caller retries
 idempotent even after updates. Network uncertainty reuses the same request.
 
@@ -49,3 +49,8 @@ services. The wrapper suppresses credential output and checks all four are
 running. Public config comes from the two Vite variables in `.env.example`.
 Live tests obtain ephemeral local credentials from CLI status in memory; a
 service key is never part of this module or the browser bundle.
+
+Conflict request fields `p.version` and `p_version` carry `entries.edit_version`.
+Acknowledgements retain that edit counter for dependent queued writes. A
+backdated posting may change `version` and lines without invalidating a queued
+edit or delete. Sync row ordering continues to use `version`.
