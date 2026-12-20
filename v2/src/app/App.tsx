@@ -7,6 +7,7 @@ import { RouterContext, RouteContext, useRoute, useRouter } from "./navigation";
 import { Router, pages, publicPages, safeNext } from "./router";
 import { RouteBoundary } from "./RouteBoundary";
 import { Brand } from "./Brand";
+import { Toast } from "../ui/Toast";
 const DailyOverlays = lazy(() => import("./daily/EntryDrawer").then(m => ({ default: m.DailyOverlays })));
 const OverviewPage = lazy(() => import("./pages/OverviewPage"));
 const EntryPage = lazy(() => import("./pages/EntryPage"));
@@ -62,5 +63,5 @@ function Application() {
   </div></RouteBoundary></Shell></RouteContext.Provider>{route.path === "/settings" && hasBook && <Suspense fallback={null}><SettingsPage returnTo={displayRoute.path + displayRoute.search} /></Suspense>}</>;
 }
 export function App({ runtime, router }: { runtime: DataRuntime; router: Router }) {
-  return <DataProvider runtime={runtime}><RouterContext.Provider value={router}><RouteBoundary><Application /></RouteBoundary></RouterContext.Provider></DataProvider>;
+  return <DataProvider runtime={runtime}><RouterContext.Provider value={router}><RouteBoundary><Application /></RouteBoundary><Toast /></RouterContext.Provider></DataProvider>;
 }

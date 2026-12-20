@@ -16,7 +16,6 @@ import { pages } from "./router";
 import { useThemeToggle } from "./ThemeButton";
 import { SyncIndicator } from "./SyncIndicator";
 import { authMessage } from "./auth-errors";
-import { Toast } from "../ui/Toast";
 const icons = [Home, Plus, List, Users, Package, ArrowDownToLine, ArrowUpFromLine, BookText, BookOpen, Network, TrendingUp, Scale, Settings];
 const shortcuts: [string, string][] = [["N", "New entry"], ["Ctrl K", "Search"], ["?", "Keyboard shortcuts"], ["Esc", "Close"], ["G then O", "Overview"], ["G then T", "Transactions"], ["G then P", "People"], ["G then L", "Ledger"], ["G then J", "Journal"], ["G then R", "Receivables"], ["G then A", "Chart of accounts"], ["G then B", "Balance sheet"]];
 export function Shell({ title, children, onReview }: { title: string; children: ReactNode; onReview?: (id: string) => void }) {
@@ -104,7 +103,7 @@ export function Shell({ title, children, onReview }: { title: string; children: 
   return <div className="app-shell"><a className="skip-link" href="#page-title">Skip to content</a>
     <aside className="sidebar" aria-label="Workspace"><Link href="/overview" className="brand-link"><Brand /></Link>{businessHeader}<Button variant={newEntryVariant} onClick={() => go("/entry")}><Plus />New entry</Button>{navigation()}{account}</aside>
     <header className="mobile-topbar"><Button variant="ghost" iconOnly aria-label="Open navigation" onClick={() => { captureRoute(true); setDrawer(true); }}><MenuIcon /></Button>{businessHeader}<Button variant="ghost" iconOnly aria-label="Search" onClick={() => openPalette(true)}><Search /></Button>{account}</header>
-    <main className="workspace-content"><div className="page-header"><h1 id="page-title" tabIndex={-1}>{title}</h1><div id="page-actions" className="row page-actions" /><Button className="desktop-search" variant="ghost" onClick={() => openPalette(true)}><Search />Search <kbd>Ctrl K</kbd></Button>{palette && <Suspense fallback={null}><CommandPalette open onOpenChange={openPalette} onCloseAutoFocus={focusAfterNavigation} items={commands} trigger={false} /></Suspense>}</div>{error && !remove && !out && <p role="alert" className="error">{error}</p>}{children}</main><Toast />
+    <main className="workspace-content"><div className="page-header"><h1 id="page-title" tabIndex={-1}>{title}</h1><div id="page-actions" className="row page-actions" /><Button className="desktop-search" variant="ghost" onClick={() => openPalette(true)}><Search />Search <kbd>Ctrl K</kbd></Button>{palette && <Suspense fallback={null}><CommandPalette open onOpenChange={openPalette} onCloseAutoFocus={focusAfterNavigation} items={commands} trigger={false} /></Suspense>}</div>{error && !remove && !out && <p role="alert" className="error">{error}</p>}{children}</main>
     {route.path !== "/entry" && <div className="mobile-new"><Button variant={newEntryVariant} onClick={() => go("/entry")}><Plus />New entry</Button></div>}
     {drawer && <Drawer title="Navigation" onCloseAutoFocus={focusAfterNavigation} open={drawer} onOpenChange={setDrawer}><div className="drawer-navigation"><Brand />{navigation()}</div></Drawer>}
     {keys && <Dialog title="Keyboard shortcuts" open={keys} onOpenChange={setKeys}><dl className="shortcut-list">{shortcuts.map(([key, label]) => <div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl></Dialog>}
