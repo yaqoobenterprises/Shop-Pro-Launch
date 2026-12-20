@@ -38,7 +38,8 @@ describe("photo storage", () => {
     expect((await up(a.client, `${orgA}/other/${id()}.jpg`)).error).not.toBeNull();  // only the people folder
     expect((await up(a.client, `${orgA}/people/nested/${id()}.jpg`)).error).not.toBeNull();
 
-    expect((await up(a.client, userPhotoPath(a.userId), "image/png")).error).not.toBeNull(); // type limited
+    const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: "image/png" });
+    expect((await up(a.client, userPhotoPath(a.userId), "image/png", png)).error).not.toBeNull(); // type limited to JPEG and WebP
     const anon = client(settings);
     expect((await up(anon, personPhotoPath(orgA, id()))).error).not.toBeNull();
     expect((await anon.storage.from(AVATAR_BUCKET).download(personA)).error).not.toBeNull();
