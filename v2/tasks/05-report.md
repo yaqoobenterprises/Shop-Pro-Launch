@@ -44,8 +44,9 @@
   all JS chunks 224.9 KB gzip.** Production manifest/bundle excludes dev UI/fixtures.
 - `npm test -- --reporter=dot`: **291 passed / 25 files**, 402.42 s. All three
   400-operation parity seeds passed. Final focused setup rerun: 4 passed.
-- `npm run shots`: **30 passed**, including all 24 requested screen/size/theme
-  captures with zero serious/critical axe issues, mobile and five UI-kit checks.
+- `npm run shots`: **31 passed**, including all 24 requested screen/size/theme
+  captures with zero serious/critical axe issues, mobile navigation and 40 px
+  phone targets, and five UI-kit checks.
 - `npm run test:live`: **7 passed / 2 files**, 95.57 s, with real JWT/MFA/RLS,
   concurrency and recovery. Dump 1,878 ms / restore 11,148 ms; all reports equal.
 - `npm audit --omit=dev --json`: zero production vulnerabilities. No dependency

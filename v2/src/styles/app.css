@@ -69,6 +69,8 @@ h1[tabindex="-1"]:focus { outline: none; }
   .mobile-topbar .account-button { width: auto; padding: var(--space-1); border: 0; min-height: var(--touch); }
   .mobile-topbar .account-copy { display: none; }
   .mobile-topbar .button, .business-button, .nav-link, .sync-review { min-height: var(--touch); }
+  .mobile-topbar .button, .auth-panel .button, .dialog-panel .button { min-width: var(--touch); }
+  .auth-links > a, .forgot-link { display: inline-flex; align-items: center; min-height: var(--touch); }
   .mobile-topbar .sync-review, .menu-item, .dialog-panel .button { min-height: var(--touch); }
   .workspace-content { margin-left: 0; width: 100%; padding: var(--space-6) var(--space-6) 100px; }
   .mobile-new { display: flex; position: fixed; bottom: 0; left: 0; right: 0; padding: var(--space-3) var(--space-6); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); z-index: 20; }

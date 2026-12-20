@@ -30,6 +30,10 @@ test("shell mobile navigation, palette, shortcuts, theme and removal", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dev/shell?screen=overview");
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  for (const label of ["Open navigation", "Search", "Account menu"]) {
+    const box = await page.getByRole("button", { name: label, exact: true }).boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(40); expect(box!.height).toBeGreaterThanOrEqual(40);
+  }
   await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("dialog", { name: "Navigation" }).getByRole("link", { name: "Journal", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Journal", exact: true })).toBeFocused();
@@ -52,5 +56,21 @@ test("shell mobile navigation, palette, shortcuts, theme and removal", async ({ 
   await expect(page.getByRole("button", { name: "Remove and sign out" })).toBeEnabled();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("button", { name: "New entry", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+});
+
+test("phone auth controls and links provide 40 px targets", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dev/shell?screen=sign-in");
+  await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+  for (const label of ["Show password", "Dark theme"]) {
+    const box = await page.getByRole("button", { name: label, exact: true }).boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(40); expect(box!.height).toBeGreaterThanOrEqual(40);
+  }
+  for (const label of ["Forgot password?", "Create account"]) {
+    const box = await page.getByRole("link", { name: label, exact: true }).boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(40); expect(box!.height).toBeGreaterThanOrEqual(40);
+  }
+  for (const label of ["Email", "Password"]) expect((await page.getByLabel(label, { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(40);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
