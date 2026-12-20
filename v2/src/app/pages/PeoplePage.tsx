@@ -46,9 +46,9 @@ export default function PeoplePage() {
       <div className="person-parts">{[["Receivable", balance.receivable], ["Advance received", balance.customerAdvance], ["Payable", balance.payable], ["Advance paid", balance.supplierAdvance], ["Loan", balance.loan]].filter(([, v]) => v).map(([label, value]) => <div key={label}><span className="meta">{label}</span><strong className="number">{money(Number(value))}</strong></div>)}</div>
       <Card title="Statement" action={<div className="row"><Button size="sm" variant="ghost" onClick={() => download("statement.csv", statementCsv(book, person))}>CSV</Button><Button size="sm" variant="ghost" onClick={() => { if (!printStatement(book, person)) toast("Allow pop-ups to print the statement"); }}>Print</Button></div>}>
         <Table label="Person statement" data={stmt.rows.map((r, i) => ({ ...r, id: String(i) })).reverse()} onRowClick={r => { if (r.entry_id) set({ edit: r.entry_id }); }} columns={[
-          { key: "date", label: "Date", render: r => dateLabel(r.date) },
+          { key: "date", label: "Date", mobile: "meta", render: r => dateLabel(r.date) },
           { key: "entry_no", label: "No", render: r => r.entry_id ? <EntryNumber entry={book.entries.get(r.entry_id)!} /> : null },
-          { key: "memo", label: "Details", render: r => r.entry_id ? describeEntry(book, book.entries.get(r.entry_id)!).title : r.memo },
+          { key: "memo", label: "Details", mobile: "title", render: r => r.entry_id ? describeEntry(book, book.entries.get(r.entry_id)!).title : r.memo },
           { key: "account_id", label: "Account", render: r => r.account_id ? book.accounts.get(r.account_id)?.name : "" },
           { key: "debit", label: "Debit (Rs)", numeric: true, render: r => formatMoney(r.debit) },
           { key: "credit", label: "Credit (Rs)", numeric: true, render: r => formatMoney(r.credit) },
@@ -60,7 +60,7 @@ export default function PeoplePage() {
       <div className="daily-toolbar"><div className="filter-chips">{[["all", "All"], ["customer", "Customers"], ["supplier", "Suppliers"], ["lender", "Lenders"]].map(([value, label]) => <button type="button" key={value} className="filter-chip" aria-pressed={kind === value} onClick={() => set({ kind: value === "all" ? null : value! })}>{label} <span className="meta">{counts(value!)}</span></button>)}</div><Input aria-label="Search people" value={q} onChange={e => set({ q: e.target.value || null }, true)} /></div>
       <Card><Table label="People" data={rows} onRowClick={r => set({ id: r.id, q: null, kind: null })} columns={[
         { key: "name", label: "Name", render: r => <span className="row"><Avatar name={r.name} size={24} /><strong>{r.name}</strong></span> },
-        { key: "type", label: "Type" }, { key: "phone", label: "Phone" },
+        { key: "type", label: "Type", mobile: "meta" }, { key: "phone", label: "Phone" },
         { key: "receivable", label: "Receivable", numeric: true, render: r => formatMoney(r.receivable) },
         { key: "payable", label: "Payable", numeric: true, render: r => formatMoney(r.payable || r.loan) },
         { key: "advance", label: "Advance", numeric: true, render: r => formatMoney(r.advance) },

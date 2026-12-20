@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import config from '../vercel.json' with { type: 'json' };
 
 let server: PreviewServer, browser: Browser, origin: string, legacyWorker = true;
+const spa = config.rewrites.find(rule => rule.destination === '/index.html')!;
 const matches = (source: string, path: string) => new RegExp(`^${source}$`).test(path);
 const headers = (path: string) => Object.fromEntries(config.headers.filter(rule => matches(rule.source, path))
   .flatMap(rule => rule.headers.map(header => [header.key.toLowerCase(), header.value])));
@@ -36,7 +37,8 @@ test.beforeAll(async () => {
           res.setHeader('Content-Type', 'application/javascript');
           res.end(legacyWorker ? "self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));" : readFileSync('public/sw.js', 'utf8')); return;
         }
-        if (!matches(config.rewrites[0]!.source, path) && !existsSync(resolve(outDir, `.${path}`))) {
+        if (path === '/welcome') { res.setHeader('Content-Type', 'text/html'); res.end(readFileSync(resolve(outDir, 'welcome.html'), 'utf8')); return; }
+        if (!matches(spa.source, path) && !existsSync(resolve(outDir, `.${path}`))) {
           res.statusCode = 404; res.end('Not found'); return;
         }
         next();
@@ -50,10 +52,10 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await browser?.close(); await server?.close(); });
 
 test('matches SPA paths while excluding assets and file extensions, with exact response policies', () => {
-  const rule = config.rewrites[0]!;
-  expect(rule.destination).toBe('/index.html');
+  const rule = spa;
+  expect(config.rewrites[0]).toEqual({ source: '/welcome', destination: '/welcome.html' });
   for (const path of ['/', '/sign-in', '/reset', '/verify', '/ledger/nested']) expect(matches(rule.source, path)).toBe(true);
-  for (const path of ['/assets', '/assets/main.js', '/assets/missing', '/index.html', '/sw.js', '/theme.js', '/favicon.ico', '/missing.json']) expect(matches(rule.source, path)).toBe(false);
+  for (const path of ['/assets', '/assets/main.js', '/assets/missing', '/index.html', '/sw.js', '/theme.js', '/welcome.html', '/welcome.js', '/favicon.ico', '/missing.json']) expect(matches(rule.source, path)).toBe(false);
   for (const path of ['/', '/index.html', '/sw.js', '/reset', '/assets/app.js']) {
     expect(headers(path)).toMatchObject({
       'strict-transport-security': 'max-age=63072000; includeSubDomains', 'x-content-type-options': 'nosniff',
@@ -97,6 +99,36 @@ test('opens the production app and saved theme under the exact CSP, with no viol
       expect(result.headers()['x-frame-options']).toBe('DENY');
       expect(result.status()).toBe(path.includes('missing') ? 404 : 200);
     }
+  } finally { await context.close(); }
+});
+
+test('signed-out visitors at the root see the landing page under the same CSP; signed-in visitors go to their books', async () => {
+  const context = await browser.newContext();
+  const page = await context.newPage(), errors: string[] = [], external: string[] = [];
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin
+    ? route.continue() : (external.push(route.request().url()), route.abort()));
+  page.on('console', message => { if (/content.security.policy|violat|refused to/i.test(message.text())) errors.push(message.text()); });
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    (window as unknown as { cspErrors: string[] }).cspErrors = [];
+    document.addEventListener('securitypolicyviolation', event => (window as unknown as { cspErrors: string[] }).cspErrors.push(`${event.violatedDirective}: ${event.blockedURI}`));
+  });
+  try {
+    await page.goto(`${origin}/`);
+    await page.waitForURL(/\/welcome(\.html)?$/);
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    expect(await page.locator('script:not([src])').count()).toBe(0);
+    await page.getByRole('link', { name: 'Create free account' }).first().waitFor();
+    expect(await page.getByRole('link', { name: 'Create free account' }).first().getAttribute('href')).toBe('/sign-up');
+    await page.locator('#post').click();
+    await expect(page.locator('#today .entry')).toHaveCount(1);
+    expect(await page.evaluate(() => (window as unknown as { cspErrors: string[] }).cspErrors)).toEqual([]);
+    expect(errors).toEqual([]); expect(external).toEqual([]);
+    await page.evaluate(() => localStorage.setItem('sb-iqbkrcgntlaphsjxwtnn-auth-token', JSON.stringify({ refresh_token: 'r', access_token: 'a', expires_at: 1, user: { id: '00000000-0000-4000-8000-000000000001' } })));
+    await page.goto(`${origin}/welcome.html`);
+    await page.waitForURL(/\/overview$/);
+    await page.goto(`${origin}/welcome.html?home`);
+    await page.getByRole('heading', { level: 1 }).waitFor();
   } finally { await context.close(); }
 });
 

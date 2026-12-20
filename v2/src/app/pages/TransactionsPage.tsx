@@ -39,9 +39,9 @@ export default function TransactionsPage() {
     ...day.entries.map(entry => { const r = indexedById.get(entry.id)!; return { id: entry.id, no: "", description: r.description.title, person: r.description.who, account: r.accounts, amount: r.signedAmount, entry }; }),
   ]), [book, entries, indexedById]);
   const table = useMemo(() => <Table virtualize label="Transactions" data={data} onRowClick={r => { if (r.entry && !r.entry.deleted_at) set({ edit: r.entry.id }); }} columns={[
-      { key: "no", label: "No", render: r => r.entry ? <EntryNumber entry={r.entry} /> : null },
-      { key: "description", label: "Description", render: r => <span className={`${r.entry?.deleted_at ? "deleted-entry" : ""} ${changed.has(r.id) ? "entry-arrived" : ""}`}><strong>{r.description}</strong>{r.entry && <small className="meta">{describeEntry(book, r.entry).sub}</small>}</span> },
-      { key: "person", label: "Person" }, { key: "account", label: "Account" },
+      { key: "no", label: "No", mobile: "hide", render: r => r.entry ? <EntryNumber entry={r.entry} /> : null },
+      { key: "description", label: "Description", mobile: "title", render: r => <span className={`${r.entry?.deleted_at ? "deleted-entry" : ""} ${changed.has(r.id) ? "entry-arrived" : ""}`}><strong>{r.description}</strong>{r.entry && <small className="meta">{describeEntry(book, r.entry).sub}</small>}</span> },
+      { key: "person", label: "Person", mobile: "meta" }, { key: "account", label: "Account" },
       { key: "amount", label: "Amount (Rs)", numeric: true, render: r => <span className={r.entry?.deleted_at ? "deleted-entry" : ""}>{r.amount}{r.entry?.deleted_at && <Button size="sm" variant="ghost" onClick={e => { e.stopPropagation(); void writes?.restore(r.entry!.id).then(() => toast("Restored")).catch(e => toast(e.message)); }}>Restore</Button>}</span> },
     ]} />, [book, data, changed, writes, set]);
   const active = q || type !== "all" || showDeleted || params.has("from") || params.has("period");

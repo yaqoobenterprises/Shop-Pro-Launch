@@ -1,4 +1,5 @@
 import { useMemo, useRef } from "react";
+import type React from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -8,12 +9,26 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { ReactNode } from "react";
 import { Empty } from "./Empty";
+/** How a column appears on phones, where rows become compact list items. */
+export type MobileRole = "title" | "value" | "meta" | "action" | "hide";
 type Column<T> = {
   key: keyof T;
   label: string;
   numeric?: boolean;
   render?: (row: T) => ReactNode;
+  /** Phone layout. Defaults: first column is the title, the last numeric column the value, the rest hidden. */
+  mobile?: MobileRole;
+  /** Short prefix shown before a meta value on phones, e.g. "On hand". */
+  mobileLabel?: string;
 };
+export function mobileRoles(columns: { numeric?: boolean; mobile?: MobileRole }[]): MobileRole[] {
+  const roles = columns.map(c => c.mobile);
+  if (!roles.includes("title")) { const i = roles.findIndex(r => r === undefined); if (i >= 0) roles[i] = "title"; }
+  if (!roles.includes("value")) {
+    for (let i = columns.length - 1; i >= 0; i--) if (columns[i]!.numeric && roles[i] === undefined) { roles[i] = "value"; break; }
+  }
+  return roles.map(r => r ?? "hide");
+}
 export function Table<
   T extends { id: string; rowKind?: "subtotal" | "final" },
 >({
@@ -59,14 +74,18 @@ export function Table<
     getRowId: (r) => r.id,
   });
   const rows = table.getRowModel().rows;
+  const roles = useMemo(() => mobileRoles(columns), [columns]);
   if (!data.length) return <Empty title="No entries in this period" />;
   return (
     <div
-      className="table-scroll"
+      className={`table-scroll${virtualized ? " virtual" : ""}`}
       ref={ref}
-      style={virtualized ? { maxHeight: 352 } : undefined}
+      // A fixed height (not only a maximum) lets the virtualizer measure its window
+      // before any row exists; on phones the header is hidden, so a maximum alone
+      // collapsed the list to zero rows.
+      style={virtualized ? ({ "--table-total": `${virtual.getTotalSize() + 40}px` } as React.CSSProperties) : undefined}
     >
-      <table aria-label={label} aria-rowcount={data.length + 1}>
+      <table aria-label={label} aria-rowcount={data.length + 1} data-mobile="list">
         <thead>
           {table.getHeaderGroups().map((g) => (
             <tr key={g.id}>
@@ -114,6 +133,8 @@ export function Table<
                     <td
                       key={c.id}
                       data-label={columns[i]?.label}
+                      data-m={roles[i]}
+                      data-ml={columns[i]?.mobileLabel}
                       className={columns[i]?.numeric ? "numeric" : ""}
                     >
                       {flexRender(c.column.columnDef.cell, c.getContext())}

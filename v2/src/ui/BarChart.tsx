@@ -2,6 +2,16 @@ import { useEffect, useId, useRef, useState } from "react";
 import { formatMoney } from "../lib/money";
 import { Empty } from "./Empty";
 export type ChartRow = { label: string; income: number; expense: number };
+/** Round axis ticks (1, 2, 2.5 or 5 times a power of ten, in whole rupees) so the scale reads 0, 2,000, 4,000… */
+export function niceScale(low: number, high: number, target = 4) {
+  const raw = Math.max(high - low, 100) / target;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(100, [1, 2, 2.5, 5, 10].map(n => n * magnitude).find(n => n >= raw)!);
+  const min = Math.floor(low / step) * step, max = Math.ceil(high / step) * step;
+  const ticks: number[] = [];
+  for (let v = min; v <= max + step / 2; v += step) ticks.push(Math.round(v));
+  return { min, max, step, ticks };
+}
 function smooth(points: [number, number][]) {
   return points.map(([x, y], i) => {
     const previous = points[i - 1];
@@ -32,8 +42,10 @@ export function Chart({
   const id = useId(),
     [hot, setHot] = useState<number | null>(null);
   if (!hasData) return <Empty title="No entries in this period" />;
-  const max = Math.max(...rows.flatMap((r) => [r.income, r.expense]), 100),
-    min = Math.min(...rows.flatMap((r) => [r.income, r.expense]), 0),
+  const { min, max, ticks } = niceScale(
+    Math.min(...rows.flatMap((r) => [r.income, r.expense]), 0),
+    Math.max(...rows.flatMap((r) => [r.income, r.expense]), 100),
+  ),
     span = max - min || 1;
   const y = (value: number) => 180 - ((value - min) / span) * 152,
     x = (i: number) => 64 + ((i + 0.5) * (width - 100)) / rows.length;
@@ -56,8 +68,7 @@ export function Chart({
             )
             .join("; ")}
         </desc>
-        {Array.from({ length: 5 }, (_, i) => {
-          const value = min + (span * i) / 4;
+        {ticks.map((value, i) => {
           return (
             <g key={i}>
               <line
@@ -114,7 +125,7 @@ export function Chart({
                 />
               ))}
             <text x={x(i)} y="206" textAnchor="middle" className="chart-axis">
-              {i % labelEvery === 0 || i === rows.length - 1 ? r.label : ""}
+              {i === rows.length - 1 || (i % labelEvery === 0 && rows.length - 1 - i >= Math.ceil(labelEvery / 2)) ? r.label : ""}
             </text>
             <rect
               className="chart-hit"
