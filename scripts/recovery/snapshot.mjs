@@ -1,9 +1,10 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import { rootCertificates } from 'node:tls';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { SCHEMAS, connect, databaseConfig, pgTool, tableFingerprints, invariantCounts, fileHash, sequencePositions } from './database.mjs';
+import { readAuditSql } from './audit.mjs';
 
 export function backupDirectory(directory) {
   const root = resolve('backups'), target = resolve(directory), child = relative(root, target);
@@ -19,7 +20,7 @@ export async function snapshotDatabase({ connection, directory, isolated = false
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const snapshot = (await client.query('SELECT pg_export_snapshot() AS id, transaction_timestamp() AS at')).rows[0];
-    const auditSql = await readFile(new URL('../audit_cashbook_readonly.sql', import.meta.url), 'utf8');
+    const auditSql = await readAuditSql();
     const invariants = await invariantCounts(client, auditSql);
     const storage = (await client.query('SELECT count(*)::int AS count FROM storage.objects')).rows[0].count;
     // Current production has no Storage objects. Never silently ship a database-only

@@ -103,15 +103,4 @@ export async function sequencePositions(client) {
     WHERE schemaname=ANY($1) ORDER BY schemaname,sequencename`, [SCHEMAS])).rows;
 }
 
-export async function invariantCounts(client, auditSql) {
-  // Reuse the reviewed aggregate diagnostics inside the caller's snapshot.
-  const sql = auditSql.replace(/^BEGIN READ ONLY;\s*$/m, '').replace(/^ROLLBACK;\s*$/m, '');
-  const results = await client.query(sql);
-  const result = (Array.isArray(results) ? results : [results]).find(item => item.rows[0]?.audit_counts);
-  if (!result) throw new Error('No financial audit result was returned.');
-  const counts = result.rows[0].audit_counts;
-  if (!Object.keys(counts).length || Object.values(counts).some(value => !Number.isSafeInteger(value) || value !== 0)) {
-    throw new Error('A financial/security invariant failed; do not mark this recovery point verified.');
-  }
-  return counts;
-}
+export { invariantCounts } from './audit.mjs';

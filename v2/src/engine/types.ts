@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { round } from "./math";
+// Zod's optional code-generation probe violates the production script CSP.
+z.config({ jitless: true });
 export { EngineError } from "./math";
 export type AccountType =
   "asset" | "liability" | "equity" | "income" | "expense";
