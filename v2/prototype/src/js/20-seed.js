@@ -23,6 +23,7 @@ SP.seed = (() => {
       business: { id: 'b1', name: business, address: '', phone: '', fyStartMonth: 7, currency: 'PKR', lockDate: '', startDate: U.today() },
       accounts: starterChart(),
       people: [],
+      items: [],
       entries: [],
       seq: { entry: 0 },
       prefs: { defaultIncome: 4010, defaultExpense: 5010, defaultBank: 1000 },
@@ -132,6 +133,26 @@ SP.seed = (() => {
       if (wd === 4 && r() < 0.8) { const a = between(4000, 9000, 500); add(d, 'ownerOut', { account: 1000, amount: a }, pick(['Home expenses', 'Groceries for home', 'Family expenses'])); cash -= a; }
       if (cash > 30000 && r() < 0.6) { const a = Math.floor((cash - 15000) / 1000) * 1000; add(d, 'transfer', { account: 1000, to: pick([1010, 1010, 1010, 1020]), amount: a }, 'Cash deposited'); cash -= a; }
     }
+    // Stationery stock: bought from Karachi Paper Mart, sold over the counter at average cost
+    const it = (name, sku, unit, price) => { const x = { id: 'i' + U.hash(name).toString(36), name, sku, unit, price: price * 100, income: 4070, archived: false }; s.items.push(x); return x; };
+    const items = [it('Ball pen, blue', 'PEN-B', 'pcs', 30), it('File folder', 'FLD', 'pcs', 80), it('Register, 200 pages', 'REG-200', 'pcs', 250), it('Envelope, A4', 'ENV-A4', 'pcs', 15), it('Stapler pins', 'PIN', 'box', 60)];
+    const cost = { 'PEN-B': [16, 18], FLD: [42, 48], 'REG-200': [150, 170], 'ENV-A4': [7, 9], PIN: [32, 38] };
+    const raw = (date, kind, input, memo = '') => entries.push({ id: 'e' + (++no).toString(36) + U.hash(date + no).toString(36).slice(0, 5), no, kind, date, memo, input, createdAt: date + 'T10:00:00.000Z' });
+    const s0 = U.addDays(T, -40);
+    const onHand = { [items[0].id]: 120 };
+    raw(s0, 'opening', { item: items[0].id, qty: 120, cost: 1600, amount: 0 }, 'Opening stock');
+    for (let d = s0; d <= T; d = U.addDays(d, 1)) {
+      if (U.weekday(d) === 6) continue;
+      if (U.weekday(d) === 2) {
+        const rows = items.filter((x) => (onHand[x.id] || 0) < (x.unit === 'box' ? 4 : 40) && r() < 0.85).map((x) => { const [lo, hi] = cost[x.sku]; const qty = x.unit === 'box' ? 12 : pick([60, 100, 100, 120]); onHand[x.id] = (onHand[x.id] || 0) + qty; return { item: x.id, qty, price: between(lo, hi, 1) * 100 }; });
+        if (rows.length) { const credit = r() < 0.6; raw(d, 'purchase', { items: rows, amount: rows.reduce((t, x) => t + Math.round(x.qty * x.price), 0), method: credit ? 'credit' : 'cash', ...(credit ? { person: paper } : { account: 1000 }) }, ''); }
+      }
+      for (let k = 0, n = 1 + Math.floor(r() * 4); k < n; k++) {
+        const rows = items.filter(() => r() < 0.35).slice(0, 3).map((x) => { const qty = x.unit === 'box' ? 1 : pick([1, 2, 2, 5, 10]); onHand[x.id] = (onHand[x.id] || 0) - qty; return { item: x.id, qty, price: x.price }; });
+        if (rows.length) raw(d, 'sale', { items: rows, amount: rows.reduce((t, x) => t + Math.round(x.qty * x.price), 0), method: 'cash', account: 1000 }, '');
+      }
+    }
+
     // a customer advance and an old unpaid school invoice
     add(U.addDays(T, -6), 'receive', { person: subhaan, account: 1000, amount: 3000 }, 'Advance for wedding cards');
     add(U.addDays(T, -1), 'sale', { category: 4020, method: 'credit', person: subhaan, amount: 4800 }, 'Wedding cards · 200');

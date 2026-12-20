@@ -10,34 +10,42 @@
   // Quick entry form (page and edit drawer)
   // ===================================================================
   const PRIMARY = [['sale', 'Sale'], ['expense', 'Expense'], ['receive', 'Payment in'], ['pay', 'Payment out']];
-  const MORE = [['transfer', 'Transfer'], ['ownerIn', 'Capital in'], ['ownerOut', 'Drawings'], ['loanIn', 'Loan in'], ['loanOut', 'Loan repaid']];
-  const PERSON_KIND = { sale: 'customer', receive: 'customer', expense: 'supplier', pay: 'supplier', loanIn: 'lender', loanOut: 'lender' };
+  const MORE = [['purchase', 'Purchase'], ['transfer', 'Transfer'], ['ownerIn', 'Capital in'], ['ownerOut', 'Drawings'], ['loanIn', 'Loan in'], ['loanOut', 'Loan repaid']];
+  const PERSON_KIND = { purchase: 'supplier', sale: 'customer', receive: 'customer', expense: 'supplier', pay: 'supplier', loanIn: 'lender', loanOut: 'lender' };
   const KIND_L = { customer: 'Customer', supplier: 'Supplier', lender: 'Lender' };
 
   function freshQ(kind = 'sale') {
     const p = st().prefs;
-    return { kind, amount: '', category: kind === 'expense' ? p.defaultExpense : p.defaultIncome, method: 'cash', account: C.cash, to: bk().bankAccounts().find((a) => a.code !== C.cash)?.code || '', person: '', date: U.today(), memo: '' };
+    return { kind, mode: kind === 'purchase' ? 'items' : 'amount', rows: kind === 'purchase' ? [{ item: '', qty: '', price: '' }] : [], amount: '', category: kind === 'expense' ? p.defaultExpense : p.defaultIncome, method: 'cash', account: C.cash, to: bk().bankAccounts().find((a) => a.code !== C.cash)?.code || '', person: '', date: U.today(), memo: '' };
   }
   function qFromEntry(e) {
     const i = e.input || {};
-    return { kind: e.kind, amount: (i.amount / 100).toFixed(i.amount % 100 ? 2 : 0), category: i.category || '', method: i.method || (i.account === C.cash ? 'cash' : 'bank'), account: i.account || C.cash, to: i.to || '', person: i.person || '', date: e.date, memo: e.memo || '' };
+    const rs = (p) => (p / 100).toFixed(p % 100 ? 2 : 0);
+    return { kind: e.kind, mode: i.items?.length ? 'items' : 'amount', rows: (i.items || []).map((r) => ({ item: r.item, qty: String(r.qty), price: rs(r.price) })), amount: rs(i.amount), category: i.category || '', method: i.method || (i.account === C.cash ? 'cash' : 'bank'), account: i.account || C.cash, to: i.to || '', person: i.person || '', date: e.date, memo: e.memo || '' };
   }
-  const hasCategory = (q) => q.kind === 'sale' || q.kind === 'expense';
-  const needsPerson = (q) => (hasCategory(q) && q.method === 'credit') || ['receive', 'pay', 'loanIn', 'loanOut'].includes(q.kind);
+  const itemsMode = (q) => q.kind === 'purchase' || (q.kind === 'sale' && q.mode === 'items');
+  const hasCategory = (q) => (q.kind === 'sale' && !itemsMode(q)) || q.kind === 'expense';
+  const canCredit = (q) => ['sale', 'expense', 'purchase'].includes(q.kind);
+  const qtyOf = (v) => { const s = String(v || '').replace(/[,\s]/g, ''); if (!/^\d+(\.\d{1,3})?$/.test(s)) return NaN; const n = +s; return n > 0 && n <= 9999999.999 ? n : NaN; };
+  const priceOf = (v) => { if (String(v ?? '').trim() === '') return NaN; const p = U.toPaisa(v); return Number.isSafeInteger(p) && p >= 0 ? p : NaN; };
+  const rowsOf = (q) => q.rows.filter((r) => r.item || r.qty || r.price).map((r) => ({ item: r.item, qty: qtyOf(r.qty), price: priceOf(r.price) }));
+  const rowsTotal = (rows) => rows.reduce((t, r) => t + (Number.isFinite(r.qty) && Number.isFinite(r.price) ? Math.round(r.qty * r.price) : 0), 0);
+  const needsPerson = (q) => (canCredit(q) && q.method === 'credit') || ['receive', 'pay', 'loanIn', 'loanOut'].includes(q.kind);
   function toDraft(q) {
     const input = { amount: U.toPaisa(q.amount) };
+    if (itemsMode(q)) { input.items = rowsOf(q); input.amount = rowsTotal(input.items); input.method = q.method; }
     if (hasCategory(q)) { input.category = q.category; input.method = q.method; }
     if (needsPerson(q)) input.person = q.person;
-    if (!(hasCategory(q) && q.method === 'credit')) input.account = q.method === 'cash' && q.kind !== 'transfer' ? C.cash : q.account;
+    if (!(canCredit(q) && q.method === 'credit')) input.account = q.method === 'cash' && q.kind !== 'transfer' ? C.cash : q.account;
     if (q.kind === 'transfer') { input.account = q.account; input.to = q.to; }
     return { kind: q.kind, date: q.date, memo: q.memo, input };
   }
   /** Journal lines this draft would post, from balances as of its date, ignoring the entry being edited. */
   function preview(q, editId) {
     const d = toDraft(q);
-    if (!U.validPaisa(d.input.amount)) return [];
-    const raw = new Map();
-    for (const e of st().entries) { if (e.id === editId || e.date > d.date) continue; for (const l of e.lines) if (l.pid) raw.set(l.acc + '|' + l.pid, (raw.get(l.acc + '|' + l.pid) || 0) + (l.dr || 0) - (l.cr || 0)); }
+    if (itemsMode(q) ? !d.input.items.length || d.input.items.some((r) => !r.item || !Number.isFinite(r.qty) || !Number.isFinite(r.price)) : !U.validPaisa(d.input.amount)) return [];
+    const raw = new Map(), add = (k, v) => raw.set(k, (raw.get(k) || 0) + v);
+    for (const e of st().entries) { if (e.id === editId || e.date > d.date) continue; for (const l of e.lines) { const v = (l.dr || 0) - (l.cr || 0); if (l.pid) add(l.acc + '|' + l.pid, v); if (l.item) { add('q|' + l.item, l.qty); add('v|' + l.item, v); if (l.qty > 0 && l.dr > 0) raw.set('lc|' + l.item, l.dr / l.qty); } } }
     try { return bk().buildLines({ ...d, input: { ...d.input, category: +d.input.category || 0, account: +d.input.account || 0, to: +d.input.to || 0 } }, { get: (k) => raw.get(k) || 0 }); } catch { return []; }
   }
   const byUse = (type) => {
@@ -52,7 +60,7 @@
     const cat = b.acc(q.category), person = b.person(q.person), acct = b.acc(q.account), to = b.acc(q.to);
     const pk = PERSON_KIND[k], pb = person ? b.personBalance(person.id) : null;
     const amtP = U.toPaisa(q.amount);
-    const flowL = { sale: 'Received in', expense: 'Paid from', receive: 'Received in', pay: 'Paid from', ownerIn: 'Into', ownerOut: 'From', loanIn: 'Into', loanOut: 'From' }[k];
+    const flowL = { purchase: 'Paid from', sale: 'Received in', expense: 'Paid from', receive: 'Received in', pay: 'Paid from', ownerIn: 'Into', ownerOut: 'From', loanIn: 'Into', loanOut: 'From' }[k];
     let hint = '';
     if (pb) {
       const full = (v, l) => `<button type="button" class="lnk" data-full="${v}">${l} ${M(v)}</button>`;
@@ -66,12 +74,14 @@
     const category = hasCategory(q) ? `<div class="f" data-field="category"><span class="lab">${k === 'sale' ? 'Income account' : 'Expense account'}</span>${pick('q-category', '', cat && `${U.esc(cat.name)} <span class="faint">${cat.code}</span>`, 'Select')}<div class="chips">${byUse(k === 'sale' ? 'income' : 'expense').slice(0, 4).map((a) => `<button type="button" class="chip" data-cat="${a.code}" aria-pressed="${a.code === +q.category}">${U.esc(a.name)}</button>`).join('')}</div></div>` : '';
     const from = `<div class="f" data-field="account"><span class="lab">From</span>${pick('q-from', 'wallet', acct && U.esc(acct.name), 'Select')}</div>`;
     const to2 = `<div class="f" data-field="to"><span class="lab">To</span>${pick('q-to', 'wallet', to && U.esc(to.name), 'Select')}</div>`;
-    const method = `<div class="f"><span class="lab">${flowL}</span><div class="seg full" id="q-method"><button type="button" data-m="cash" aria-pressed="${q.method === 'cash'}">Cash</button><button type="button" data-m="bank" aria-pressed="${q.method === 'bank'}">Bank</button>${hasCategory(q) ? `<button type="button" data-m="credit" aria-pressed="${q.method === 'credit'}">Credit</button>` : ''}</div></div>`;
+    const method = `<div class="f"><span class="lab">${flowL}</span><div class="seg full" id="q-method"><button type="button" data-m="cash" aria-pressed="${q.method === 'cash'}">Cash</button><button type="button" data-m="bank" aria-pressed="${q.method === 'bank'}">Bank</button>${canCredit(q) ? `<button type="button" data-m="credit" aria-pressed="${q.method === 'credit'}">Credit</button>` : ''}</div></div>`;
     const bank = q.method === 'bank' ? `<div class="f" data-field="account"><span class="lab">Bank account</span>${pick('q-account', 'bank', acct && acct.code !== C.cash && U.esc(acct.name), 'Select')}</div>` : '';
     const who = needsPerson(q) ? `<div class="f" data-field="person"><span class="lab"><span>${KIND_L[pk]}</span><span class="hint">${hint}</span></span><button type="button" class="pick" id="q-person">${person ? UI.avatar(person, 'xs') : ic('user')}<span>${person ? U.esc(person.name) : '<span class="ph-t">Select</span>'}</span>${ic('chev')}</button></div>` : '';
     const gap = '<div class="hide-m"></div>';
-    const cells = [amount];
-    if (hasCategory(q)) cells.push(category, method, bank || who || gap);
+    const cells = [itemsMode(q) ? itemsHTML(q) : amount];
+    if (q.kind === 'sale' && !itemsMode(q) && bk().items().length) cells[0] = cells[0].replace('<label class="lab" for="q-amount">Amount</label>', '<span class="lab"><label for="q-amount">Amount</label><button type="button" class="lnk hint" data-mode="items">Sell items</button></span>');
+    if (itemsMode(q)) cells.push(method, bank || who || gap);
+    else if (hasCategory(q)) cells.push(category, method, bank || who || gap);
     else if (k === 'transfer') cells.push(from, to2, gap);
     else if (PERSON_KIND[k]) cells.push(who, method, bank || gap);
     else cells.push(method, bank || gap, gap);
@@ -79,22 +89,51 @@
     return `<div class="qgrid">${cells.join('')}
 <div class="f" data-field="date"><span class="lab">Date</span>${pick('q-date', 'cal', U.fmtDate(q.date) + (q.date === U.today() ? ' · Today' : ''), '')}</div>
 <label class="f" data-field="memo"><span class="lab">Note</span><input class="in" id="q-memo" maxlength="140" value="${U.esc(q.memo)}" autocomplete="off"></label></div>
-<details class="preview" id="q-prev"${A._prevOpen ? ' open' : ''}><summary><span>Journal</span><span style="display:flex;gap:8px;align-items:center"><span class="faint" id="q-sum">${lines.length ? `Dr ${M(amtP)} = Cr ${M(amtP)}` : ''}</span>${ic('chev', 'chv')}</span></summary><div class="pl" id="q-lines">${linesHTML(lines)}</div></details>`;
+<details class="preview" id="q-prev"${A._prevOpen ? ' open' : ''}><summary><span>Journal</span><span style="display:flex;gap:8px;align-items:center"><span class="faint" id="q-sum">${sumText(lines)}</span>${ic('chev', 'chv')}</span></summary><div class="pl" id="q-lines">${linesHTML(lines)}</div></details>`;
+  }
+  const sumText = (l) => { const t = l.reduce((x, y) => x + (y.dr || 0), 0); return l.length ? `Dr ${M(t)} = Cr ${M(t)}` : ''; };
+  function itemsHTML(q) {
+    const b = bk(), buy = q.kind === 'purchase', rows = rowsOf(q), total = rowsTotal(rows);
+    const row = (r, i) => { const it = b.item(r.item), qn = qtyOf(r.qty), pn = priceOf(r.price); return `<div class="irow" data-row="${i}">
+      <button type="button" class="pick" data-ipick="${i}"><span>${it ? U.esc(it.name) + ` <span class="faint">${U.qty(b.itemStock(it.id).qty)} ${U.esc(it.unit)}</span>` : '<span class="ph-t">Select item</span>'}</span>${ic('chev')}</button>
+      <input class="in n" data-iqty="${i}" inputmode="decimal" placeholder="Qty" aria-label="Quantity" value="${U.esc(r.qty)}" autocomplete="off">
+      <span class="money-in"><span class="cur">Rs</span><input class="in" data-iprice="${i}" inputmode="decimal" placeholder="0" aria-label="${buy ? 'Cost per unit' : 'Price'}" value="${U.esc(r.price)}" autocomplete="off"></span>
+      <b class="n" data-itot="${i}">${Number.isFinite(qn) && Number.isFinite(pn) ? U.n(Math.round(qn * pn)) : '—'}</b>
+      <button type="button" class="btn icon sm ghost" data-idel="${i}" aria-label="Remove row">${ic('x')}</button></div>`; };
+    return `<div class="f full items-f" data-field="items"><span class="lab"><span>Items</span>${buy ? '' : '<button type="button" class="lnk hint" data-mode="amount">Amount only</button>'}</span>
+      <div class="irows"><div class="irow ih"><span>Item</span><span class="n">Qty</span><span>${buy ? 'Cost per unit' : 'Price'}</span><span class="n">Total</span><span></span></div>${q.rows.map(row).join('')}</div>
+      <div class="ifoot"><button type="button" class="btn sm ghost" data-iadd>${ic('plus')}Add item</button><span>Total <b id="q-itotal">${M(total)}</b></span></div></div>`;
   }
   function linesHTML(lines) {
     if (!lines.length) return '<div><span></span><b class="faint">—</b><strong></strong></div>';
     const b = bk();
-    return lines.map((l) => `<div class="${l.cr ? 'cr' : ''}"><span>${l.dr ? 'Dr' : 'Cr'}</span><b>${l.cr ? 'To ' : ''}${U.esc(b.acc(l.acc)?.name || '—')} <span class="faint">${l.acc}${l.pid ? ' · ' + U.esc(b.pname(l.pid)) : ''}</span></b><strong>${M(l.dr || l.cr)}</strong></div>`).join('');
+    return lines.map((l) => `<div class="${l.cr ? 'cr' : ''}"><span>${l.dr ? 'Dr' : 'Cr'}</span><b>${l.cr ? 'To ' : ''}${U.esc(b.acc(l.acc)?.name || '—')} <span class="faint">${l.acc}${l.pid ? ' · ' + U.esc(b.pname(l.pid)) : ''}${l.item ? ' · ' + U.esc(b.item(l.item)?.name || '') + ' ' + (l.qty > 0 ? '+' : '−') + U.qty(Math.abs(l.qty)) : ''}</span></b><strong>${M(l.dr || l.cr)}</strong></div>`).join('');
   }
 
   function mountForm(root, opts) {
     const q = opts.q, box = $('[data-qform]', root);
     const draw = (focus) => { box.innerHTML = formHTML(q, opts.edit); bind(); if (focus) $(focus, box)?.focus(); };
-    const refresh = () => { const l = preview(q, opts.edit), p = U.toPaisa(q.amount); $('#q-lines', box).innerHTML = linesHTML(l); $('#q-sum', box).textContent = l.length ? `Dr ${M(p)} = Cr ${M(p)}` : ''; };
+    const refresh = () => {
+      const l = preview(q, opts.edit); $('#q-lines', box).innerHTML = linesHTML(l); $('#q-sum', box).textContent = sumText(l);
+      if (itemsMode(q)) { q.rows.forEach((r, i) => { const qn = qtyOf(r.qty), pn = priceOf(r.price), el = $(`[data-itot="${i}"]`, box); if (el) el.textContent = Number.isFinite(qn) && Number.isFinite(pn) ? U.n(Math.round(qn * pn)) : '—'; }); $('#q-itotal', box).textContent = M(rowsTotal(rowsOf(q))); }
+    };
     function bind() {
+      $$('[data-mode]', box).forEach((x) => (x.onclick = () => { q.mode = x.dataset.mode; if (q.mode === 'items' && !q.rows.length) q.rows = [{ item: '', qty: '', price: '' }]; draw(q.mode === 'items' ? '[data-ipick="0"]' : '#q-amount'); }));
+      if (itemsMode(q)) {
+        const buy = q.kind === 'purchase';
+        $$('[data-ipick]', box).forEach((el) => (el.onclick = () => {
+          const i = +el.dataset.ipick, r = q.rows[i];
+          const setItem = (x) => { r.item = x.id; if (!r.price) { const c = buy ? bk().itemStock(x.id).cost : x.price; if (c) r.price = (Math.round(c) / 100).toFixed(Math.round(c) % 100 ? 2 : 0); } if (!r.qty) r.qty = '1'; draw(`[data-iqty="${i}"]`); };
+          UI.pickList(el, { options: bk().items().map((x) => { const sk = bk().itemStock(x.id); return { value: x.id, label: x.name, sub: `${U.qty(sk.qty)} ${x.unit}${buy ? '' : ' · ' + M(x.price)}` }; }), search: true, value: r.item, placeholder: 'Search', addLabel: 'New item', onAdd: (name) => V.items.edit(null, { name, onSaved: setItem }), onPick: (v) => setItem(bk().item(v)) });
+        }));
+        $$('[data-iqty]', box).forEach((el) => (el.oninput = () => { q.rows[+el.dataset.iqty].qty = el.value; refresh(); }));
+        $$('[data-iprice]', box).forEach((el) => (el.oninput = () => { q.rows[+el.dataset.iprice].price = el.value; refresh(); }));
+        $$('[data-idel]', box).forEach((el) => (el.onclick = () => { q.rows.splice(+el.dataset.idel, 1); if (!q.rows.length) q.rows.push({ item: '', qty: '', price: '' }); draw(); }));
+        $('[data-iadd]', box).onclick = () => { q.rows.push({ item: '', qty: '', price: '' }); draw(`[data-ipick="${q.rows.length - 1}"]`); };
+      }
       const amt = $('#q-amount', box);
-      amt.oninput = () => { const v = amt.value.replace(/[^\d.,+\-*/ ]/g, ''); if (v !== amt.value) amt.value = v; q.amount = v; const p = U.toPaisa(v); $('#q-calc', box).textContent = U.isExpr(v) && U.validPaisa(p) ? '= ' + U.num(p) : ''; refresh(); };
-      amt.onblur = () => { const p = U.toPaisa(q.amount); if (U.isExpr(q.amount) && U.validPaisa(p)) { q.amount = (p / 100).toFixed(p % 100 ? 2 : 0); amt.value = q.amount; $('#q-calc', box).textContent = ''; } };
+      if (amt) amt.oninput = () => { const v = amt.value.replace(/[^\d.,+\-*/ ]/g, ''); if (v !== amt.value) amt.value = v; q.amount = v; const p = U.toPaisa(v); $('#q-calc', box).textContent = U.isExpr(v) && U.validPaisa(p) ? '= ' + U.num(p) : ''; refresh(); };
+      if (amt) amt.onblur = () => { const p = U.toPaisa(q.amount); if (U.isExpr(q.amount) && U.validPaisa(p)) { q.amount = (p / 100).toFixed(p % 100 ? 2 : 0); amt.value = q.amount; $('#q-calc', box).textContent = ''; } };
       $('#q-memo', box).oninput = (e) => (q.memo = e.target.value);
       $('#q-prev', box).ontoggle = (e) => (A._prevOpen = e.target.open);
       const seg = $('#q-method', box);
@@ -117,11 +156,18 @@
     }
     function submit() {
       UI.clearErrs(box); opts.sheet?.err('');
-      const p = U.toPaisa(q.amount), errs = [];
-      if (!U.validPaisa(p)) errs.push(['amount', q.amount ? 'Invalid amount' : 'Required']);
+      const errs = [], rows = itemsMode(q) ? rowsOf(q) : null, p = rows ? rowsTotal(rows) : U.toPaisa(q.amount);
+      if (rows) {
+        if (!rows.length) errs.push(['items', 'Add at least one item']);
+        else if (rows.some((r) => !bk().item(r.item))) errs.push(['items', 'Choose an item on every row']);
+        else if (rows.some((r) => !Number.isFinite(r.qty))) errs.push(['items', 'Enter a quantity on every row']);
+        else if (rows.some((r) => !Number.isFinite(r.price))) errs.push(['items', `Enter a ${q.kind === 'purchase' ? 'cost' : 'price'} on every row`]);
+        else if (q.kind === 'sale' && !U.validPaisa(p)) errs.push(['items', 'Total must be above zero']);
+      } else if (!U.validPaisa(p)) errs.push(['amount', q.amount ? 'Invalid amount' : 'Required']);
       if (hasCategory(q) && !bk().acc(q.category)) errs.push(['category', 'Required']);
       if (q.kind === 'transfer') { if (!bk().acc(q.account)) errs.push(['account', 'Required']); if (!bk().acc(q.to)) errs.push(['to', 'Required']); else if (+q.to === +q.account) errs.push(['to', 'Choose another account']); }
       else if (q.method === 'bank' && (!q.account || +q.account === C.cash)) errs.push(['account', 'Required']);
+      if (rows && q.kind === 'purchase' && q.method !== 'credit' && q.person && !bk().person(q.person)) q.person = '';
       if (needsPerson(q) && !bk().person(q.person)) errs.push(['person', 'Required']);
       if (errs.length) { errs.slice().reverse().forEach(([f, m]) => UI.fieldErr(box, f, m)); return; }
       try {
@@ -170,6 +216,7 @@
   function editEntry(id) {
     const e = st().entries.find((x) => x.id === id); if (!e) return;
     if (e.kind === 'journal') return V.journal.open(e);
+    if (e.kind === 'adjust' || (e.kind === 'opening' && e.input?.item)) return UI.toast('Delete it and post a new adjustment');
     const s = UI.sheet({ title: `${E.KINDS[e.kind].label} #${e.no}`, size: 'drawer', body: '<div data-qform></div>', foot: `<button class="btn danger grow" data-del>${ic('trash')}Delete</button><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-save>${ic('check')}Save</button>` });
     const f = mountForm(s.el, { q: qFromEntry(e), edit: id, sheet: s, onDone: () => s.close() });
     $('[data-save]', s.el).onclick = () => f.submit();
@@ -200,6 +247,8 @@
       i.category && ['Account', `${U.esc(b.acc(i.category)?.name)} <span class="faint">${i.category}</span>`],
       i.method && ['Method', { cash: 'Cash', bank: 'Bank', credit: 'Credit' }[i.method]],
       i.account && ['From / into', U.esc(b.acc(i.account)?.name)], i.to && ['To', U.esc(b.acc(i.to)?.name)],
+      i.items?.length && ['Items', i.items.map((r) => `${U.esc(b.item(r.item)?.name || 'Item')} <span class="faint">${U.qty(r.qty)} × ${U.n(r.price)}</span>`).join('<br>')],
+      i.item && ['Item', `<a class="lnk" href="#item-${i.item}">${U.esc(b.item(i.item)?.name || 'Item')}</a> <span class="faint">${i.qty > 0 ? '+' : '−'}${U.qty(Math.abs(i.qty))}</span>`],
       d.who && ['Person', `<a class="lnk" href="#person-${d.pid}">${U.esc(d.who)}</a>`],
       e.memo && ['Note', U.esc(e.memo)],
       ['Entry', `#${e.no}${e.updatedAt ? ' · edited' : ''}`],
@@ -212,6 +261,7 @@
 ${d.locked ? `<p class="check" style="color:var(--warn)">${ic('lock')}Closed period</p>` : ''}`,
       foot: e.kind === 'close' ? '<button class="btn" data-close>Close</button>' : `<button class="btn ghost grow" data-dup>${ic('copy')}Duplicate</button>${d.locked ? '' : `<button class="btn danger" data-del>${ic('trash')}Delete</button><button class="btn pri" data-edit>${ic('edit')}Edit</button>`}`,
     });
+    if (e.kind === 'adjust' || (e.kind === 'opening' && i.item)) { $('[data-edit]', s.el)?.remove(); $('[data-dup]', s.el)?.remove(); }
     $$('a.lnk', s.el).forEach((a) => a.addEventListener('click', () => s.close()));
     const on = (sel, fn) => { const el = $(sel, s.el); if (el) el.onclick = () => { s.close(); setTimeout(fn, 60); }; };
     on('[data-edit]', () => editEntry(id)); on('[data-del]', () => deleteEntry(id)); on('[data-dup]', () => duplicateEntry(id));
@@ -424,5 +474,5 @@ ${d.locked ? `<p class="check" style="color:var(--warn)">${ic('lock')}Closed per
     },
   };
 
-  Object.assign(A, { freshQ, setQuick: (q) => (pageQ = q) });
+  Object.assign(A, { freshQ, setQuick: (q) => (pageQ = q), openEntry });
 })();

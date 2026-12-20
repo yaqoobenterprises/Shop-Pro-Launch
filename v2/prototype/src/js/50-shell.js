@@ -9,7 +9,7 @@ SP.app = (() => {
   };
 
   const NAV = [
-    ['Daily', [['overview', 'Overview', 'home'], ['entry', 'Quick entry', 'bolt'], ['transactions', 'Transactions', 'list'], ['people', 'People', 'people']]],
+    ['Daily', [['overview', 'Overview', 'home'], ['entry', 'Quick entry', 'bolt'], ['transactions', 'Transactions', 'list'], ['people', 'People', 'people'], ['items', 'Items', 'box']]],
     ['Books', [['receivables', 'Receivables', 'inbox'], ['payables', 'Payables', 'outbox'], ['journal', 'Journal', 'journal'], ['ledger', 'Ledger', 'ledger'], ['accounts', 'Chart of accounts', 'tree']]],
     ['Results', [['profit', 'Profit account', 'trophy'], ['balance', 'Balance sheet', 'scale']]],
   ];
@@ -92,7 +92,7 @@ SP.app = (() => {
     if (v.public) { lastRoute = location.hash; shellOn = false; document.body.innerHTML = v.html(p); v.bind?.(document.body, p); document.title = (v.title || 'Shop Pro') + ' · Shop Pro'; return; }
     if (!shellOn) { shell(); shellOn = true; }
     const main = $('#view');
-    $$('[data-k]').forEach((a) => { const on = a.dataset.k === r || (r === 'person' && a.dataset.k === 'people'); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+    $$('[data-k]').forEach((a) => { const on = a.dataset.k === r || (r === 'person' && a.dataset.k === 'people') || (r === 'item' && a.dataset.k === 'items'); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
     const title = typeof v.title === 'function' ? v.title(p) : v.title;
     document.title = `${title} · Shop Pro`;
     main.innerHTML = v.html(p);

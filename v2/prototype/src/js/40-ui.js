@@ -10,6 +10,7 @@ SP.ui = (() => {
     bolt: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',
     list: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r=".9"/><circle cx="4.75" cy="12" r=".9"/><circle cx="4.75" cy="17.5" r=".9"/>',
     people: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.3 2.9-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16 14.2c2.6-.3 4.6 1.2 5.2 4.3"/>',
+    box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
     inbox: '<path d="M4 13.5 6.5 5h11l2.5 8.5V19H4z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/>',
     outbox: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M4 14v5h16v-5"/>',
     journal: '<path d="M6.5 3.5H17a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6.5z"/><path d="M6.5 3.5v17M10.5 8.5h5M10.5 12.5h5"/>',
