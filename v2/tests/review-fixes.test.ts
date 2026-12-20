@@ -60,7 +60,7 @@ describe('review fixes', () => {
       const rows = await report(f.db,name,f.org,...args); expect(rows.length).toBeGreaterThan(0);
       for(const row of rows) for(const field of fields) { expect(typeof row[field],`${name}.${field}`).toBe('number'); expect(Number.isSafeInteger(row[field])).toBe(true); }
     }
-    const stock = (await report(f.db,'stock_on_hand',f.org,DAY))[0];
+    const stock = (await report(f.db,'stock_on_hand',f.org,DAY))[0]!;
     expect(stock.qty).toBe('0.500'); expect(stock.value).toBe(51); expect(Number(stock.unit_cost)).toBe(102);
     expect((await f.get(sale.id)).person_ids).toEqual([f.people.customer]);
   });
@@ -81,7 +81,7 @@ it('upgrades existing live/deleted cash-sale and multi-person journal rows with 
     expect((await f.get(deleted.id)).person_ids).toEqual([f.people.customer]);
     expect((await f.get(journal.id)).person_ids.sort()).toEqual([f.people.customer,f.people.supplier].sort());
     expect(await f.lines(journal.id)).toEqual(before);
-    const index = (await f.db.query<{indexdef:string}>(`select indexdef from pg_indexes where indexname='entries_person_ids_idx'`)).rows[0].indexdef;
+    const index = (await f.db.query<{indexdef:string}>(`select indexdef from pg_indexes where indexname='entries_person_ids_idx'`)).rows[0]!.indexdef;
     expect(index).toContain('USING gin (person_ids)'); expect(index).toContain('deleted_at IS NULL');
   } finally { await f.db.close(); }
 });
@@ -96,8 +96,8 @@ it('backdated update of 5,000 entries across 50 customers and 20 items changes o
     await f.db.query(`insert into public.people(id,org_id,name,kind) select id,$1,name,'customer' from jsonb_to_recordset($2) as x(id uuid,name text)`,[f.org,JSON.stringify(customers)]);
     await f.db.query(`insert into public.items(id,org_id,name,income_account_id) select id,$1,name,$3 from jsonb_to_recordset($2) as x(id uuid,name text)`,[f.org,JSON.stringify(items),f.byCode[4010]]);
     const seeds = Array.from({length:5000},(_,n)=>{
-      const customer=customers[n%50].id, step=Math.floor(n/50), pair=Math.floor(step/2), kind=step%2 ? 'receive':'sale';
-      const item=items[(n%50+pair)%20].id;
+      const customer=customers[n%50]!.id, step=Math.floor(n/50), pair=Math.floor(step/2), kind=step%2 ? 'receive':'sale';
+      const item=items[(n%50+pair)%20]!.id;
       const input=kind==='receive'?{amount:101,person_id:customer,money_account_id:f.byRole.cash}:
         n===0?{amount:100,person_id:customer,income_account_id:f.byCode[4010]}:{items:[{item_id:item,qty:1,unit_price:100}],person_id:customer};
       return {id:uid(),no:n+1,kind,person:customer,item:kind==='sale'&&n!==0?item:null,pair,input};
@@ -123,14 +123,14 @@ it('backdated update of 5,000 entries across 50 customers and 20 items changes o
     await f.db.exec('analyze public.entries; analyze public.entry_lines; analyze public.people; analyze public.items;');
     await signIn(f.db,f.userA);
     const start=performance.now();
-    const edited=await rpc(f.db,'update_entry',f.org,{id:seeds[0].id,op_id:uid(),version:1,date:'2019-12-31',memo:'',input:{...seeds[0].input,amount:101}});
+    const edited=await rpc(f.db,'update_entry',f.org,{id:seeds[0]!.id,op_id:uid(),version:1,date:'2019-12-31',memo:'',input:{...seeds[0]!.input,amount:101}});
     const elapsed=performance.now()-start;
     console.info(`5,000-entry backdated update: ${elapsed.toFixed(0)} ms`);
     expect(elapsed).toBeLessThan(2000);
     const versions=(await f.db.query<{id:string,person_id:string,version:number}>('select id,person_id,version from public.entries where org_id=$1',[f.org])).rows;
     expect(versions).toHaveLength(5000);
     expect(edited.version).toBe(3);
-    for(const row of versions) expect(row.version,row.id).toBe(row.id===edited.id?3:row.person_id===customers[0].id?2:1);
+    for(const row of versions) expect(row.version,row.id).toBe(row.id===edited.id?3:row.person_id===customers[0]!.id?2:1);
     expect((await f.balances()).reduce((s,a)=>s+BigInt(a.debit)-BigInt(a.credit),0n)).toBe(0n);
   } finally { await f.db.close(); }
 });

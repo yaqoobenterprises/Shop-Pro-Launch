@@ -82,7 +82,7 @@ describe('master data validation and archive boundaries', () => {
     await expect(f.post('owner_in',{amount:1,money_account_id:f.byCode[1010]})).rejects.toMatchObject({hint:'archived'});
     const incomes=(await report(f.db,'account_balances',f.org,DAY)).filter(a=>a.type==='income');
     for(const a of incomes.slice(1)) await rpc(f.db,'save_account',f.org,{id:a.account_id,archived:true});
-    await expect(rpc(f.db,'save_account',f.org,{id:incomes[0].account_id,archived:true})).rejects.toMatchObject({hint:'account'});
+    await expect(rpc(f.db,'save_account',f.org,{id:incomes[0]!.account_id,archived:true})).rejects.toMatchObject({hint:'account'});
     for(const a of incomes.slice(1)) await rpc(f.db,'save_account',f.org,{id:a.account_id,archived:false});
   });
   it('account ranges return codes_full when exhausted', async () => {

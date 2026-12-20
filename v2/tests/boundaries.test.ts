@@ -13,7 +13,7 @@ describe('chronology, rounding and database helper boundaries', () => {
     expect((await f.lines(first.id)).find(l=>l[0]===5000)?.[1]).toBe(1);
     const last=await f.post('sale',{items:[{item_id:item,qty:2,unit_price:100}],money_account_id:f.byRole.cash});
     expect((await f.lines(last.id)).find(l=>l[0]===5000)?.[1]).toBe(1);
-    expect((await report(f.db,'stock_on_hand',f.org,DAY))[0]).toMatchObject({qty:'0.000',value: 0});
+    expect((await report(f.db,'stock_on_hand',f.org,DAY))[0]!).toMatchObject({qty:'0.000',value: 0});
     const gain=await f.post('stock_adjust',{item_id:item,qty:0.5,unit_cost:null});
     expect(await f.lines(gain.id)).toEqual([[1200,1,0,null,item,'0.500'],[5000,0,1,null,null,null]]);
     const free=await f.post('purchase',{items:[{item_id:item,qty:0.001,unit_cost:0}],money_account_id:f.byRole.cash});
