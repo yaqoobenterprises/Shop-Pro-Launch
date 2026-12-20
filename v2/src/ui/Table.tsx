@@ -37,12 +37,15 @@ export function Table<
   onRowClick,
   label = "Entries",
   virtualize = false,
+  empty = "No entries in this period",
 }: {
   data: T[];
   columns: Column<T>[];
   onRowClick?: (row: T) => void;
   label?: string;
   virtualize?: boolean;
+  /** What an empty table says, in the page's own words ("No advances"). */
+  empty?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const virtualized = virtualize || data.length > 200;
@@ -75,7 +78,7 @@ export function Table<
   });
   const rows = table.getRowModel().rows;
   const roles = useMemo(() => mobileRoles(columns), [columns]);
-  if (!data.length) return <Empty title="No entries in this period" />;
+  if (!data.length) return <Empty title={empty} />;
   return (
     <div
       className={`table-scroll${virtualized ? " virtual" : ""}`}

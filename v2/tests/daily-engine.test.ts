@@ -97,9 +97,16 @@ describe("daily reports, descriptions and exports", () => {
     b.remove(sale.id); expect(overviewReport(b, p).pending).toBe(r.pending);
   });
   it.each([
-    ["2026-12-01", "2026-12-31", "2026-10-31", "2026-11-30"],
-    ["2026-11-01", "2026-11-30", "2026-10-02", "2026-10-31"],
-  ])("equal length inclusive previous period %s to %s", (from, to, previousFrom, previousTo) => expect(previousPeriod({ from: from!, to: to! })).toEqual({ from: previousFrom, to: previousTo }));
+    ["2026-12-01", "2026-12-31", "2026-11-01", "2026-11-30"],
+    ["2026-11-01", "2026-11-30", "2026-10-01", "2026-10-31"],
+    ["2026-12-01", "2026-12-20", "2026-11-01", "2026-11-20"],
+    ["2027-03-01", "2027-03-31", "2027-02-01", "2027-02-28"],
+    ["2027-03-01", "2027-03-30", "2027-02-01", "2027-02-28"],
+    ["2026-10-01", "2026-12-31", "2026-07-01", "2026-09-30"],
+    ["2026-07-01", "2027-06-30", "2025-07-01", "2026-06-30"],
+    ["2026-01-01", "2026-01-31", "2025-12-01", "2025-12-31"],
+    ["2026-12-10", "2026-12-16", "2026-12-03", "2026-12-09"],
+  ])("calendar aligned previous period %s to %s %s to %s", (from, to, previousFrom, previousTo) => expect(previousPeriod({ from: from!, to: to! })).toEqual({ from: previousFrom, to: previousTo }));
   it("person controls, statement running balances, FY volume and reminder stay exact", () => {
     const b = sampleBook(), customer = [...b.people.values()].find(p => p.kind === "customer")!, p = { from: "2000-01-01", to: b.today };
     const report = personStatement(b, customer, p), engine = ledger(b, null, customer.id, p.from, p.to);

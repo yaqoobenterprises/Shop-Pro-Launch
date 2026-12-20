@@ -8,7 +8,20 @@ import { object } from "./validation";
 export type Period = { from: string; to: string };
 const sum = (values: number[]) => safe(values.reduce((s, n) => s + BigInt(n), 0n));
 const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** The period to compare with. A period that starts on the 1st (this month, a full month, a quarter, a year)
+ *  is compared with the same days of the months before it: 1 to 20 Dec with 1 to 20 Nov, all of Nov with all
+ *  of Oct. Any other range is compared with the same number of days just before it. */
 export function previousPeriod(p: Period): Period {
+  const [fy, fm, fd] = p.from.split("-").map(Number) as [number, number, number];
+  const [ty, tm, td] = p.to.split("-").map(Number) as [number, number, number];
+  const monthEnd = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (fd === 1) {
+    const span = (ty * 12 + tm) - (fy * 12 + fm) + 1;
+    const from = new Date(Date.UTC(fy, fm - 1 - span, 1));
+    const toMonth = new Date(Date.UTC(ty, tm - 1 - span, 1)), y = toMonth.getUTCFullYear(), m = toMonth.getUTCMonth() + 1;
+    const day = td === monthEnd(ty, tm) ? monthEnd(y, m) : Math.min(td, monthEnd(y, m));
+    return { from: iso(from), to: iso(new Date(Date.UTC(y, m - 1, day))) };
+  }
   const length = Date.parse(p.to) - Date.parse(p.from) + 86400000;
   return { from: iso(new Date(Date.parse(p.from) - length)), to: iso(new Date(Date.parse(p.from) - 86400000)) };
 }

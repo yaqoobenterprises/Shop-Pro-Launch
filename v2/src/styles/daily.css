@@ -17,6 +17,7 @@
 .daily-form .full { grid-column: 1 / -1; }
 .amount-big { position: relative; }
 .amount-big .amount-input { height: 64px; font-size: var(--text-fig); font-weight: var(--weight-title); }
+.amount-big .amount-prefix { font-size: var(--text-lg); line-height: var(--line-lg); }
 .mode-toggle { position: absolute; right: 0; top: calc(-1 * var(--space-2)); }
 .expression-result { min-height: var(--line-xs); text-align: right; }
 .postbar { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
@@ -89,3 +90,6 @@
   .page-actions { order: 3; width: 100%; margin-left: 0; flex-wrap: wrap; }
   .page-actions .field { flex: 1 1 160px; width: auto; }
 }
+
+/* Keyboard hints mean nothing on a phone or tablet without a keyboard. */
+@media (hover: none), (max-width: 719px) { .postbar kbd { display: none; } }

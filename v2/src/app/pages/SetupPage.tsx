@@ -44,6 +44,6 @@ export default function SetupPage() {
     <div className="opening-fields"><Field label="Cash in hand" error={errors.cash} hint="Count the drawer today"><AmountInput name="cash" optional value={cash} onValueChange={setCash} disabled={busy} /></Field>
     <Field label="Bank balance" error={errors.bank} hint="From your bank app"><AmountInput name="bank" optional value={bank} onValueChange={setBank} disabled={busy} /></Field></div>
     <Field label="Bank name (optional)" hint="For example Meezan Bank or UBL"><Input autoComplete="off" value={bankName} onChange={e => setBankName(e.target.value)} disabled={busy} /></Field>
-    <Button type="submit" variant="primary" loading={busy}>Start</Button>
+    <Button type="submit" variant="primary" loading={busy}>Open my books</Button>
   </form></AuthFrame>;
 }

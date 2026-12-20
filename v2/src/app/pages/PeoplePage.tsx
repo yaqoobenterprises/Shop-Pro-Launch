@@ -11,7 +11,7 @@ import { PhotoButton, PhotoPicker } from "../PhotoPicker";
 import { personPhotoPath, removePhoto, uploadPhoto, usePhotoUrl } from "../../data/photos";
 import { Button } from "../../ui/Button";
 import { Menu } from "../../ui/Menu";
-import { Input } from "../../ui/Input";
+import { SearchInput } from "../../ui/Input";
 import { Empty } from "../../ui/Empty";
 import { toast } from "../../ui/Toast";
 import { Link, useRouter } from "../navigation";
@@ -35,6 +35,7 @@ export default function PeoplePage() {
     const text = reminderText(person.name, book.organization.name, balance.balance);
     try { await navigator.clipboard.writeText(text); toast("Reminder copied"); } catch { toast(text); }
   }
+  const parts = balance ? ([["Receivable", balance.receivable], ["Advance received", balance.customerAdvance], ["Payable", balance.payable], ["Advance paid", balance.supplierAdvance], ["Loan", balance.loan]] as const).filter(([, v]) => v) : [];
   const action = person?.kind === "customer" ? ["receive", "Receive payment"] : person?.kind === "supplier" ? ["pay", "Make payment"] : ["loan_out", "Repay loan"];
   return <div className="daily-stack">
     <HeaderActions>{person ? <><Button onClick={() => setEditing(person)}>Edit</Button><Menu trigger={<Button>More</Button>} items={[
@@ -52,21 +53,22 @@ export default function PeoplePage() {
         void removePhoto(previous); toast(photo ? "Photo saved" : "Photo removed");
       }} />
       <div><KpiStrip cells={[{ label: balance.balance >= 0 ? "Owes you" : "You owe", paisa: Math.abs(balance.balance), meta: personLabels[person.kind] }, { label: "Credit volume this FY", paisa: stmt.volume, meta: "Financial year to date" }]} /><PendingNote count={pending} /></div>
-      <div className="person-parts">{[["Receivable", balance.receivable], ["Advance received", balance.customerAdvance], ["Payable", balance.payable], ["Advance paid", balance.supplierAdvance], ["Loan", balance.loan]].filter(([, v]) => v).map(([label, value]) => <div key={label}><span className="meta">{label}</span><strong className="number">{money(Number(value))}</strong></div>)}</div>
+      {/* The split only helps when a person has more than one kind of balance; one part just repeats the figure above. */}
+      {parts.length > 1 && <div className="person-parts">{parts.map(([label, value]) => <div key={label}><span className="meta">{label}</span><strong className="number">{money(Number(value))}</strong></div>)}</div>}
       <Card title="Statement" action={<div className="row"><Button size="sm" variant="ghost" onClick={() => download("statement.csv", statementCsv(book, person))}>CSV</Button><Button size="sm" variant="ghost" onClick={() => { if (!printStatement(book, person)) toast("Allow pop-ups to print the statement"); }}>Print</Button></div>}>
-        <Table label="Person statement" data={stmt.rows.map((r, i) => ({ ...r, id: String(i) })).reverse()} onRowClick={r => { if (r.entry_id) set({ edit: r.entry_id }); }} columns={[
-          { key: "date", label: "Date", mobile: "meta", render: r => dateLabel(r.date) },
+        <Table label="Person statement" data={stmt.rows.map((r, i) => ({ ...r, id: String(i) })).filter(r => r.entry_id || r.debit || r.credit || r.balance).reverse()} onRowClick={r => { if (r.entry_id) set({ edit: r.entry_id }); }} columns={[
+          { key: "date", label: "Date", mobile: "meta", render: r => r.entry_id || r.date > "2000-01-01" ? dateLabel(r.date) : "" },
           { key: "entry_no", label: "No", render: r => r.entry_id ? <EntryNumber entry={book.entries.get(r.entry_id)!} /> : null },
           { key: "memo", label: "Details", mobile: "title", render: r => r.entry_id ? describeEntry(book, book.entries.get(r.entry_id)!).title : r.memo },
           { key: "account_id", label: "Account", render: r => r.account_id ? book.accounts.get(r.account_id)?.name : "" },
-          { key: "debit", label: "Debit (Rs)", numeric: true, render: r => formatMoney(r.debit) },
-          { key: "credit", label: "Credit (Rs)", numeric: true, render: r => formatMoney(r.credit) },
+          { key: "debit", label: "Debit (Rs)", numeric: true, render: r => r.debit ? formatMoney(r.debit) : "" },
+          { key: "credit", label: "Credit (Rs)", numeric: true, render: r => r.credit ? formatMoney(r.credit) : "" },
           { key: "balance", label: "Balance (Rs)", numeric: true, render: r => formatMoney(r.balance) },
         ]} /><p className="statement-closing">Closing balance <strong className="number">{money(stmt.closing)}</strong></p><PendingNote count={pending} />
       </Card>
     </> : <>
       <div><KpiStrip cells={[{ label: "Receivable", paisa: report.receivable, meta: "Customers" }, { label: "Payable", paisa: report.payable, meta: "Suppliers & lenders" }, { label: "Net", paisa: report.net, meta: "After advances" }]} /><PendingNote count={pending} /></div>
-      <div className="daily-toolbar"><div className="filter-chips">{[["all", "All"], ["customer", "Customers"], ["supplier", "Suppliers"], ["lender", "Lenders"]].map(([value, label]) => <button type="button" key={value} className="filter-chip" aria-pressed={kind === value} onClick={() => set({ kind: value === "all" ? null : value! })}>{label} <span className="meta">{counts(value!)}</span></button>)}</div><Input aria-label="Search people" value={q} onChange={e => set({ q: e.target.value || null }, true)} /></div>
+      <div className="daily-toolbar"><div className="filter-chips">{[["all", "All"], ["customer", "Customers"], ["supplier", "Suppliers"], ["lender", "Lenders"]].map(([value, label]) => <button type="button" key={value} className="filter-chip" aria-pressed={kind === value} onClick={() => set({ kind: value === "all" ? null : value! })}>{label} <span className="meta">{counts(value!)}</span></button>)}</div><SearchInput aria-label="Search people" placeholder="Search name or phone" value={q} onChange={e => set({ q: e.target.value || null }, true)} /></div>
       <Card><Table label="People" data={rows} onRowClick={r => set({ id: r.id, q: null, kind: null })} columns={[
         { key: "name", label: "Name", render: r => <span className="row"><PersonAvatar name={r.name} path={book.people.get(r.id)?.photo_path} /><strong>{r.name}</strong></span> },
         { key: "type", label: "Type", mobile: "meta" }, { key: "phone", label: "Phone" },
