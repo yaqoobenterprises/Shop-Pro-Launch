@@ -431,6 +431,22 @@ describe("durable offline data and ordered sync", () => {
     expect(ageing(local, "receivable", "2020-12-31")).toEqual(ageing(remote, "receivable", "2020-12-31"));
   });
 
+  it("auth readiness retains the queue and retries with the existing 1/2/5/10/30-second backoff", async () => {
+    const s = await sandbox(); await s.book.post(s.draft());
+    let now = 0, allowed = false;
+    const ready = vi.fn(async () => allowed);
+    const sync = new Sync(s.store, s.transport, { online: () => true, now: () => now, ready });
+    cleanup.push(() => sync.stop());
+    for (const [index, delay] of [1000, 2000, 5000, 10000, 30000].entries()) {
+      await sync.run(); expect(ready).toHaveBeenCalledTimes(index + 1);
+      expect(s.calls).toHaveLength(0); expect(s.store.getSnapshot().outbox).toHaveLength(1);
+      now += delay - 1; await sync.run(); expect(ready).toHaveBeenCalledTimes(index + 1); now++;
+    }
+    allowed = true; await sync.run();
+    expect(s.store.getSnapshot().outbox).toEqual([]);
+    expect(s.calls.filter(c => c.fn === "post_entry")).toHaveLength(1);
+    expect(sync.status.getSnapshot().state).toBe("synced");
+  });
   it("persists paged rows and cursor together and rolls back invalid pages", async () => {
     const s = await sandbox(),
       base = await rpc<PullPage>(f.db, "pull_changes", s.org, 0, 500),
@@ -451,6 +467,7 @@ describe("durable offline data and ordered sync", () => {
           accounts: base.accounts.slice(0, 2),
         } as T;
       expect(after).toBe(10);
+      expect(s.store.getSnapshot().meta.synced_at).toBeUndefined();
       expect(
         s.store
           .getSnapshot()
@@ -462,6 +479,7 @@ describe("durable offline data and ordered sync", () => {
     await s.sync.run();
     expect(pages).toBe(2);
     expect(s.store.getSnapshot().meta.cursor).toBe(20);
+    expect(s.store.getSnapshot().meta.synced_at).toEqual(expect.any(String));
     const before = structuredClone(s.store.getSnapshot());
     await expect(
       s.store.update((state) =>

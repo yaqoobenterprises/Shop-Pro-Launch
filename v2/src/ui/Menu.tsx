@@ -3,8 +3,12 @@ import type { ReactNode } from "react";
 export function Menu({
   trigger,
   items,
+  onOpenChange,
+  onCloseAutoFocus,
 }: {
   trigger: ReactNode;
+  onOpenChange?: (open: boolean) => void;
+  onCloseAutoFocus?: (event: Event) => void;
   items: {
     label: string;
     onSelect: () => void;
@@ -13,10 +17,10 @@ export function Menu({
   }[];
 }) {
   return (
-    <Dropdown.Root>
+    <Dropdown.Root onOpenChange={onOpenChange}>
       <Dropdown.Trigger asChild>{trigger}</Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content className="menu-content" sideOffset={8}>
+        <Dropdown.Content className="menu-content" sideOffset={8} onCloseAutoFocus={onCloseAutoFocus}>
           {!items.length && (
             <Dropdown.Item disabled className="menu-item">
               No actions available

@@ -24,7 +24,7 @@ export function DataProvider({
 }) {
   return createElement(Context.Provider, { value: runtime }, children);
 }
-function useRuntime() {
+export function useRuntime() {
   const value = useContext(Context);
   if (!value) throw new Error("DataProvider is required");
   return value;
@@ -63,7 +63,7 @@ const emptySync = new Atom<SyncStatus>({
   pending: 0,
   rejected: 0,
 });
-function useWorkspace() {
+export function useWorkspace() {
   const runtime = useRuntime();
   return useSyncExternalStore(
     runtime.workspace$.subscribe,
@@ -148,3 +148,18 @@ export const useSaveOrganization = () => useMutation(saveOrganization);
 export const useSaveProfile = () => useMutation(saveProfile);
 export const useCloseBooks = () => useMutation(close);
 export const useReopenBooks = () => useMutation(reopen);
+
+export function useAppPhase() {
+  const runtime = useRuntime();
+  return useSelected(runtime.phase$, value => value);
+}
+export const useBusiness = () => useBook(book => book?.organization ?? null);
+const noRejected: import("./types").OutboxItem[] = [];
+const emptyState = new Atom<import("./types").OutboxItem[]>(noRejected);
+export function useRejected() {
+  const { store } = useWorkspace();
+  const source = store ?? emptyState;
+  return useSelected(source as Source<import("./types").LocalState | import("./types").OutboxItem[]>, s =>
+    Array.isArray(s) ? noRejected : s.outbox.filter(i => i.status === "rejected"),
+    (a, b) => a.length === b.length && a.every((v, i) => v === b[i]));
+}

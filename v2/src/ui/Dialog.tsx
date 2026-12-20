@@ -11,6 +11,7 @@ export type DialogProps = {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   size?: "md" | "xl";
+  onCloseAutoFocus?: (event: Event) => void;
 };
 export function DialogPanel({
   title,
@@ -21,13 +22,14 @@ export function DialogPanel({
   open,
   onOpenChange,
   className = "",
+  onCloseAutoFocus,
 }: Omit<DialogProps, "size"> & { className?: string }) {
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <Primitive.Trigger asChild>{trigger}</Primitive.Trigger>}
       <Primitive.Portal>
         <Primitive.Overlay className="scrim" />
-        <Primitive.Content className={`dialog-panel ${className}`}>
+        <Primitive.Content className={`dialog-panel ${className}`} onCloseAutoFocus={onCloseAutoFocus}>
           <header className="panel-header row spread">
             <Primitive.Title asChild>
               <h2>{title}</h2>

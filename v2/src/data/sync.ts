@@ -122,6 +122,9 @@ export class Sync {
       try {
         if (this.options.ready && !(await this.options.ready())) {
           this.unavailable = true;
+          const delay = backoff[Math.min(this.readFailures++, 4)]!;
+          this.resumeAt = this.now() + delay;
+          this.schedule(delay);
           return;
         }
         await this.store.reload();
@@ -301,7 +304,10 @@ export class Sync {
       if (!alive()) return;
       if (page.more && page.cursor <= cursor)
         throw new AppError("sync_data", "The sync position did not move");
-      await this.store.update((current) => applyPage(current, page));
+      await this.store.update((current) => {
+        applyPage(current, page);
+        if (!page.more) current.meta.synced_at = new Date(this.now()).toISOString();
+      });
       more = page.more;
     }
   }

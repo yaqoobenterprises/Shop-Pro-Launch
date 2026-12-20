@@ -52,6 +52,7 @@ export interface LocalState {
     orgId: string;
     deviceId: string;
     cursor: number;
+    synced_at?: string;
     revision: number;
     // Predecessor RPC edit versions, never sync versions.
     acknowledgements: Record<string, number>;

@@ -113,3 +113,21 @@ it("auth restores a session without overwriting newer events and exposes TOTP ve
   auth.dispose();
   expect(unsubscribe).toHaveBeenCalledOnce();
 });
+
+it.each(["restore", "refresh"])("late %s failure cannot end a newer user's session", async mode => {
+  const older = { user: { id: "older" } } as Session, newer = { user: { id: "newer" } } as Session;
+  let changed!: (event: string, session: Session | null) => void;
+  let resolve!: (result: unknown) => void;
+  const client = { auth: {
+    onAuthStateChange: (cb: typeof changed) => { changed = cb; return { data: { subscription: { unsubscribe() {} } } }; },
+    getSession: () => new Promise(r => { resolve = r; }),
+    signInWithPassword: async () => { changed("SIGNED_IN", newer); return { data: { session: newer }, error: null }; },
+  } } as unknown as SupabaseClient;
+  const auth = new Auth(client, mode === "refresh" ? older : null);
+  const running = mode === "refresh" ? auth.refresh() : auth.ready;
+  await auth.signIn("newer@example.test", "Synthetic-pass-1");
+  resolve({ data: { session: null }, error: { code: "invalid_grant", status: 400 } });
+  await running;
+  expect(auth.session$.getSnapshot()?.user.id).toBe("newer"); expect(auth.state$.getSnapshot().ended).toBe(false);
+  auth.dispose();
+});
