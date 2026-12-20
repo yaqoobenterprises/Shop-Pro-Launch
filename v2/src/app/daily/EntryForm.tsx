@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { useBook, useWorkspace } from "../../data/hooks";
 import { itemDefaultCost, itemRowTotals, peopleSummary, popularAccounts, previewDraft } from "../../engine/daily-reports";
@@ -13,7 +13,7 @@ import { Input } from "../../ui/Input";
 import { Picker } from "../../ui/Picker";
 import { Segmented } from "../../ui/Segmented";
 import { PersonDrawer, personLabels } from "./PersonDrawer";
-import { ItemDrawer } from "./ItemDrawer";
+const ItemDrawer = lazy(() => import("../books/ItemDrawer").then(m => ({ default: m.ItemDrawer })));
 import { canCredit, itemsMode, needsPerson, newRow, personKinds, pricePaisa, quickKinds, toDraft, type FormDraft } from "./draft";
 import { money } from "./shared";
 export function EntryForm({ value: q, onChange, onSubmit, errors = {}, busy = false, editing = false, id = "entry-form" }: {
@@ -84,6 +84,6 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, busy = fa
       </details>
     </form>
     {newPerson && <PersonDrawer kind={kind} onClose={() => setNewPerson(false)} onSaved={person => patch({ person })} />}
-    {newItem && <ItemDrawer onClose={() => setNewItem(null)} onSaved={id => selectItem(newItem, id)} />}
+    {newItem && <Suspense fallback={null}><ItemDrawer onClose={() => setNewItem(null)} onSaved={id => selectItem(newItem, id)} /></Suspense>}
   </>;
 }

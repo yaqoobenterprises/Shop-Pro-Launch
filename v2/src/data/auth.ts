@@ -128,6 +128,13 @@ export class Auth {
     if (r.error) throw authFailure(r.error);
     return r.data.nextLevel === "aal2" && r.data.currentLevel !== "aal2";
   }
+  async unenrollTotp(factorId: string, code: string) {
+    await (await import("./auth-security")).unenrollTotp(this.client, factorId, code);
+    await this.refresh();
+  }
+  async changePassword(current: string, password: string) {
+    return (await import("./auth-security")).changePassword(this.client, current, password);
+  }
   dispose() { this.subscription?.unsubscribe(); }
 }
 let singleton: Auth | undefined;

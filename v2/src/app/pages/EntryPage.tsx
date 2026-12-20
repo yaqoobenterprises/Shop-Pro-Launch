@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBook, useWorkspace } from "../../data/hooks";
 import type { EntryKind } from "../../engine/types";
-import { pendingCount, profitSummary } from "../../engine/daily-reports";
+import { pendingCount, profitSummary, itemDefaultCost } from "../../engine/daily-reports";
+import { formatMoney } from "../../lib/money";
 import { compare } from "../../engine/indexes";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
@@ -18,13 +19,20 @@ import { EntryList, HeaderActions, PendingNote, money, useQuery } from "../daily
 export default function EntryPage() {
   const book = useBook(b => b)!, { book: writes } = useWorkspace(), { params, set } = useQuery();
   const selected = params.get("kind") as EntryKind, kind = quickKinds.includes(selected) ? selected : "sale";
-  const person = params.get("person") ?? "", method = params.get("method");
-  const [q, setQ] = useState(() => ({ ...freshDraft(book, kind), person, ...(method === "credit" ? { method: "credit" as const, account: "" } : {}) }));
+  const person = params.get("person") ?? "", method = params.get("method"), itemId = params.get("item"), mode = params.get("mode"), amount = params.get("amount");
+  const prefill = (date = book.today) => {
+    const fresh = { ...freshDraft(book, kind, date), person, ...(method === "credit" ? { method: "credit" as const, account: "" } : {}) }, item = itemId ? book.items.get(itemId) : null;
+    if (["sale", "purchase"].includes(kind) && (mode === "items" || item)) fresh.mode = "items";
+    if (item) fresh.rows = [{ key: crypto.randomUUID(), item: item.id, qty: "1", price: formatMoney(kind === "purchase" ? itemDefaultCost(book, item.id, date) : item.sale_price) }];
+    if (amount) fresh.amount = amount;
+    return fresh;
+  };
+  const [q, setQ] = useState(() => prefill());
   const [busy, setBusy] = useState(false), [errors, setErrors] = useState<Record<string, string>>({}), guard = useRef(false);
   const form = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    setQ(old => ({ ...freshDraft(book, kind, old.date), person, ...(method === "credit" ? { method: "credit" as const, account: "" } : {}), amount: old.amount, memo: old.memo })); setErrors({});
-  }, [kind, person, method]);
+    setQ(old => ({ ...prefill(old.date), amount: amount ?? old.amount, memo: old.memo })); setErrors({});
+  }, [kind, person, method, itemId, mode, amount]);
   const today = useMemo(() => [...book.entries.values()].filter(e => !e.deleted_at && e.date === book.today && e.kind !== "close").sort(compare).reverse(), [book]);
   const totals = profitSummary(book, { from: book.today, to: book.today });
   async function post() {

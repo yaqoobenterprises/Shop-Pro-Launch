@@ -5,6 +5,7 @@ import { DataRuntime } from "../data/runtime";
 import { openLocalStore } from "../data/store";
 import type { PullPage } from "../data/types";
 import fixture from "./shell-fixture.json";
+import { booksSampleBook } from "./books-fixture";
 import { sampleBook, bookPage, transactionVolumeBook } from "./daily-fixture";
 export async function createShellRuntime() {
   const screen = new URLSearchParams(location.search).get("screen") ?? "overview";
@@ -20,8 +21,9 @@ export async function createShellRuntime() {
   const listeners = new Set<(event: AuthChangeEvent, session: Session | null) => void>();
   const emit = (event: AuthChangeEvent, session: Session | null) => { current = session; for (const cb of listeners) cb(event, session); };
   const requested = new URLSearchParams(location.search);
-  const daily = requested.get("daily") === "1";
-  const page: PullPage = daily ? bookPage(requested.get("volume") === "10000" ? transactionVolumeBook(10000) : sampleBook(screen === "first-run")) : { cursor: 1, more: false, organization: org, accounts: fixture.accounts, people: fixture.people, items: fixture.items, entries: [] } as PullPage;
+  const books = requested.get("books") === "1"; let verified = false;
+  const daily = requested.get("daily") === "1" || books;
+  const page: PullPage = daily ? bookPage(books ? booksSampleBook() : requested.get("volume") === "10000" ? transactionVolumeBook(10000) : sampleBook(screen === "first-run")) : { cursor: 1, more: false, organization: org, accounts: fixture.accounts, people: fixture.people, items: fixture.items, entries: [] } as PullPage;
   const client = {
     auth: {
       onAuthStateChange: (cb: (event: AuthChangeEvent, session: Session | null) => void) => { listeners.add(cb); return { data: { subscription: { unsubscribe: () => listeners.delete(cb) } } }; },
@@ -33,8 +35,10 @@ export async function createShellRuntime() {
       resend: async () => ({ error: null }), resetPasswordForEmail: async () => ({ error: null }), updateUser: async () => ({ error: null }),
       mfa: {
         getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: needsMfa ? "aal1" : "aal2", nextLevel: "aal2" }, error: null }),
-        listFactors: async () => ({ data: { totp: [{ id: "synthetic-factor", status: "verified" }] }, error: null }),
-        challengeAndVerify: async ({ code }: { code: string }) => { if (code !== "123456") return { error: { code: "mfa_verification_failed" } }; needsMfa = false; return { data: {}, error: null }; },
+        listFactors: async () => ({ data: { totp: books && !verified ? [] : [{ id: "synthetic-factor", status: "verified" }] }, error: null }),
+        enroll: async () => ({ data: { id: "synthetic-factor", totp: { qr_code: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><title>Synthetic authenticator</title></svg>', secret: "JBSWY3DPEHPK3PXP", uri: "otpauth://totp/Fixture" } }, error: null }),
+        unenroll: async () => { verified = false; return { data: {}, error: null }; },
+        challengeAndVerify: async ({ code }: { code: string }) => { if (code !== "123456") return { error: { code: "mfa_verification_failed" } }; needsMfa = false; verified = true; return { data: {}, error: null }; },
       },
     },
     from: () => ({ select: () => ({ eq: () => ({ eq: async () => ({ data: hasBusiness ? [{ organizations: org }] : [], error: null }) }) }) }),
@@ -54,7 +58,7 @@ export async function createShellRuntime() {
   const storage = { getItem: () => hasBusiness && screen !== "offline-first-open" ? org.id : null, setItem: () => {} };
   const runtime = new DataRuntime(auth, storage);
   const path = ["rejected", "first-sync", "offline-first-open", "first-run"].includes(screen) ? "overview" : screen;
-  requested.delete("screen"); requested.delete("daily"); requested.delete("volume");
+  requested.delete("screen"); requested.delete("daily"); requested.delete("volume"); requested.delete("books");
   history.replaceState(null, "", `/${path}${requested.size ? `?${requested}` : ""}`);
   return runtime;
 }

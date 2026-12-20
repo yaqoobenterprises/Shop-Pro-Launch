@@ -41,8 +41,8 @@ export function Table<
     [data, virtualized, first?.index, last?.index]);
   const defs = useMemo<ColumnDef<T>[]>(
     () =>
-      columns.map((c) => ({
-        id: String(c.key),
+      columns.map((c, index) => ({
+        id: `${String(c.key)}:${index}`,
         accessorFn: (r) => r[c.key],
         header: c.label,
         cell: (context) =>

@@ -14,11 +14,12 @@ import { toast, Toast } from "../src/ui/Toast";
 import fixture from "../src/dev/shell-fixture.json";
 vi.mock("../src/ui/Toast", async original => { const m = await original<typeof import("../src/ui/Toast")>(); return { ...m, toast: vi.fn(m.toast) }; });
 const stops: (() => void)[] = [];
-beforeAll(() => {
+beforeAll(async () => {
   configure({ asyncUtilTimeout: 5000 });
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
   HTMLElement.prototype.scrollIntoView = vi.fn();
+  await Promise.all([import("../src/app/pages/EntryPage"), import("../src/app/daily/EntryDrawer")]);
 });
 afterEach(async () => {
   cleanup(); stops.splice(0).reverse().forEach(f => f());
