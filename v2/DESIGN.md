@@ -29,7 +29,7 @@ Delivered as CSS custom properties in `src/styles/tokens.css` and mapped into th
 | `--line-strong` | `#8a8a93` | `#66666f` | field borders, the expense chart series (≥ 3:1 on surface and bg) |
 | `--ink` | `#18181b` | `#f4f4f5` | text, figures |
 | `--ink-2` | `#52525b` | `#a1a1aa` | labels, secondary text |
-| `--ink-3` | `#71717a` | `#8b8b94` | meta, table headers (≥ 4.5:1 on surface) |
+| `--ink-3` | `#71717a` | `#8b8b94` | meta, table headers, **on `surface` only** (≥ 4.5:1 there). On `bg` (sidebar, page) use `ink-2` for meta text. |
 | `--accent` | `#1d6b4e` | `#7fcfa6` | primary button, active nav, links, focus ring |
 | `--accent-ink` | `#ffffff` | `#0f2a1f` | text on accent |
 | `--accent-soft` | `#e6f0eb` | `#1c2e26` | selected row, active chip |
