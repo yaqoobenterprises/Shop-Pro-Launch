@@ -29,15 +29,15 @@ export default function ItemsPage() {
       <Figures cells={[{ label: "On hand", value: `${formatQty(stock.qtyMilli)} ${item.unit}` }, { label: "Avg cost", value: `Rs ${costs(stock.unit_cost)}` }, { label: "Value", value: money(stock.value) }, { label: "Sale price", value: money(item.sale_price) }]} /><ReportNote />
       <div className="daily-toolbar"><ReportPeriod /><Button onClick={() => download("stock-card.csv", csv([["Date", "No", "Details", "In", "Out", "Balance", "Value"], ...card.map(r => [r.date, r.entry_no ?? "", r.memo, r.qtyMilli > 0 ? formatQty(r.qtyMilli) : "", r.qtyMilli < 0 ? formatQty(-r.qtyMilli) : "", formatQty(r.runningQtyMilli), decimalMoney(r.running_value)])]))}>CSV</Button></div>
       <Card title="Stock card"><Table label="Stock card" data={card} onRowClick={r => { if (r.entry_id) set({ edit: r.entry_id }); }} columns={[
-        { key: "date", label: "Date", render: r => dateLabel(r.date) }, { key: "entry_no", label: "No", render: r => r.entry_id ? <EntryNumber entry={book.entries.get(r.entry_id)!} /> : null },
-        { key: "memo", label: "Details", render: r => r.entry_id ? describeEntry(book, book.entries.get(r.entry_id)!).title : r.memo },
+        { key: "date", label: "Date", mobile: "meta", render: r => dateLabel(r.date) }, { key: "entry_no", label: "No", render: r => r.entry_id ? <EntryNumber entry={book.entries.get(r.entry_id)!} /> : null },
+        { key: "memo", label: "Details", mobile: "title", render: r => r.entry_id ? describeEntry(book, book.entries.get(r.entry_id)!).title : r.memo },
         { key: "qtyMilli", label: "In", numeric: true, render: r => r.qtyMilli > 0 ? formatQty(r.qtyMilli) : "" }, { key: "qtyMilli", label: "Out", numeric: true, render: r => r.qtyMilli < 0 ? formatQty(-r.qtyMilli) : "" },
-        { key: "runningQtyMilli", label: "Balance", numeric: true, render: r => formatQty(r.runningQtyMilli) }, { key: "running_value", label: "Value (Rs)", numeric: true, render: r => formatMoney(r.running_value) },
+        { key: "runningQtyMilli", label: "Balance", numeric: true, mobile: "value", render: r => formatQty(r.runningQtyMilli) }, { key: "running_value", label: "Value (Rs)", numeric: true, render: r => formatMoney(r.running_value) },
       ]} /><ReportNote from={period.from} to={period.to} /></Card>
     </> : <><KpiStrip cells={[{ label: "Stock value", paisa: report.value, meta: "At average cost" }, { label: "Items", value: report.count, meta: "Active items" }, { label: "Out of stock", value: report.out, meta: "Zero or below" }]} /><ReportNote />
       <div className="daily-toolbar"><Input aria-label="Search items" value={q} onChange={e => set({ q: e.target.value || null }, true)} /><label className="checkbox-label"><input type="checkbox" checked={showArchived} onChange={e => set({ archived: e.target.checked ? "1" : null })} />Show archived</label></div>
       <Card title="Stock"><Table label="Items" data={rows} onRowClick={r => set({ id: r.id, q: null })} columns={[
-        { key: "item_id", label: "Item", render: r => <strong>{r.item.name}{r.item.archived_at ? " · Archived" : ""}</strong> }, { key: "qtyMilli", label: "On hand", numeric: true, render: r => `${formatQty(r.qtyMilli)} ${r.item.unit}` },
+        { key: "item_id", label: "Item", render: r => <strong>{r.item.name}{r.item.archived_at ? " · Archived" : ""}</strong> }, { key: "qtyMilli", label: "On hand", numeric: true, mobile: "meta", mobileLabel: "On hand:", render: r => `${formatQty(r.qtyMilli)} ${r.item.unit}` },
         { key: "unit_cost", label: "Avg cost (Rs)", numeric: true, render: r => costs(r.unit_cost) }, { key: "item_id", label: "Sale price (Rs)", numeric: true, render: r => formatMoney(r.item.sale_price) }, { key: "value", label: "Value (Rs)", numeric: true, render: r => formatMoney(r.value) },
       ]} /></Card></>}
     {(add || edit) && <ItemDrawer item={edit ? item : undefined} onClose={() => { setAdd(false); setEdit(false); }} />}

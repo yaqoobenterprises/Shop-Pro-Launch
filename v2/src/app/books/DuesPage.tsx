@@ -16,8 +16,8 @@ export default function DuesPage() {
     <Card title="Ageing"><Table label="Ageing" data={r.rows} onRowClick={p => router.navigate(`/people?id=${p.id}`)} columns={[
       { key: "name", label: receivable ? "Customer" : "Supplier" }, { key: "d0_30", label: "0–30 (Rs)", numeric: true, render: p => formatMoney(p.d0_30) },
       { key: "d31_60", label: "31–60 (Rs)", numeric: true, render: p => formatMoney(p.d31_60) }, { key: "d61_90", label: "61–90 (Rs)", numeric: true, render: p => formatMoney(p.d61_90) },
-      { key: "d90_plus", label: "90+ (Rs)", numeric: true, render: p => formatMoney(p.d90_plus) }, { key: "total", label: "Total (Rs)", numeric: true, render: p => formatMoney(p.total) }, { key: "days", label: "Oldest (days)", numeric: true },
-      { key: "id", label: "Action", render: p => <Link className="button ghost sm" onClick={e => e.stopPropagation()} href={`/entry?kind=${receivable ? "receive" : "pay"}&person=${p.id}&amount=${decimalMoney(p.total)}`}>{receivable ? "Receive" : "Pay"}</Link> },
+      { key: "d90_plus", label: "90+ (Rs)", numeric: true, render: p => formatMoney(p.d90_plus) }, { key: "total", label: "Total (Rs)", numeric: true, mobile: "value", render: p => formatMoney(p.total) }, { key: "days", label: "Oldest (days)", numeric: true, mobile: "meta", mobileLabel: "Oldest, days:" },
+      { key: "id", label: "Action", mobile: "action", render: p => <Link className="button ghost sm" onClick={e => e.stopPropagation()} href={`/entry?kind=${receivable ? "receive" : "pay"}&person=${p.id}&amount=${decimalMoney(p.total)}`}>{receivable ? "Receive" : "Pay"}</Link> },
     ]} /><ReportNote to={date} /></Card>
     <Card title={receivable ? "Advances received" : "Advances paid"}><Table label="Advances" data={r.advances} onRowClick={p => router.navigate(`/people?id=${p.id}`)} columns={[{ key: "name", label: "Person" }, { key: "balance", label: "Advance (Rs)", numeric: true, render: p => formatMoney(p.balance) }]} /><ReportNote to={date} /></Card>
   </div>;

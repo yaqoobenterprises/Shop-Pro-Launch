@@ -337,13 +337,18 @@ a:hover {
 }
 .segmented {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: var(--space-1);
   padding: var(--space-1);
   border-radius: var(--r-md);
   background: var(--surface-2);
 }
 .segment {
+  white-space: nowrap;
+  flex: none;
   border: 0;
   background: transparent;
   border-radius: var(--r-md);
@@ -401,6 +406,9 @@ a:hover {
 }
 .table-scroll {
   overflow: auto;
+}
+.table-scroll.virtual {
+  height: min(352px, var(--table-total, 352px));
 }
 table {
   border-collapse: collapse;
@@ -839,29 +847,71 @@ tr.final {
   .kpi-cell {
     border-bottom: 1px solid var(--line);
   }
-  table,
-  tbody,
-  tr,
-  td {
+  /* Data tables become compact list rows: title and value on one line,
+     a few small details under the title. Small fixed tables (journal
+     preview, balance sheet, profit account) keep their columns. */
+  table[data-mobile="list"],
+  table[data-mobile="list"] tbody {
     display: block;
   }
-  thead {
+  table[data-mobile="list"] thead {
     position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
     clip-path: inset(50%);
   }
-  tr {
-    padding: var(--space-2) 0;
+  table[data-mobile="list"] tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
+    padding: var(--space-3) 0;
     border-bottom: 1px solid var(--line);
   }
-  td {
-    display: flex;
-    justify-content: space-between;
-    height: auto;
-    min-height: var(--control-sm);
+  table[data-mobile="list"] tr[aria-hidden="true"] {
+    display: block;
+    padding: 0;
+    border: 0;
   }
-  td::before {
-    content: attr(data-label);
+  table[data-mobile="list"] td {
+    display: block;
+    height: auto;
+    padding: 0;
+    min-width: 0;
+  }
+  table[data-mobile="list"] td[data-m="title"] {
+    grid-column: 1;
+    grid-row: 1;
+    font-weight: var(--weight-title);
+    overflow-wrap: anywhere;
+  }
+  table[data-mobile="list"] td[data-m="value"] {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+    font-weight: var(--weight-title);
+  }
+  table[data-mobile="list"] td[data-m="meta"] {
+    grid-column: 1;
+    font-size: var(--text-xs);
     color: var(--ink-2);
+    text-align: left;
+  }
+  table[data-mobile="list"] td[data-m="action"] {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    justify-self: end;
+  }
+  table[data-mobile="list"] td[data-m="hide"] {
+    display: none;
+  }
+  table[data-mobile="list"] td[data-ml]::before {
+    content: attr(data-ml) " ";
+  }
+  .table-scroll.virtual {
+    height: min(65vh, var(--table-total, 352px));
   }
   .donut-layout {
     grid-template-columns: 1fr;
