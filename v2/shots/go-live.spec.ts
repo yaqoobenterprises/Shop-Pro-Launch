@@ -155,13 +155,17 @@ async function legacyPage() {
 }
 test('production startup replaces a fake v1 worker, keeps only the v2 cache and the device books', async () => {
   const { context, page } = await legacyPage();
+  let loads = 0; page.on('load', () => loads++);
+  // The worker reloads this v1-controlled tab once while we watch, so reads retry across that navigation.
+  const read = <T,>(fn: () => Promise<T> | T) => page.evaluate(fn).catch(() => null);
   try {
     await page.goto(`${origin}/sign-in`);
+    await expect.poll(() => loads, { timeout: 15000 }).toBe(2);
     await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
-    await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => new URL(r.active?.scriptURL ?? '', location.href).pathname + new URL(r.active?.scriptURL ?? '', location.href).search)), { timeout: 15000 }).toEqual(['/sw.js']);
-    await expect.poll(() => page.evaluate(() => caches.keys()), { timeout: 15000 }).toEqual([cacheName]);
-    await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
+    await expect.poll(() => read(async () => (await navigator.serviceWorker.getRegistrations()).map(r => new URL(r.active?.scriptURL ?? '', location.href).pathname + new URL(r.active?.scriptURL ?? '', location.href).search)), { timeout: 15000 }).toEqual(['/sw.js']);
+    await expect.poll(() => read(() => caches.keys()), { timeout: 15000 }).toEqual([cacheName]);
     expect(await page.evaluate(() => localStorage.getItem('device-book-marker'))).toBe('keep');
+    await page.waitForTimeout(1000); expect(loads).toBe(2);
   } finally { await context.close(); }
 });
 test('the v2 worker replaces a fake v1 worker in place, clears v1 caches and reloads two open tabs once', async () => {
