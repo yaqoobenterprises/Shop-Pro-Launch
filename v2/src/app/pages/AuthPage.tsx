@@ -74,12 +74,15 @@ export default function AuthPage() {
   const codePage = mode === "/verify" || mode === "/mfa";
   return <AuthFrame title={titles[mode] ?? "Sign in"}>
     {mode === "/sign-in" && state.ended && <p className="auth-notice" role="status">{sessionEnded}</p>}
+    {mode === "/sign-in" && !state.ended && <p className="auth-description">Welcome back. Your books are where you left them.</p>}
+    {mode === "/sign-up" && <p className="auth-description">Free to use. Set up your shop in about a minute.</p>}
+    {mode === "/forgot" && !sent && <p className="auth-description">Enter your email and we will send you a link to choose a new password.</p>}
     {mode === "/mfa" && <p className="auth-description">Enter the 6-digit code from your authenticator app</p>}
     {mode === "/verify" && <p className="auth-description">Code sent to <strong>{email || "your email"}</strong></p>}
     {mode === "/forgot" && sent ? <p className="auth-description" role="status">If an account exists, we sent a reset link to {email}</p> : <form className="auth-form" onSubmit={submit} noValidate>
       {mode === "/sign-up" && <Field label="Name" error={errors.name}><Input autoComplete="name" value={name} onChange={e => setName(e.target.value)} disabled={busy} /></Field>}
       {!codePage && mode !== "/reset" && <Field label="Email" error={errors.email}><Input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} disabled={busy} /></Field>}
-      {["/sign-in", "/sign-up", "/reset"].includes(mode) && <Field label={mode === "/reset" ? "New password" : "Password"} error={errors.password}><Password autoComplete={mode === "/sign-in" ? "current-password" : "new-password"} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} /></Field>}
+      {["/sign-in", "/sign-up", "/reset"].includes(mode) && <Field label={mode === "/reset" ? "New password" : "Password"} error={errors.password} hint={mode === "/sign-in" ? undefined : "At least 8 characters"}><Password autoComplete={mode === "/sign-in" ? "current-password" : "new-password"} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} /></Field>}
       {mode === "/sign-in" && <Link className="forgot-link" href="/forgot">Forgot password?</Link>}
       {codePage && <Field label="6-digit code" error={errors.code}><Input className="code-input number" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => { const value = e.target.value.replace(/\D/g, "").slice(0, 6); setCode(value); if (value.length === 6) void send(value); }} disabled={busy} /></Field>}
       <Button type="submit" variant="primary" loading={busy} disabled={codePage && code.length !== 6}>{mode === "/sign-up" ? "Create account" : mode === "/forgot" ? "Send reset link" : mode === "/reset" ? "Save password" : codePage ? "Verify" : "Sign in"}</Button>
