@@ -1,6 +1,6 @@
 # Shop Pro v2 — database plan
 
-Status: proposed · 20 Dec 2026 · Owner: Jamal Yaqoob
+Status: approved · 20 Dec 2026 · Task files hold the exact signatures and win where they differ · Owner: Jamal Yaqoob
 
 v2 is a clean rebuild of Shop Pro from the approved prototype (`shop-pro-prototype.zip`) and the UI/UX plan. It uses **one new Supabase project** with one accounting model. The current project and its data are not touched. v2 starts with empty books (no data migration).
 
@@ -43,11 +43,11 @@ All are `security definer`, `set search_path = ''`, check membership + aal2, and
 
 | Function | Does |
 | --- | --- |
-| `post_entry(p jsonb)` | Validates and inserts a new entry; derives lines; assigns `no`; returns the entry with lines. Idempotent by key. |
-| `update_entry(p jsonb, p_version int)` | Replaces input/memo/date (edit in place, as approved); re-derives lines. Rejects if `version` changed (conflict). |
-| `delete_entry(p_id uuid, p_version int)` | Soft-deletes (`deleted_at`) and removes its lines; later dependent entries are re-derived. |
-| `close_books(p_through date)` | Posts the closing entry (income and expense → Profit account), sets `lock_date`. |
-| `reopen_books()` | Removes the latest closing entry, moves `lock_date` back. |
+| `post_entry(p_org, p)` | Validates and inserts a new entry; derives lines; assigns `no`; returns the entry with lines. Idempotent by key. |
+| `update_entry(p_org, p)` | Replaces input/memo/date (edit in place, as approved); re-derives lines. Rejects if `version` changed (conflict). |
+| `delete_entry(p_org, p_id, p_version, p_op_id)` | Soft-deletes (`deleted_at`) and removes its lines; later dependent entries are re-derived. |
+| `close_books(p_org, p_through, p_op_id)` | Posts the closing entry (income and expense → Profit account), sets `lock_date`. |
+| `reopen_books(p_org, p_op_id)` | Removes the latest closing entry, moves `lock_date` back. |
 | `add_person`, `update_person`, `add_account`, `update_account`, `add_item`, `update_item` | Same validation as the prototype engine (names unique, core accounts cannot be archived, balance must be zero to archive). |
 
 Read functions (all `stable`, RLS-safe): `account_balance(account, from, to, person)`, `trial_balance(to)`, `balance_sheet(to)`, `profit_and_loss(from, to)` (excludes closing entries), `ledger(account, person, from, to)` with running balance, `ageing(account, to)` (FIFO, buckets 0–30/31–60/61–90/90+), `stock_card(item, from, to)`, `stock_on_hand(to)`.
