@@ -118,7 +118,13 @@ it('backdated update of 5,000 entries across 50 customers and 20 items changes o
           union all select $3,s.person,null,null,0,100-s.pair where s.kind='receive'
           union all select $4,s.person,null,null,0,s.pair+1 where s.kind='receive'
         ) l`,[f.org,JSON.stringify(seeds),f.byRole.receivable,f.byRole.customer_advance,f.byCode[4010],f.byRole.inventory,f.byRole.cash]);
-      await tx.query('update private.counters set next_entry_no=5001 where org_id=$1',[f.org]);
+      // Opening stock for every item (zero value), so re-derived item sales are covered (audit F-001: no negative stock).
+      const stock = items.map((it,n)=>({id:uid(),no:5001+n,item:it.id}));
+      await tx.query(`insert into public.entries(id,org_id,no,date,kind,input,item_ids,amount)
+        select id,$1,no,'2019-01-01'::date,'stock_adjust',jsonb_build_object('item_id',item,'qty',1000,'unit_cost',0),array[item],0 from jsonb_to_recordset($2) as x(id uuid,no bigint,item uuid)`,[f.org,JSON.stringify(stock)]);
+      await tx.query(`insert into public.entry_lines(org_id,entry_id,entry_no,date,account_id,item_id,qty,debit,credit)
+        select $1,id,no,'2019-01-01'::date,$3,item,1000,0,0 from jsonb_to_recordset($2) as x(id uuid,no bigint,item uuid)`,[f.org,JSON.stringify(stock),f.byRole.inventory]);
+      await tx.query('update private.counters set next_entry_no=5021 where org_id=$1',[f.org]);
     });
     await f.db.exec('analyze public.entries; analyze public.entry_lines; analyze public.people; analyze public.items;');
     await signIn(f.db,f.userA);
@@ -128,7 +134,7 @@ it('backdated update of 5,000 entries across 50 customers and 20 items changes o
     console.info(`5,000-entry backdated update: ${elapsed.toFixed(0)} ms`);
     expect(elapsed).toBeLessThan(2000);
     const versions=(await f.db.query<{id:string,person_id:string,version:number}>('select id,person_id,version from public.entries where org_id=$1',[f.org])).rows;
-    expect(versions).toHaveLength(5000);
+    expect(versions).toHaveLength(5020);
     expect(edited.version).toBe(3);
     for(const row of versions) expect(row.version,row.id).toBe(row.id===edited.id?3:row.person_id===customers[0]!.id?2:1);
     expect((await f.balances()).reduce((s,a)=>s+BigInt(a.debit)-BigInt(a.credit),0n)).toBe(0n);

@@ -11,7 +11,9 @@ export const quickKinds: readonly EntryKind[] = [...primaryKinds, ...moreKinds];
 export const personKinds: Partial<Record<EntryKind, PersonKind>> = { sale: "customer", receive: "customer", expense: "supplier", purchase: "supplier", pay: "supplier", loan_in: "lender", loan_out: "lender", sale_return: "customer", purchase_return: "supplier" };
 export type ItemRow = { key: string; item: string; qty: string; price: string };
 export type FormDraft = { id: string; created_at: string; kind: EntryKind; mode: "amount" | "items"; amount: string; rows: ItemRow[]; category: string;
-  method: "cash" | "bank" | "credit"; account: string; to: string; person: string; date: string; memo: string; original?: unknown };
+  method: "cash" | "bank" | "credit"; account: string; to: string; person: string; date: string; memo: string; original?: unknown;
+  /** A sale return of a known sale: its stock comes back at that sale's exact cost (audit F-001). */
+  sale?: string };
 export const newRow = (): ItemRow => ({ key: crypto.randomUUID(), item: "", qty: "", price: "" });
 /** Purchases and purchase returns are always by item; sales and sale returns can be by amount or by item. */
 export const itemsMode = (q: FormDraft) => q.kind === "purchase" || q.kind === "purchase_return" || ((q.kind === "sale" || q.kind === "sale_return") && q.mode === "items");
@@ -31,7 +33,7 @@ export function formFromEntry(book: Book, e: Pick<Entry, "id" | "kind" | "input"
   const money = book.accounts.get(String(i.money_account_id ?? ""));
   return { ...freshDraft(book, e.kind, e.date), id: e.id, amount: i.amount ? formatMoney(Number(i.amount)) : "", rows, mode: rows.length ? "items" : "amount",
     category: String(i.income_account_id ?? i.expense_account_id ?? ""), method: money ? money.role === "cash" ? "cash" : "bank" : canCredit(e.kind) ? "credit" : "cash",
-    account: String(i.money_account_id ?? i.from_account_id ?? ""), to: String(i.to_account_id ?? ""), person: String(i.person_id ?? ""), memo: e.memo, original: e.input };
+    account: String(i.money_account_id ?? i.from_account_id ?? ""), to: String(i.to_account_id ?? ""), person: String(i.person_id ?? ""), memo: e.memo, original: e.input, ...(i.sale_id ? { sale: String(i.sale_id) } : {}) };
 }
 export function pricePaisa(text: string): number {
   if (/^0(?:\.0{1,2})?$/.test(text.trim())) return 0;
@@ -60,5 +62,12 @@ export function toDraft(q: FormDraft): Draft {
   if (needsPerson(q)) input.person_id = q.person;
   if (q.kind === "transfer") { input.from_account_id = q.account; input.to_account_id = q.to; }
   else input.money_account_id = q.method === "credit" && canCredit(q.kind) ? null : q.account;
+  if (q.kind === "sale_return" && q.sale && itemsMode(q)) input.sale_id = q.sale;
   return { id: q.id, created_at: q.created_at, kind: q.kind, date: q.date, memo: q.memo, input };
+}
+/** A return form filled from a sale with items: same items, prices, customer and payment, linked to the sale. */
+export function returnOf(book: Book, sale: Entry): FormDraft {
+  const original = formFromEntry(book, sale);
+  return { ...original, id: crypto.randomUUID(), created_at: new Date().toISOString(), kind: "sale_return", date: book.today,
+    memo: `Return of sale #${sale.no ?? ""}`.trim(), original: undefined, sale: sale.id };
 }

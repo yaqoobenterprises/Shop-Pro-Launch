@@ -30,6 +30,7 @@ describe('posting validation, atomicity and replay', () => {
   it('requires item arrays, positive sale total and valid numeric prices', async () => {
     for (const items of [null, {}, []]) await rejected('purchase',{items,money_account_id:f.byRole.cash},'item');
     await rejected('sale',{items:[],money_account_id:f.byRole.cash},'amount');
+    await f.post('purchase',{items:[{item_id:f.item,qty:5,unit_cost:100}],money_account_id:f.byRole.cash});
     await rejected('sale',{items:[{item_id:f.item,qty:1,unit_price:0}],money_account_id:f.byRole.cash},'amount');
     for (const unit_cost of [null, -1, 1.1, '1']) await rejected('purchase',{items:[{item_id:f.item,qty:1,unit_cost}],money_account_id:f.byRole.cash},'amount');
     await rejected('purchase',{items:[{item_id:f.item,qty:9999999.999,unit_cost:99999999999}],money_account_id:f.byRole.cash},'amount');
