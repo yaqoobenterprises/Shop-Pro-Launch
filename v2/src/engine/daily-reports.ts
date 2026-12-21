@@ -81,7 +81,10 @@ export function overviewReport(book: Book, p: Period) {
   const cash = accountBalances(book, p.to).filter(r => r.role === "cash" || r.role === "bank");
   const cashWas = sum(accountBalances(book, previous.to).filter(r => r.role === "cash" || r.role === "bank").map(r => r.balance));
   const people = peopleSummary(book, p.to);
-  const late = ageing(book, "receivable", p.to).flatMap(r => {
+  const aged = ageing(book, "receivable", p.to);
+  // What customers owe, split by how old it is: the same buckets as the Receivables page.
+  const buckets = { d0_30: sum(aged.map(r => r.d0_30)), d31_60: sum(aged.map(r => r.d31_60)), d61_90: sum(aged.map(r => r.d61_90)), d90_plus: sum(aged.map(r => r.d90_plus)) };
+  const late = aged.flatMap(r => {
     const amount = sum([r.d31_60, r.d61_90, r.d90_plus]);
     if (!amount) return [];
     const charges = book.indexes.rows(`p:${book.roleAccount("receivable").id}:${r.person_id}`).filter(l => l.date <= p.to && l.debit > 0).reverse();
@@ -90,7 +93,7 @@ export function overviewReport(book: Book, p: Period) {
     const days = Math.floor((Date.parse(p.to) - Date.parse(oldest)) / 86400000);
     return [{ person: book.people.get(r.person_id)!, amount, days }];
   });
-  return { ...current, previous, was, cash, cashTotal: sum(cash.map(r => r.balance)), cashWas, people, late,
+  return { ...current, previous, was, cash, cashTotal: sum(cash.map(r => r.balance)), cashWas, people, late, buckets,
     series: dailySeries(book, p), pending: pendingCount(book, p), balancePending: pendingCount(book, { from: "2000-01-01", to: p.to }) };
 }
 /** A copied Book runs the exact post/update path, including position and date-sensitive costing. */

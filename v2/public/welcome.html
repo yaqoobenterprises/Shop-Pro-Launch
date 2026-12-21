@@ -8,374 +8,342 @@
 <meta property="og:title" content="Shop Pro: daily bookkeeping for small shops">
 <meta property="og:description" content="Record a sale in seconds. Real double entry books behind every entry. Built in Karachi.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="/landing/img/quick-entry.webp">
+<meta property="og:image" content="/landing/img/overview.webp">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d6b4e'/%3E%3Cpath d='M10 20.5c1.2 1.3 3 2 5.2 2 3 0 5-1.4 5-3.6 0-2-1.4-3-4.6-3.6-2.3-.5-3-.9-3-1.8 0-.9.9-1.5 2.4-1.5 1.4 0 2.6.5 3.5 1.4l1.6-1.9c-1.3-1.2-3-1.9-5-1.9-2.9 0-4.9 1.5-4.9 3.7 0 2.1 1.5 3.1 4.6 3.7 2.2.4 2.9.8 2.9 1.7 0 1-1 1.6-2.6 1.6-1.7 0-3.1-.6-4.1-1.7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d6b4e'/%3E%3Cpath d='M10 20.5c1.2 1.3 3 2 5.2 2 3 0 5-1.4 5-3.6 0-4.8-9.6-2.6-9.6-7 0-2 1.8-3.4 4.6-3.4 1.9 0 3.5.6 4.6 1.7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="canonical" href="/">
 <link rel="preload" href="/fonts/onest-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/landing/img/overview.webp" as="image" fetchpriority="high">
 <script src="/theme.js"></script>
 <script src="/landing-auth.js"></script>
 <style>
 @font-face{font-family:Onest;font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/onest-latin-wght.woff2) format("woff2")}
 :root{color-scheme:light dark;
---bg:light-dark(#f4f4f5,#181818);--surface:light-dark(#ffffff,#1f1f1f);--raised:light-dark(#fafafa,#272727);
---line:light-dark(#e4e4e7,#313131);--ink:light-dark(#18181b,#fafafa);--ink-2:light-dark(#52525b,#b4b4bb);--ink-3:light-dark(#71717a,#8b8b94);
---accent:light-dark(#1d6b4e,#4fb38a);--accent-ink:light-dark(#ffffff,#0b1f17);--accent-soft:light-dark(#e6f1ec,#173528);--warn:light-dark(#9a640f,#e9b45b);--neg:light-dark(#b4432c,#f08a74);
+--bg:light-dark(#ffffff,#0f1012);--soft:light-dark(#f4f5f7,#16171a);--surface:light-dark(#ffffff,#18191c);
+--line:light-dark(#e3e6ea,#26272b);--ink:light-dark(#111827,#f4f4f5);--ink-2:light-dark(#4b5563,#a1a1aa);--ink-3:light-dark(#6b7280,#8b8b94);
+--accent:light-dark(#1d6b4e,#7fcfa6);--accent-ink:light-dark(#ffffff,#0f2a1f);--accent-soft:light-dark(#e5f0ea,#1c2e26);
+--brand:#0f2c22;--brand-2:#183a2e;--brand-ink:#f1f6f3;--brand-ink-2:#a8c1b5;--mint:#8fdab4;--mint-ink:#0b2219;
 --ease:cubic-bezier(0.22,1,0.36,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-.ico{width:1em;height:1em;flex:none;display:inline-block;vertical-align:-0.125em}
-.feature .ic .ico{width:24px;height:24px}
-html{scroll-padding-top:96px;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/24px Onest,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,h4,p{margin:0}h1,h2,h3,h4{text-wrap:balance}p,li{text-wrap:pretty}
+html{scroll-padding-top:88px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/24px Onest,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0}h1,h2,h3{text-wrap:balance;letter-spacing:-0.02em}p,li,dd{text-wrap:pretty}
 a{color:inherit}img{display:block;max-width:100%;height:auto}
-.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.ico{width:20px;height:20px;flex:none}
+.wrap{max-width:1200px;margin:0 auto;padding:0 32px}
+.muted{color:var(--ink-2)}
+.skip{position:absolute;left:16px;top:-64px;z-index:60;background:var(--surface);padding:8px 12px;border-radius:8px;border:1px solid var(--line)}
+.skip:focus{top:16px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hero :focus-visible,.cta-band :focus-visible{outline-color:var(--mint)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:8px;border:1px solid transparent;text-decoration:none;font:600 16px/24px Onest,system-ui,sans-serif;white-space:nowrap;transition:background 200ms var(--ease),border-color 200ms var(--ease),transform 200ms var(--ease)}
+.btn:active{transform:translateY(1px)}
+.btn.sm{height:36px;padding:0 14px;font-size:14px;line-height:20px}
+.btn-primary{background:var(--accent);color:var(--accent-ink)}.btn-primary:hover{background:light-dark(#185c43,#95dab6)}
+.btn-outline{background:var(--surface);border-color:var(--line);color:var(--ink)}.btn-outline:hover{border-color:var(--ink-3)}
+.btn-mint{background:var(--mint);color:var(--mint-ink)}.btn-mint:hover{background:#a3e3c2}
+.btn-ghost-dark{border-color:#6a8a7c;color:var(--brand-ink)}.btn-ghost-dark:hover{background:var(--brand-2);border-color:var(--brand-ink-2)}
+
+/* Header */
+.top{position:sticky;top:0;z-index:40;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:32px;height:68px}
+.logo{display:inline-flex;align-items:baseline;gap:4px;font-size:20px;line-height:28px;font-weight:600;letter-spacing:-0.02em;text-decoration:none}
+.logo span{color:var(--ink-2)}.logo b{color:var(--accent);margin-left:-4px}
+.nav{display:flex;gap:4px;margin-right:auto}
+.nav a{padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--ink-2);font-size:15px;line-height:20px;font-weight:500}
+.nav a:hover{color:var(--ink);background:var(--soft)}
+.top-actions{display:flex;gap:8px}
+.menu-btn{display:none;width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);align-items:center;justify-content:center}
+.sheet{display:none}
+
+/* Hero: the brand band, with the real product overlapping its lower edge */
+.hero{background:var(--brand);color:var(--brand-ink);padding:80px 0 0}
+.hero-copy{max-width:760px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:14px;line-height:20px;font-weight:500;color:var(--mint)}
+.hero h1{margin-top:16px;font-size:56px;line-height:60px;font-weight:600}
+.hero p.lead{margin-top:20px;font-size:18px;line-height:28px;color:var(--brand-ink-2);max-width:640px}
+.hero-ctas{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:32px}
+.hero-note{font-size:14px;line-height:20px;color:var(--brand-ink-2)}
+.frame{margin-top:56px;border-radius:12px 12px 0 0;border:1px solid #2c4c3f;border-bottom:0;background:#1a3a2e;padding:8px 8px 0;box-shadow:0 24px 48px rgb(0 0 0 / 0.25)}
+.frame-bar{display:flex;gap:6px;padding:4px 6px 10px}.frame-bar i{width:10px;height:10px;border-radius:9999px;background:#3b5a4d}
+.frame img{border-radius:6px 6px 0 0;width:100%}
+.hero-shot-wrap{position:relative}
+/* The band stops halfway down the screenshot, so the product sits across both colours. */
+.hero-tail{height:120px;margin-top:-120px;background:var(--bg)}
+.hero .frame{position:relative;z-index:1}
+
+/* Facts strip */
+.facts{border-bottom:1px solid var(--line)}
+.facts ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.facts li{display:flex;align-items:center;gap:12px;padding:24px 24px 24px 0;font-size:16px;line-height:24px}
+.facts li + li{padding-left:24px;border-left:1px solid var(--line)}
+.facts .ico{color:var(--accent);margin-top:1px}
+.facts strong{display:block;font-weight:600}
+
+/* Sections */
 section{padding:96px 0}
-.heading-1{font-size:60px;line-height:60px;font-weight:600;letter-spacing:-0.02em}
-.heading-2{font-size:48px;line-height:48px;font-weight:600;letter-spacing:-0.02em}
-.heading-3{font-size:36px;line-height:40px;font-weight:600;letter-spacing:-0.01em}
-.heading-5{font-size:24px;line-height:32px;font-weight:600}
-.heading-6{font-size:20px;line-height:28px;font-weight:600}
-.title-2{font-size:18px;line-height:28px;font-weight:500}.title-3{font-size:16px;line-height:24px;font-weight:500}.title-4{font-size:14px;line-height:20px;font-weight:500}
-.body-1{font-size:16px;line-height:24px;font-weight:600}.body-3{font-size:16px;line-height:24px;font-weight:400}.body-6{font-size:14px;line-height:20px;font-weight:400}
-.button-md{font-size:16px;line-height:24px;font-weight:600}.button-sm{font-size:14px;line-height:20px;font-weight:600}
-.caption-2{font-size:14px;line-height:20px;font-weight:400}.caption-3{font-size:12px;line-height:16px;font-weight:600}.caption-5{font-size:12px;line-height:16px;font-weight:400}
-.muted{color:var(--ink-2)}.faint{color:var(--ink-3)}.num{font-variant-numeric:tabular-nums}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;min-height:40px;border-radius:8px;border:1px solid transparent;text-decoration:none;cursor:pointer;font-family:inherit;transition:transform 300ms var(--ease),background-color 300ms var(--ease),opacity 300ms var(--ease)}
-.btn:active{transform:scale(0.98)}
-.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.btn-primary{background:var(--accent);color:var(--accent-ink)}.btn-primary:hover{opacity:0.9;transform:translateY(-1px)}
-.btn-ghost{background:var(--surface);border-color:var(--line);color:var(--ink)}.btn-ghost:hover{background:var(--raised)}
-.btn[disabled]{opacity:0.6;cursor:not-allowed;transform:none}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px}
-.skip{position:absolute;left:16px;top:-64px;z-index:60;background:var(--surface);padding:8px 12px;border-radius:8px;border:1px solid var(--line);transition:transform 300ms var(--ease)}
-.skip:focus{transform:translateY(80px)}
-.reveal{opacity:0;transform:translateY(32px);transition:opacity 700ms var(--ease),transform 700ms var(--ease)}
+.section-head{max-width:640px;margin-bottom:56px}
+.kicker{font-size:14px;line-height:20px;font-weight:600;color:var(--accent)}
+.section-head h2{margin-top:8px;font-size:40px;line-height:48px;font-weight:600}
+.section-head p{margin-top:16px;font-size:18px;line-height:28px;color:var(--ink-2)}
+
+/* Feature rows: real screens beside what they do */
+.feature{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:56px;align-items:center}
+.feature + .feature{margin-top:96px}
+.feature.flip{grid-template-columns:minmax(0,8fr) minmax(0,4fr)}.feature.flip .feature-copy{order:2}
+.feature h3{font-size:28px;line-height:36px;font-weight:600}
+.feature-copy > p{margin-top:12px;font-size:17px;line-height:26px;color:var(--ink-2)}
+.ticks{list-style:none;padding:0;margin-top:24px;display:grid;gap:12px}
+.ticks li{display:flex;gap:12px;font-size:16px;line-height:24px}
+.ticks .ico{color:var(--accent);margin-top:2px}
+.shot{border-radius:12px;border:1px solid var(--line);background:var(--soft);padding:8px;box-shadow:0 12px 32px light-dark(rgb(17 24 39 / 0.08),rgb(0 0 0 / 0.4))}
+.shot img{border-radius:6px}
+
+
+/* How it works */
+.steps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.steps li{padding:32px}
+.steps li + li{border-left:1px solid var(--line)}
+.step-no{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9999px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:14px}
+.steps h3{margin-top:20px;font-size:20px;line-height:28px;font-weight:600}
+.steps p{margin-top:8px;color:var(--ink-2)}
+
+/* FAQ: a heading column and a plain list of questions */
+.faq-grid{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:64px}
+.faq-grid .section-head{margin-bottom:0}
+.faq-list{border-top:1px solid var(--line)}
+.faq-list details{border-bottom:1px solid var(--line)}
+.faq-list summary{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;cursor:pointer;list-style:none;font-size:17px;line-height:26px;font-weight:500}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary .ico{color:var(--ink-3);transition:transform 300ms var(--ease)}
+.faq-list details[open] summary .ico{transform:rotate(45deg)}
+.faq-list dd,.faq-list details > p{padding:0 48px 24px 0;color:var(--ink-2)}
+
+/* Closing band */
+.cta-band{background:var(--brand);color:var(--brand-ink);padding:80px 0}
+.cta-band .wrap{display:flex;align-items:center;justify-content:space-between;gap:32px;flex-wrap:wrap}
+.cta-band h2{font-size:36px;line-height:44px;font-weight:600}
+.cta-band p{margin-top:12px;color:var(--brand-ink-2);font-size:18px;line-height:28px}
+.cta-band .hero-ctas{margin-top:0}
+
+footer{padding:32px 0;border-top:1px solid var(--line)}
+footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;font-size:14px;line-height:20px;color:var(--ink-2)}
+footer nav{display:flex;gap:20px}
+footer a{text-decoration:none}footer a:hover{color:var(--ink)}
+
+/* Reveal once, on the way in */
+.reveal{opacity:0;transform:translateY(24px);transition:opacity 700ms var(--ease),transform 700ms var(--ease)}
 .reveal.in{opacity:1;transform:none}
+
+@media (max-width:1023px){
+  .nav,.top-actions{display:none}
+  .menu-btn{display:inline-flex;margin-left:auto}
+  .sheet{position:fixed;inset:68px 0 0 0;z-index:39;background:var(--bg);padding:24px 32px;display:flex;flex-direction:column;gap:8px;visibility:hidden;opacity:0;transition:opacity 300ms var(--ease),visibility 0s 300ms}
+  .sheet.open{visibility:visible;opacity:1;transition:opacity 300ms var(--ease)}
+  .sheet a:not(.btn){padding:12px 0;font-size:18px;line-height:28px;text-decoration:none;border-bottom:1px solid var(--line)}
+  .sheet .btn{margin-top:12px}
+  .hero h1{font-size:44px;line-height:48px}
+  .facts ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts li:nth-child(3){padding-left:0;border-left:0}
+  .facts li:nth-child(n+3){border-top:1px solid var(--line)}
+  .feature,.feature.flip{grid-template-columns:minmax(0,1fr);gap:32px}
+  .feature.flip .feature-copy{order:0}
+  .steps{grid-template-columns:minmax(0,1fr)}
+  .steps li + li{border-left:0;border-top:1px solid var(--line)}
+  .faq-grid{grid-template-columns:minmax(0,1fr);gap:32px}
+}
+@media (max-width:599px){
+  .wrap{padding:0 20px}
+  .hero{padding-top:48px}
+  .hero h1{font-size:36px;line-height:40px}
+  .hero p.lead{font-size:16px;line-height:24px}
+  .frame{margin-top:40px}
+  .hero-tail{height:48px;margin-top:-48px}
+  .facts ul{grid-template-columns:minmax(0,1fr)}
+  .facts li,.facts li + li{padding:20px 0;border-left:0}
+  .facts li + li{border-top:1px solid var(--line)}
+  section{padding:64px 0}
+  .section-head{margin-bottom:40px}
+  .section-head h2{font-size:30px;line-height:36px}
+  .feature + .feature{margin-top:64px}
+  .feature h3{font-size:24px;line-height:32px}
+  .cta-band h2{font-size:28px;line-height:36px}
+  .hero-ctas .btn{width:100%}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 </style>
 </head>
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-store" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"/></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol><symbol id="i-badge-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><path d="m16 9-5.5 5.5L8 12"/></symbol><symbol id="i-wifi-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></symbol><symbol id="i-notebook" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M16 2v20"/></symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="i-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/></symbol><symbol id="i-cloud-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"/><path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"/><path d="m2 2 20 20"/></symbol><symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol><symbol id="i-chart-column" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol><symbol id="i-shield-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol></svg>
-<a class="skip button-sm" href="#main">Skip to content</a>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Z"/><path d="M5 13v7h14v-7"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
 
-<style>
-.nav{position:fixed;top:16px;left:50%;z-index:50;transform:translateX(-50%);display:flex;align-items:center;gap:24px;padding:8px 8px 8px 16px;border-radius:16px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 72%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);width:max-content;max-width:calc(100% - 32px)}
-.brand{display:flex;align-items:center;gap:8px;text-decoration:none}
-.brand b{font-weight:600}.brand span{color:var(--ink-3);font-weight:600}
-.nav-links{display:flex;gap:4px;list-style:none;margin:0;padding:0}
-.nav-links a{display:block;padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--ink-2);transition:background-color 300ms var(--ease),color 300ms var(--ease)}
-.nav-links a:hover{background:var(--raised);color:var(--ink)}
-.nav-links a[aria-current=true]{color:var(--ink);background:var(--accent-soft)}
-.menu-btn{display:none;width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;position:relative}
-.menu-btn i{position:absolute;left:12px;width:16px;height:2px;background:var(--ink);border-radius:2px;transition:transform 500ms var(--ease),opacity 300ms var(--ease)}
-.menu-btn i:nth-child(1){top:14px}.menu-btn i:nth-child(2){top:19px}.menu-btn i:nth-child(3){top:24px}
-.menu-btn[aria-expanded=true] i:nth-child(1){transform:translateY(5px) rotate(45deg)}
-.menu-btn[aria-expanded=true] i:nth-child(2){opacity:0}
-.menu-btn[aria-expanded=true] i:nth-child(3){transform:translateY(-5px) rotate(-45deg)}
-.sheet{position:fixed;inset:0;z-index:40;padding:96px 24px 32px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);display:flex;flex-direction:column;gap:8px;opacity:0;pointer-events:none;transition:opacity 300ms var(--ease)}
-.sheet.open{opacity:1;pointer-events:auto}
-.sheet a{opacity:0;transform:translateY(24px);transition:opacity 500ms var(--ease),transform 500ms var(--ease);text-decoration:none;padding:12px 0;border-bottom:1px solid var(--line)}
-.sheet.open a{opacity:1;transform:none}
-.sheet .btn{margin-top:12px;border-bottom:0}
-@media (max-width:820px){.nav-links,.nav .nav-cta{display:none}.menu-btn{display:block}.nav{width:calc(100% - 32px);justify-content:space-between}}
-</style>
-<nav class="nav" aria-label="Main">
-  <a class="brand title-3" href="#top" aria-label="Shop Pro home"><b>Shop</b><span>Pro.</span></a>
-  <ul class="nav-links title-4">
-    <li><a href="#features">Features</a></li>
-    <li><a href="#screens">Screens</a></li>
-    <li><a href="#how">How it works</a></li>
-    <li><a href="#faq">FAQ</a></li>
-  </ul>
-  <a class="btn btn-ghost button-sm nav-cta" href="/sign-in">Sign in</a>
-  <a class="btn btn-primary button-sm nav-cta" href="/sign-up">Create free account</a>
-  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Open menu"><i></i><i></i><i></i></button>
-</nav>
-<div class="sheet" id="sheet" aria-hidden="true">
-  <a class="heading-5" href="#features">Features</a>
-  <a class="heading-5" href="#screens">Screens</a>
-  <a class="heading-5" href="#how">How it works</a>
-  <a class="heading-5" href="#faq">FAQ</a>
-  <a class="btn btn-ghost button-md" href="/sign-in">Sign in</a>
-  <a class="btn btn-primary button-md" href="/sign-up">Create free account</a>
-</div>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Shop Pro home">Shop<span>Pro</span><b aria-hidden="true">.</b></a>
+    <nav class="nav" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <div class="top-actions">
+      <a class="btn btn-outline sm" href="/sign-in">Sign in</a>
+      <a class="btn btn-primary sm" href="/sign-up">Create free account</a>
+    </div>
+    <button class="menu-btn" type="button" aria-controls="sheet" aria-expanded="false" aria-label="Open menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
+  <div class="sheet" id="sheet" aria-hidden="true">
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#faq">Questions</a>
+    <a class="btn btn-outline" href="/sign-in">Sign in</a>
+    <a class="btn btn-primary" href="/sign-up">Create free account</a>
+  </div>
+</header>
 
 <main id="main">
-<style>
-.hero{padding:160px 0 96px}
-.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:64px;align-items:center}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:9999px;background:var(--accent-soft);color:var(--accent)}
-.hero h1{max-width:680px;margin:24px 0}
-.hero .sub{max-width:680px;color:var(--ink-2)}
-.hero-cta{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:32px}
-.proof{display:flex;align-items:center;gap:12px;margin-top:40px;padding-top:24px;border-top:1px solid var(--line);max-width:680px;color:var(--ink-2)}
-.proof .ico{font-size:24px;color:var(--accent)}
-.demo{padding:24px;box-shadow:0 24px 48px -24px color-mix(in srgb,var(--ink) 18%,transparent)}
-.demo-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
-.status{display:inline-flex;align-items:center;gap:8px;color:var(--ink-2)}
-.dot{width:8px;height:8px;border-radius:9999px;background:var(--accent);transition:background-color 300ms var(--ease)}
-.status.off{color:var(--warn)}.status.off .dot{background:var(--warn)}
-.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
-.seg button{flex:1;border:0;background:transparent;padding:8px 12px;border-radius:8px;cursor:pointer;color:var(--ink-2);font:inherit;transition:background-color 300ms var(--ease),color 300ms var(--ease)}
-.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 12%,transparent)}
-.field{display:grid;gap:8px;margin-top:16px}
-.amount{display:flex;align-items:baseline;gap:8px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);transition:border-color 300ms var(--ease)}
-.amount:focus-within{border-color:var(--accent)}
-.amount input{flex:1;border:0;outline:0;background:transparent;color:var(--ink);font:600 30px/36px Onest,system-ui,sans-serif;text-align:right;font-variant-numeric:tabular-nums;width:100%}
-.calc{text-align:right;min-height:16px}
-.lines{margin-top:16px;padding:12px 16px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
-.line{display:flex;justify-content:space-between;gap:16px}
-.line.cr{padding-left:24px}
-.post-row{display:flex;align-items:center;gap:12px;margin-top:16px}
-.post-row .btn{flex:1}
-.spin{width:16px;height:16px;border-radius:9999px;border:2px solid currentColor;border-right-color:transparent;animation:spin 700ms linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.today{margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
-.today ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
-.entry{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border-radius:8px;transition:background-color 1000ms var(--ease)}
-.entry.fresh{background:var(--accent-soft)}
-.entry .meta{display:flex;align-items:center;gap:8px}
-.entry .pending{color:var(--warn)}
-.empty{padding:12px;border-radius:8px;border:1px dashed var(--line);color:var(--ink-3);text-align:center}
-.toast{position:fixed;left:50%;bottom:24px;z-index:55;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 16px;border-radius:12px;background:var(--ink);color:var(--bg);transform:translate(-50%,24px);opacity:0;pointer-events:none;transition:opacity 300ms var(--ease),transform 500ms var(--ease)}
-.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.toast button{background:transparent;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);color:var(--bg);border-radius:8px;padding:4px 12px;cursor:pointer;font:inherit}
-.err{color:var(--neg);min-height:20px}
-@media (max-width:980px){.hero-grid{grid-template-columns:minmax(0,1fr)}.hero{padding-top:128px}}
-@media (max-width:600px){.heading-1{font-size:36px;line-height:40px}.heading-2{font-size:30px;line-height:36px}.heading-3{font-size:30px;line-height:36px}section{padding:64px 0}.demo{padding:16px}}
-</style>
-<section class="hero" id="top" aria-labelledby="hero-title">
-  <div class="wrap hero-grid">
-    <div class="reveal">
-      <span class="eyebrow caption-3"><svg class="ico" aria-hidden="true"><use href="#i-store"/></svg>Made in Karachi for small shops</span>
-      <h1 id="hero-title" class="heading-1">Daily bookkeeping for your shop,<br> with real accounts behind it</h1>
-      <p class="sub title-2">Record a sale in seconds. Shop Pro keeps proper double entry books for every entry, so you always know your cash, who owes you, and what the shop really earned.</p>
-      <div class="hero-cta">
-        <a class="btn btn-primary button-md" href="/sign-up">Create free account <svg class="ico" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
-        <span class="caption-2 muted">Free to use. No card, nothing to install.</span>
+  <div class="hero" id="top">
+    <div class="wrap">
+      <div class="hero-copy">
+        <span class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-store"/></svg>Made in Karachi for small shops</span>
+        <h1>Know what your shop really earns, every day</h1>
+        <p class="lead">Sales, expenses and credit in seconds. Proper double entry books behind every entry.</p>
+        <div class="hero-ctas">
+          <a class="btn btn-mint" href="/sign-up">Create free account<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-ghost-dark" href="/sign-in">Sign in</a>
+          <span class="hero-note">Free. Nothing to install.</span>
+        </div>
       </div>
-      <p class="proof body-6"><svg class="ico" aria-hidden="true"><use href="#i-badge-check"/></svg>Built at Yaqoob Enterprises, a printing and stamp paper shop in Karachi, for the work we do every day.</p>
-    </div>
-
-    <div class="card demo reveal" aria-label="Try a quick entry">
-      <div class="demo-top">
-        <span class="title-4">Try it: record a sale</span>
-        <span class="status caption-2" id="status" aria-live="polite"><span class="dot"></span><span id="status-text">Synced</span></span>
-      </div>
-      <div class="seg title-4" role="group" aria-label="Received in">
-        <button type="button" data-pay="Cash in hand" aria-pressed="true">Cash</button>
-        <button type="button" data-pay="Bank" aria-pressed="false">Bank</button>
-      </div>
-      <label class="field">
-        <span class="title-4 muted">Amount (you can add: 1200+350)</span>
-        <span class="amount"><span class="body-6 faint">Rs</span><input id="amount" inputmode="decimal" autocomplete="off" value="1200+350" aria-describedby="calc amount-err"></span>
-        <span class="calc caption-5 faint num" id="calc">= 1,550</span>
-        <span class="err caption-2" id="amount-err" role="alert"></span>
-      </label>
-      <div class="lines" aria-label="Journal lines this entry will post">
-        <div class="line body-6"><span>Dr <span id="dr-acc">Cash in hand</span></span><span class="num" id="dr">1,550</span></div>
-        <div class="line cr body-6 muted"><span>Cr Sales</span><span class="num" id="cr">1,550</span></div>
-      </div>
-      <div class="post-row">
-        <button class="btn btn-primary button-md" type="button" id="post">Post entry</button>
-        <button class="btn btn-ghost button-sm" type="button" id="net" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-wifi-off"/></svg><span>Go offline</span></button>
-      </div>
-      <div class="today">
-        <div class="line"><span class="title-4">Today</span><span class="caption-2 muted num" id="today-total">Rs 0</span></div>
-        <ul id="today"><li class="empty caption-2">Your first entry shows up here</li></ul>
-      </div>
-      <p class="caption-5 faint" style="margin-top:16px">A working demo with sample numbers. Nothing is saved.</p>
-    </div>
-  </div>
-</section>
-
-<style>
-.problem-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
-.pcard{padding:32px}
-.pcard h3{margin:16px 0 8px}
-.pcard .ico{font-size:32px}
-.pcard.after{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
-.pcard.after .ico{color:var(--accent)}
-.pcard ul{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.pcard li{display:flex;gap:8px}
-.pcard li .ico{font-size:20px;flex:none;margin-top:2px}
-@media (max-width:760px){.problem-grid{grid-template-columns:minmax(0,1fr)}}
-</style>
-<section aria-labelledby="problem-title">
-  <div class="wrap">
-    <h2 id="problem-title" class="heading-3 reveal" style="max-width:680px">A notebook tells you what came in.<br> It can't tell you if the shop made money.</h2>
-    <div class="problem-grid" style="margin-top:48px">
-      <div class="card pcard reveal">
-        <svg class="ico faint" aria-hidden="true"><use href="#i-notebook"/></svg>
-        <h3 class="heading-6">With a notebook or a simple cash app</h3>
-        <ul class="body-3 muted">
-          <li><svg class="ico faint" aria-hidden="true"><use href="#i-x"/></svg>Home money and shop costs end up mixed together</li>
-          <li><svg class="ico faint" aria-hidden="true"><use href="#i-x"/></svg>Credit customers live in your memory</li>
-          <li><svg class="ico faint" aria-hidden="true"><use href="#i-x"/></svg>Profit is a guess at the end of the month</li>
-        </ul>
-      </div>
-      <div class="card pcard after reveal">
-        <svg class="ico" aria-hidden="true"><use href="#i-scale"/></svg>
-        <h3 class="heading-6">With Shop Pro</h3>
-        <ul class="body-3">
-          <li><svg class="ico" style="color:var(--accent)" aria-hidden="true"><use href="#i-check"/></svg>Drawings for home stay apart from shop expenses</li>
-          <li><svg class="ico" style="color:var(--accent)" aria-hidden="true"><use href="#i-check"/></svg>Every customer balance is one tap away, by age</li>
-          <li><svg class="ico" style="color:var(--accent)" aria-hidden="true"><use href="#i-check"/></svg>A profit account and balance sheet, ready any day</li>
-        </ul>
+      <div class="frame">
+        <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+        <picture>
+          <source srcset="/landing/img/overview-dark.webp" media="(prefers-color-scheme: dark)">
+          <img src="/landing/img/overview.webp" width="2160" height="1350" alt="The Shop Pro overview: net profit, income, expenses and cash for the month, a daily income and expense chart, money customers owe by age, and recent entries" fetchpriority="high">
+        </picture>
       </div>
     </div>
   </div>
-</section>
+  <div class="hero-tail" aria-hidden="true"></div>
 
-<style>
-.tagline{padding:128px 0}
-.tagline p{max-width:880px}
-.tagline .w{color:color-mix(in srgb,var(--ink) 30%,transparent);transition:color 500ms var(--ease)}
-.tagline .w.on{color:var(--ink)}
-</style>
-<section class="tagline" aria-label="What Shop Pro promises">
-  <div class="wrap">
-    <p class="heading-2" id="tagline">Every sale you record becomes a real ledger entry.<br> Your books stay balanced to the last paisa.</p>
-  </div>
-</section>
-
-<style>
-.features{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px;margin-top:48px}
-.feature{padding:32px;grid-column:span 2;display:flex;flex-direction:column;gap:8px}
-.feature.wide{grid-column:span 3}
-.feature .ic{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:24px;margin-bottom:16px}
-@media (max-width:980px){.features{grid-template-columns:repeat(2,minmax(0,1fr))}.feature,.feature.wide{grid-column:span 1}}
-@media (max-width:600px){.features{grid-template-columns:minmax(0,1fr)}}
-</style>
-<section id="features" aria-labelledby="features-title">
-  <div class="wrap">
-    <h2 id="features-title" class="heading-3 reveal" style="max-width:680px">Simple on the counter.<br> Proper accounting underneath.</h2>
-    <div class="features">
-      <article class="card feature wide reveal"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-zap"/></svg></span><h3 class="heading-6">Record a sale in seconds</h3><p class="body-3 muted">Type the amount, choose cash or bank, press Enter. Add up a bill as you type it: 1200+350 becomes 1,550.</p></article>
-      <article class="card feature wide reveal"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-cloud-off"/></svg></span><h3 class="heading-6">Keep working when the internet drops</h3><p class="body-3 muted">Entries save on your device first and send themselves when the connection is back. Each one shows a small clock until it is safe on the server.</p></article>
-      <article class="card feature reveal"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg></span><h3 class="heading-6">Know who owes you</h3><p class="body-3 muted">Credit sales go on the customer's account. See what is due, sorted by 0 to 30, 31 to 60, 61 to 90 and over 90 days.</p></article>
-      <article class="card feature reveal"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-chart-column"/></svg></span><h3 class="heading-6">Real reports</h3><p class="body-3 muted">Profit account, balance sheet, ledger and journal for any period. Export to CSV or print a customer statement.</p></article>
-      <article class="card feature reveal"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-shield-check"/></svg></span><h3 class="heading-6">Your books stay private</h3><p class="body-3 muted">Two step sign in with an authenticator app. Each business can only ever read its own data.</p></article>
+  <div class="facts">
+    <div class="wrap">
+      <ul>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><strong>Double entry</strong></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><strong>Works offline</strong></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><strong>Customer credit</strong></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><strong>Daily backup</strong></li>
+      </ul>
     </div>
   </div>
-</section>
 
-<style>
-.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:32px}
-.tabs button{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);padding:8px 12px;border-radius:8px;cursor:pointer;font:inherit;transition:background-color 300ms var(--ease),color 300ms var(--ease)}
-.tabs button[aria-selected=true]{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
-.shot{margin-top:24px;padding:8px;border-radius:24px;overflow:hidden}
-.shot figure{margin:0;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
-.shot img{width:100%;transition:opacity 300ms var(--ease)}
-.shot figcaption{padding:16px 8px 8px}
-</style>
-<section id="screens" aria-labelledby="screens-title">
-  <div class="wrap">
-    <h2 id="screens-title" class="heading-3 reveal" style="max-width:680px">See the real app</h2>
-    <p class="body-3 muted reveal" style="margin-top:12px;max-width:680px">These are screens from Shop Pro itself, filled with a sample shop. Light and dark follow your device.</p>
-    <div class="tabs title-4 reveal" role="tablist" aria-label="App screens">
-      <button role="tab" id="tab-0" aria-selected="true" aria-controls="shot-panel" data-i="0">Quick entry</button>
-      <button role="tab" id="tab-1" aria-selected="false" aria-controls="shot-panel" data-i="1" tabindex="-1">Receivables</button>
-      <button role="tab" id="tab-2" aria-selected="false" aria-controls="shot-panel" data-i="2" tabindex="-1">Balance sheet</button>
-    </div>
-    <div class="card shot reveal" id="shot-panel" role="tabpanel" aria-labelledby="tab-0">
-      <figure>
-        <picture><source id="shot-dark" media="(prefers-color-scheme: dark)" srcset="/landing/img/quick-entry-dark.webp"><img id="shot-img" src="/landing/img/quick-entry.webp" width="1366" height="768" alt="Quick entry screen with a Rs 1,550 cash sale and its journal line, next to today's entries" loading="lazy"></picture>
-      </figure>
-      <figcaption class="caption-2 muted" id="shot-cap">Quick entry: the sale, its journal line and today's total in one view.</figcaption>
-    </div>
-  </div>
-</section>
-
-<style>
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:48px;counter-reset:s}
-.step{padding:32px}
-.step .n{width:40px;height:40px;border-radius:9999px;display:grid;place-items:center;background:var(--ink);color:var(--bg);margin-bottom:24px}
-.step h3{margin-bottom:8px}
-@media (max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
-</style>
-<section id="how" aria-labelledby="how-title">
-  <div class="wrap">
-    <h2 id="how-title" class="heading-3 reveal">How it works</h2>
-    <div class="steps">
-      <article class="card step reveal"><span class="n body-1">1</span><h3 class="heading-6">Set up your shop</h3><p class="body-3 muted">Add the business name, cash in the drawer and your bank balance. Shop Pro posts them as opening balances.</p></article>
-      <article class="card step reveal"><span class="n body-1">2</span><h3 class="heading-6">Record as you go</h3><p class="body-3 muted">Sales, expenses, payments in and out, purchases and money for home. Each one posts a balanced journal entry.</p></article>
-      <article class="card step reveal"><span class="n body-1">3</span><h3 class="heading-6">See where you stand</h3><p class="body-3 muted">Open the overview for today, the profit account for the month, or a customer's statement before you call them.</p></article>
-    </div>
-  </div>
-</section>
-
-<style>
-.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:48px}
-.fact{padding:24px}
-.fact b{display:block;margin-bottom:8px}
-@media (max-width:980px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:520px){.facts{grid-template-columns:minmax(0,1fr)}}
-</style>
-<section aria-labelledby="trust-title">
-  <div class="wrap">
-    <h2 id="trust-title" class="heading-3 reveal" style="max-width:680px">Built like accounting software,<br> because it is</h2>
-    <p class="body-3 muted reveal" style="margin-top:12px;max-width:680px">We're new, so there are no reviews to show yet. Here is how the money logic is checked instead.</p>
-    <div class="facts">
-      <div class="card fact reveal"><b class="heading-5 num">400+</b><p class="body-6 muted">automated tests run on every change before it reaches the app</p></div>
-      <div class="card fact reveal"><b class="heading-5">To the paisa</b><p class="body-6 muted">amounts are stored as whole paisa, never rounded floats</p></div>
-      <div class="card fact reveal"><b class="heading-5">Always balanced</b><p class="body-6 muted">the database refuses any entry where debits and credits differ</p></div>
-      <div class="card fact reveal"><b class="heading-5">Backed up</b><p class="body-6 muted">an encrypted copy of the books every day, kept in a private store</p></div>
-    </div>
-  </div>
-</section>
-
-<style>
-.faq{max-width:800px;margin-top:48px;display:grid;gap:12px}
-.faq details{padding:0 24px}
-.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:24px 0}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary .ico{font-size:20px;transition:transform 500ms var(--ease)}
-.faq details[open] summary .ico{transform:rotate(45deg)}
-.faq details p{padding:0 0 24px}
-</style>
-<section id="faq" aria-labelledby="faq-title">
-  <div class="wrap">
-    <h2 id="faq-title" class="heading-3 reveal">Questions shopkeepers ask</h2>
-    <div class="faq" id="faq-list"></div>
-  </div>
-</section>
-
-<style>
-.final{padding:64px;text-align:center;display:grid;justify-items:center;gap:24px}
-.final .row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
-@media (max-width:600px){.final{padding:32px 24px}}
-</style>
-<section id="join" aria-labelledby="join-title">
-  <div class="wrap">
-    <div class="card final reveal">
-      <h2 id="join-title" class="heading-2">Run your shop<br> on proper books</h2>
-      <p class="title-2 muted" style="max-width:560px">Create your account, add your cash and bank balance, and record your first sale in a few minutes.</p>
-      <div class="row">
-        <a class="btn btn-primary button-md" href="/sign-up">Create free account <svg class="ico" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
-        <a class="btn btn-ghost button-md" href="/sign-in">Sign in</a>
+  <section id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="kicker">Features</span>
+        <h2 id="features-title">Simple on the counter. Proper books underneath.</h2>
       </div>
-      <p class="caption-2 faint">Free to use. Works on your phone and laptop.</p>
+
+      <div class="feature reveal">
+        <div class="feature-copy">
+          <h3>Record a sale in seconds</h3>
+          <p>Amount, cash or bank, Enter. Done.</p>
+          <ul class="ticks">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Type 1200+350, get 1,550</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>See the journal before you post</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Undo in one tap</li>
+          </ul>
+        </div>
+        <div class="shot"><picture><source srcset="/landing/img/quick-entry-dark.webp" media="(prefers-color-scheme: dark)"><img src="/landing/img/quick-entry.webp" width="2432" height="1320" loading="lazy" alt="Quick entry with a Rs 1,550 cash sale, its journal line, and today's income, expenses and entries"></picture></div>
+      </div>
+
+      <div class="feature flip reveal">
+        <div class="feature-copy">
+          <h3>Know who owes you</h3>
+          <p>Every customer's balance, by age.</p>
+          <ul class="ticks">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>0–30, 31–60, 61–90, 90+ days</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Receive payment in one step</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Print a statement</li>
+          </ul>
+        </div>
+        <div class="shot"><picture><source srcset="/landing/img/receivables-dark.webp" media="(prefers-color-scheme: dark)"><img src="/landing/img/receivables.webp" width="2432" height="1080" loading="lazy" alt="Receivables: total due, the amount over 30 days, and each customer's balance split by age"></picture></div>
+      </div>
+
+      <div class="feature reveal">
+        <div class="feature-copy">
+          <h3>Real reports</h3>
+          <p>Profit, balance sheet, ledger and journal. Always balanced.</p>
+          <ul class="ticks">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Home money kept apart</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Stock at average cost</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>CSV and print</li>
+          </ul>
+        </div>
+        <div class="shot"><picture><source srcset="/landing/img/balance-sheet-dark.webp" media="(prefers-color-scheme: dark)"><img src="/landing/img/balance-sheet.webp" width="2432" height="1200" loading="lazy" alt="Balance sheet with assets on one side and liabilities and equity on the other, with equal totals"></picture></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="kicker">How it works</span>
+        <h2 id="how-title">Three steps</h2>
+      </div>
+      <ol class="steps reveal">
+        <li><span class="step-no">1</span><h3>Add your shop</h3><p>Name, cash and bank balance.</p></li>
+        <li><span class="step-no">2</span><h3>Record as you go</h3><p>Sales, expenses, payments.</p></li>
+        <li><span class="step-no">3</span><h3>See your profit</h3><p>Any day, any month.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="faq" aria-labelledby="faq-title" class="faq">
+    <div class="wrap faq-grid">
+      <div class="section-head">
+        <span class="kicker">Questions</span>
+        <h2 id="faq-title">Questions shopkeepers ask</h2>
+      </div>
+      <div class="faq-list">
+        <details><summary>Do I need to know accounting?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>No. Pick Sale or Expense; Shop Pro writes the debit and credit.</p></details>
+        <details><summary>What happens when the internet goes?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Keep working. Entries send when you are back online.</p></details>
+        <details><summary>Can I use it on my phone and my laptop?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Yes, both. Same books everywhere.</p></details>
+        <details><summary>How do I keep home money apart from the shop?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Record it as money for home. It never lowers your profit.</p></details>
+        <details><summary>Can I track customers who buy on credit?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Yes. Pick Credit and the customer.</p></details>
+        <details><summary>Is my data safe?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Yes. Private to your business, with two step sign in and a daily backup.</p></details>
+        <details><summary>Can I bring in my old records?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Start with opening balances. Your notebook stays as history.</p></details>
+        <details><summary>What does it cost?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Free today.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <div class="cta-band">
+    <div class="wrap">
+      <div><h2>Start your books today</h2></div>
+      <div class="hero-ctas">
+        <a class="btn btn-mint" href="/sign-up">Create free account<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-ghost-dark" href="/sign-in">Sign in</a>
+      </div>
     </div>
   </div>
-</section>
 </main>
 
-<style>
-footer{padding:48px 0;border-top:1px solid var(--line)}
-footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:center}
-</style>
 <footer>
   <div class="wrap">
-    <a class="brand title-3" href="#top"><b>Shop</b><span>Pro.</span></a>
-    <p class="caption-2 muted">Yaqoob Enterprises, Karachi. Privacy: your books belong to you and are never sold or shared.</p>
-    <a class="caption-2 muted" href="#top">Back to top</a>
+    <a class="logo" href="#top" aria-label="Back to top">Shop<span>Pro</span><b aria-hidden="true">.</b></a>
+    <span>Made at Yaqoob Enterprises, Karachi</span>
+    <nav aria-label="Account"><a href="/sign-in">Sign in</a><a href="/sign-up">Create account</a></nav>
   </div>
 </footer>
-<div class="toast body-6" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="undo" class="button-sm">Undo</button></div>
-
 <script src="/welcome.js"></script>
 </body>
 </html>

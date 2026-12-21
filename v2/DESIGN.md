@@ -21,18 +21,23 @@ Delivered as CSS custom properties in `src/styles/tokens.css` and mapped into th
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--bg` | `#f4f4f5` | `#0f0f11` | page and sidebar |
+| `--bg` | `#f4f5f7` | `#0f0f11` | page |
 | `--surface` | `#ffffff` | `#18181b` | cards, tables, drawers |
-| `--surface-2` | `#f4f4f5` | `#1f1f23` | inputs, hovers, segmented track |
-| `--surface-3` | `#e7e7ea` | `#2b2b30` | pressed, progress track |
-| `--line` | `#ececef` | `#26262b` | dividers, table rules |
-| `--line-strong` | `#8a8a93` | `#66666f` | field borders, the expense chart series (≥ 3:1 on surface and bg) |
-| `--ink` | `#18181b` | `#f4f4f5` | text, figures |
-| `--ink-2` | `#52525b` | `#a1a1aa` | labels, secondary text |
-| `--ink-3` | `#71717a` | `#8b8b94` | meta, table headers, **on `surface` only** (≥ 4.5:1 there). On `bg` (sidebar, page) use `ink-2` for meta text. |
+| `--surface-2` | `#f2f4f6` | `#1f1f23` | hovers, segmented track, search box |
+| `--surface-3` | `#e3e6ea` | `#2b2b30` | pressed, outlined button border, scrollbar |
+| `--line` | `#e3e6ea` | `#26262b` | dividers, table rules |
+| `--line-strong` | `#848a94` | `#66666f` | field borders, the expense chart series (≥ 3:1 on surface and bg) |
+| `--ink` | `#111827` | `#f4f4f5` | text, figures |
+| `--ink-2` | `#4b5563` | `#a1a1aa` | labels, secondary text |
+| `--ink-3` | `#6b7280` | `#8b8b94` | meta, table headers, **on `surface` only** (≥ 4.5:1 there). On `bg` (sidebar, page) use `ink-2` for meta text. |
 | `--accent` | `#1d6b4e` | `#7fcfa6` | primary button, active nav, links, focus ring |
 | `--accent-ink` | `#ffffff` | `#0f2a1f` | text on accent |
-| `--accent-soft` | `#e6f0eb` | `#1c2e26` | selected row, active chip |
+| `--accent-soft` | `#e5f0ea` | `#1c2e26` | selected row, active filter |
+| `--nav-bg` | `#0f2c22` | `#0b0c0e` | the sidebar: the app's one strong brand surface |
+| `--nav-ink` / `--nav-ink-2` | `#f1f6f3` / `#a8c1b5` | `#f4f4f5` / `#a1a1aa` | sidebar text and labels |
+| `--nav-hover` / `--nav-active` | `#183a2e` / `#21493a` | `#18181b` / `#1c2e26` | sidebar hover and current page |
+| `--nav-cta` | `#8fdab4` | `#7fcfa6` | "New entry" in the sidebar, with `--nav-cta-ink` text |
+| `--pos-soft` / `--warn-soft` | `#e3f1e9` / `#f8eddb` | `#18291f` / `#33281a` | badge backgrounds |
 | `--pos` | `#13774f` | `#74d1a2` | money in, gains |
 | `--neg` | `#b4432c` | `#f0927b` | losses, overdue, below zero, errors |
 | `--neg-soft` | `#f8e6e1` | `#3a221d` | error field background, overdue badge |
@@ -73,8 +78,10 @@ Letter spacing: −0.006em for body, −0.02em for 20px and above. Only these se
   - `shadow-pop` (`0 12px 32px rgb(24 24 27 / .14)`) for popovers, menus and drawers.
   - Dark mode uses no card shadow.
 - **Layout:**
-  - The sidebar is 224px wide.
-  - Content has a maximum width of 1680px.
+  - The sidebar is 224px wide, on `--nav-bg`.
+  - Every page has one sticky header (64px, `surface`, bottom rule): title left, then search, then the page's actions on the right.
+  - Content has a maximum width of 1440px, left-aligned, with 24px top and 32px side padding.
+  - Cards in one row are the row's full height (`.page-grid`: `cols-4`, `cols-3`, `cols-2`, `main-side` = 2fr / 1fr). Side columns with two cards stretch the last one, so bottom edges line up.
   - Below 1024px the sidebar becomes a top bar plus a bottom "New entry" button.
   - Below 720px, table rows become stacked rows.
 - **Controls:**
@@ -107,7 +114,7 @@ Each component lives in `src/ui/` and is dumb: props in, events out, with no dat
 | Component | Spec |
 | --- | --- |
 | `Button` | Variants: `primary` (accent), `secondary` (surface-2), `ghost`, `danger` (neg text on neg-soft). Sizes are md 36 and sm 30. Icon-only variant is square, with `aria-label` required. Loading state keeps the width and shows a spinner. |
-| `Field` | Label above, 12px ink-2, never a placeholder used as the label. One error line below in neg. Groups `Input`, `AmountInput`, `Select`, `DateInput`, `Picker`. **One field look for all of them:** `surface` background, 1px `line-strong` border, r-md, 36px. Hover: border `ink-3`. Focus: border `accent` plus the focus ring. Error: border `neg`, background `neg-soft`. Disabled: `surface-2`, text `ink-3`. |
+| `Field` | Label above, 13px 500 ink-2, never a placeholder used as the label. One error line below in neg. Groups `Input`, `AmountInput`, `Select`, `DateInput`, `Picker`. **One field look for all of them:** `surface` background, 1px `line-strong` border, r-md, 36px. Hover: border `ink-3`. Focus: border `accent` plus the focus ring. Error: border `neg`, background `neg-soft`. Disabled: `surface-2`, text `ink-3`. |
 | `Select` | Short fixed lists (entry type, month). Radix Select with the same trigger as a field and the same popover as `Picker`. Never a native `<select>`. |
 | `AmountInput` | Right-aligned, tabular, with a "Rs" prefix. Accepts `1,250`, `1250.5` and calculator expressions (`1200+350`), and shows the parsed value on blur. Emits integer paisa. |
 | `Picker` | Searchable list in a popover (Radix Popover + cmdk). Used for accounts, people and items. Shows the code or kind as meta. Keyboard: arrows, Enter, Esc. |
@@ -127,11 +134,17 @@ Each component lives in `src/ui/` and is dumb: props in, events out, with no dat
 | `BarChart` / `LineChart` / `Donut` | Own SVG components, ported from the prototype's `UI.chart` and `UI.donut`. Thin 1px grid lines, axis labels in xs ink-3, a tooltip on hover, and an empty state. Donut stroke is 7. No chart library. |
 | `CommandPalette` | Ctrl K, cmdk. Searches pages, people, accounts, items and entries. |
 
+## 3a. Overview
+
+1. A `KpiStrip` of four cells: net profit for the period, income, expenses, cash and bank. Each meta line compares with the same span of the previous period.
+2. `main-side` row: the income and expense chart (Bars, Trend, Net) beside To collect (total, the four age buckets as bars, the top five people, and what you owe suppliers at the foot).
+3. `main-side` row: recent entries as a table beside Cash and bank (each account with a share bar, total at the foot) and Where money went.
+
 ## 4. Content rules
 
 - **Numbers:** International grouping (`1,250,000`). Show "Rs" in figures and totals, and omit it in table cells when the column header says "(Rs)". Show decimals only when they aren't `.00`. Negative numbers use `−` (U+2212), never brackets.
 - **Dates:** `20 Dec 2026` in lists. "Today" and "Yesterday" appear only in recent-activity lists. The business time zone is Asia/Karachi.
-- **Copy:**
+- **Copy:** short. A label, a figure and at most one short meta line. No explanatory sentences on screens; the help is the label.
   - Sentence case.
   - Buttons say the action: "Post entry", "Receive payment", "Close books".
   - Errors come from the database `message` as written.

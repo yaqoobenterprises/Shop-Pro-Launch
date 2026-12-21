@@ -131,8 +131,8 @@ test('signed-out visitors at the root see the landing page under the same CSP; s
     expect(await page.locator('script:not([src])').count()).toBe(0);
     await page.getByRole('link', { name: 'Create free account' }).first().waitFor();
     expect(await page.getByRole('link', { name: 'Create free account' }).first().getAttribute('href')).toBe('/sign-up');
-    await page.locator('#post').click();
-    await expect(page.locator('#today .entry')).toHaveCount(1);
+    // The hero shows the real product: its screenshot loads from this origin under the same CSP.
+    await expect.poll(() => page.locator('.frame img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     expect(await page.evaluate(() => (window as unknown as { cspErrors: string[] }).cspErrors)).toEqual([]);
     expect(errors).toEqual([]); expect(external).toEqual([]);
     await page.evaluate(() => localStorage.setItem('sb-iqbkrcgntlaphsjxwtnn-auth-token', JSON.stringify({ refresh_token: 'r', access_token: 'a', expires_at: 1, user: { id: '00000000-0000-4000-8000-000000000001' } })));
