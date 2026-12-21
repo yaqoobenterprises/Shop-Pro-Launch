@@ -130,7 +130,7 @@ describe('mixed-ledger invariant', () => {
   beforeAll(async () => { f=await fixture(); });
   afterAll(async () => { await f?.db.close(); });
   it('trial balance nets exactly zero after each of 300 seeded random entries', async () => {
-    let state=20261220;
+    let state=20261220, refused=0;
     const next=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state;};
     for(let n=0;n<300;n++) {
       const amount=1+next()%100000, q=1+next()%5, kind=next()%12;
@@ -143,11 +143,13 @@ describe('mixed-ledger invariant', () => {
         ['transfer',{amount,from_account_id:f.byRole.cash,to_account_id:f.byCode[1010]}],
         ['journal',{lines:[{account_id:f.byRole.cash,debit:amount,credit:0},{account_id:f.byCode[4020],debit:0,credit:amount}]}],
       ];
-      await f.post(...choices[kind]!);
+      // Sales beyond stock are refused (audit F-001); the books must still balance after every attempt.
+      await f.post(...choices[kind]!).catch((e: Error) => { if (!/in stock/.test(e.message)) throw e; refused++; });
       const balances=await f.balances();
       expect(balances.reduce((s,a)=>s+BigInt(a.debit)-BigInt(a.credit),0n),`entry ${n+1}`).toBe(0n);
     }
-    expect((await f.db.query('select count(*)::int n from public.entries')).rows).toEqual([{n:300}]);
+    expect(refused).toBeGreaterThan(0);
+    expect((await f.db.query('select count(*)::int n from public.entries')).rows).toEqual([{n:300-refused}]);
     const counts=(await f.db.query<any>('select kind,count(*)::int n from public.entries group by kind')).rows;
     expect(counts).toHaveLength(10);
   });

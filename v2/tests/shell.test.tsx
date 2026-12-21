@@ -167,21 +167,31 @@ it("route error boundary provides an actionable reload instead of a blank page",
   expect(screen.getByText("This page could not open")).toBeTruthy(); expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
 });
 
-it("verification submits at six digits, preserves wrong code and enforces the 60-second resend cooldown", async () => {
+it("verification asks for the email when opened fresh, takes 6 to 8 digit codes, keeps a wrong code and enforces the resend cooldown (audit F-009)", async () => {
+  sessionStorage.clear();
   const r = await runtime("verify");
-  vi.spyOn(r.auth.client.auth, "verifyOtp").mockResolvedValue({ data: { user: null, session: null }, error: { code: "otp_expired" } } as never);
+  const verify = vi.spyOn(r.auth.client.auth, "verifyOtp").mockResolvedValue({ data: { user: null, session: null }, error: { code: "otp_expired" } } as never);
   const resend = vi.spyOn(r.auth.client.auth, "resend");
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await act(async () => { mount(r); });
+  expect(screen.getByText("Enter your email and the code we sent to it")).toBeTruthy();
   expect((screen.getByRole("button", { name: "Resend in 60 s" }) as HTMLButtonElement).disabled).toBe(true);
-  await act(async () => { fireEvent.change(screen.getByLabelText("6-digit code"), { target: { value: "000000" } }); });
+  // Six digits wait for the button (the provider may send eight); a missing email is asked for first.
+  await act(async () => { fireEvent.change(screen.getByLabelText("Code from the email"), { target: { value: "000000" } }); });
+  expect(verify).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Verify" })); });
+  expect(screen.getByText("Enter a valid email")).toBeTruthy(); expect(verify).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.change(screen.getByLabelText("Email"), { target: { value: "owner@example.test" } }); });
+  // Eight digits submit by themselves.
+  await act(async () => { fireEvent.change(screen.getByLabelText("Code from the email"), { target: { value: "12345678" } }); });
+  expect(verify).toHaveBeenCalledWith({ email: "owner@example.test", token: "12345678", type: "signup" });
   expect(screen.getByText("That code didn't work. Try the newest code")).toBeTruthy();
-  expect(fieldValue("6-digit code")).toBe("000000");
+  expect(fieldValue("Code from the email")).toBe("12345678");
   for (let n = 0; n < 18; n++) await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   expect(screen.getByRole("button", { name: "Resend in 42 s" })).toBeTruthy();
   for (let n = 0; n < 42; n++) await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Resend" })); });
-  expect(resend).toHaveBeenCalledOnce(); expect(screen.getByRole("button", { name: "Resend in 60 s" })).toBeTruthy();
+  expect(resend).toHaveBeenCalledWith({ type: "signup", email: "owner@example.test" }); expect(screen.getByRole("button", { name: "Resend in 60 s" })).toBeTruthy();
 });
 it.each([false, true])("forgot password hides account existence, unknown=%s", async unknown => {
   const r = await runtime("forgot");

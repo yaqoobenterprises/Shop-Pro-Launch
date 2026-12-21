@@ -19,8 +19,8 @@ export function filterTransactions(index: ReturnType<typeof transactionIndex>, q
   return index.filter(({ entry: e, search: text }) => (!e.deleted_at || showDeleted) && e.date >= period.from && e.date <= period.to &&
     (type === "all" || (types[type] ?? [type]).includes(e.kind)) && (!search || text.includes(search)));
 }
-export function groupedTransactions(entries: Entry[]) {
+export function groupedTransactions(book: Book, entries: Entry[]) {
   const days = new Map<string, Entry[]>();
   for (const e of entries) { const day = days.get(e.date); if (day) day.push(e); else days.set(e.date, [e]); }
-  return [...days].map(([date, entries]) => ({ date, entries, ...flowTotals(entries) }));
+  return [...days].map(([date, entries]) => ({ date, entries, ...flowTotals(book, entries) }));
 }

@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { Printer, Pencil, Trash2 } from "lucide-react";
-import { useBook, useWorkspace } from "../../data/hooks";
+import { useEffect, useState } from "react";
+import { Printer, Pencil, Trash2, Undo2 } from "lucide-react";
+import { useBook, useRuntime, useWorkspace } from "../../data/hooks";
 import type { Entry } from "../../engine/types";
 import { object } from "../../engine/validation";
 import { formatMoney } from "../../lib/money";
@@ -11,7 +11,42 @@ import { toast } from "../../ui/Toast";
 import { describeEntry, kindLabels } from "../describe";
 import { escapeHtml } from "../books/common";
 import { EntryNumber, dateLabel, entryTime, money } from "./shared";
+import { useRouter } from "../navigation";
 import type { Book } from "../../engine/book";
+
+
+type Snapshot = { amount?: number | string; date?: string; memo?: string; input?: unknown; deleted_at?: string | null } | null;
+export type HistoryRow = { id: number; action: "create" | "edit" | "delete" | "restore"; actor: string | null; at: string; before: Snapshot; after: Snapshot; who?: string };
+const historyTime = new Intl.DateTimeFormat("en-PK", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Karachi" });
+/** What an edit changed, in the owner's words: "Amount Rs 500 → Rs 600". */
+export function historyChanges(before: Snapshot, after: Snapshot): string[] {
+  if (!before || !after) return [];
+  const out: string[] = [];
+  if (Number(before.amount) !== Number(after.amount)) out.push(`Amount Rs ${formatMoney(Number(before.amount))} → Rs ${formatMoney(Number(after.amount))}`);
+  if (before.date !== after.date) out.push(`Date ${dateLabel(before.date ?? "")} → ${dateLabel(after.date ?? "")}`);
+  if ((before.memo ?? "") !== (after.memo ?? "")) out.push(`Note “${before.memo || "none"}” → “${after.memo || "none"}”`);
+  if (!out.length && JSON.stringify(before.input) !== JSON.stringify(after.input)) out.push("Account or details changed");
+  return out;
+}
+const actionLabel = { create: "Created", edit: "Edited", delete: "Deleted", restore: "Restored" } as const;
+/** The entry's change history from the server (audit F-003). Null while loading; empty when offline or older than the record. */
+function useEntryHistory(org: string, entry: string) {
+  const { auth } = useRuntime(), [rows, setRows] = useState<HistoryRow[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const r = await auth.client.from("entry_history").select("id,action,actor,at,before,after").eq("org_id", org).eq("entry_id", entry).order("id");
+        if (r.error) throw r.error;
+        const data = (r.data ?? []) as HistoryRow[], ids = [...new Set(data.map(x => x.actor).filter((x): x is string => !!x))];
+        const names = ids.length ? ((await auth.client.from("profiles").select("user_id,name").in("user_id", ids)).data ?? []) as { user_id: string; name: string }[] : [];
+        if (live) setRows(data.map(x => ({ ...x, who: names.find(n => n.user_id === x.actor)?.name || "Someone" })));
+      } catch { if (live) setRows([]); }
+    })();
+    return () => { live = false; };
+  }, [auth, org, entry]);
+  return rows;
+}
 
 type ReceiptLine = { label: string; detail?: string; amount: number };
 /** What a receipt shows: the business, what was sold or paid, how, and the total. */
@@ -52,8 +87,9 @@ hr{border:0;border-top:1px dashed darkgray;margin:12px 0}table{width:100%;border
 /** Opens from any entry row: the entry as a receipt, with Print, Edit and Delete. */
 export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit: () => void; onClose: () => void }) {
   const book = useBook(b => b)!, { book: writes } = useWorkspace();
-  const [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
-  const r = receiptOf(book, entry), lines = book.lines.get(entry.id) ?? [];
+  const [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false), router = useRouter();
+  const returnable = entry.kind === "sale" && !entry.deleted_at && Array.isArray(object(entry.input).items);
+  const r = receiptOf(book, entry), lines = book.lines.get(entry.id) ?? [], changes = useEntryHistory(book.organization.id, entry.id);
   async function remove() {
     if (!writes || busy) return;
     setBusy(true);
@@ -66,6 +102,7 @@ export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit:
   }
   return <Drawer title={`${r.kind}${entry.no ? ` #${entry.no}` : ""}`} open onOpenChange={open => { if (!open && !busy) onClose(); }} footer={<>
     <Button variant="danger" disabled={busy || !!entry.deleted_at} onClick={() => setConfirm(true)}><Trash2 />Delete</Button>
+    {returnable && <Button onClick={() => { onClose(); router.navigate(`/entry?kind=sale_return&sale=${entry.id}`); }}><Undo2 />Return items</Button>}
     <Button onClick={() => { if (!printReceipt(r)) toast("Allow pop-ups to print"); }}><Printer />Print or PDF</Button>
     <Button variant="primary" disabled={!!entry.deleted_at} onClick={onEdit}><Pencil />Edit</Button>
   </>}>
@@ -85,6 +122,12 @@ export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit:
       <details className="receipt-journal"><summary>Journal</summary>
         <table aria-label="Journal lines"><thead><tr><th>Account</th><th className="numeric">Debit (Rs)</th><th className="numeric">Credit (Rs)</th></tr></thead>
           <tbody>{lines.map(l => <tr key={l.id}><td>{book.accounts.get(l.account_id)?.name}{l.person_id && <small className="meta">{book.people.get(l.person_id)?.name}</small>}</td><td className="numeric">{l.debit ? formatMoney(l.debit) : ""}</td><td className="numeric">{l.credit ? formatMoney(l.credit) : ""}</td></tr>)}</tbody></table>
+      </details>
+      <details className="receipt-journal receipt-history"><summary>History</summary>
+        {changes === null ? <p className="meta">Loading…</p> : changes.length ? <ol className="history-list">{changes.map(h => <li key={h.id}>
+          <span><strong>{actionLabel[h.action]}</strong> by {h.who} <span className="meta">· {historyTime.format(Date.parse(h.at))}</span></span>
+          {historyChanges(h.before, h.after).map(c => <span key={c} className="meta">{c}</span>)}
+        </li>)}</ol> : <p className="meta">No changes recorded. Changes are kept from 22 Dec 2026, and show when you are online.</p>}
       </details>
     </article>
     {confirm && <Dialog open title={`Delete entry ${entry.no ? `#${entry.no}` : "waiting to sync"}?`} onOpenChange={v => { if (!v) setConfirm(false); }} footer={<><Button onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => void remove()}>Delete</Button></>}>{null}</Dialog>}

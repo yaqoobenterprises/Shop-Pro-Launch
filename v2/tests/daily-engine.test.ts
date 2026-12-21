@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { performance } from "node:perf_hooks";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { Book } from "../src/engine/book";
-import { EngineError, kinds, type Draft } from "../src/engine/types";
+import { EngineError, kinds } from "../src/engine/types";
 import { accountBalances, ageing, ledger, profitAndLoss } from "../src/engine/reports";
-import { dailySeries, flowTotals, itemDefaultCost, itemRowTotals, overviewReport, peopleSummary, percentageChange, personStatement, popularAccounts, previewDraft, previousPeriod } from "../src/engine/daily-reports";
+import { cashMovement, dailySeries, flowTotals, itemDefaultCost, itemRowTotals, overviewReport, peopleSummary, percentageChange, personStatement, popularAccounts, previewDraft, previousPeriod } from "../src/engine/daily-reports";
 import { dailyRows, sampleBook } from "../src/dev/daily-fixture";
 import { describeEntry, kindLabels } from "../src/app/describe";
 import { freshDraft, formFromEntry, toDraft } from "../src/app/daily/draft";
@@ -77,9 +77,10 @@ describe("daily entry drafts and exact engine previews", () => {
 describe("daily reports, descriptions and exports", () => {
   it.each(kinds)("describeEntry handles %s with its derived amount", kind => {
     const s = setup(), e = s.b.post({ id: crypto.randomUUID(), kind: "sale", date: s.b.today, input: { amount: 5050, income_account_id: s.income, money_account_id: s.cash } });
+    // The direction comes from the posted cash line (a Rs 50.50 cash receipt), whatever the kind says.
     const entry = { ...e, kind, input: {}, person_ids: [s.customer] };
     const d = describeEntry(s.b, entry);
-    expect(d).toEqual({ title: kindLabels[kind], who: "Ahmed Khan", sub: kind === "transfer" ? "Transfer ·  → " : kind === "opening" ? kindLabels.opening : `${kindLabels[kind]} · Credit`, flow: ["sale", "receive", "owner_in", "loan_in", "purchase_return"].includes(kind) ? "in" : ["sale_return", "purchase", "expense", "pay", "owner_out", "loan_out"].includes(kind) ? "out" : "none", amount: 5050 });
+    expect(d).toEqual({ title: kindLabels[kind], who: "Ahmed Khan", sub: kind === "transfer" ? "Transfer ·  → " : kind === "opening" ? kindLabels.opening : `${kindLabels[kind]} · Credit`, flow: "in", amount: 5050 });
   });
   it("overview KPI values and pending notes equal authoritative report inputs", () => {
     const b = sampleBook(), p = { from: "2026-12-01", to: "2026-12-20" }, r = overviewReport(b, p);
@@ -136,7 +137,7 @@ describe("daily reports, descriptions and exports", () => {
     const changed = transactionIndex(b);
     expect(filterTransactions(changed, "", "all", p).some(r => r.entry.id === entry.id)).toBe(false);
     expect(filterTransactions(changed, "", "all", p, true).some(r => r.entry.id === entry.id)).toBe(true);
-    for (const group of groupedTransactions([...b.entries.values()])) expect({ incoming: group.incoming, outgoing: group.outgoing }).toEqual(flowTotals(group.entries));
+    for (const group of groupedTransactions(b, [...b.entries.values()])) expect({ incoming: group.incoming, outgoing: group.outgoing }).toEqual(flowTotals(b, group.entries));
   });
   it("CSV uses BOM, one row per line, exact decimals and prototype formula/quote escaping", () => {
     expect(csvCell("=SUM(1)")).toBe('"\'=SUM(1)"'); expect(csvCell('A "quote"')).toBe('"A ""quote"""');
@@ -157,5 +158,38 @@ describe("daily reports, descriptions and exports", () => {
     mkdirSync(".artifacts", { recursive: true }); writeFileSync(".artifacts/06-transactions-performance.json", JSON.stringify({ entries: 10000, indexMs, results }, null, 2));
     console.info(`Daily transactions 10k index ${indexMs.toFixed(2)} ms; filter max ${Math.max(...results.map(r => r.milliseconds)).toFixed(2)} ms`);
     for (const r of results) expect(r.milliseconds).toBeLessThan(100);
+  });
+});
+describe("cash movement (audit F-002)", () => {
+  it("counts only money that reached or left cash and bank", () => {
+    const { b, cash, bank, income, customer: person } = setup();
+    const credit = b.post({ id: crypto.randomUUID(), kind: "sale", date: "2026-12-20", input: { amount: 100000, income_account_id: income, person_id: person } });
+    const paid = b.post({ id: crypto.randomUUID(), kind: "sale", date: "2026-12-20", input: { amount: 20000, income_account_id: income, money_account_id: cash } });
+    const moved = b.post({ id: crypto.randomUUID(), kind: "transfer", date: "2026-12-20", input: { amount: 5000, from_account_id: cash, to_account_id: bank } });
+    const journal = b.post({ id: crypto.randomUUID(), kind: "journal", date: "2026-12-20", input: { lines: [{ account_id: b.roleAccount("drawings").id, debit: 10000, credit: 0 }, { account_id: cash, debit: 0, credit: 10000 }] } });
+    expect(cashMovement(b, credit)).toBe(0);
+    expect(cashMovement(b, paid)).toBe(20000);
+    expect(cashMovement(b, moved)).toBe(0);
+    expect(cashMovement(b, journal)).toBe(-10000);
+    expect(flowTotals(b, [credit, paid, moved, journal])).toEqual({ incoming: 20000, outgoing: 10000 });
+    expect(describeEntry(b, credit).flow).toBe("none");
+  });
+});
+describe("return cost and stock rules in the app engine (audit F-001, mirrors the database)", () => {
+  it("a full return of a sale restores profit and stock value exactly; selling beyond stock is refused", () => {
+    const { b, cash } = setup();
+    const rice = [...b.items.values()].find(i => i.name === "Basmati rice")!.id;
+    const value = () => b.stock(rice).value, qty = () => b.stock(rice).qtyMilli;
+    b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T01:00:00Z", kind: "purchase", date: "2026-12-20", input: { money_account_id: cash, items: [{ item_id: rice, qtyMilli: 1000, unit_cost: 10000 }] } });
+    b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T02:00:00Z", kind: "purchase", date: "2026-12-20", input: { money_account_id: cash, items: [{ item_id: rice, qtyMilli: 1000, unit_cost: 30000 }] } });
+    const v0 = value(), q0 = qty(), p0 = profitAndLoss(b, "2026-01-01", "2026-12-31").reduce((n, r) => n + (r.type === "income" ? r.amount : -r.amount), 0);
+    const sale = b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T03:00:00Z", kind: "sale", date: "2026-12-20", input: { money_account_id: cash, items: [{ item_id: rice, qtyMilli: 2000, unit_price: 50000 }] } });
+    const back = b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T04:00:00Z", kind: "sale_return", date: "2026-12-20", input: { money_account_id: cash, sale_id: sale.id, items: [{ item_id: rice, qtyMilli: 2000, unit_price: 50000 }] } });
+    expect(value()).toBe(v0); expect(qty()).toBe(q0);
+    expect(profitAndLoss(b, "2026-01-01", "2026-12-31").reduce((n, r) => n + (r.type === "income" ? r.amount : -r.amount), 0)).toBe(p0);
+    expect(() => b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T05:00:00Z", kind: "sale_return", date: "2026-12-20", input: { money_account_id: cash, sale_id: sale.id, items: [{ item_id: rice, qtyMilli: 1000, unit_price: 50000 }] } })).toThrow(/Only 0 left to return from sale #/);
+    expect(() => b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T06:00:00Z", kind: "sale", date: "2026-12-20", input: { money_account_id: cash, items: [{ item_id: rice, qtyMilli: q0 + 1000, unit_price: 50000 }] } })).toThrow(/Not enough Basmati rice in stock/);
+    expect(() => b.remove(sale.id)).toThrow(/has returns. Delete them first/);
+    expect(back.kind).toBe("sale_return");
   });
 });

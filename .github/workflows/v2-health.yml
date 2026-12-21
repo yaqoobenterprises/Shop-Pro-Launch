@@ -1,0 +1,23 @@
+name: v2 health
+# Read-only checks of the live v2 app and of the nightly backup's freshness (audit F-008).
+# A failed scheduled run emails the repository owner. Accounting invariants are checked by the
+# nightly snapshot itself, which refuses to publish when they fail.
+on:
+  schedule:
+    - cron: '43 */6 * * *'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  health:
+    name: v2 health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/operations/v2-health.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

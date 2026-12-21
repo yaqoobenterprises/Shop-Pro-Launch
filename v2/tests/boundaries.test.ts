@@ -74,11 +74,15 @@ describe('chronology, rounding and database helper boundaries', () => {
     const a=(await rpc(f.db,'save_item',f.org,{id:uid(),name:'Old stock',income_account_id:f.byCode[4010]})).id;
     const b=(await rpc(f.db,'save_item',f.org,{id:uid(),name:'New stock',income_account_id:f.byCode[4010]})).id;
     const purchase=await f.post('purchase',{items:[{item_id:a,qty:2,unit_cost:123}],money_account_id:f.byRole.cash},'2020-03-01');
+    await f.post('purchase',{items:[{item_id:b,qty:1,unit_cost:150}],money_account_id:f.byRole.cash},'2020-03-01');
     const old=await f.post('sale',{items:[{item_id:a,qty:1,unit_price:200}],money_account_id:f.byRole.cash},'2020-03-02');
     const newer=await f.post('sale',{items:[{item_id:b,qty:1,unit_price:200}],money_account_id:f.byRole.cash},'2020-03-02');
-    await f.edit(purchase,{input:{items:[{item_id:b,qty:2,unit_cost:123}],money_account_id:f.byRole.cash}});
-    expect((await f.lines(old.id)).find(l=>l[0]===5000)).toBeUndefined();
-    expect((await f.lines(newer.id)).find(l=>l[0]===5000)).toEqual([5000,123,0,null,null,null]);
+    // Moving one unit of the purchase to item B rebuilds both chains: A keeps its cost, B averages 150 and 130.
+    await f.edit(purchase,{input:{items:[{item_id:a,qty:1,unit_cost:123},{item_id:b,qty:1,unit_cost:130}],money_account_id:f.byRole.cash}});
+    expect((await f.lines(old.id)).find(l=>l[0]===5000)).toEqual([5000,123,0,null,null,null]);
+    expect((await f.lines(newer.id)).find(l=>l[0]===5000)).toEqual([5000,140,0,null,null,null]);
+    // Moving all of it to B would leave A's sale without stock: refused (audit F-001).
+    await expect(f.edit(purchase,{input:{items:[{item_id:b,qty:2,unit_cost:123}],money_account_id:f.byRole.cash}})).rejects.toThrow(/Not enough Old stock in stock/);
   });
   it('helper parsing, positions, timezone and setup errors follow the task contracts', async () => {
     await f.db.exec('reset role');

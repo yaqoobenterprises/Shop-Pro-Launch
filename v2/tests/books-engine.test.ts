@@ -1,7 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { Book } from "../src/engine/book";
-import { kinds } from "../src/engine/types";
 import { accountBalances, ledger, profitAndLoss, stockOnHand, stockCard } from "../src/engine/reports";
 import { inventoryReport, adjustmentPreview, stockCardReport, duesReport, journalTotals, ledgerReport, accountsReport, profitReport, balanceSheetReport, roundedUnitCost } from "../src/engine/books-reports";
 import { booksSampleBook } from "../src/dev/books-fixture";

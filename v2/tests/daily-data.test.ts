@@ -8,7 +8,7 @@ import { accountBalances } from "../src/engine/reports";
 import { inputFromSql, object } from "../src/engine/validation";
 import { ordered } from "../src/data/outbox";
 import type { Draft } from "../src/engine/types";
-import type { ServerEntry, Transport } from "../src/data/types";
+import type { Transport } from "../src/data/types";
 const cleanups: (() => void)[] = [];
 afterEach(() => { for (const fn of cleanups.splice(0).reverse()) fn(); });
 async function sandbox() {

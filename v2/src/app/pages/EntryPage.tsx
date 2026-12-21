@@ -14,7 +14,7 @@ import { Link } from "../navigation";
 import { kindLabels } from "../describe";
 import { EntryForm } from "../daily/EntryForm";
 import { entryError } from "../daily/EntryDrawer";
-import { freshDraft, moreKinds, primaryKinds, quickKinds, toDraft } from "../daily/draft";
+import { freshDraft, moreKinds, primaryKinds, quickKinds, returnOf, toDraft } from "../daily/draft";
 import { EntryList, HeaderActions, PendingNote, money, useQuery } from "../daily/shared";
 /** Today shows the latest few; the rest are one click away on Transactions. */
 const TODAY_ROWS = 6;
@@ -22,7 +22,9 @@ export default function EntryPage() {
   const book = useBook(b => b)!, { book: writes } = useWorkspace(), { params, set } = useQuery();
   const selected = params.get("kind") as EntryKind, kind = quickKinds.includes(selected) ? selected : "sale";
   const person = params.get("person") ?? "", method = params.get("method"), itemId = params.get("item"), mode = params.get("mode"), amount = params.get("amount");
+  const returnSale = params.get("sale") ? book.entries.get(params.get("sale")!) : undefined;
   const prefill = (date = book.today) => {
+    if (kind === "sale_return" && returnSale?.kind === "sale" && !returnSale.deleted_at) return returnOf(book, returnSale);
     const fresh = { ...freshDraft(book, kind, date), person, ...(method === "credit" ? { method: "credit" as const, account: "" } : {}) }, item = itemId ? book.items.get(itemId) : null;
     if (["sale", "purchase", "sale_return", "purchase_return"].includes(kind) && (mode === "items" || item)) fresh.mode = "items";
     if (item) fresh.rows = [{ key: crypto.randomUUID(), item: item.id, qty: "1", price: formatMoney(kind === "purchase" || kind === "purchase_return" ? itemDefaultCost(book, item.id, date) : item.sale_price) }];
@@ -34,7 +36,7 @@ export default function EntryPage() {
   const form = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setQ(old => ({ ...prefill(old.date), amount: amount ?? old.amount, memo: old.memo })); setErrors({});
-  }, [kind, person, method, itemId, mode, amount]);
+  }, [kind, person, method, itemId, mode, amount, returnSale?.id]);
   const today = useMemo(() => [...book.entries.values()].filter(e => !e.deleted_at && e.date === book.today && e.kind !== "close").sort(compare).reverse(), [book]);
   const totals = profitSummary(book, { from: book.today, to: book.today });
   async function post() {
