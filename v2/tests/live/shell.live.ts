@@ -56,7 +56,7 @@ it("real browser signup, setup with Rs 15,000, sync, sign-out and sign-in keeps 
     await page.getByRole("button", { name: "Post entry", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "Sale · Rs 1,550" }).waitFor();
     await page.getByRole("complementary", { name: "Workspace" }).getByRole("link", { name: "Overview", exact: true }).click();
-    await page.locator(".hero-stat").filter({ has: page.getByText("Income", { exact: true }) }).getByText("Rs 1,550", { exact: true }).waitFor();
+    await page.locator(".kpi-cell").filter({ has: page.getByText("Income", { exact: true }) }).getByText("Rs 1,550", { exact: true }).waitFor();
     await page.getByRole("complementary", { name: "Workspace" }).getByText("Synced", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     // With its only sale undone, the shop is back to the first-run checklist.

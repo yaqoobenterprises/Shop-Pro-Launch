@@ -84,8 +84,8 @@ export function Shell({ title, children, onReview }: { title: string; children: 
     { label: "Settings", onSelect: () => go("/settings") },
     { label: dark ? "Light theme" : "Dark theme", onSelect: toggle },
     { label: "Keyboard shortcuts", onSelect: () => setKeys(true) },
-    { label: "Remove books from this computer…", onSelect: () => { void requestRemove(); }, danger: true },
     { label: "Sign out", onSelect: () => { void requestOut(); } },
+    { label: "Remove books from this computer…", onSelect: () => { void requestRemove(); }, danger: true },
   ]} />;
   const businessHeader = <div className="business-header"><Menu onOpenChange={captureRoute} onCloseAutoFocus={focusAfterNavigation} trigger={<button type="button" className="business-button" aria-label="Switch business" disabled={!session}><strong>{business?.name ?? "Your business"}</strong><ChevronsUpDown /></button>} items={[
     ...org.businesses.map(b => ({ label: b.name, disabled: b.id === org.selected, onSelect: () => { org.select(b.id); } })),
@@ -103,7 +103,7 @@ export function Shell({ title, children, onReview }: { title: string; children: 
   return <div className="app-shell"><a className="skip-link" href="#page-title">Skip to content</a>
     <aside className="sidebar" aria-label="Workspace"><Link href="/overview" className="brand-link"><Brand /></Link>{businessHeader}<Button variant={newEntryVariant} onClick={() => go("/entry")}><Plus />New entry</Button>{navigation()}{account}</aside>
     <header className="mobile-topbar"><Button variant="ghost" iconOnly aria-label="Open navigation" onClick={() => { captureRoute(true); setDrawer(true); }}><MenuIcon /></Button>{businessHeader}<Button variant="ghost" iconOnly aria-label="Search" onClick={() => openPalette(true)}><Search /></Button>{account}</header>
-    <main className="workspace-content"><div className="page-header"><h1 id="page-title" tabIndex={-1}>{title}</h1><div id="page-actions" className="row page-actions" /><Button className="desktop-search" variant="ghost" onClick={() => openPalette(true)}><Search />Search <kbd>Ctrl K</kbd></Button>{palette && <Suspense fallback={null}><CommandPalette open onOpenChange={openPalette} onCloseAutoFocus={focusAfterNavigation} items={commands} trigger={false} /></Suspense>}</div>{error && !remove && !out && <p role="alert" className="error">{error}</p>}{children}</main>
+    <main className="workspace-content"><div className="page-header"><h1 id="page-title" tabIndex={-1}>{title}</h1><button type="button" className="desktop-search" aria-label="Search" aria-keyshortcuts="Control+K" onClick={() => openPalette(true)}><Search aria-hidden="true" /><span>Search</span><kbd>Ctrl K</kbd></button><div id="page-actions" className="row page-actions" />{palette && <Suspense fallback={null}><CommandPalette open onOpenChange={openPalette} onCloseAutoFocus={focusAfterNavigation} items={commands} trigger={false} /></Suspense>}</div><div className="page-body">{error && !remove && !out && <p role="alert" className="error">{error}</p>}{children}</div></main>
     {route.path !== "/entry" && <div className="mobile-new"><Button variant={newEntryVariant} onClick={() => go("/entry")}><Plus />New entry</Button></div>}
     {drawer && <Drawer title="Navigation" onCloseAutoFocus={focusAfterNavigation} open={drawer} onOpenChange={setDrawer}><div className="drawer-navigation"><Brand />{navigation()}</div></Drawer>}
     {keys && <Dialog title="Keyboard shortcuts" open={keys} onOpenChange={setKeys}><dl className="shortcut-list">{shortcuts.map(([key, label]) => <div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl></Dialog>}

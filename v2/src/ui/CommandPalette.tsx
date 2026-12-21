@@ -44,7 +44,7 @@ export function CommandPalette({
   }, [disabled, onOpenChange]);
   return (
     <Dialog
-      title="Search Shop Pro"
+      title="Search"
       open={open}
       onOpenChange={setOpen}
       onCloseAutoFocus={onCloseAutoFocus}
@@ -57,7 +57,7 @@ export function CommandPalette({
       <Command loop>
         <Command.Input
           aria-label="Search pages, people, accounts, items and entries"
-          placeholder="Search Shop Pro"
+          placeholder="Pages, people, accounts or items"
         />
         <Command.List>
           <Command.Empty>No matches</Command.Empty>

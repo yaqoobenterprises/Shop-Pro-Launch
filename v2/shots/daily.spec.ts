@@ -10,7 +10,9 @@ async function prepare(page: Page, scenario: string) {
   await expect(page.locator("#page-title")).toBeVisible();
   await expect(page.getByRole("button", { name: "Switch business" })).toHaveText("Raza General Store");
   // Overview content (not only the page title) must be on screen before the shot and axe run.
-  if (scenario === "overview" || scenario === "first-run") await expect(page.locator(".overview .card").first()).toBeVisible();
+  if (scenario === "overview" || scenario === "first-run") await expect(page.locator(".overview-page .card").first()).toBeVisible();
+  // Lists draw after the first sync; the shot waits for the table, not just the page title.
+  if (scenario === "transactions" || scenario === "people") await expect(page.getByRole("table").first()).toBeVisible();
   if (["sale", "preview"].includes(scenario)) await page.getByLabel("Amount", { exact: true }).fill("1200+350");
   if (scenario === "credit") {
     await page.getByLabel("Amount", { exact: true }).fill("2500");

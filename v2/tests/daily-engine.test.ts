@@ -3,7 +3,7 @@ import { performance } from "node:perf_hooks";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { Book } from "../src/engine/book";
 import { EngineError, kinds, type Draft } from "../src/engine/types";
-import { accountBalances, ledger, profitAndLoss } from "../src/engine/reports";
+import { accountBalances, ageing, ledger, profitAndLoss } from "../src/engine/reports";
 import { dailySeries, flowTotals, itemDefaultCost, itemRowTotals, overviewReport, peopleSummary, percentageChange, personStatement, popularAccounts, previewDraft, previousPeriod } from "../src/engine/daily-reports";
 import { dailyRows, sampleBook } from "../src/dev/daily-fixture";
 import { describeEntry, kindLabels } from "../src/app/describe";
@@ -95,6 +95,12 @@ describe("daily reports, descriptions and exports", () => {
     expect(percentageChange(112000, 100000)).toBe(12); expect(percentageChange(10000, 0)).toBeNull();
     const sale = [...b.entries.values()].find(e => e.kind === "sale" && e.date === p.to)!;
     b.remove(sale.id); expect(overviewReport(b, p).pending).toBe(r.pending);
+  });
+  it("overview age buckets split what customers owe and add up to the receivable total", () => {
+    const b = sampleBook(), p = { from: "2026-12-01", to: "2026-12-20" }, r = overviewReport(b, p);
+    const aged = ageing(b, "receivable", p.to);
+    expect(r.buckets).toEqual({ d0_30: aged.reduce((n, a) => n + a.d0_30, 0), d31_60: aged.reduce((n, a) => n + a.d31_60, 0), d61_90: aged.reduce((n, a) => n + a.d61_90, 0), d90_plus: aged.reduce((n, a) => n + a.d90_plus, 0) });
+    expect(r.buckets.d0_30 + r.buckets.d31_60 + r.buckets.d61_90 + r.buckets.d90_plus).toBe(aged.reduce((n, a) => n + a.total, 0));
   });
   it.each([
     ["2026-12-01", "2026-12-31", "2026-11-01", "2026-11-30"],

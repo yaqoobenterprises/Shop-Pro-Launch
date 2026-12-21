@@ -147,7 +147,7 @@ it("shortcuts ignore inputs and modals; Ctrl K navigates; unknown route is insid
   fireEvent.keyDown(input, { key: "n" }); fireEvent.keyDown(input, { key: "k", ctrlKey: true });
   expect(router.getSnapshot().path).toBe("/overview"); expect(screen.queryByRole("dialog")).toBeNull(); input.remove();
   fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
-  await screen.findByRole("dialog", { name: "Search Shop Pro" });
+  await screen.findByRole("dialog", { name: "Search" });
   await userEvent.type(screen.getByRole("combobox"), "Journal");
   await userEvent.click(screen.getByRole("option", { name: "Journal" }));
   await screen.findByRole("heading", { name: "Journal" });

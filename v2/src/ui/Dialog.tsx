@@ -29,7 +29,20 @@ export function DialogPanel({
       {trigger && <Primitive.Trigger asChild>{trigger}</Primitive.Trigger>}
       <Primitive.Portal>
         <Primitive.Overlay className="scrim" />
-        <Primitive.Content className={`dialog-panel ${className}`} onCloseAutoFocus={onCloseAutoFocus}>
+        <Primitive.Content
+          className={`dialog-panel ${className}`}
+          onCloseAutoFocus={onCloseAutoFocus}
+          onOpenAutoFocus={(event) => {
+            // Start in the first field, not on the close button, so typing works at once (search, forms).
+            const field = (event.target as HTMLElement | null)?.querySelector<HTMLElement>(
+              ".panel-body input:not([type=checkbox]):not([disabled]), .panel-body textarea",
+            );
+            if (field) {
+              event.preventDefault();
+              field.focus();
+            }
+          }}
+        >
           <header className="panel-header row spread">
             <Primitive.Title asChild>
               <h2>{title}</h2>
