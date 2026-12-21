@@ -40,9 +40,9 @@ export function printReceipt(r: ReturnType<typeof receiptOf>) {
   page.opener = null;
   const row = (l: ReceiptLine) => `<tr><td>${escapeHtml(l.label)}${l.detail ? `<small>${escapeHtml(l.detail)}</small>` : ""}</td><td class="n">${escapeHtml(formatMoney(l.amount))}</td></tr>`;
   page.document.write(`<!doctype html><html lang="en"><meta charset="utf-8"><title>${escapeHtml(`${r.kind} ${r.no ? `#${r.no}` : ""}`)}</title>
-<style>body{font:14px/20px system-ui,sans-serif;color:#111;max-width:360px;margin:24px auto;padding:0 16px}h1{font-size:18px;line-height:24px;margin:0}p{margin:0}.m{color:#555;font-size:12px;line-height:16px}
+<style>body{font:14px/20px system-ui,sans-serif;color:#111;max-width:360px;margin:24px auto;padding:0 16px}h1{font-size:20px;line-height:28px;margin:0}p{margin:0}.m{color:#555;font-size:12px;line-height:16px}
 hr{border:0;border-top:1px dashed #999;margin:12px 0}table{width:100%;border-collapse:collapse}td{padding:4px 0;vertical-align:top}td small{display:block;color:#555;font-size:12px}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.t td{font-weight:600;font-size:16px;border-top:1px solid #111;padding-top:8px}dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0}dt{color:#555}dd{margin:0;text-align:right}</style>
+.t td{font-weight:600;font-size:15px;border-top:1px solid #111;padding-top:8px}dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0}dt{color:#555}dd{margin:0;text-align:right}</style>
 <body><h1>${escapeHtml(r.business)}</h1>${r.address ? `<p class="m">${escapeHtml(r.address)}</p>` : ""}${r.phone ? `<p class="m">${escapeHtml(r.phone)}</p>` : ""}<hr>
 <dl><dt>${escapeHtml(r.kind)}</dt><dd>${r.no ? `#${r.no}` : "Waiting to sync"}</dd><dt>Date</dt><dd>${escapeHtml(r.date)}${r.time ? `, ${escapeHtml(r.time)}` : ""}</dd>${r.person ? `<dt>Customer</dt><dd>${escapeHtml(r.person)}</dd>` : ""}${r.via ? `<dt>Paid by</dt><dd>${escapeHtml(r.via)}</dd>` : ""}</dl><hr>
 <table>${r.lines.map(row).join("")}<tr class="t"><td>Total</td><td class="n">Rs ${escapeHtml(formatMoney(r.total))}</td></tr></table>${r.memo ? `<hr><p class="m">${escapeHtml(r.memo)}</p>` : ""}<hr><p class="m">Thank you</p></body></html>`);
