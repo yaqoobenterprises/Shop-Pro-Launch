@@ -54,8 +54,9 @@ Font: **Onest** variable, self-hosted (`@fontsource-variable/onest`), with `font
 | `text-md` | 15 / 22 | 600 | card titles |
 | `text-lg` | 20 / 28 | 600 | page titles |
 | `text-fig` | 22 / 28 (24 / 30 at ≥ 1600px) | 600 | KPI figures |
+| `text-hero` | 32 / 40 | 600 | the one focal figure on Overview (net profit) |
 
-Letter spacing: −0.006em for body, −0.02em for 20px and above. Only these six sizes exist.
+Letter spacing: −0.006em for body, −0.02em for 20px and above. Only these seven sizes exist, and `text-hero` appears once per screen.
 
 ### Space, radius, elevation and layout
 
@@ -93,8 +94,11 @@ All motion uses CSS only, with the curve `cubic-bezier(.2,.8,.2,1)`.
 | Drawers | 240ms | slide |
 | Toasts | 200ms | — |
 | Page content | 200ms | fade only, once per route |
+| Overview cards | 320ms | fade with 8px rise, once, staggered by 30 to 60ms in reading order |
+| Share bars | 300ms | grow from the left once, by `transform` |
+| Button press | 120ms | 1px settle |
 
-Charts draw bars from 0 over 300ms once. Numbers never animate, and every animation is disabled under `prefers-reduced-motion`.
+Charts draw bars from 0 over 300ms once. Everything animates `transform` and `opacity` only. Numbers never animate, and every animation is disabled under `prefers-reduced-motion`.
 
 ## 3. Components
 
@@ -118,7 +122,7 @@ Each component lives in `src/ui/` and is dumb: props in, events out, with no dat
 | `Toast` | Bottom centre, ink background, with an optional single action ("Undo"). Lasts 5s. |
 | `Avatar` | Initials on surface-3, or a photo, in 24, 32 and 40px. Never random cartoon faces. |
 | `Badge` | xs, r-sm. Tones: neutral, pos, neg, warn. |
-| `Empty` | Small line icon, one title, an optional single action. No illustrations bigger than 72px. |
+| `Empty` | One title in plain words that says what is missing, and an optional single next step. No stock icon or illustration. |
 | `Skeleton` | Matches the final layout's blocks, with a shimmer at most 1.2s. Shown only after 150ms. |
 | `BarChart` / `LineChart` / `Donut` | Own SVG components, ported from the prototype's `UI.chart` and `UI.donut`. Thin 1px grid lines, axis labels in xs ink-3, a tooltip on hover, and an empty state. Donut stroke is 7. No chart library. |
 | `CommandPalette` | Ctrl K, cmdk. Searches pages, people, accounts, items and entries. |

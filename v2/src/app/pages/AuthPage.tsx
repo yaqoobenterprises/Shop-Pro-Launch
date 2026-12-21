@@ -74,7 +74,7 @@ export default function AuthPage() {
   const codePage = mode === "/verify" || mode === "/mfa";
   return <AuthFrame title={titles[mode] ?? "Sign in"}>
     {mode === "/sign-in" && state.ended && <p className="auth-notice" role="status">{sessionEnded}</p>}
-    {mode === "/sign-in" && !state.ended && <p className="auth-description">Welcome back. Your books are where you left them.</p>}
+    {mode === "/sign-in" && !state.ended && <p className="auth-description">Sign in to open your shop’s books on this device.</p>}
     {mode === "/sign-up" && <p className="auth-description">Free to use. Set up your shop in about a minute.</p>}
     {mode === "/forgot" && !sent && <p className="auth-description">Enter your email and we will send you a link to choose a new password.</p>}
     {mode === "/mfa" && <p className="auth-description">Enter the 6-digit code from your authenticator app</p>}

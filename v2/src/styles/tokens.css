@@ -27,6 +27,7 @@
   --text-md: 15px;
   --text-lg: 20px;
   --text-fig: 22px;
+  --text-hero: 32px;
   --size-fig: 22px;
   --line-xs: 16px;
   --line-sm: 18px;
@@ -34,6 +35,7 @@
   --line-md: 22px;
   --line-lg: 28px;
   --line-fig: 28px;
+  --line-hero: 40px;
   --weight-body: 450;
   --weight-title: 600;
   --tracking-body: -0.006em;
@@ -69,6 +71,7 @@
   --toast-ms: 200ms;
   --page-ms: 200ms;
   --chart-ms: 300ms;
+  --reveal-ms: 320ms;
 }
 
 /* Explicit and system themes share exactly the same values. */

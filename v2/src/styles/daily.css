@@ -93,3 +93,66 @@
 
 /* Keyboard hints mean nothing on a phone or tablet without a keyboard. */
 @media (hover: none), (max-width: 719px) { .postbar kbd { display: none; } }
+/* Overview: a main column (the focal profit figure with its chart, then recent entries) and a side column
+   (money, dues, spending). Each column stacks on its own, so no card is stretched to match another. */
+.overview { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: var(--space-4); align-items: start; }
+.overview-main, .overview-side { display: grid; gap: var(--space-4); min-width: 0; }
+.overview-hero { display: grid; gap: var(--space-5); padding: var(--space-6); }
+.hero-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); }
+.hero-figure-block { display: grid; gap: var(--space-1); }
+.hero-figure { font-size: var(--text-hero); line-height: var(--line-hero); font-weight: 600; letter-spacing: -0.02em; }
+.hero-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.hero-stat { display: grid; gap: var(--space-1); padding: var(--space-4) 0; color: var(--ink); }
+.hero-stat + .hero-stat { padding-left: var(--space-5); border-left: 1px solid var(--line); }
+.hero-stat:hover { text-decoration: none; }
+.hero-stat strong { transition: color var(--hover-ms) var(--ease); }
+.hero-stat:hover strong { color: var(--accent); }
+.hero-stat > .meta:first-child { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hero-stat strong { font-size: var(--text-lg); line-height: var(--line-lg); font-weight: 600; letter-spacing: -0.02em; }
+.side-total { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); }
+.side-subhead { margin: var(--space-4) 0 0; font-size: var(--text-xs); line-height: var(--line-xs); font-weight: 450; color: var(--ink-2); }
+.share-row { display: grid; gap: var(--space-2); padding: var(--space-3) 0; color: var(--ink); border-bottom: 1px solid var(--line); }
+.share-row:hover { text-decoration: none; color: var(--accent); }
+.share-row:last-of-type { border-bottom: 0; }
+/* Proportion bars grow from the left once, by transform only. */
+.share-bar { display: block; height: 4px; border-radius: var(--r-sm); background: var(--line); overflow: hidden; position: relative; }
+.share-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; transform-origin: left center; transform: scaleX(var(--share, 0)); animation: share-grow var(--chart-ms) var(--ease) both; }
+.share-bar.cash::after, .share-bar.income::after { background: var(--chart-in); }
+.share-bar.expense::after { background: var(--chart-out); }
+@keyframes share-grow { from { transform: scaleX(0); } }
+.payable-line { border-top: 1px solid var(--line); border-bottom: 0; color: var(--ink-2); }
+/* Overview cards rise in once, in reading order. */
+.reveal { animation: reveal-rise var(--reveal-ms) var(--ease) both; }
+.overview-main > .reveal:nth-child(2) { animation-delay: 60ms; }
+.overview-side > .reveal:nth-child(1) { animation-delay: 30ms; }
+.overview-side > .reveal:nth-child(2) { animation-delay: 90ms; }
+.overview-side > .reveal:nth-child(3) { animation-delay: 150ms; }
+@keyframes reveal-rise { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 1099px) { .overview { grid-template-columns: minmax(0, 1fr); } .overview-side { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; } }
+@media (max-width: 719px) {
+  .overview-hero { padding: var(--space-5); gap: var(--space-4); }
+  .hero-head { flex-direction: column; }
+  .hero-stat + .hero-stat { padding-left: var(--space-4); }
+  .hero-stat strong { font-size: var(--text-md); line-height: var(--line-md); }
+}
+@media (prefers-reduced-motion: reduce) { .reveal, .share-bar::after { animation: none; } }
+/* Phones: one column in the order a shopkeeper looks: profit, money, who owes, recent entries, spending. */
+@media (max-width: 719px) {
+  .overview { display: flex; flex-direction: column; align-items: stretch; }
+  .overview-main, .overview-side { display: contents; }
+  .ov-money { order: 2; } .ov-collect { order: 3; } .ov-recent { order: 4; } .ov-spend { order: 5; }
+}
+/* First run: a short checklist instead of a page of zeros. */
+.getting-started { display: grid; gap: var(--space-2); padding: var(--space-6); }
+.getting-started h2 { margin: 0; font-size: var(--text-lg); line-height: var(--line-lg); letter-spacing: -0.02em; }
+.start-steps { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; }
+.start-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-4) 0; border-top: 1px solid var(--line); }
+.step-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9999px; border: 1px solid var(--line-strong); font-size: var(--text-sm); color: var(--ink-2); }
+.start-steps li.done .step-mark { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.start-steps li.done .step-mark svg { width: 16px; height: 16px; }
+.start-steps li.done strong { color: var(--ink-2); }
+.step-text { display: grid; gap: 2px; }
+@media (max-width: 719px) { .getting-started { padding: var(--space-5); } .start-steps li { grid-template-columns: 28px minmax(0, 1fr); } .start-steps li > .button { grid-column: 2; justify-self: start; } }
+a.summary-row { transition: color var(--hover-ms) var(--ease); }
+a.summary-row:hover { text-decoration: none; }
+a.summary-row:hover > span:first-child { color: var(--accent); }
