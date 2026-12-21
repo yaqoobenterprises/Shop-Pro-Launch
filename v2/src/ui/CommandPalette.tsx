@@ -45,6 +45,7 @@ export function CommandPalette({
   return (
     <Dialog
       title="Search"
+      focusField
       open={open}
       onOpenChange={setOpen}
       onCloseAutoFocus={onCloseAutoFocus}

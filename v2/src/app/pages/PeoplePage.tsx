@@ -73,9 +73,9 @@ export default function PeoplePage() {
       <Card><Table label="People" data={rows} onRowClick={r => set({ id: r.id, q: null, kind: null })} columns={[
         { key: "name", label: "Name", render: r => <span className="row"><PersonAvatar name={r.name} path={book.people.get(r.id)?.photo_path} /><strong>{r.name}</strong></span> },
         { key: "type", label: "Type", mobile: "meta" }, { key: "phone", label: "Phone" },
-        { key: "receivable", label: "Receivable", numeric: true, render: r => formatMoney(r.receivable) },
-        { key: "payable", label: "Payable", numeric: true, render: r => formatMoney(r.payable || r.loan) },
-        { key: "advance", label: "Advance", numeric: true, render: r => formatMoney(r.advance) },
+        { key: "receivable", label: "Receivable", numeric: true, render: r => dash(r.receivable) },
+        { key: "payable", label: "Payable", numeric: true, render: r => dash(r.payable || r.loan) },
+        { key: "advance", label: "Advance", numeric: true, render: r => dash(r.advance) },
         { key: "balance", label: "Balance (Rs)", numeric: true, render: r => formatMoney(r.balance) },
       ]} /><PendingNote count={pending} /></Card>
     </>}
@@ -86,3 +86,5 @@ export default function PeoplePage() {
 function PersonAvatar({ name, path }: { name: string; path: string | null | undefined }) {
   return <Avatar name={name} src={usePhotoUrl(path)} size={24} />;
 }
+/** A zero balance reads as a dash, so the amounts that matter stand out. */
+function dash(paisa: number) { return paisa ? formatMoney(paisa) : <span className="meta" aria-label="None">—</span>; }

@@ -12,7 +12,7 @@
 .quick-entry-grid > *, .daily-grid > * { min-width: 0; }
 .entry-kind-row, .daily-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .entry-kind-row { justify-content: space-between; margin-bottom: var(--space-6); }
-.daily-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-4); }
+.daily-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-4); align-items: start; }
 .daily-form .field { min-width: 0; }
 .daily-form .full { grid-column: 1 / -1; }
 .amount-big { position: relative; }
@@ -26,8 +26,7 @@
 .expression-result { min-height: var(--line-xs); text-align: right; }
 .postbar { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .account-chips, .filter-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.account-chips { margin-top: var(--space-2); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.account-chips::-webkit-scrollbar { display: none; }
+.account-chips { margin-top: var(--space-2); flex-wrap: wrap; gap: var(--space-1); }
 /* Filters: one bordered group of tabs at the toolbar's height, so the toolbar reads as one line. */
 .filter-chips { flex-wrap: nowrap; gap: 0; height: var(--control); padding: 2px; border: 1px solid var(--surface-3); border-radius: var(--r-md); background: var(--surface); overflow-x: auto; scrollbar-width: none; }
 .filter-chip { border: 0; border-radius: var(--r-sm); background: transparent; padding: 0 var(--space-3); color: var(--ink-2); font-size: var(--text-sm); line-height: var(--line-sm); white-space: nowrap; transition: background var(--hover-ms) var(--ease); }
@@ -78,7 +77,7 @@
 .daily-toolbar:has(> .filter-chips) { display: grid; grid-template-columns: auto auto auto 1fr; justify-items: start; }
 .daily-toolbar > .filter-chips { grid-column: 1 / -1; max-width: 100%; }
 @media (max-width: 719px) { .daily-toolbar:has(> .filter-chips) { grid-template-columns: minmax(0, 1fr); } }
-.daily-toolbar .search-input, .daily-toolbar > .input { width: 280px; }
+.daily-toolbar .search-input { width: 260px; }
 .checkbox-label { display: flex; gap: var(--space-2); align-items: center; white-space: nowrap; min-height: var(--control); color: var(--ink-2); }
 .transaction-footer, .statement-closing { display: flex; justify-content: space-between; gap: var(--space-4); padding-top: var(--space-4); margin-top: var(--space-3); border-top: 3px double var(--line-strong); }
 .deleted-entry { text-decoration: line-through; }
@@ -91,7 +90,7 @@
 .entry-arrived { animation: entry-highlight 1s var(--ease); }
 @keyframes entry-highlight { from { background: var(--accent-soft); } to { background: transparent; } }
 @media (max-width: 1199px) { .daily-grid.three { grid-template-columns: 1fr 1fr; } .daily-grid.two-one { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
-@media (max-width: 1023px) { .quick-entry-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1199px) { .quick-entry-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 719px) { .daily-grid.two-one, .daily-grid.three { grid-template-columns: 1fr; } .daily-form { grid-template-columns: 1fr; } .page-header { flex-wrap: wrap; } .daily-toolbar > .input { width: 100%; } .item-head, .item-row { grid-template-columns: minmax(100px, 2fr) 48px 64px 60px 36px; gap: var(--space-1); } .item-head { display: none; } .item-row { grid-template-columns: 1fr 1fr 36px; } .item-row > .pick { grid-column: 1 / -1; } .item-row > .number { grid-column: 1 / 3; text-align: left; } .item-row > .button { grid-column: 3; } .first-run { align-items: flex-start; flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .entry-arrived { animation: none; } }
 
@@ -132,7 +131,7 @@
 .ov-chart .chart, .ov-chart svg { flex: 1; }
 .ov-recent td small { margin-top: 2px; }
 .side-subhead { margin: var(--space-4) 0 0; font-size: var(--text-xs); line-height: var(--line-xs); font-weight: var(--weight-title); color: var(--ink-2); }
-.share-row { display: grid; gap: var(--space-2); padding: var(--space-3) 0; color: var(--ink); border-bottom: 1px solid var(--line); }
+.share-row { display: grid; gap: var(--space-2); padding: var(--space-2) 0 var(--space-3); color: var(--ink); border-bottom: 1px solid var(--line); }
 .share-row:hover { text-decoration: none; color: var(--accent); }
 .share-row:last-of-type { border-bottom: 0; }
 /* Proportion bars grow from the left once, by transform only. */

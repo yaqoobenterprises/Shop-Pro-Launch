@@ -67,8 +67,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 /* One header for every page: title on the left, search, then the page's own actions on the right. */
 .page-header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-4); min-height: var(--header); padding: var(--space-3) var(--space-8); background: var(--surface); border-bottom: 1px solid var(--line); }
 .page-header > h1 { margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.page-body { max-width: var(--content-max); padding: var(--space-6) var(--space-8) var(--space-10); }
-.desktop-search { display: inline-flex; align-items: center; gap: var(--space-2); width: 260px; height: var(--control); padding: 0 var(--space-2) 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--ink-2); text-align: left; transition: border-color var(--hover-ms) var(--ease); }
+/* Content is 1440 wide at most. On very wide monitors it sits in the middle, and the header's
+   title and actions line up with the content's edges instead of the window's. */
+.page-body { max-width: var(--content-max); margin: 0 auto; padding: var(--space-6) var(--space-8) var(--space-10); }
+.page-header { padding-inline: max(var(--space-8), calc((100% - var(--content-max)) / 2 + var(--space-8))); }
+.desktop-search { display: inline-flex; align-items: center; gap: var(--space-2); width: 260px; height: var(--control); padding: 0 var(--space-2) 0 var(--space-3); color: var(--ink-3); text-align: left; transition: border-color var(--hover-ms) var(--ease); }
 .desktop-search:hover { border-color: var(--line-strong); }
 .desktop-search > span { flex: 1; }
 .desktop-search > svg { width: 16px; height: 16px; }
@@ -105,6 +108,9 @@ h1[tabindex="-1"]:focus { outline: none; }
   .mobile-topbar .sync-review, .menu-item, .dialog-panel .button { min-height: var(--touch); }
   .workspace-content { margin-left: 0; width: 100%; }
   .page-header { position: static; min-height: 0; padding: var(--space-5) var(--space-6) 0; background: transparent; border-bottom: 0; flex-wrap: wrap; }
+  .page-header .page-actions:not(:empty) { padding-left: 0; border-left: 0; }
+  .mobile-topbar .business-button { width: auto; justify-content: flex-start; }
+  .mobile-topbar .avatar { background: var(--surface-3); }
   .page-body { padding: var(--space-5) var(--space-6) 100px; }
   .mobile-new { display: flex; position: fixed; bottom: 0; left: 0; right: 0; padding: var(--space-3) var(--space-6); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); z-index: 20; }
   .mobile-new .button { width: 100%; min-height: var(--touch); }
