@@ -1116,7 +1116,7 @@ input[type="checkbox"] {
   display: inline-grid;
   place-content: center;
   border: 1px solid var(--line-strong);
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   cursor: pointer;
   transition: background var(--hover-ms) var(--ease), border-color var(--hover-ms) var(--ease);
