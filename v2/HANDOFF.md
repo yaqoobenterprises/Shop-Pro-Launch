@@ -1,0 +1,145 @@
+# Shop Pro v2: handoff for a new chat
+
+Last updated: 21 December 2026 (Asia/Karachi). Give this whole file to a new Claude chat first. It contains no passwords, tokens or keys, and must never contain any.
+
+---
+
+## 1. Who and what
+
+- **Owner:** Jamal, Yaqoob Enterprises, Karachi. A beginner, not a developer. He is the only one who merges to `main`.
+- **Product:** Shop Pro v2 is offline-first double-entry bookkeeping for small Pakistani shops. Quick entries (sale, expense, payment and so on) post real journal lines.
+- **Status:** live and in real use since 21 Dec 2026. Public sign-up is open, so anyone with the link can create an account. It is free for now, and Jamal will pay for plans when users grow.
+- **Testers:** Jamal is giving the app to developer friends and users. Expect many small screenshots, voice notes and nitpicks. Treat each one seriously, fix it properly, and do no useless work.
+- **Claude's role:** senior engineer and tech lead. It does all the work in the cloud environment and on GitHub. Codex is no longer used.
+
+## 2. How Jamal wants to work (keep these)
+
+- Reply **short and plain, in Roman Urdu mixed with English**. Say what changed, what was verified, and what he must click.
+- **Professional, research-based, best engineering practice, with no useless work** that wastes usage.
+- **Secrets never go in chat.** Never ask him to paste a password, token, key or certificate. He types them only into GitHub, Supabase or Vercel.
+- **Database changes** need his **explicit yes in chat**, every time, before anything touches production.
+- The backup folder `C:\Users\jamal\ShopPro-backup-2026-12-20` holds customer data. Never share it.
+- The **old Supabase project `xarbzazjzcaezcpstiga` is an archive. Never change it.**
+- Use the **publishable** Supabase key only, never the secret key.
+- Merges to `main` need a human approving review. **Never try to self-approve or bypass it.** An attempt was blocked as "Undermining Oversight". Jamal merges release PRs himself: tick "bypass rules", then Squash and merge.
+- No more new features for now (his decision on 21 Dec). The focus is fixing and improving what exists from real use and tester feedback.
+
+## 3. Where everything is
+
+| Thing | Value |
+| --- | --- |
+| Repo | `yaqoobenterprises/shop-pro-launch`. v2 lives in `v2/`. The old v1 app at the repo root is frozen (delete it about a week after go-live, once v2 is trusted) |
+| Branches | Work on `v2/NN-name` from `v2-foundation`, with a PR into `v2-foundation`. Release from a `release/v2-YYYY-MM-DDx` branch with a PR into `main` (squash only, needs Jamal) |
+| Live site | https://shop-pro-launch.vercel.app (`/` shows the landing page `/welcome` when signed out, and the app when signed in) |
+| Supabase (prod) | project `iqbkrcgntlaphsjxwtnn`, eu-west-2, Free plan |
+| Vercel | project `shop-pro-launch`, root `v2`, `npm ci`, `npm run build`, output `dist`. Env `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (publishable) |
+| Backups | private repo `yaqoobenterprises/shop-pro-backups`, workflow `.github/workflows/daily-backup.yml` (nightly at about 06:17 PKT), environment `production-backups` |
+| Backup key | Jamal holds the age identity on his PC and a copy in his Google Drive. It is never given to Claude or to a runner |
+
+## 4. Stack and rules (v2)
+
+- **Stack:** React 19, TypeScript, Vite, Tailwind 4, Radix, lucide icons, TanStack Table/Virtual, Supabase, and IndexedDB as the device copy with an outbox sync. A service worker gives the offline app shell.
+- **Money** is integer paisa everywhere. Rounding is half away from zero. Negative numbers use U+2212.
+- **The database is the authority.** Clients write only through `security definer` RPCs that call `private.begin_write` (membership, MFA and a per-org lock). Every entry balances. Retries are idempotent.
+- **Engine parity:** `src/engine/derive.ts` mirrors SQL `private.derive`. `tests/engine-parity.test.ts` replays 400 random RPC operations per seed and compares every report. Any posting change must be made in both places and must stay in parity.
+- **Rules files, in order of authority:** the task file `v2/tasks/NN-*.md`, then `v2/AGENTS.md`, then `v2/DESIGN.md` (all UI), then `docs/v2/DATABASE_PLAN.md`.
+- **UI rules (DESIGN.md):**
+  - Font Onest, accent `#1d6b4e`.
+  - Seven type sizes; `text-hero` 32/40 appears once, on Overview.
+  - Motion is CSS only, with curve `cubic-bezier(.2,.8,.2,1)`, `transform` and `opacity` only, and is fully off under reduced motion.
+  - Numbers never animate. No gradients, emoji or stock empty-state icons.
+
+## 5. Checks before any PR (run inside `v2/`)
+
+```
+npx tsc -p .                 # typecheck
+npx vitest run               # 425 unit + PGlite database tests
+npm run check:tokens         # design tokens
+npm run check:size           # initial JS must stay under 250 KB gzip (now about 219)
+npx playwright test          # about 150 screen, axe, phone and production-build tests
+```
+
+- **CI** (`.github/workflows/v2.yml`) also runs `live`, which uses Docker Supabase (Auth, Storage and RLS).
+- **Playwright in the cloud sandbox:** it uses `executablePath: '/usr/bin/google-chrome'` with a symlink `/opt/pw-browsers/chromium_headless_shell-1260` pointing to 1243.
+- **Dev preview:** `npm run dev`, then `/dev/shell?books=1&screen=overview` (or `daily=1`). Its fake server returns a dummy reply to every save, so synced entries vanish from the preview. That is a harness artifact, not a bug.
+- **GitHub from the sandbox:** use the REST API (`gh api repos/.../pulls`). The GraphQL `gh pr create` and the Actions secrets and variables APIs are blocked by the proxy.
+
+## 6. Production database: how to apply a migration (after Jamal says yes)
+
+1. Make sure the migration is committed in `v2/supabase/migrations/` and CI is green.
+2. Check that prod is not drifted. Prod function bodies are stored with **CRLF**, because they were pushed from Windows. Compare md5 after `replace(prosrc, E'\r', '')`.
+3. Apply the exact file SQL through the Supabase MCP `execute_sql` in one `begin … commit`. Insert `supabase_migrations.schema_migrations(version, name, statements)` with the **same version as the file name**. Do not use MCP `apply_migration`, because it creates a different version.
+4. Verify: the body md5 matches the repo, the privileges are revoked, the history version is present, and `get_advisors security` shows nothing new.
+
+**Applied migrations:**
+- the 10 base migrations;
+- `20261220180000_avatars` (private photo bucket and 4 policies);
+- `20261221090000_returns` (`sale_return` and `purchase_return` kinds).
+
+**Known advisor items that are fine to leave:**
+- authenticated users can execute the public RPCs (by design);
+- Supabase's own `rls_auto_enable` can be executed by anon (Supabase-managed, approved exception);
+- leaked-password protection needs a paid plan;
+- `profiles.member_read` calls `auth.uid()` per row (tiny table, fix later);
+- the "unindexed FK" on `entry_lines` is covered by `lines_entry_idx`.
+
+## 7. What is built and live (main = `a244118`, 21 Dec)
+
+- **Shell, auth and onboarding:**
+  - sign up, sign in, forgot password, MFA, setup, business switcher, command palette;
+  - landing page with real screenshots.
+- **Daily:**
+  - Quick entry: sale, expense, payment in/out; More covers purchase, sale return, purchase return, transfer, capital in, drawings and loans;
+  - Transactions (search, filters including Purchases and Returns);
+  - People with photos and statements;
+  - Items with opening stock.
+- **Books:** receivables and payables ageing, journal, ledger, chart of accounts, profit account, balance sheet, close and reopen books, CSV exports.
+- **Overview (redesigned):**
+  - main card: net profit, with income, expenses and the chart;
+  - side cards: Money you have, To collect (late people first, with days late), Where money went;
+  - first run shows a 3-step checklist.
+- **Offline:**
+  - a service worker built by `src/sw/plugin.ts` from `src/sw/worker.js`, with one cache `shop-pro-v2-<hash>`;
+  - new versions show a "Reload" toast and nothing reloads by itself;
+  - it replaces any old v1 worker.
+- **Photos:** private bucket `avatars` (profile and people), 256 KB, JPEG and WebP.
+- **Returns:**
+  - Sale return: Dr Sales; stock comes back at average cost (Dr Inventory, Cr COGS); a refund, or the customer's receivable goes down first and the rest becomes their advance.
+  - Purchase return: Cr Inventory at average cost, with the refund difference to COGS; a refund, or what we owe the supplier goes down first and the rest becomes their advance to us.
+- **Opening stock:** posts `kind: "opening"` with an item (Dr Inventory, Cr Capital), never `stock_adjust`.
+- **Audit results (21 Dec):**
+  - 6,400 random operations showed no SQL/engine difference, and the accounting rules were reviewed.
+  - Fixed: an expired sign-in during sync used to mark valid entries "not saved". They now stay queued.
+  - Fixed: a leftover v1 sign-in token hid the landing page. The scripts now check only `sb-iqbkrcgntlaphsjxwtnn-auth-token`.
+
+## 8. Jamal's books right now
+
+- One user and one business exist in prod, with 0 entries as of 21 Dec at 12:30. Setup was done with cash and bank at 0.
+- The plan is a fresh start, with no import of old v1 transactions. He enters opening balances:
+  - Cash: use the old app's Cash Wallet balance, through Quick entry, More, Capital in, Cash, with the note "Opening balance".
+  - UBL: add a bank account named `UBL` first, then use Capital in, Bank, UBL.
+  - Subhaan owes Rs 500: People, Add person, Customer, opening 500.
+  - Items, with opening stock.
+- Home money is **Drawings**, not Expense.
+- Small gap: there is no dedicated "opening balance" screen for cash and bank after setup. Capital in gives identical lines (Dr Cash, Cr Capital). Improve this only if testers ask.
+
+## 9. Still to do
+
+1. **Restore test of a backup.** Upload and decrypt are verified (run #11, checksum OK, archive lists `database.dump` and `manifest.json`), but a full isolated restore is not. It needs Docker Desktop on Jamal's PC. Do it after a few days of real entries, following `docs/recovery.md`: `verifyRestore` into a new local database named `shop_pro_restore_<hex>`, and never touch prod.
+2. **Feedback:** go through the testers' feedback (screenshots and voice notes). Group it, fix it in small PRs, and release in batches.
+3. **Cleanup:**
+   - pin Node 22.x on Vercel (builds currently use 26.x because engines says `>=22`);
+   - remove the 22 old branch-scoped Vercel preview env vars;
+   - after about a week, delete the v1 code at the repo root.
+4. **When users grow:** custom SMTP, email confirmation and CAPTCHA on sign-up, a paid Supabase plan (leaked-password protection, email templates), and maybe a custom domain.
+
+## 10. Release checklist (every time)
+
+1. Feature or fix PR into `v2-foundation`, CI green, then merge it (Claude may merge into `v2-foundation`).
+2. If the release needs a database change: get Jamal's yes, then apply it (section 6) **before** the release PR.
+3. Release branch from `v2-foundation`:
+   - `git merge -s ours origin/main` (safe because `main` always equals the previous release branch; check with `git diff origin/main origin/release/<previous>` = empty);
+   - push it, and also fast-forward `v2-foundation` to it;
+   - open the PR into `main` with the REST API.
+4. Wait for CI to be green, then ask Jamal to merge (bypass rules, then Squash and merge).
+5. Check that Vercel shows "Deployment has completed" on `main`, then smoke-test the live site.
