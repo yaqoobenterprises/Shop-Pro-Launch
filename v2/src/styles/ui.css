@@ -564,13 +564,9 @@ tr.final {
 .empty {
   display: grid;
   justify-items: start;
-  gap: var(--space-3);
-  padding: var(--space-6) 0;
+  gap: var(--space-2);
+  padding: var(--space-5) 0;
   color: var(--ink-2);
-}
-.empty svg {
-  width: 24px;
-  height: 24px;
 }
 .skeleton {
   background: var(--surface-3);
@@ -1002,3 +998,6 @@ tr.final {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+/* Press feedback: buttons settle 1px when pressed, so a tap feels registered before anything loads. */
+.button { transition: background var(--hover-ms) var(--ease), transform var(--hover-ms) var(--ease); }
+.button:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px); }

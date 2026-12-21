@@ -15,7 +15,7 @@ for (const [width, height] of [[1366, 768], [1920, 1080]] as const)
       await page.evaluate(() => document.fonts.ready);
       if (["overview", "rejected"].includes(screen)) {
         await expect(page.getByRole("button", { name: "Switch business" })).toHaveText("Raza General Store");
-        await expect(page.getByRole("link", { name: "Record your first sale", exact: true })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Record a sale", exact: true })).toBeVisible();
       }
       if (screen === "rejected") { await page.getByRole("button", { name: "2 not saved" }).click(); await expect(page.getByRole("dialog", { name: "Entries not saved" })).toBeVisible(); }
       await page.addScriptTag({ content: axe.source });

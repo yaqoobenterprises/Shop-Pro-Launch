@@ -55,7 +55,8 @@ it("first sync uses synced_at, not a positive cursor; delayed skeletons finish o
   expect(r.phase$.getSnapshot()).toBe("first-sync");
   await screen.findByLabelText("Loading your books");
   const skeleton = screen.getByLabelText("Loading your books");
-  await waitFor(() => expect(skeleton.style.visibility).toBe("visible"));
+  // The skeleton appears after its 150 ms delay; a busy CI runner needs more than waitFor's default 1 s.
+  await waitFor(() => expect(skeleton.style.visibility).toBe("visible"), { timeout: 5000 });
   await act(async () => { await store.update(s => { s.meta.synced_at = new Date().toISOString(); }); });
   expect(r.phase$.getSnapshot()).toBe("ready"); expect(screen.queryByLabelText("Loading your books")).toBeNull();
 });

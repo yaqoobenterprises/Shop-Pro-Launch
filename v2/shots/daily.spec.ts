@@ -9,6 +9,8 @@ async function prepare(page: Page, scenario: string) {
   await page.goto(`/dev/shell?daily=1&screen=${route}${scenario === "credit" ? `&method=credit&person=${customer}` : scenario === "purchase" ? "&kind=purchase" : scenario === "transactions" ? "&type=sale&q=Ahmed" : ""}`);
   await expect(page.locator("#page-title")).toBeVisible();
   await expect(page.getByRole("button", { name: "Switch business" })).toHaveText("Raza General Store");
+  // Overview content (not only the page title) must be on screen before the shot and axe run.
+  if (scenario === "overview" || scenario === "first-run") await expect(page.locator(".overview .card").first()).toBeVisible();
   if (["sale", "preview"].includes(scenario)) await page.getByLabel("Amount", { exact: true }).fill("1200+350");
   if (scenario === "credit") {
     await page.getByLabel("Amount", { exact: true }).fill("2500");
