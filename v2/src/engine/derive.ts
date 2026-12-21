@@ -1,6 +1,7 @@
 import type { Book } from "./book";
 import type { Entry, Line, Account } from "./types";
-import { averageValue, fail, issueCost, LIMIT, safe, valueAt } from "./math";
+import { averageValue, fail, issueCost, LIMIT, round, safe, valueAt } from "./math";
+import { compare } from "./indexes";
 import { object, uuid, integer, quantity } from "./validation";
 
 /** Derive without changing the book. Local lines participate in later lines' costing. */
@@ -91,6 +92,8 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
         if (e.kind === "sale") {
           book.account(it.income_account_id, "income");
           put(it.income_account_id, null, null, null, 0, value);
+          // Audit F-001: never sell stock that is not there; its cost would be a guess.
+          if (stock(it.id).qtyMilli < q) fail("stock", `Not enough ${it.name} in stock`);
           const cost = issueCost(stock(it.id), q);
           put(role("cogs"), null, null, null, cost, 0);
           put(role("inventory"), null, it.id, -q, 0, cost);
@@ -98,7 +101,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
           // Goods come back: sales go down by the price, stock comes back at its average cost.
           book.account(it.income_account_id, "income");
           put(it.income_account_id, null, null, null, value, 0);
-          const cost = averageValue(stock(it.id), q);
+          const cost = uuid(i, "sale_id") === null ? averageValue(stock(it.id), q) : returnCost(book, e, uuid(i, "sale_id")!, it.id, it.name, q, role("inventory"));
           put(role("inventory"), null, it.id, q, cost, 0);
           put(role("cogs"), null, null, null, 0, cost);
         } else if (e.kind === "purchase_return") {
@@ -302,4 +305,25 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
     }
   }
   return { lines, amount: total };
+}
+
+/** Audit F-001 (mirrors private.derive): a return of a known sale takes back exactly that sale's
+    cost. Earlier returns of the same sale count first; the last unit carries the rounding remainder. */
+function returnCost(book: Book, e: Entry, saleId: string, itemId: string, itemName: string, q: number, inventory: string): number {
+  const sale = book.entries.get(saleId);
+  if (!sale || sale.kind !== "sale") fail("sale", "Choose the original sale");
+  if (sale.deleted_at) fail("sale", `Sale #${sale.no} has returns. Delete them first`);
+  if (compare(sale, e) > 0) fail("sale", "The return must be on or after the sale date");
+  const item = (l: Line) => l.item_id === itemId && l.account_id === inventory;
+  const sold = (book.lines.get(sale.id) ?? []).filter(item);
+  const soldQ = -sold.reduce((n, l) => n + (l.qtyMilli ?? 0), 0), soldCost = sold.reduce((n, l) => n + l.credit, 0);
+  if (soldQ <= 0) fail("item", `${itemName} is not on sale #${sale.no}`);
+  let backQ = 0, backCost = 0;
+  for (const r of book.entries.values()) {
+    if (r.kind !== "sale_return" || r.deleted_at || r.id === e.id || uuid(object(r.input), "sale_id") !== sale.id || compare(r, e) >= 0) continue;
+    for (const l of (book.lines.get(r.id) ?? []).filter(item)) { backQ += l.qtyMilli ?? 0; backCost += l.debit; }
+  }
+  const left = soldQ - backQ;
+  if (q > left) fail("qty", `Only ${left / 1000} left to return from sale #${sale.no}`);
+  return q === left ? safe(BigInt(soldCost) - BigInt(backCost)) : safe(round(BigInt(soldCost) * BigInt(q), BigInt(soldQ)));
 }

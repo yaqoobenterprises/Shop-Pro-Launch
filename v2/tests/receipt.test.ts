@@ -32,3 +32,14 @@ describe("entry receipt", () => {
     expect(entryTime({ ...e, date: "2026-12-20", created_at: "2026-12-20T20:30:00Z" })).toBe("");
   });
 });
+
+describe("entry history wording", () => {
+  it("names what an edit changed, in the owner's words", async () => {
+    const { historyChanges } = await import("../src/app/daily/EntryReceipt");
+    const before = { amount: 50000, date: "2026-12-20", memo: "", input: { a: 1 } };
+    expect(historyChanges(before, { ...before, amount: "60000", memo: "Bill 7" })).toEqual(["Amount Rs 500 → Rs 600", "Note “none” → “Bill 7”"]);
+    expect(historyChanges(before, { ...before, date: "2026-12-21" })).toEqual(["Date 20 Dec 2026 → 21 Dec 2026"]);
+    expect(historyChanges(before, { ...before, input: { a: 2 } })).toEqual(["Account or details changed"]);
+    expect(historyChanges(null, before)).toEqual([]);
+  });
+});

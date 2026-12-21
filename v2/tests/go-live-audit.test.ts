@@ -22,7 +22,7 @@ beforeAll(async () => {
     create table public.entries (id int, org_id int);
     create table public.entry_lines (entry_id int, org_id int, debit bigint, credit bigint);
     create table public.closings (entry_id int, org_id int);`);
-  for (const name of ['organizations', 'members', 'profiles', 'accounts', 'people', 'items', 'sync_changes'])
+  for (const name of ['organizations', 'members', 'profiles', 'accounts', 'people', 'items', 'sync_changes', 'entry_history'])
     await corrupt.exec(`create table public.${name} (id int)`);
   for (const name of ['counters', 'requests', 'profile_requests']) await corrupt.exec(`create table private.${name} (id int)`);
   for (const { name } of (await corrupt.query<{ name: string }>(`select tablename as name from pg_tables where schemaname='public'`)).rows)

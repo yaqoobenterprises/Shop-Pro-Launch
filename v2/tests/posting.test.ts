@@ -115,14 +115,13 @@ describe('settlement, inventory and rebuild recovery', () => {
     expect((await f.lines(rest.id)).find(l => l[0] === 5000)).toEqual([5000,57500,0,null,null,null]);
     const stock = (await report(f.db,'stock_on_hand',f.org,DAY)).find(i => i.item_id === item)!;
     expect([stock.qty,stock.value]).toEqual(['0.000',0]);
-    const negative = await f.post('sale', { items: [{ item_id: item, qty: 2, unit_price: 20000 }], money_account_id: f.byRole.cash });
-    expect((await f.lines(negative.id)).find(l => l[0] === 5000)).toEqual([5000,26000,0,null,null,null]);
-    expect((await report(f.db,'stock_on_hand',f.org,DAY)).find(i => i.item_id === item)!.qty).toBe('-2.000');
+    // Audit F-001: selling beyond stock is refused, so stock never goes negative with a guessed cost.
+    await expect(f.post('sale', { items: [{ item_id: item, qty: 2, unit_price: 20000 }], money_account_id: f.byRole.cash })).rejects.toThrow(/Not enough Average item in stock/);
+    expect((await report(f.db,'stock_on_hand',f.org,DAY)).find(i => i.item_id === item)!.qty).toBe('0.000');
   });
-  it('a never-stocked item sells at zero cost without dropping its negative quantity', async () => {
+  it('a never-stocked item cannot be sold (audit F-001)', async () => {
     const item = (await rpc(f.db,'save_item',f.org,{id:uid(),name:'No stock',income_account_id:f.byCode[4010]})).id;
-    const e = await f.post('sale',{items:[{item_id:item,qty:1,unit_price:555}],money_account_id:f.byRole.cash});
-    expect(await f.lines(e.id)).toEqual([[1000,555,0,null,null,null],[1200,0,0,null,item,'-1.000'],[4010,0,555,null,null,null]]);
+    await expect(f.post('sale',{items:[{item_id:item,qty:1,unit_price:555}],money_account_id:f.byRole.cash})).rejects.toThrow(/Not enough No stock in stock/);
   });
   it('moving a receipt before/after sale re-splits both and sync carries bumped later state', async () => {
     const customer = (await rpc(f.db,'save_person',f.org,{id:uid(),name:'Backdate',kind:'customer'})).id;
@@ -155,9 +154,11 @@ describe('settlement, inventory and rebuild recovery', () => {
     const sale = await f.post('sale',{items:[{item_id:item,qty:2,unit_price:300}],money_account_id:f.byRole.cash},'2020-04-02');
     const edited = await f.edit(purchase,{input:{items:[{item_id:item,qty:3,unit_cost:103}],money_account_id:f.byRole.cash}});
     expect((await f.lines(sale.id)).find(l=>l[0]===5000)?.[1]).toBe(206);
-    await rpc(f.db,'delete_entry',f.org,purchase.id,edited.edit_version,uid());
-    expect((await f.lines(sale.id)).some(l=>l[0]===5000)).toBe(false);
-    await rpc(f.db,'restore_entry',f.org,purchase.id,uid());
+    // Deleting the only purchase would leave the later sale without stock: refused, nothing changes (audit F-001).
+    await expect(rpc(f.db,'delete_entry',f.org,purchase.id,edited.edit_version,uid())).rejects.toThrow(/Not enough Rebuilt stock in stock/);
     expect((await f.lines(sale.id)).find(l=>l[0]===5000)?.[1]).toBe(206);
+    // A smaller backdated purchase that still covers the sale recalculates it.
+    await f.edit(purchase,{input:{items:[{item_id:item,qty:2,unit_cost:110}],money_account_id:f.byRole.cash}});
+    expect((await f.lines(sale.id)).find(l=>l[0]===5000)?.[1]).toBe(220);
   });
 });

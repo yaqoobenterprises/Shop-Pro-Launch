@@ -175,3 +175,21 @@ describe("cash movement (audit F-002)", () => {
     expect(describeEntry(b, credit).flow).toBe("none");
   });
 });
+describe("return cost and stock rules in the app engine (audit F-001, mirrors the database)", () => {
+  it("a full return of a sale restores profit and stock value exactly; selling beyond stock is refused", () => {
+    const { b, cash } = setup();
+    const rice = [...b.items.values()].find(i => i.name === "Basmati rice")!.id;
+    const value = () => b.stock(rice).value, qty = () => b.stock(rice).qtyMilli;
+    b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T01:00:00Z", kind: "purchase", date: "2026-12-20", input: { money_account_id: cash, items: [{ item_id: rice, qtyMilli: 1000, unit_cost: 10000 }] } });
+    b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T02:00:00Z", kind: "purchase", date: "2026-12-20", input: { money_account_id: cash, items: [{ item_id: rice, qtyMilli: 1000, unit_cost: 30000 }] } });
+    const v0 = value(), q0 = qty(), p0 = profitAndLoss(b, "2026-01-01", "2026-12-31").reduce((n, r) => n + (r.type === "income" ? r.amount : -r.amount), 0);
+    const sale = b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T03:00:00Z", kind: "sale", date: "2026-12-20", input: { money_account_id: cash, items: [{ item_id: rice, qtyMilli: 2000, unit_price: 50000 }] } });
+    const back = b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T04:00:00Z", kind: "sale_return", date: "2026-12-20", input: { money_account_id: cash, sale_id: sale.id, items: [{ item_id: rice, qtyMilli: 2000, unit_price: 50000 }] } });
+    expect(value()).toBe(v0); expect(qty()).toBe(q0);
+    expect(profitAndLoss(b, "2026-01-01", "2026-12-31").reduce((n, r) => n + (r.type === "income" ? r.amount : -r.amount), 0)).toBe(p0);
+    expect(() => b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T05:00:00Z", kind: "sale_return", date: "2026-12-20", input: { money_account_id: cash, sale_id: sale.id, items: [{ item_id: rice, qtyMilli: 1000, unit_price: 50000 }] } })).toThrow(/Only 0 left to return from sale #/);
+    expect(() => b.post({ id: crypto.randomUUID(), created_at: "2026-12-20T06:00:00Z", kind: "sale", date: "2026-12-20", input: { money_account_id: cash, items: [{ item_id: rice, qtyMilli: q0 + 1000, unit_price: 50000 }] } })).toThrow(/Not enough Basmati rice in stock/);
+    expect(() => b.remove(sale.id)).toThrow(/has returns. Delete them first/);
+    expect(back.kind).toBe("sale_return");
+  });
+});
