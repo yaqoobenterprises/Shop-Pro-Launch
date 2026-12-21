@@ -63,11 +63,15 @@ test("phone keyboard posting and offline Undo keep the layout within the viewpor
   await expect(page.getByText("Undone", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
-test("10,000 entries remain virtualized and search renders below 100 ms after debounce", async ({ page }) => {
+test("10,000 entries show 100 rows at a time and search renders below 100 ms after debounce", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { configurable: true, value: false }));
   await page.goto("/dev/shell?daily=1&screen=transactions&volume=10000&period=all");
-  await expect(page.getByRole("table", { name: "Transactions" })).toHaveAttribute("aria-rowcount", "10002", { timeout: 30000 });
-  expect(await page.locator("tbody tr").count()).toBeLessThan(40);
+  // The page scrolls (so the header never jumps); only the first 100 rows are drawn, the rest on request.
+  await expect(page.getByRole("table", { name: "Transactions" })).toHaveAttribute("aria-rowcount", "101", { timeout: 30000 });
+  expect(await page.locator("tbody tr").count()).toBe(100);
+  await expect(page.getByText(/^10,?00\d entries$/)).toBeVisible();
+  await page.getByRole("button", { name: "Show 100 more" }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(200);
   const results = [];
   for (const q of ["c", "co", "cou", "counter 999", "missing"]) {
     const result = await page.evaluate(async q => {

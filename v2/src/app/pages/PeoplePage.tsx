@@ -57,7 +57,7 @@ export default function PeoplePage() {
       {/* The split only helps when a person has more than one kind of balance; one part just repeats the figure above. */}
       {parts.length > 1 && <div className="person-parts">{parts.map(([label, value]) => <div key={label}><span className="meta">{label}</span><strong className="number">{money(Number(value))}</strong></div>)}</div>}
       <Card title="Statement" action={<div className="row"><Button size="sm" variant="ghost" onClick={() => download("statement.csv", statementCsv(book, person))}>CSV</Button><Button size="sm" variant="ghost" onClick={() => { if (!printStatement(book, person)) toast("Allow pop-ups to print the statement"); }}>Print</Button></div>}>
-        <Table label="Person statement" data={stmt.rows.map((r, i) => ({ ...r, id: String(i) })).filter(r => r.entry_id || r.debit || r.credit || r.balance).reverse()} onRowClick={r => { if (r.entry_id) set({ edit: r.entry_id }); }} columns={[
+        <Table label="Person statement" data={stmt.rows.map((r, i) => ({ ...r, id: String(i) })).filter(r => r.entry_id || r.debit || r.credit || r.balance).reverse()} onRowClick={r => { if (r.entry_id) set({ view: r.entry_id }); }} columns={[
           { key: "date", label: "Date", mobile: "meta", render: r => r.entry_id || r.date > "2000-01-01" ? dateLabel(r.date) : "" },
           { key: "entry_no", label: "No", render: r => r.entry_id ? <EntryNumber entry={book.entries.get(r.entry_id)!} /> : null },
           { key: "memo", label: "Details", mobile: "title", render: r => r.entry_id ? describeEntry(book, book.entries.get(r.entry_id)!).title : r.memo },

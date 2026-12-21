@@ -11,6 +11,7 @@ import { EntryForm } from "./EntryForm";
 import { formFromEntry, toDraft } from "./draft";
 import { kindLabels } from "../describe";
 import { useQuery } from "./shared";
+import { EntryReceipt } from "./EntryReceipt";
 const BookEntryEditor = lazy(() => import("../books/BookEntryEditor"));
 export function entryError(error: unknown, kind?: string): Record<string, string> {
   if (error instanceof EngineError) return { [error.field === "category" && kind === "transfer" ? "to" : error.field ?? "form"]: error.message };
@@ -68,6 +69,8 @@ export function DailyOverlays() {
   }, [rejected, store]);
   const review = rejected.find(i => i.op_id === params.get("review")), editId = params.get("edit"), id = review ? String(object(review.args.p).id ?? review.args.p_id ?? "") : editId;
   const entry = id ? book?.entries.get(id) : undefined;
+  const viewed = !id && params.get("view") ? book?.entries.get(params.get("view")!) : undefined;
+  if (book && viewed) return <EntryReceipt key={viewed.id} entry={viewed} onEdit={() => set({ edit: viewed.id, view: null }, true)} onClose={() => set({ view: null }, true)} />;
   if (!book || (!entry && !review)) return null;
   if ((entry && (entry.kind === "journal" || (!review && entry.kind === "stock_adjust"))) || object(review?.args.p).kind === "journal") return <Suspense fallback={null}><BookEntryEditor key={review?.op_id ?? entry!.id} entry={entry} rejected={review} onClose={() => set({ edit: null, review: null }, true)} /></Suspense>;
   return <EntryDrawer key={review?.op_id ?? entry!.id} entry={entry} rejected={review} onClose={() => set({ edit: null, review: null }, true)} />;

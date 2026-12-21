@@ -1100,10 +1100,13 @@ tr.final {
 .avatar-choice:disabled { cursor: default; opacity: .6; }
 @media (max-width: 479px) { .avatar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-/* Scrollbars: thin, in the theme's colours, with no arrow buttons. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--surface-3) transparent;
+/* Scrollbars: thin, in the theme's colours, with no arrow buttons. Chromium (which draws arrows
+   for the standard "thin" scrollbar on Windows) uses the -webkit rules; Firefox the standard ones. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface-3) transparent;
+  }
 }
 ::-webkit-scrollbar {
   width: 10px;
