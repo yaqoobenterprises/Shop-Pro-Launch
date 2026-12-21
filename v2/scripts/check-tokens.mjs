@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-export function violations(source) {
+/** `art`: an illustration file (*.art.ts) may use literal colours for its drawing; every other rule still applies. */
+export function violations(source, { art = false } = {}) {
   // Entry numbers in human copy are not CSS colours.
   const text = source.replace(/entry #\d+/gi, "Entry number");
   const errors = [];
@@ -11,7 +12,7 @@ export function violations(source) {
     errors.push("font weight");
   if (/\brounded-(?:none|xs|xl|2xl|3xl|4xl)\b/.test(text))
     errors.push("radius");
-  if (/#[\da-f]{3,8}\b|rgba?\(/i.test(text)) errors.push("raw colour");
+  if (!art && /#[\da-f]{3,8}\b|rgba?\(/i.test(text)) errors.push("raw colour");
   const allowedSizes = new Set([12, 13, 14, 15, 20, 22, 24]),
     radii = new Set([6, 8, 12, 9999]);
   for (const m of text.matchAll(
@@ -48,7 +49,7 @@ export function checkDirectory(dir) {
       ? checkDirectory(join(dir, entry.name))
       : entry.name === "tokens.css"
         ? []
-        : violations(readFileSync(join(dir, entry.name), "utf8")).map(
+        : violations(readFileSync(join(dir, entry.name), "utf8"), { art: entry.name.endsWith(".art.ts") }).map(
             (rule) => `${join(dir, entry.name)}: ${rule}`,
           ),
   );
