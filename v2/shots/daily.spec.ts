@@ -90,3 +90,28 @@ test("10,000 entries remain virtualized and search renders below 100 ms after de
   console.info(`10k browser search ${JSON.stringify(results)}`);
   for (const result of results) expect(result.afterDebounce, result.q).toBeLessThan(100);
 });
+test("sale return on account reduces what the customer owes; purchase return by item refunds into cash", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 }); await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
+  await page.goto("/dev/shell?daily=1&screen=entry");
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Sale return" }).click();
+  await expect(page.getByText("Refund from", { exact: true })).toBeVisible();
+  await page.getByLabel("Amount", { exact: true }).fill("500");
+  await page.getByRole("tab", { name: "Their account" }).click();
+  await page.getByRole("button", { name: "Choose customer", exact: true }).click();
+  await page.getByRole("option", { name: /Ahmed Khan/ }).click();
+  await expect(page.getByText("Reduces what Ahmed Khan owes. Any extra is kept as their advance.")).toBeVisible();
+  await page.getByRole("button", { name: "Post entry", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Sale return · Rs 500" })).toBeVisible();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Purchase return" }).click();
+  await expect(page.getByText("Refund into", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Item 1", exact: true }).click();
+  await page.getByRole("option", { name: /Basmati rice/ }).click();
+  await page.getByLabel("Quantity 1", { exact: true }).fill("1");
+  await expect(page.getByLabel("Cost 1", { exact: true })).not.toHaveValue("");
+  await page.getByRole("button", { name: "Post entry", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Purchase return · Rs/ })).toBeVisible();
+  mkdirSync("review/17", { recursive: true });
+  await page.screenshot({ path: "review/17/purchase-return-1366.png", fullPage: true });
+});

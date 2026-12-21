@@ -32,6 +32,8 @@ export const kinds = [
   "loan_out",
   "stock_adjust",
   "opening",
+  "sale_return",
+  "purchase_return",
   "journal",
   "close",
 ] as const;
@@ -255,6 +257,8 @@ export const inputSchemas = {
   stock_adjust,
   opening,
   journal,
+  sale_return: sale,
+  purchase_return: purchase,
 };
 export type SaleInput = z.infer<typeof sale>;
 export type PurchaseInput = z.infer<typeof purchase>;

@@ -22,8 +22,8 @@ export default function EntryPage() {
   const person = params.get("person") ?? "", method = params.get("method"), itemId = params.get("item"), mode = params.get("mode"), amount = params.get("amount");
   const prefill = (date = book.today) => {
     const fresh = { ...freshDraft(book, kind, date), person, ...(method === "credit" ? { method: "credit" as const, account: "" } : {}) }, item = itemId ? book.items.get(itemId) : null;
-    if (["sale", "purchase"].includes(kind) && (mode === "items" || item)) fresh.mode = "items";
-    if (item) fresh.rows = [{ key: crypto.randomUUID(), item: item.id, qty: "1", price: formatMoney(kind === "purchase" ? itemDefaultCost(book, item.id, date) : item.sale_price) }];
+    if (["sale", "purchase", "sale_return", "purchase_return"].includes(kind) && (mode === "items" || item)) fresh.mode = "items";
+    if (item) fresh.rows = [{ key: crypto.randomUUID(), item: item.id, qty: "1", price: formatMoney(kind === "purchase" || kind === "purchase_return" ? itemDefaultCost(book, item.id, date) : item.sale_price) }];
     if (amount) fresh.amount = amount;
     return fresh;
   };
