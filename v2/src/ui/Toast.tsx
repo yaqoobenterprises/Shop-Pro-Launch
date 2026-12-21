@@ -12,11 +12,12 @@ const dismiss = (id: number) => {
   notices = notices.filter((n) => n.id !== id);
   emit();
 };
-export function toast(message: string, action?: Notice["action"]) {
+export function toast(message: string, action?: Notice["action"], options: { persist?: boolean } = {}) {
   const id = ++nextId;
   notices = [...notices, { id, message, ...(action ? { action } : {}) }];
   emit();
-  setTimeout(() => dismiss(id), 5000);
+  // A persistent notice (like "new version ready") stays until its action or the next reload.
+  if (!options.persist) setTimeout(() => dismiss(id), 5000);
   return () => dismiss(id);
 }
 const empty: Notice[] = [];
