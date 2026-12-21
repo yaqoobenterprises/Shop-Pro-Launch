@@ -6,7 +6,10 @@
 .book-link { color: var(--ink); background: transparent; border: 0; text-align: left; padding: 0; }
 .book-subheading { margin-top: var(--space-6); }
 .book-profit { margin-top: var(--space-4); padding: var(--space-3) 0; }
-.balance-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.balance-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: stretch; }
+/* Both sides are one height and their totals sit on the same line at the bottom, like a printed balance sheet. */
+.balance-sides > .card { display: flex; flex-direction: column; }
+.balance-sides > .card > .transaction-footer { margin-top: auto; }
 .journal-credit { padding-left: var(--space-8); }
 .journal-input-row { display: grid; grid-template-columns: minmax(150px, 2fr) repeat(2, minmax(80px, 1fr)) auto; align-items: end; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
 .journal-input-row:has(.field:nth-child(4)) { grid-template-columns: minmax(140px, 2fr) minmax(120px, 1.5fr) repeat(2, minmax(72px, 1fr)) auto; }

@@ -48,7 +48,7 @@ for (const [theme, tokens] of [
       it(`${theme}: ${foreground} contrasts at least 3:1 with ${background}`, () => {
         expect(tokens["--chart-out"]).toBe("var(--line-strong)");
         expect(resolve(tokens, "--line-strong")).toBe(
-          theme === "light" ? "#8a8a93" : "#66666f",
+          theme === "light" ? "#848a94" : "#66666f",
         );
         expect(
           contrast(resolve(tokens, foreground), resolve(tokens, background)),
@@ -71,3 +71,10 @@ it("system dark uses the same contrast tokens and Tailwind maps line-strong", ()
   expect(system["--chart-out"]).toBe("var(--line-strong)");
   expect(css).toContain("--color-line-strong: var(--line-strong)");
 });
+
+// The sidebar is a dark brand surface in both themes: its text, active item and button stay readable.
+for (const [theme, tokens] of [["light", light], ["dark", dark]] as const)
+  for (const [fg, bg, min] of [["--nav-ink", "--nav-bg", 4.5], ["--nav-ink-2", "--nav-bg", 4.5], ["--nav-ink", "--nav-active", 4.5], ["--nav-ink-2", "--nav-hover", 4.5], ["--nav-cta-ink", "--nav-cta", 4.5], ["--ink-3", "--surface", 4.5], ["--ink-2", "--bg", 4.5]] as const)
+    it(`${theme}: ${fg} on ${bg} is at least ${min}:1`, () => {
+      expect(contrast(resolve(tokens, fg), resolve(tokens, bg))).toBeGreaterThanOrEqual(min);
+    });

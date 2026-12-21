@@ -80,9 +80,9 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, busy = fa
         {personPicker}
       </> : null}
       <Field label="Date" error={errors.date}><DateInput value={q.date} label="Date" onValueChange={date => patch({ date })} /></Field>
-      <Field label="Note" error={errors.memo}><Input maxLength={200} placeholder="Optional, like a bill number" value={q.memo} onChange={e => patch({ memo: e.target.value })} /></Field>
-      <details className="journal-preview full"><summary><span>Journal</span><span className="meta number">{preview ? `Dr ${money(preview.debit)} = Cr ${money(preview.credit)}` : "Enter an amount to see the debit and credit"}</span></summary>
-        {preview ? <table aria-label="Journal preview"><thead><tr><th>Account</th><th className="numeric">Debit (Rs)</th><th className="numeric">Credit (Rs)</th></tr></thead><tbody>{preview.lines.map((l, index) => <tr key={index}><td>{book.accounts.get(l.account_id)?.name}{l.person_id && <span className="meta"> · {book.people.get(l.person_id)?.name}</span>}</td><td className="numeric">{l.debit ? formatMoney(l.debit) : ""}</td><td className="numeric">{l.credit ? formatMoney(l.credit) : ""}</td></tr>)}</tbody></table> : <p className="meta">Complete the entry to see its journal.</p>}
+      <div className="full"><Field label="Note" error={errors.memo}><Input maxLength={200} placeholder="Optional, like a bill number" value={q.memo} onChange={e => patch({ memo: e.target.value })} /></Field></div>
+      <details className="journal-preview full"><summary><span>Journal</span><span className="meta number">{preview ? `Dr ${money(preview.debit)} = Cr ${money(preview.credit)}` : "Dr = Cr"}</span></summary>
+        {preview ? <table aria-label="Journal preview"><thead><tr><th>Account</th><th className="numeric">Debit (Rs)</th><th className="numeric">Credit (Rs)</th></tr></thead><tbody>{preview.lines.map((l, index) => <tr key={index}><td>{book.accounts.get(l.account_id)?.name}{l.person_id && <span className="meta"> · {book.people.get(l.person_id)?.name}</span>}</td><td className="numeric">{l.debit ? formatMoney(l.debit) : ""}</td><td className="numeric">{l.credit ? formatMoney(l.credit) : ""}</td></tr>)}</tbody></table> : <p className="meta">Fill in the entry first.</p>}
       </details>
     </form>
     {newPerson && <PersonDrawer kind={kind} onClose={() => setNewPerson(false)} onSaved={person => patch({ person })} />}
