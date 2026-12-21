@@ -8,10 +8,10 @@ import {
   it,
   vi,
 } from "vitest";
-import { fixture, rpc, report, uid, type Fixture } from "./fixture";
+import { fixture, rpc, uid, type Fixture } from "./fixture";
 import { engineRows } from "./engine-fixture";
 import { BookStore, applyPage } from "../src/data/book-store";
-import { openLocalStore, type LocalStore } from "../src/data/store";
+import { openLocalStore } from "../src/data/store";
 import { Sync } from "../src/data/sync";
 import { AppError, appError } from "../src/data/supabase";
 import { heldItems } from "../src/data/outbox";
@@ -21,7 +21,6 @@ import type { Auth } from "../src/data/auth";
 import type { Session } from "@supabase/supabase-js";
 import { Book } from "../src/engine/book";
 import { accountBalances, personBalances, ageing } from "../src/engine/reports";
-import { inputToSql } from "../src/engine/validation";
 import type { Draft } from "../src/engine/types";
 import type { PullPage, ServerEntry, Transport } from "../src/data/types";
 
@@ -609,7 +608,7 @@ describe("durable offline data and ordered sync", () => {
   it("backs off failed pulls at 1, 2, 5, 10 and 30 seconds, including early focus/run requests", async () => {
     const s = await sandbox();
     let reads = 0;
-    s.transport.rpc = async <T>() => {
+    s.transport.rpc = async () => {
       reads++;
       throw new AppError("network", "Unavailable", true);
     };

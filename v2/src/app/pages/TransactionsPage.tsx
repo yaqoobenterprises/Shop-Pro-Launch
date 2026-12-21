@@ -30,7 +30,7 @@ export default function TransactionsPage() {
     if (old.length === next.length && next.every((r, i) => r === old[i])) return old;
     previous.current = next; return next;
   }, [index, q, type, p.from, p.to, showDeleted]);
-  const entries = useMemo(() => filtered.map(r => r.entry), [filtered]), totals = useMemo(() => flowTotals(entries), [entries]);
+  const entries = useMemo(() => filtered.map(r => r.entry), [filtered]), totals = useMemo(() => flowTotals(book, entries), [book, entries]);
   const allEntries = useMemo(() => index.map(r => r.entry), [index]);
   const changed = useChanged(allEntries);
   const indexedById = useMemo(() => new Map(index.map(r => [r.entry.id, r])), [index]);
@@ -49,7 +49,7 @@ export default function TransactionsPage() {
       { key: "description", label: "Details", mobile: "title", render: r => <span className={`${r.entry?.deleted_at ? "deleted-entry" : ""} ${changed.has(r.id) ? "entry-arrived" : ""}`}><strong>{r.description}</strong>{r.note && <small className="meta tx-note">{r.note}</small>}</span> },
       { key: "person", label: "Person", mobile: "meta" }, { key: "via", label: "Paid by", mobile: "hide" },
       { key: "amount", label: "Amount (Rs)", numeric: true, render: r => <span className={r.entry?.deleted_at ? "deleted-entry" : ""}>{r.amount}{r.entry?.deleted_at && <Button size="sm" variant="ghost" onClick={e => { e.stopPropagation(); void writes?.restore(r.entry!.id).then(() => toast("Restored")).catch(e => toast(e.message)); }}>Restore</Button>}</span> },
-    ]} />, [book, data, changed, writes, set]);
+    ]} />, [data, changed, writes, set]);
   const active = q || type !== "all" || showDeleted || params.has("from") || params.has("period");
   return <div className="daily-stack">
     <HeaderActions><Button onClick={() => download("transactions.csv", transactionsCsv(book, entries))}>Export CSV</Button></HeaderActions>
@@ -61,7 +61,7 @@ export default function TransactionsPage() {
     </div>
     <Card className="tx-card">{table}
       {entries.length > shown && <Button className="tx-more" variant="ghost" onClick={() => setShown(n => n + PAGE)}>Show {Math.min(PAGE, entries.length - shown)} more</Button>}
-      <div className="transaction-footer"><span>{entries.length} {entries.length === 1 ? "entry" : "entries"}</span><strong className="number">{flowTotal(totals.incoming, totals.outgoing)}</strong></div>
+      <div className="transaction-footer"><span>{entries.length} {entries.length === 1 ? "entry" : "entries"}</span><span className="row"><span className="meta">Cash and bank</span><strong className="number">{flowTotal(totals.incoming, totals.outgoing)}</strong></span></div>
       <PendingNote count={entries.filter(e => e.pending).length} />
     </Card>
   </div>;

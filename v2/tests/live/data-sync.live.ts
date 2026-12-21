@@ -15,7 +15,7 @@ import {
   totp,
   type LocalSettings,
 } from "./local";
-import type { Draft, Entry } from "../../src/engine/types";
+import type { Draft } from "../../src/engine/types";
 import type { ServerEntry } from "../../src/data/types";
 import { Auth } from "../../src/data/auth";
 import { BookStore } from "../../src/data/book-store";

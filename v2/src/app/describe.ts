@@ -17,5 +17,5 @@ export function describeEntry(book: Book, entry: Entry): { title: string; who: s
   const memo = entry.memo && entry.memo !== title && entry.memo !== kindLabels[entry.kind] ? entry.memo : "";
   return { title, who,
     sub: [kindLabels[entry.kind], entry.kind === "transfer" ? `${money?.name ?? ""} → ${to?.name ?? ""}` : money?.name ?? (who && entry.kind !== "opening" ? "Credit" : ""), memo].filter(Boolean).join(" · "),
-    flow: entryFlow(entry), amount: entry.amount };
+    flow: entryFlow(book, entry), amount: entry.amount };
 }
