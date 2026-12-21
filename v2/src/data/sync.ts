@@ -271,7 +271,8 @@ export class Sync {
         }
       } catch (error) {
         if (alive()) {
-          const e = appError(error);
+          // A pull that hits an expired sign-in retries too, after the session renews.
+          const e = transient(appError(error));
           this.unavailable = true;
           if (e.retryable) {
             const delay = backoff[Math.min(this.readFailures++, 4)]!;
