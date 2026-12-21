@@ -347,9 +347,19 @@ export class BookStore extends Atom<Book | null> {
   /** Person and optional opening are committed together, in queue order. */
   async addPerson(p: { id: string; name: string; kind: Person["kind"]; phone: string }, opening?: Draft): Promise<void> {
     if (!p.name.trim()) throw new EngineError("name", "Enter a name");
+    await this.addMaster("save_person", p, opening);
+  }
+  /** Item and optional opening stock (Dr Inventory, Cr Capital) are committed together, in queue order, offline too. */
+  async addItem(p: { id: string; name: string; unit: string; sale_price: number; note?: string; income_account_id?: string }, opening?: Draft): Promise<void> {
+    if (!p.name.trim()) throw new EngineError("name", "Enter an item name");
+    if (opening && (opening.kind !== "opening" || object(opening.input).item_id !== p.id)) throw new EngineError("invalid", "Opening stock must be for this item");
+    await this.addMaster("save_item", p, opening);
+  }
+  private async addMaster(fn: "save_person" | "save_item", p: { id: string }, opening?: Draft): Promise<void> {
     await this.store.update(state => {
-      if (state.people.some(r => r.id === p.id) || state.outbox.some(i => i.op_id === p.id)) return;
-      state.outbox.push({ op_id: p.id, fn: "save_person", args: { p_org: state.meta.orgId, p: { ...p, op_id: p.id } },
+      const rows: { id: string }[] = fn === "save_person" ? state.people : state.items;
+      if (rows.some(r => r.id === p.id) || state.outbox.some(i => i.op_id === p.id)) return;
+      state.outbox.push({ op_id: p.id, fn, args: { p_org: state.meta.orgId, p: { ...p, op_id: p.id } },
         created_at: nextCreatedAt(state.outbox), status: "queued", attempts: 0 });
       if (opening) {
         const book = project(state).book;

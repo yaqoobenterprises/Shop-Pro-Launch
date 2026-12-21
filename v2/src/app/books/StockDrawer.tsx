@@ -16,7 +16,7 @@ import { Dialog } from "../../ui/Dialog";
 import { toast } from "../../ui/Toast";
 import { pricePaisa } from "../daily/draft";
 import { money } from "./common";
-export function StockDrawer({ itemId, entry, onClose }: { itemId: string; entry?: Entry; onClose: () => void }) {
+export function StockDrawer({ itemId, entry, onClose, onOpening }: { itemId: string; entry?: Entry; onClose: () => void; onOpening?: () => void }) {
   const book = useBook(b => b)!, { book: writes } = useWorkspace(), i = object(entry?.input);
   const [qty, setQty] = useState(entry ? formatQty(Number(i.qtyMilli)) : ""), [cost, setCost] = useState(formatMoney(Number(i.unit_cost ?? itemDefaultCost(book, itemId, book.today))));
   const [date, setDate] = useState(entry?.date ?? book.today), [memo, setMemo] = useState(entry?.memo ?? ""), [error, setError] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [deleting, setDeleting] = useState(false);
@@ -37,7 +37,7 @@ export function StockDrawer({ itemId, entry, onClose }: { itemId: string; entry?
     finally { guard.current = false; setBusy(false); }
   }
   return <Drawer title="Adjust stock" open onOpenChange={v => { if (!v && !busy) onClose(); }} footer={<>{entry && <Button variant="danger" onClick={() => setDeleting(true)} disabled={busy}>Delete</Button>}<Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void post()}>{entry ? "Save" : "Post"}</Button></>}>
-    <form className="stack" onSubmit={e => { e.preventDefault(); void post(); }}><h3>{book.items.get(itemId)?.name}</h3>{error.form && <p role="alert" className="error">{error.form}</p>}
+    <form className="stack" onSubmit={e => { e.preventDefault(); void post(); }}><h3>{book.items.get(itemId)?.name}</h3>{!entry && <p className="meta">For stock you already had before using Shop Pro, use {onOpening ? <button type="button" className="link-button" onClick={onOpening}>Opening stock</button> : "Opening stock"}.</p>}{error.form && <p role="alert" className="error">{error.form}</p>}
       <Field label="Quantity change" error={error.qty ?? error.items}><Input autoFocus value={qty} onChange={e => setQty(e.target.value)} inputMode="decimal" /></Field><span className="meta">Use + to add or − to remove stock.</span>
       {!qty.trim().startsWith("-") && <Field label="Cost per unit" error={error.amount}><AmountInput optional textValue={cost} onTextChange={setCost} onValueChange={() => {}} /></Field>}
       <Field label="Date" error={error.date}><DateInput value={date} onValueChange={setDate} /></Field><Field label="Reason" error={error.memo}><Input value={memo} maxLength={200} onChange={e => setMemo(e.target.value)} /></Field>

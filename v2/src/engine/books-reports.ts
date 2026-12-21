@@ -1,7 +1,7 @@
 import type { Book } from "./book";
 import type { Draft, AccountType } from "./types";
 import { EngineError } from "./types";
-import { safe, round } from "./math";
+import { safe, round, valueAt } from "./math";
 import { accountBalances, ageing, ledger, personBalances, profitAndLoss, stockCard, stockOnHand } from "./reports";
 import { compare } from "./indexes";
 import { parseQty } from "../lib/qty";
@@ -72,4 +72,9 @@ export function balanceSheetReport(book: Book, to: string) {
   const profit = sumMoney(rows.filter(r => r.type === "income" || r.type === "expense").map(r => r.type === "income" ? r.balance : -r.balance));
   const assetTotal = sumMoney(assets.map(r => r.balance)), otherTotal = sumMoney([...liabilities.map(r => r.balance), ...equity.map(r => r.balance), profit]);
   return { assets, liabilities, equity, profit, assetTotal, otherTotal, difference: sumMoney([assetTotal, -otherTotal]) };
+}
+/** Value of opening stock (Dr Inventory, Cr Capital) for the add-item and opening-stock drawers. */
+export function openingStockValue(qtyMilli: number, unitCost: number): number {
+  if (!Number.isSafeInteger(qtyMilli) || qtyMilli <= 0 || !Number.isSafeInteger(unitCost) || unitCost < 0) return 0;
+  return valueAt(qtyMilli, unitCost);
 }

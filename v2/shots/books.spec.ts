@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import axe from "axe-core";
 import { mkdirSync } from "node:fs";
-const scenarios = ["items", "adjust", "receivables", "journal", "ledger", "accounts", "profit", "balance", "business", "security", "books"];
+const scenarios = ["items", "adjust", "opening", "receivables", "journal", "ledger", "accounts", "profit", "balance", "business", "security", "books"];
 async function journal(page: Page) {
   for (const [n, account, debit, credit] of [[1, "Rent", "5000", ""], [2, "Electricity", "1500", ""], [3, "Cash", "", "6500"]] as const) {
     if (n === 3) await page.getByRole("button", { name: "Add line", exact: true }).click();
@@ -16,18 +16,27 @@ for (const [width, height] of [[1366, 768], [1920, 1080]] as const) for (const t
     await page.setViewportSize({ width, height }); await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
     await page.addInitScript(t => localStorage.setItem("shop-pro-theme", t), theme);
     const settings = ["business", "security", "books"].includes(scenario);
-    await page.goto(`/dev/shell?books=1&screen=${settings ? `settings&tab=${scenario}` : scenario === "adjust" ? "items" : scenario}${scenario === "journal" ? "&new=1" : ""}`);
+    await page.goto(`/dev/shell?books=1&screen=${settings ? `settings&tab=${scenario}` : scenario === "adjust" || scenario === "opening" ? "items" : scenario}${scenario === "journal" ? "&new=1" : ""}`);
     await expect(page.getByRole("button", { name: "Switch business" })).toHaveText("Raza General Store");
     if (scenario === "adjust") {
       await page.getByRole("row").filter({ hasText: "Basmati rice" }).click();
+      // Basmati rice already has entries, so opening stock is no longer offered.
+      await expect(page.getByRole("button", { name: "Add opening stock" })).toHaveCount(0);
       await page.getByRole("button", { name: "Adjust stock", exact: true }).click();
       await page.getByLabel("Quantity change", { exact: true }).fill("2.5");
       await page.getByLabel("Cost per unit", { exact: true }).fill("120");
       await page.getByLabel("Reason", { exact: true }).fill("Stock count correction");
       await expect(page.getByText("22.5 kg", { exact: true })).toBeVisible();
+    } else if (scenario === "opening") {
+      await page.getByRole("button", { name: "Add item", exact: true }).click();
+      await page.getByLabel("Name", { exact: true }).fill("Sugar");
+      await page.getByLabel("Unit", { exact: true }).fill("kg");
+      await page.getByLabel("Quantity (kg)", { exact: true }).fill("2.5");
+      await page.getByLabel("Cost per unit", { exact: true }).fill("120");
+      await expect(page.getByText("Rs 300", { exact: true })).toBeVisible();
     } else if (scenario === "journal") await journal(page);
     else if (scenario === "security") await page.getByRole("button", { name: "Enable two-step verification" }).click();
-    if (settings || scenario === "adjust" || scenario === "journal") await expect(page.getByRole("dialog").first()).toBeVisible();
+    if (settings || scenario === "adjust" || scenario === "opening" || scenario === "journal") await expect(page.getByRole("dialog").first()).toBeVisible();
     else await expect(page.getByRole("table").first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.addScriptTag({ content: axe.source });
@@ -57,4 +66,22 @@ test("receivable action prefills a full settlement and books are disabled offlin
   await page.getByRole("button", { name: "Account menu" }).click(); await page.getByRole("menuitem", { name: "Settings" }).click();
   await page.getByRole("tab", { name: "Books", exact: true }).click();
   await expect(page.getByText("Connect to the internet to close or reopen the books")).toBeVisible(); await expect(page.getByRole("button", { name: "Close books", exact: true })).toBeDisabled();
+});
+test("opening stock: offered for a new item, posts Dr Inventory and Cr Capital, then is no longer offered", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 }); await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
+  await page.goto("/dev/shell?books=1&screen=items");
+  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Tea");
+  await page.getByRole("button", { name: "Save item" }).click();
+  await page.getByRole("row").filter({ hasText: "Tea" }).click();
+  await page.getByRole("button", { name: "Adjust stock", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Opening stock", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Add opening stock" })).toBeVisible();
+  await page.getByLabel("Quantity (pcs)", { exact: true }).fill("3");
+  await page.getByLabel("Cost per unit", { exact: true }).fill("40");
+  await expect(page.getByText("Rs 120", { exact: true })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Add opening stock" }).click();
+  await expect(page.getByText("Opening stock · Rs 120")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add opening stock" })).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: "Opening stock · Tea" })).toBeVisible();
 });
