@@ -27,6 +27,13 @@ export interface SyncOptions {
   ready?: () => Promise<boolean>;
   events?: EventTarget;
 }
+/** An expired or missing sign-in is not the entry's fault: keep it queued. The next run refreshes the
+ *  session first (options.ready), and pauses if the person has to sign in again. Never mark it "not saved". */
+const authCodes = new Set(["auth", "PGRST301", "PGRST302", "PGRST303"]);
+function transient(e: AppError): AppError {
+  if (e.retryable || !(authCodes.has(e.code) || /jwt|token (is )?expired|not authenticated/i.test(e.message))) return e;
+  return new AppError("auth", "Your sign-in is being renewed. Entries will sync after it.", true);
+}
 export class Sync {
   readonly status = new Status();
   private online: () => boolean;
@@ -179,7 +186,7 @@ export class Sync {
             );
           } catch (error) {
             if (!alive()) return;
-            const e = appError(error);
+            const e = transient(appError(error));
             await this.store.update((current) => {
               const i = current.outbox.find((i) => i.op_id === item.op_id);
               if (!i) return;
