@@ -122,6 +122,9 @@ test('signed-out visitors at the root see the landing page under the same CSP; s
     document.addEventListener('securitypolicyviolation', event => (window as unknown as { cspErrors: string[] }).cspErrors.push(`${event.violatedDirective}: ${event.blockedURI}`));
   });
   try {
+    // A leftover v1 sign-in (another Supabase project, same address) must not hide the landing page.
+    await page.goto(`${origin}/welcome.html?home`);
+    await page.evaluate(() => localStorage.setItem('sb-xarbzazjzcaezcpstiga-auth-token', JSON.stringify({ refresh_token: 'old', access_token: 'old', user: { id: '00000000-0000-4000-8000-0000000000aa' } })));
     await page.goto(`${origin}/`);
     await page.waitForURL(/\/welcome(\.html)?$/);
     await page.getByRole('heading', { level: 1 }).waitFor();

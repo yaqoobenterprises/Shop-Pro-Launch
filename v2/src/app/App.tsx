@@ -21,10 +21,13 @@ const bookPages: Record<string, ReturnType<typeof lazy>> = {
   "/profit": lazy(() => import("./books/ProfitPage")), "/balance": lazy(() => import("./books/BalancePage")),
 };
 const SettingsPage = lazy(() => import("./books/SettingsPage"));
+export const LANDING = "/welcome";
 export function guard(path: string, search: string, phase: string, signedIn: boolean) {
   const full = path + search, next = safeNext(new URLSearchParams(search).get("next"));
-  if (path === "/") return "/overview";
   if (phase === "starting") return null;
+  // The site root: books for a signed-in person, the landing page for everyone else (also when an old or
+  // expired sign-in got past root-route.js).
+  if (path === "/") return signedIn ? "/overview" : LANDING;
   if (!signedIn) return publicPages.has(path) ? null : `/sign-in?next=${encodeURIComponent(full)}`;
   if (phase === "mfa") return path === "/mfa" ? null : `/mfa?next=${encodeURIComponent(publicPages.has(path) ? next : full)}`;
   if (path === "/reset") return null;
@@ -46,7 +49,10 @@ function Application() {
   const displayTitle = pages.find(([path]) => `/${path}` === displayRoute.path)?.[1] ?? "Page not found", BookPage = bookPages[displayRoute.path];
   const authTitle: Record<string, string> = { "/sign-in": "Sign in", "/sign-up": "Create account", "/verify": "Verify email", "/mfa": "Two-step verification", "/forgot": "Forgot password", "/reset": "Reset password", "/setup": "Set up your business" };
   const focusedPath = useRef<string | null>(null);
-  useLayoutEffect(() => { if (redirect) router.navigate(redirect, true); }, [redirect, router]);
+  useLayoutEffect(() => {
+    if (redirect === LANDING) location.replace(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "/welcome.html" : LANDING); // a static page, not an app route
+    else if (redirect) router.navigate(redirect, true);
+  }, [redirect, router]);
   useLayoutEffect(() => {
     document.title = `${isAuth ? authTitle[route.path] ?? "Shop Pro" : title} · Shop Pro`;
     if (!isAuth && focusedPath.current !== route.path) { document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }); router.restore(); }
