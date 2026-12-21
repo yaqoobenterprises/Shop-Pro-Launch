@@ -49,10 +49,10 @@ function Profile() {
   }, []);
   return <form className="stack" onSubmit={e => { e.preventDefault(); void a.run(async () => { if (!name.trim()) throw new Error("Enter your name"); await save({ name: name.trim() }); toast("Profile saved"); }); }}>{a.error && <p className="error" role="alert">{a.error}</p>}<div className="row"><PhotoButton name={name || "You"} path={photoPath} label="Change your photo" onClick={() => setPhotoOpen(true)} /><div><strong>Your photo</strong><p className="meta">Shown next to your name in Shop Pro.</p></div></div>
     <PhotoPicker open={photoOpen} onOpenChange={setPhotoOpen} title="Your photo" name={name || "You"} path={photoPath} onSave={async photo => {
-      const user = session!.user.id, previous = photoPath, path = photo ? userPhotoPath(user) : null;
-      if (photo && path) await uploadPhoto(path, photo);
+      const user = session!.user.id, previous = photoPath, path = typeof photo === "string" ? photo : photo ? userPhotoPath(user) : null;
+      if (photo instanceof Blob && path) await uploadPhoto(path, photo);
       await save({ name: name.trim() || String(session?.user.user_metadata.name ?? "") || "Owner", photo_path: path });
-      setProfilePhoto(user, path); void removePhoto(previous); toast(photo ? "Photo saved" : "Photo removed");
+      setProfilePhoto(user, path); void removePhoto(previous); toast(typeof photo === "string" ? "Avatar saved" : photo ? "Photo saved" : "Photo removed");
     }} /><Field label="Your name"><Input value={name} maxLength={60} onChange={e => { edited.current = true; setName(e.target.value); }} /></Field><Field label="Email"><Input value={session?.user.email ?? ""} readOnly type="email" /></Field><Button type="submit" variant="primary" loading={a.busy}>Save profile</Button></form>;
 }
 function Business() {

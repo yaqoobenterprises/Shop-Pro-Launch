@@ -48,9 +48,10 @@ export default function PeoplePage() {
       <div className="person-hero"><Link href="/people">← People</Link><div className="row"><PhotoButton name={person.name} path={person.photo_path} label={`Change photo for ${person.name}`} onClick={() => setPhotoOpen(true)} /><div><h2>{person.name}</h2><p className="meta">{personLabels[person.kind]}{person.phone ? ` · ${person.phone}` : ""}{person.archived_at ? " · Archived" : ""}</p></div></div></div>
       <PhotoPicker open={photoOpen} onOpenChange={setPhotoOpen} title={`Photo · ${person.name}`} name={person.name} path={person.photo_path} onSave={async photo => {
         const previous = person.photo_path;
-        if (photo) { const path = personPhotoPath(book.organization.id, person.id); await uploadPhoto(path, photo); await save({ id: person.id, photo_path: path }); }
+        if (typeof photo === "string") await save({ id: person.id, photo_path: photo });
+        else if (photo) { const path = personPhotoPath(book.organization.id, person.id); await uploadPhoto(path, photo); await save({ id: person.id, photo_path: path }); }
         else await save({ id: person.id, photo_path: null });
-        void removePhoto(previous); toast(photo ? "Photo saved" : "Photo removed");
+        void removePhoto(previous); toast(typeof photo === "string" ? "Avatar saved" : photo ? "Photo saved" : "Photo removed");
       }} />
       <div><KpiStrip cells={[{ label: balance.balance >= 0 ? "Owes you" : "You owe", paisa: Math.abs(balance.balance), meta: personLabels[person.kind] }, { label: "Credit volume this FY", paisa: stmt.volume, meta: "Financial year to date" }]} /><PendingNote count={pending} /></div>
       {/* The split only helps when a person has more than one kind of balance; one part just repeats the figure above. */}

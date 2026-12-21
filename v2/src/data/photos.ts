@@ -1,3 +1,4 @@
+import { isPresetPath, presetSrc } from "../lib/avatars.art";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Atom } from "./observable";
@@ -78,10 +79,11 @@ export function photoUrl(path: string | null | undefined, client?: SupabaseClien
 }
 /** The photo for a stored path, or undefined while loading, offline or missing (initials show instead). */
 export function usePhotoUrl(path: string | null | undefined) {
-  const [url, setUrl] = useState<string | undefined>();
+  const [url, setUrl] = useState<string | undefined>(() => presetSrc(path ?? ""));
   useEffect(() => {
     let active = true;
-    setUrl(undefined);
+    // A ready-made avatar is drawn locally: no download, works offline.
+    setUrl(presetSrc(path ?? ""));
     if (isPhotoPath(path)) void photoUrl(path).then(u => { if (active) setUrl(u ?? undefined); });
     return () => { active = false; };
   }, [path]);
@@ -98,7 +100,7 @@ export function setProfilePhoto(user: string, path: string | null) {
 export function useProfilePhotoPath(user: string | undefined) {
   const [path, setPath] = useState<string | null>(() => {
     if (!user) return null;
-    try { const p = localStorage.getItem(key(user)); return isPhotoPath(p) ? p : null; } catch { return null; }
+    try { const p = localStorage.getItem(key(user)); return isPhotoPath(p) || isPresetPath(p) ? p : null; } catch { return null; }
   });
   useEffect(() => profilePhoto$.subscribe(() => { const v = profilePhoto$.getSnapshot(); if (v && v.user === user) setPath(v.path); }), [user]);
   useEffect(() => {
@@ -107,7 +109,7 @@ export function useProfilePhotoPath(user: string | undefined) {
     void (async () => {
       try {
         const r = await getSupabase().from("profiles").select("photo_path").eq("user_id", user).maybeSingle();
-        if (active && !r.error) setProfilePhoto(user, isPhotoPath(r.data?.photo_path) ? r.data!.photo_path as string : null);
+        if (active && !r.error) setProfilePhoto(user, isPhotoPath(r.data?.photo_path) || isPresetPath(r.data?.photo_path) ? r.data!.photo_path as string : null);
       } catch { /* Offline or blocked: keep the cached path. */ }
     })();
     return () => { active = false; };
