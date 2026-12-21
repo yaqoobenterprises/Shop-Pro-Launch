@@ -35,8 +35,8 @@ export function pendingCount(book: Book, p: Period) {
   return [...book.entries.values()].filter(e => e.pending && e.date >= p.from && e.date <= p.to).length;
 }
 export function entryFlow(e: Entry): "in" | "out" | "none" {
-  if (["sale", "receive", "owner_in", "loan_in"].includes(e.kind)) return "in";
-  if (["purchase", "expense", "pay", "owner_out", "loan_out"].includes(e.kind)) return "out";
+  if (["sale", "receive", "owner_in", "loan_in", "purchase_return"].includes(e.kind)) return "in";
+  if (["purchase", "expense", "pay", "owner_out", "loan_out", "sale_return"].includes(e.kind)) return "out";
   return "none";
 }
 export function flowTotals(entries: Entry[]) {

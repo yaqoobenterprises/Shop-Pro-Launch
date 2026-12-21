@@ -6,19 +6,21 @@ import { formatMoney, parseAmount } from "../../lib/money";
 import { formatQty, parseQty } from "../../lib/qty";
 import { popularAccounts } from "../../engine/daily-reports";
 export const primaryKinds = ["sale", "expense", "receive", "pay"] as const;
-export const moreKinds = ["purchase", "transfer", "owner_in", "owner_out", "loan_in", "loan_out"] as const;
+export const moreKinds = ["purchase", "sale_return", "purchase_return", "transfer", "owner_in", "owner_out", "loan_in", "loan_out"] as const;
 export const quickKinds: readonly EntryKind[] = [...primaryKinds, ...moreKinds];
-export const personKinds: Partial<Record<EntryKind, PersonKind>> = { sale: "customer", receive: "customer", expense: "supplier", purchase: "supplier", pay: "supplier", loan_in: "lender", loan_out: "lender" };
+export const personKinds: Partial<Record<EntryKind, PersonKind>> = { sale: "customer", receive: "customer", expense: "supplier", purchase: "supplier", pay: "supplier", loan_in: "lender", loan_out: "lender", sale_return: "customer", purchase_return: "supplier" };
 export type ItemRow = { key: string; item: string; qty: string; price: string };
 export type FormDraft = { id: string; created_at: string; kind: EntryKind; mode: "amount" | "items"; amount: string; rows: ItemRow[]; category: string;
   method: "cash" | "bank" | "credit"; account: string; to: string; person: string; date: string; memo: string; original?: unknown };
 export const newRow = (): ItemRow => ({ key: crypto.randomUUID(), item: "", qty: "", price: "" });
-export const itemsMode = (q: FormDraft) => q.kind === "purchase" || (q.kind === "sale" && q.mode === "items");
-export const canCredit = (kind: EntryKind) => ["sale", "expense", "purchase"].includes(kind);
+/** Purchases and purchase returns are always by item; sales and sale returns can be by amount or by item. */
+export const itemsMode = (q: FormDraft) => q.kind === "purchase" || q.kind === "purchase_return" || ((q.kind === "sale" || q.kind === "sale_return") && q.mode === "items");
+export const buying = (kind: EntryKind) => kind === "purchase" || kind === "purchase_return";
+export const canCredit = (kind: EntryKind) => ["sale", "expense", "purchase", "sale_return", "purchase_return"].includes(kind);
 export const needsPerson = (q: FormDraft) => (canCredit(q.kind) && q.method === "credit") || ["receive", "pay", "loan_in", "loan_out"].includes(q.kind);
 export function freshDraft(book: Book, kind: EntryKind = "sale", date = book.today): FormDraft {
   const cash = book.roleAccount("cash").id, banks = [...book.accounts.values()].filter(a => a.role === "bank" && !a.archived_at);
-  return { id: crypto.randomUUID(), created_at: new Date().toISOString(), kind, mode: kind === "purchase" ? "items" : "amount", amount: "", rows: kind === "purchase" ? [newRow()] : [],
+  return { id: crypto.randomUUID(), created_at: new Date().toISOString(), kind, mode: buying(kind) ? "items" : "amount", amount: "", rows: buying(kind) ? [newRow()] : [],
     category: popularAccounts(book, kind === "expense" ? "expense" : "income")[0]?.id ?? "", method: "cash", account: cash, to: banks[0]?.id ?? "", person: "", date, memo: "" };
 }
 export function formFromEntry(book: Book, e: Pick<Entry, "id" | "kind" | "input" | "date" | "memo">): FormDraft {
@@ -45,15 +47,15 @@ export function toDraft(q: FormDraft): Draft {
       let qtyMilli: number;
       try { qtyMilli = parseQty(r.qty); } catch { throw new EngineError("qty", "Enter a quantity with at most 3 decimals"); }
       let price: number;
-      try { price = pricePaisa(r.price); } catch { throw new EngineError("item", `Enter a ${q.kind === "purchase" ? "cost" : "price"} on every row`); }
-      return { item_id: r.item, qtyMilli, [q.kind === "purchase" ? "unit_cost" : "unit_price"]: price };
+      try { price = pricePaisa(r.price); } catch { throw new EngineError("item", `Enter a ${buying(q.kind) ? "cost" : "price"} on every row`); }
+      return { item_id: r.item, qtyMilli, [buying(q.kind) ? "unit_cost" : "unit_price"]: price };
     });
   } else {
     const parsed = parseAmount(q.amount);
     if (!parsed.ok) throw new EngineError("amount", "Enter an amount");
     input.amount = parsed.paisa;
   }
-  if (q.kind === "sale" && !itemsMode(q)) input.income_account_id = q.category;
+  if ((q.kind === "sale" || q.kind === "sale_return") && !itemsMode(q)) input.income_account_id = q.category;
   if (q.kind === "expense") input.expense_account_id = q.category;
   if (needsPerson(q)) input.person_id = q.person;
   if (q.kind === "transfer") { input.from_account_id = q.account; input.to_account_id = q.to; }

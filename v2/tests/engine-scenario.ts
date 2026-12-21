@@ -63,6 +63,8 @@ const kinds: EntryKind[] = [
   "stock_adjust",
   "opening",
   "journal",
+  "sale_return",
+  "purchase_return",
 ];
 const key = (l: Line) =>
   JSON.stringify([
@@ -391,6 +393,26 @@ export async function runScenario(
         );
       case "opening":
         return post(kind, { item_id: item, qtyMilli, unit_cost: a }, date);
+      // Returns cover refunds and both settlement thresholds (dues first, then advance).
+      case "sale_return": {
+        const settle = rng() < 0.5 ? { money_account_id: cash } : { person_id: pick(people.customer) };
+        return post(
+          kind,
+          rng() < 0.5
+            ? { amount: a, income_account_id: income, ...settle }
+            : { items: [{ item_id: item, qtyMilli, unit_price: a }], ...settle },
+          date,
+        );
+      }
+      case "purchase_return":
+        return post(
+          kind,
+          {
+            items: [{ item_id: item, qtyMilli, unit_cost: a }],
+            ...(rng() < 0.5 ? { money_account_id: cash } : { person_id: pick(people.supplier) }),
+          },
+          date,
+        );
       case "journal":
         return post(kind, journal(), date);
       default:

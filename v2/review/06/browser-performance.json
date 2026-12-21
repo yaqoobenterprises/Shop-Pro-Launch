@@ -4,28 +4,28 @@
   "results": [
     {
       "q": "c",
-      "elapsed": 144.89999999990687,
-      "afterDebounce": 24.899999999906868
+      "elapsed": 140.19999999995343,
+      "afterDebounce": 20.199999999953434
     },
     {
       "q": "co",
-      "elapsed": 137.5999999998603,
-      "afterDebounce": 17.5999999998603
+      "elapsed": 137.0999999998603,
+      "afterDebounce": 17.0999999998603
     },
     {
       "q": "cou",
-      "elapsed": 141.39999999990687,
-      "afterDebounce": 21.399999999906868
+      "elapsed": 135.4000000001397,
+      "afterDebounce": 15.400000000139698
     },
     {
       "q": "counter 999",
-      "elapsed": 150,
-      "afterDebounce": 30
+      "elapsed": 147.60000000009313,
+      "afterDebounce": 27.600000000093132
     },
     {
       "q": "missing",
-      "elapsed": 141.5999999998603,
-      "afterDebounce": 21.5999999998603
+      "elapsed": 134.60000000009313,
+      "afterDebounce": 14.600000000093132
     }
   ]
 }
