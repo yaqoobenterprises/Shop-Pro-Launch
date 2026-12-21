@@ -12,6 +12,8 @@ export type DialogProps = {
   onOpenChange?: (open: boolean) => void;
   size?: "md" | "xl";
   onCloseAutoFocus?: (event: Event) => void;
+  /** Start in the first text field instead of the close button (search dialogs). */
+  focusField?: boolean;
 };
 export function DialogPanel({
   title,
@@ -23,6 +25,7 @@ export function DialogPanel({
   onOpenChange,
   className = "",
   onCloseAutoFocus,
+  focusField,
 }: Omit<DialogProps, "size"> & { className?: string }) {
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
@@ -33,7 +36,8 @@ export function DialogPanel({
           className={`dialog-panel ${className}`}
           onCloseAutoFocus={onCloseAutoFocus}
           onOpenAutoFocus={(event) => {
-            // Start in the first field, not on the close button, so typing works at once (search, forms).
+            // Search dialogs start in their field, so typing works at once.
+            if (!focusField) return;
             const field = (event.target as HTMLElement | null)?.querySelector<HTMLElement>(
               ".panel-body input:not([type=checkbox]):not([disabled]), .panel-body textarea",
             );

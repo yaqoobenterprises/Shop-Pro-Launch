@@ -12,7 +12,10 @@ export function describeEntry(book: Book, entry: Entry): { title: string; who: s
   const to = book.accounts.get(String(i.to_account_id ?? ""));
   const item = entry.kind === "opening" && typeof i.item_id === "string" ? book.items.get(i.item_id) : undefined;
   if (item) return { title: `Opening stock · ${item.name}`, who: "", sub: [kindLabels.opening, entry.memo !== "Opening stock" ? entry.memo : ""].filter(Boolean).join(" · "), flow: "none", amount: entry.amount };
-  return { title: entry.kind === "sale_return" || entry.kind === "purchase_return" ? kindLabels[entry.kind] : account && ["sale", "expense"].includes(entry.kind) ? account.name : kindLabels[entry.kind], who,
-    sub: [kindLabels[entry.kind], entry.kind === "transfer" ? `${money?.name ?? ""} → ${to?.name ?? ""}` : money?.name ?? (who ? "Credit" : ""), entry.memo].filter(Boolean).join(" · "),
+  const title = entry.kind === "sale_return" || entry.kind === "purchase_return" ? kindLabels[entry.kind] : account && ["sale", "expense"].includes(entry.kind) ? account.name : kindLabels[entry.kind];
+  // A note that only repeats the title or the kind ("Opening balance · Opening balance") is left out.
+  const memo = entry.memo && entry.memo !== title && entry.memo !== kindLabels[entry.kind] ? entry.memo : "";
+  return { title, who,
+    sub: [kindLabels[entry.kind], entry.kind === "transfer" ? `${money?.name ?? ""} → ${to?.name ?? ""}` : money?.name ?? (who && entry.kind !== "opening" ? "Credit" : ""), memo].filter(Boolean).join(" · "),
     flow: entryFlow(entry), amount: entry.amount };
 }

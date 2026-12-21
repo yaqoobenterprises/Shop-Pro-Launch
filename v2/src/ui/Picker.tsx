@@ -53,7 +53,7 @@ export function Picker({
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="popover" sideOffset={8}>
+        <Popover.Content className="popover picker-popover" align="start" sideOffset={4}>
           <Command loop>
             <Command.Input
               aria-label={`Search ${label.toLowerCase()}`}
@@ -78,7 +78,6 @@ export function Picker({
             </Command.List>
           </Command>
           {onAdd && <button type="button" className="button ghost" onClick={() => { setOpen(false); onAdd(); }}>{addLabel ?? "Add new"}</button>}
-          <Popover.Arrow fill="var(--surface)" />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
