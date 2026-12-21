@@ -56,10 +56,11 @@ it("real browser signup, setup with Rs 15,000, sync, sign-out and sign-in keeps 
     await page.getByRole("button", { name: "Post entry", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "Sale · Rs 1,550" }).waitFor();
     await page.getByRole("complementary", { name: "Workspace" }).getByRole("link", { name: "Overview", exact: true }).click();
-    await page.locator(".kpi-cell").filter({ has: page.getByText("Income", { exact: true }) }).getByText("Rs 1,550", { exact: true }).waitFor();
+    await page.locator(".hero-stat").filter({ has: page.getByText("Income", { exact: true }) }).getByText("Rs 1,550", { exact: true }).waitFor();
     await page.getByRole("complementary", { name: "Workspace" }).getByText("Synced", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Undo", exact: true }).click();
-    await page.locator(".kpi-cell").filter({ has: page.getByText("Income", { exact: true }) }).getByText("Rs 0", { exact: true }).waitFor();
+    // With its only sale undone, the shop is back to the first-run checklist.
+    await page.getByRole("heading", { name: "Your books are ready", exact: true }).waitFor();
     await page.getByRole("complementary", { name: "Workspace" }).getByText("Synced", { exact: true }).waitFor();
     const pulled = await actor.rpc("pull_changes", { p_org: orgs.data![0]!.id, p_after: 0, p_limit: 500 });
     expect(pulled.error).toBeNull();
