@@ -17,7 +17,6 @@
 .daily-form .full { grid-column: 1 / -1; }
 .amount-big { position: relative; }
 /* Quick entry: every control in the form is one height, so the two columns line up row by row. */
-.quick-entry-grid .daily-form { --control: 44px; }
 .quick-entry-grid .daily-form .segmented { display: flex; width: 100%; height: var(--control); }
 .quick-entry-grid .daily-form .segment { flex: 1; }
 .amount-big .amount-input { font-size: var(--text-lg); line-height: var(--line-lg); font-weight: var(--weight-title); }
@@ -162,3 +161,42 @@
 a.summary-row { transition: color var(--hover-ms) var(--ease); }
 a.summary-row:hover { text-decoration: none; }
 a.summary-row:hover > span:first-child { color: var(--accent); }
+/* Transactions: the page scrolls, not the table, so the header sticks under the page header and never jumps. */
+.tx-card .table-scroll { overflow: visible; }
+.tx-card thead { position: sticky; top: var(--header); z-index: 2; background: var(--surface); }
+@media (min-width: 720px) {
+  .tx-card table { table-layout: fixed; }
+  .tx-card th:nth-child(1) { width: 128px; }
+  .tx-card th:nth-child(2) { width: 72px; }
+  .tx-card th:nth-child(4) { width: 18%; }
+  .tx-card th:nth-child(5) { width: 15%; }
+  .tx-card th:nth-child(6) { width: 136px; }
+  .tx-card td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tx-card td small { overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 1023px) { .tx-card thead { top: 0; } }
+.tx-when small, .tx-note { display: block; }
+.tx-more { width: 100%; margin-top: var(--space-2); }
+/* Receipt drawer */
+.receipt { display: grid; gap: var(--space-5); }
+.receipt-head { display: grid; gap: var(--space-1); padding-bottom: var(--space-4); border-bottom: 1px dashed var(--line-strong); }
+.receipt-head strong { font-size: var(--text-md); line-height: var(--line-md); }
+.receipt-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: 0; }
+.receipt-facts dt { font-size: var(--text-xs); line-height: var(--line-xs); color: var(--ink-2); }
+.receipt-facts dd { margin: var(--space-1) 0 0; font-weight: 500; }
+.receipt-lines td { height: auto; padding: var(--space-2) 0; }
+.receipt-lines td small { display: block; }
+.receipt-lines tfoot td { padding-top: var(--space-3); border-top: 1px solid var(--ink); font-weight: var(--weight-title); font-size: var(--text-md); line-height: var(--line-md); }
+.receipt-memo { padding: var(--space-3); background: var(--surface-2); border-radius: var(--r-md); }
+.receipt-journal summary { cursor: pointer; min-height: var(--control); display: flex; align-items: center; color: var(--ink-2); }
+.receipt-journal td small { display: block; }
+/* Quick entry fits a laptop screen: 40px controls and tighter gaps; both cards are one height. */
+.quick-entry-grid { align-items: stretch; }
+.quick-entry-grid .daily-form { --control: 40px; gap: var(--space-4); }
+.quick-entry-grid .entry-kind-row { margin-bottom: var(--space-4); }
+.quick-entry-grid .postbar { margin-top: var(--space-4); padding-top: var(--space-4); }
+.quick-entry-grid .journal-preview { padding-top: var(--space-2); }
+.today-card { display: flex; flex-direction: column; }
+.today-card .entry-list { flex: 1; }
+.today-card .today-more { margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.today-card .entry-row { padding: var(--space-2) 0; }

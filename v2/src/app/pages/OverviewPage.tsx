@@ -84,7 +84,7 @@ export default function OverviewPage() {
     {/* Row 3: recent entries as a table, with balances and spending in the side column. */}
     <div className="page-grid main-side">
       {started && <Card title="Recent entries" action={<Link href="/transactions">All entries</Link>} className="reveal ov-recent">
-        <Table label="Recent entries" data={recentRows} onRowClick={r => set({ edit: r.id })} empty="No entries yet" columns={[
+        <Table label="Recent entries" data={recentRows} onRowClick={r => set({ view: r.id })} empty="No entries yet" columns={[
           { key: "date", label: "Date", mobile: "meta" },
           { key: "no", label: "No", mobile: "hide", render: r => <EntryNumber entry={r.entry} /> },
           { key: "details", label: "Details", mobile: "title", render: r => <span><strong>{r.details}</strong><small className="meta">{r.sub}</small></span> },
