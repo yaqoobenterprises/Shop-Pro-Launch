@@ -1,0 +1,92 @@
+import { useState } from "react";
+import { Printer, Pencil, Trash2 } from "lucide-react";
+import { useBook, useWorkspace } from "../../data/hooks";
+import type { Entry } from "../../engine/types";
+import { object } from "../../engine/validation";
+import { formatMoney } from "../../lib/money";
+import { Drawer } from "../../ui/Drawer";
+import { Dialog } from "../../ui/Dialog";
+import { Button } from "../../ui/Button";
+import { toast } from "../../ui/Toast";
+import { describeEntry, kindLabels } from "../describe";
+import { escapeHtml } from "../books/common";
+import { EntryNumber, dateLabel, entryTime, money } from "./shared";
+import type { Book } from "../../engine/book";
+
+type ReceiptLine = { label: string; detail?: string; amount: number };
+/** What a receipt shows: the business, what was sold or paid, how, and the total. */
+export function receiptOf(book: Book, entry: Entry) {
+  const d = describeEntry(book, entry), i = object(entry.input);
+  const items = Array.isArray(i.items) ? i.items.map(object) : [];
+  const lines: ReceiptLine[] = items.length
+    ? items.map(row => {
+      const item = book.items.get(String(row.item_id)), qty = Number(row.qty), price = Number(row.unit_price ?? row.unit_cost ?? 0);
+      return { label: item?.name ?? "Item", detail: `${qty} ${item?.unit ?? ""} × ${formatMoney(price)}`.replace(/\s+×/, " ×"), amount: Math.round(qty * price) };
+    })
+    : [{ label: d.title, amount: entry.amount }];
+  const moneyAccount = book.accounts.get(String(i.money_account_id ?? i.from_account_id ?? ""));
+  const via = entry.kind === "transfer" ? `${moneyAccount?.name ?? ""} → ${book.accounts.get(String(i.to_account_id ?? ""))?.name ?? ""}`
+    : moneyAccount?.name ?? (d.who ? "On account" : "");
+  return {
+    business: book.organization.name, phone: book.organization.phone ?? "", address: book.organization.address ?? "",
+    kind: kindLabels[entry.kind], no: entry.no, date: dateLabel(entry.date), time: entryTime(entry),
+    person: d.who, via, memo: entry.memo && entry.memo !== d.title && entry.memo !== kindLabels[entry.kind] ? entry.memo : "",
+    lines, total: entry.amount, pending: !!entry.pending,
+  };
+}
+/** Prints the receipt on its own page; the browser's print dialog can also save it as a PDF. */
+export function printReceipt(r: ReturnType<typeof receiptOf>) {
+  const page = window.open("", "_blank"); if (!page) return false;
+  page.opener = null;
+  const row = (l: ReceiptLine) => `<tr><td>${escapeHtml(l.label)}${l.detail ? `<small>${escapeHtml(l.detail)}</small>` : ""}</td><td class="n">${escapeHtml(formatMoney(l.amount))}</td></tr>`;
+  page.document.write(`<!doctype html><html lang="en"><meta charset="utf-8"><title>${escapeHtml(`${r.kind} ${r.no ? `#${r.no}` : ""}`)}</title>
+<style>body{font:14px/20px system-ui,sans-serif;color:black;max-width:360px;margin:24px auto;padding:0 16px}h1{font-size:20px;line-height:28px;margin:0}p{margin:0}.m{color:dimgray;font-size:12px;line-height:16px}
+hr{border:0;border-top:1px dashed darkgray;margin:12px 0}table{width:100%;border-collapse:collapse}td{padding:4px 0;vertical-align:top}td small{display:block;color:dimgray;font-size:12px}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t td{font-weight:600;font-size:15px;border-top:1px solid black;padding-top:8px}dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0}dt{color:dimgray}dd{margin:0;text-align:right}</style>
+<body><h1>${escapeHtml(r.business)}</h1>${r.address ? `<p class="m">${escapeHtml(r.address)}</p>` : ""}${r.phone ? `<p class="m">${escapeHtml(r.phone)}</p>` : ""}<hr>
+<dl><dt>${escapeHtml(r.kind)}</dt><dd>${r.no ? `#${r.no}` : "Waiting to sync"}</dd><dt>Date</dt><dd>${escapeHtml(r.date)}${r.time ? `, ${escapeHtml(r.time)}` : ""}</dd>${r.person ? `<dt>Customer</dt><dd>${escapeHtml(r.person)}</dd>` : ""}${r.via ? `<dt>Paid by</dt><dd>${escapeHtml(r.via)}</dd>` : ""}</dl><hr>
+<table>${r.lines.map(row).join("")}<tr class="t"><td>Total</td><td class="n">Rs ${escapeHtml(formatMoney(r.total))}</td></tr></table>${r.memo ? `<hr><p class="m">${escapeHtml(r.memo)}</p>` : ""}<hr><p class="m">Thank you</p></body></html>`);
+  page.document.close(); page.focus(); page.print(); return true;
+}
+
+/** Opens from any entry row: the entry as a receipt, with Print, Edit and Delete. */
+export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit: () => void; onClose: () => void }) {
+  const book = useBook(b => b)!, { book: writes } = useWorkspace();
+  const [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
+  const r = receiptOf(book, entry), lines = book.lines.get(entry.id) ?? [];
+  async function remove() {
+    if (!writes || busy) return;
+    setBusy(true);
+    try {
+      await writes.remove(entry.id);
+      toast("Entry deleted", { label: "Undo", onClick: () => { void writes.restore(entry.id).then(() => toast("Undone")).catch(e => toast(e.message)); } });
+      onClose();
+    } catch (e) { toast(e instanceof Error ? e.message : "Could not delete. Try again."); }
+    finally { setBusy(false); setConfirm(false); }
+  }
+  return <Drawer title={`${r.kind}${entry.no ? ` #${entry.no}` : ""}`} open onOpenChange={open => { if (!open && !busy) onClose(); }} footer={<>
+    <Button variant="danger" disabled={busy || !!entry.deleted_at} onClick={() => setConfirm(true)}><Trash2 />Delete</Button>
+    <Button onClick={() => { if (!printReceipt(r)) toast("Allow pop-ups to print"); }}><Printer />Print or PDF</Button>
+    <Button variant="primary" disabled={!!entry.deleted_at} onClick={onEdit}><Pencil />Edit</Button>
+  </>}>
+    <article className="receipt" aria-label="Receipt">
+      <header className="receipt-head"><strong>{r.business}</strong>{(r.address || r.phone) && <span className="meta">{[r.address, r.phone].filter(Boolean).join(" · ")}</span>}</header>
+      <dl className="receipt-facts">
+        <div><dt>Date</dt><dd>{r.date}{r.time && <span className="meta"> · {r.time}</span>}</dd></div>
+        <div><dt>Number</dt><dd><EntryNumber entry={entry} /></dd></div>
+        {r.person && <div><dt>{entry.kind === "purchase" || entry.kind === "pay" ? "Supplier" : "Customer"}</dt><dd>{r.person}</dd></div>}
+        {r.via && <div><dt>Paid by</dt><dd>{r.via}</dd></div>}
+      </dl>
+      <table className="receipt-lines" aria-label="Lines"><tbody>
+        {r.lines.map((l, n) => <tr key={n}><td>{l.label}{l.detail && <small className="meta">{l.detail}</small>}</td><td className="numeric">{formatMoney(l.amount)}</td></tr>)}
+      </tbody><tfoot><tr><td>Total</td><td className="numeric">{money(r.total)}</td></tr></tfoot></table>
+      {r.memo && <p className="receipt-memo">{r.memo}</p>}
+      {r.pending && <p className="meta">Waiting to sync. It gets its number when it reaches the server.</p>}
+      <details className="receipt-journal"><summary>Journal</summary>
+        <table aria-label="Journal lines"><thead><tr><th>Account</th><th className="numeric">Debit (Rs)</th><th className="numeric">Credit (Rs)</th></tr></thead>
+          <tbody>{lines.map(l => <tr key={l.id}><td>{book.accounts.get(l.account_id)?.name}{l.person_id && <small className="meta">{book.people.get(l.person_id)?.name}</small>}</td><td className="numeric">{l.debit ? formatMoney(l.debit) : ""}</td><td className="numeric">{l.credit ? formatMoney(l.credit) : ""}</td></tr>)}</tbody></table>
+      </details>
+    </article>
+    {confirm && <Dialog open title={`Delete entry ${entry.no ? `#${entry.no}` : "waiting to sync"}?`} onOpenChange={v => { if (!v) setConfirm(false); }} footer={<><Button onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => void remove()}>Delete</Button></>}>{null}</Dialog>}
+  </Drawer>;
+}

@@ -43,3 +43,13 @@
 @media (max-width: 479px) { .field-row { grid-template-columns: 1fr; } }
 .form-section { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .form-section > h3 { margin: 0; }
+/* Journal: compact line rows under each entry heading, with fixed columns so amounts line up and
+   wide screens don't open big gaps between particulars and the figures. */
+.journal-table { table-layout: fixed; }
+.journal-table th:nth-child(1) { width: 120px; }
+.journal-table th:nth-child(3) { width: 72px; }
+.journal-table th:nth-child(4), .journal-table th:nth-child(5) { width: 140px; }
+.journal-table tbody td { height: 36px; padding-top: var(--space-1); padding-bottom: var(--space-1); }
+.journal-table tbody tr.subtotal td { height: var(--row); padding-top: var(--space-3); border-top: 1px solid var(--surface-3); }
+.journal-table tbody tr:not(.subtotal) td { border-bottom: 0; }
+.journal-table td small { display: inline; margin-left: var(--space-2); }

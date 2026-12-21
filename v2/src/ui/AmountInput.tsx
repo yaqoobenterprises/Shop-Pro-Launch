@@ -51,8 +51,9 @@ export function AmountInput({
           }}
           onBlur={(e) => {
             const current = textValue ?? text;
-            if (optional && !current.trim()) {
-              setError(false); onValueChange(0); props.onBlur?.(e); return;
+            if (!current.trim()) {
+              // Leaving an empty amount is not a mistake yet; the form says "Enter an amount" only on Post.
+              setError(false); if (optional) onValueChange(0); props.onBlur?.(e); return;
             }
             const result = parseAmount(current);
             setError(!result.ok);

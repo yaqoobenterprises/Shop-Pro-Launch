@@ -16,6 +16,8 @@ import { EntryForm } from "../daily/EntryForm";
 import { entryError } from "../daily/EntryDrawer";
 import { freshDraft, moreKinds, primaryKinds, quickKinds, toDraft } from "../daily/draft";
 import { EntryList, HeaderActions, PendingNote, money, useQuery } from "../daily/shared";
+/** Today shows the latest few; the rest are one click away on Transactions. */
+const TODAY_ROWS = 6;
 export default function EntryPage() {
   const book = useBook(b => b)!, { book: writes } = useWorkspace(), { params, set } = useQuery();
   const selected = params.get("kind") as EntryKind, kind = quickKinds.includes(selected) ? selected : "sale";
@@ -53,10 +55,11 @@ export default function EntryPage() {
     <div className="quick-entry-grid"><Card><div className="entry-kind-row"><Segmented label="Entry kind" value={kind} disabled={busy} onValueChange={kind => set({ kind })} options={[...primaryKinds, ...(moreKinds.includes(kind as typeof moreKinds[number]) ? [kind] : [])].map(value => ({ value, label: kindLabels[value] }))} /><Menu trigger={<Button variant="ghost" disabled={busy}>More</Button>} items={moreKinds.map(k => ({ label: kindLabels[k], onSelect: () => set({ kind: k }) }))} /></div>
       <div ref={form}><EntryForm value={q} onChange={setQ} onSubmit={() => void post()} busy={busy} errors={errors} /></div>
       <div className="postbar"><Button variant="primary" loading={busy} onClick={() => void post()}>Post entry</Button><kbd>Enter</kbd></div>
-    </Card><Card title="Today" action={<span className="meta">{today.length} {today.length === 1 ? "entry" : "entries"}</span>}>
+    </Card><Card title="Today" className="today-card" action={<span className="meta">{today.length} {today.length === 1 ? "entry" : "entries"}</span>}>
       <div className="today-totals">{[["Income", totals.income], ["Expenses", totals.expenses], ["Net", totals.net]].map(([label, value]) => <div key={label}><span className="meta">{label}</span><strong className={`number ${label === "Net" && Number(value) < 0 ? "tone-neg" : ""}`}>{money(Number(value))}</strong></div>)}</div>
       <PendingNote count={pendingCount(book, { from: book.today, to: book.today })} />
-      {today.length ? <EntryList book={book} entries={today} onEdit={edit => set({ edit })} /> : <Empty title="No entries today" />}
+      {today.length ? <EntryList book={book} entries={today.slice(0, TODAY_ROWS)} compact onEdit={view => set({ view })} /> : <Empty title="No entries today" />}
+      {today.length > TODAY_ROWS && <Link className="today-more" href={`/transactions?from=${book.today}&to=${book.today}`}>All {today.length} entries today</Link>}
     </Card></div>
   </>;
 }

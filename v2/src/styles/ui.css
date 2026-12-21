@@ -203,6 +203,8 @@ a:hover {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
+  /* A field never spreads its label and input apart when its grid row is taller. */
+  align-content: start;
 }
 .field-label {
   color: var(--ink-2);
@@ -229,7 +231,6 @@ a:hover {
 }
 .input:focus-visible,
 .pick:focus-visible,
-.pick[data-state="open"]:not(:disabled),
 .state-focus .input:not(:disabled),
 .state-focus .pick:not(:disabled),
 .input.forced-focus:not(:disabled),
@@ -398,6 +399,16 @@ a:hover {
   min-height: var(--control-sm);
   margin-bottom: var(--space-4);
 }
+.card-header > h3 {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-header > a {
+  flex: none;
+  white-space: nowrap;
+}
 /* Page grids: every card in a row is the row's full height, so card edges line up across the page. */
 .page-grid {
   display: grid;
@@ -419,6 +430,13 @@ a:hover {
 .page-grid.main-side {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
+/* Laptops: the side column needs room for figures, so it takes 2 of 5 parts; below 1200 the cards stack. */
+@media (max-width: 1599px) {
+  .page-grid.main-side { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+@media (max-width: 1199px) {
+  .page-grid.main-side { grid-template-columns: minmax(0, 1fr); }
+}
 .page-grid > .card {
   display: flex;
   flex-direction: column;
@@ -426,9 +444,6 @@ a:hover {
 @media (max-width: 1199px) {
   .page-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .page-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 1023px) {
-  .page-grid.main-side { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 719px) {
   .page-grid.cols-4, .page-grid.cols-3, .page-grid.cols-2 { grid-template-columns: minmax(0, 1fr); }
@@ -1085,10 +1100,13 @@ tr.final {
 .avatar-choice:disabled { cursor: default; opacity: .6; }
 @media (max-width: 479px) { .avatar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-/* Scrollbars: thin, in the theme's colours, with no arrow buttons. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--surface-3) transparent;
+/* Scrollbars: thin, in the theme's colours, with no arrow buttons. Chromium (which draws arrows
+   for the standard "thin" scrollbar on Windows) uses the -webkit rules; Firefox the standard ones. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface-3) transparent;
+  }
 }
 ::-webkit-scrollbar {
   width: 10px;
@@ -1159,4 +1177,59 @@ input[type="checkbox"]:focus-visible {
   position: absolute;
   inset: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) auto;
   border-top: 1px solid var(--line);
+}
+/* An open picker: the trigger keeps an accent border (no second ring), and the list opens
+   flush with the trigger's left edge, exactly as wide, with one quiet search line on top. */
+.pick[data-state="open"]:not(:disabled) {
+  border-color: var(--accent);
+  outline: none;
+}
+.picker-popover {
+  width: var(--radix-popover-trigger-width);
+  min-width: 240px;
+  padding: var(--space-1);
+}
+[cmdk-input] {
+  height: var(--control);
+  padding: 0 var(--space-3);
+  color: var(--ink);
+}
+[cmdk-input]:focus,
+[cmdk-input]:focus-visible {
+  outline: none;
+  border-bottom-color: var(--accent);
+}
+[cmdk-input]::placeholder {
+  color: var(--ink-3);
+}
+[cmdk-list] {
+  padding-top: var(--space-1);
+}
+[cmdk-group-heading] {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--text-xs);
+  line-height: var(--line-xs);
+  font-weight: var(--weight-title);
+  color: var(--ink-2);
+}
+.picker-popover > .button {
+  width: 100%;
+  justify-content: flex-start;
+  margin-top: var(--space-1);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--r-md) var(--r-md);
+}
+/* One search box look everywhere: the header search and every page search. */
+.search-input {
+  width: 260px;
+}
+.search-input > .input,
+.desktop-search {
+  height: var(--control);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+}
+.search-input > svg {
+  color: var(--ink-3);
 }

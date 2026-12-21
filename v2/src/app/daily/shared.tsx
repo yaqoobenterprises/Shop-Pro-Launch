@@ -45,13 +45,25 @@ export function useChanged(entries: Entry[]) {
   }, [entries]);
   return changed;
 }
-export function EntryList({ book, entries, onEdit }: { book: Book; entries: Entry[]; onEdit: (id: string) => void }) {
+export function EntryList({ book, entries, onEdit, compact }: { book: Book; entries: Entry[]; onEdit: (id: string) => void; compact?: boolean }) {
   const changed = useChanged(entries);
   return <div className="entry-list">{entries.map(e => {
     const d = describeEntry(book, e);
     return <button type="button" key={e.id} className={`entry-row ${changed.has(e.id) ? "entry-arrived" : ""}`} onClick={() => onEdit(e.id)}>
-      <span className="entry-number"><EntryNumber entry={e} /></span><span className="entry-copy"><strong>{d.title}</strong><span className="meta">{dateLabel(e.date)} · {d.who || d.sub}</span></span>
+      <span className="entry-number"><EntryNumber entry={e} /></span><span className="entry-copy"><strong>{d.title}</strong><span className="meta">{compact ? [entryTime(e), d.who || (e.memo !== d.title ? e.memo : "")].filter(Boolean).join(" · ") || kindLabelOf(d.sub) : `${dateLabel(e.date)} · ${d.who || d.sub}`}</span></span>
       <span className="number">{formatMoney(d.flow === "out" ? -d.amount : d.amount, { sign: d.flow !== "none" })}</span>
     </button>;
   })}</div>;
 }
+const timeFormat = new Intl.DateTimeFormat("en-PK", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Karachi" });
+const dayFormat = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Karachi" });
+/** When the entry was recorded ("3:45 pm"), only if it was recorded on its own date; back-dated
+    and imported entries show no time, because the clock time would not be the time of the sale. */
+export function entryTime(entry: Entry): string {
+  const at = Date.parse(entry.created_at);
+  if (!Number.isFinite(at) || dayFormat.format(at) !== entry.date) return "";
+  return timeFormat.format(at).replace(/\s?([AP])M$/i, (_, m: string) => ` ${m.toLowerCase()}m`);
+}
+
+/** The first part of a description's sub line: the kind ("Sale"). */
+function kindLabelOf(sub: string) { return sub.split(" · ")[0] ?? ""; }

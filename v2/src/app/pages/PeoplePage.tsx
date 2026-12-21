@@ -57,7 +57,7 @@ export default function PeoplePage() {
       {/* The split only helps when a person has more than one kind of balance; one part just repeats the figure above. */}
       {parts.length > 1 && <div className="person-parts">{parts.map(([label, value]) => <div key={label}><span className="meta">{label}</span><strong className="number">{money(Number(value))}</strong></div>)}</div>}
       <Card title="Statement" action={<div className="row"><Button size="sm" variant="ghost" onClick={() => download("statement.csv", statementCsv(book, person))}>CSV</Button><Button size="sm" variant="ghost" onClick={() => { if (!printStatement(book, person)) toast("Allow pop-ups to print the statement"); }}>Print</Button></div>}>
-        <Table label="Person statement" data={stmt.rows.map((r, i) => ({ ...r, id: String(i) })).filter(r => r.entry_id || r.debit || r.credit || r.balance).reverse()} onRowClick={r => { if (r.entry_id) set({ edit: r.entry_id }); }} columns={[
+        <Table label="Person statement" data={stmt.rows.map((r, i) => ({ ...r, id: String(i) })).filter(r => r.entry_id || r.debit || r.credit || r.balance).reverse()} onRowClick={r => { if (r.entry_id) set({ view: r.entry_id }); }} columns={[
           { key: "date", label: "Date", mobile: "meta", render: r => r.entry_id || r.date > "2000-01-01" ? dateLabel(r.date) : "" },
           { key: "entry_no", label: "No", render: r => r.entry_id ? <EntryNumber entry={book.entries.get(r.entry_id)!} /> : null },
           { key: "memo", label: "Details", mobile: "title", render: r => r.entry_id ? describeEntry(book, book.entries.get(r.entry_id)!).title : r.memo },
@@ -73,9 +73,9 @@ export default function PeoplePage() {
       <Card><Table label="People" data={rows} onRowClick={r => set({ id: r.id, q: null, kind: null })} columns={[
         { key: "name", label: "Name", render: r => <span className="row"><PersonAvatar name={r.name} path={book.people.get(r.id)?.photo_path} /><strong>{r.name}</strong></span> },
         { key: "type", label: "Type", mobile: "meta" }, { key: "phone", label: "Phone" },
-        { key: "receivable", label: "Receivable", numeric: true, render: r => formatMoney(r.receivable) },
-        { key: "payable", label: "Payable", numeric: true, render: r => formatMoney(r.payable || r.loan) },
-        { key: "advance", label: "Advance", numeric: true, render: r => formatMoney(r.advance) },
+        { key: "receivable", label: "Receivable", numeric: true, render: r => dash(r.receivable) },
+        { key: "payable", label: "Payable", numeric: true, render: r => dash(r.payable || r.loan) },
+        { key: "advance", label: "Advance", numeric: true, render: r => dash(r.advance) },
         { key: "balance", label: "Balance (Rs)", numeric: true, render: r => formatMoney(r.balance) },
       ]} /><PendingNote count={pending} /></Card>
     </>}
@@ -86,3 +86,5 @@ export default function PeoplePage() {
 function PersonAvatar({ name, path }: { name: string; path: string | null | undefined }) {
   return <Avatar name={name} src={usePhotoUrl(path)} size={24} />;
 }
+/** A zero balance reads as a dash, so the amounts that matter stand out. */
+function dash(paisa: number) { return paisa ? formatMoney(paisa) : <span className="meta" aria-label="None">—</span>; }
