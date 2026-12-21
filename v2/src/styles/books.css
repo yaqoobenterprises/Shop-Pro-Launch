@@ -35,3 +35,8 @@
 }
 .system-mark { display: inline-flex; color: var(--ink-3); }
 .system-mark svg { width: 14px; height: 14px; }
+/* Two short fields side by side (quantity and cost), stacked on phones. */
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
+@media (max-width: 479px) { .field-row { grid-template-columns: 1fr; } }
+.form-section { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.form-section > h3 { margin: 0; }
