@@ -74,7 +74,8 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
     return s;
   };
   const control = (a: Account, p: string | null) => book.controlPerson(a, p);
-  if (e.kind === "sale" || e.kind === "purchase") {
+  const selling = e.kind === "sale" || e.kind === "sale_return";
+  if (selling || e.kind === "purchase" || e.kind === "purchase_return") {
     if ("items" in i) {
       if (!Array.isArray(i.items)) fail("item", "Choose an item");
       for (const source of i.items) {
@@ -83,7 +84,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
           q = quantity(row);
         const value = valueAt(
           q,
-          integer(row, e.kind === "sale" ? "unit_price" : "unit_cost", 0),
+          integer(row, selling ? "unit_price" : "unit_cost", 0),
         );
         total = safe(BigInt(total) + BigInt(value));
         if (total > LIMIT) fail("amount", "Enter an amount");
@@ -93,21 +94,34 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
           const cost = issueCost(stock(it.id), q);
           put(role("cogs"), null, null, null, cost, 0);
           put(role("inventory"), null, it.id, -q, 0, cost);
+        } else if (e.kind === "sale_return") {
+          // Goods come back: sales go down by the price, stock comes back at its average cost.
+          book.account(it.income_account_id, "income");
+          put(it.income_account_id, null, null, null, value, 0);
+          const cost = averageValue(stock(it.id), q);
+          put(role("inventory"), null, it.id, q, cost, 0);
+          put(role("cogs"), null, null, null, 0, cost);
+        } else if (e.kind === "purchase_return") {
+          // Goods go back at their average cost; a refund above or below it goes to cost of goods sold.
+          const cost = issueCost(stock(it.id), q);
+          put(role("inventory"), null, it.id, -q, 0, cost);
+          put(role("cogs"), null, null, null, Math.max(cost - value, 0), Math.max(value - cost, 0));
         } else put(role("inventory"), null, it.id, q, value, 0);
       }
     }
-    if (e.kind === "purchase" && (!Array.isArray(i.items) || !i.items.length))
+    if ((e.kind === "purchase" || e.kind === "purchase_return") && (!Array.isArray(i.items) || !i.items.length))
       fail("item", "Choose an item");
-    if (e.kind === "sale" && "amount" in i) {
+    if (selling && "amount" in i) {
       const amount = integer(i, "amount"),
         a = book.account(uuid(i, "income_account_id"), "income");
-      put(a.id, null, null, null, 0, amount);
+      if (e.kind === "sale") put(a.id, null, null, null, 0, amount);
+      else put(a.id, null, null, null, amount, 0);
       total = safe(BigInt(total) + BigInt(amount));
     }
-    if ((e.kind === "sale" && total <= 0) || total > LIMIT)
+    if ((selling && total <= 0) || total > LIMIT)
       fail("amount", "Enter an amount");
     if (person)
-      book.person(person, e.kind === "sale" ? "customer" : "supplier");
+      book.person(person, selling ? "customer" : "supplier");
   } else if (
     e.kind === "stock_adjust" ||
     (e.kind === "opening" && "item_id" in i)
@@ -254,6 +268,26 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
       );
       put(role("customer_advance"), person, null, null, split, 0);
       put(role("receivable"), person, null, null, total - split, 0);
+    }
+  } else if (e.kind === "sale_return") {
+    // Refund, or reduce what the customer owes; anything beyond their dues is kept as their advance.
+    if (money) put(money, null, null, null, 0, total);
+    else {
+      if (!person) fail("person", "Choose the customer, or cash or bank for a refund");
+      book.person(person, "customer");
+      const split = Math.min(total, Math.max(0, bal("receivable", person)));
+      put(role("receivable"), person, null, null, 0, split);
+      put(role("customer_advance"), person, null, null, 0, total - split);
+    }
+  } else if (e.kind === "purchase_return") {
+    // Refund, or reduce what we owe the supplier; anything beyond our dues becomes their advance to us.
+    if (money) put(money, null, null, null, total, 0);
+    else {
+      if (!person) fail("person", "Choose the supplier, or cash or bank for a refund");
+      book.person(person, "supplier");
+      const split = Math.min(total, Math.max(0, -bal("payable", person)));
+      put(role("payable"), person, null, null, split, 0);
+      put(role("supplier_advance"), person, null, null, total - split, 0);
     }
   } else if (e.kind === "purchase" || e.kind === "expense") {
     if (money) put(money, null, null, null, 0, total);

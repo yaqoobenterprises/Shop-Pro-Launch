@@ -79,7 +79,7 @@ describe("daily reports, descriptions and exports", () => {
     const s = setup(), e = s.b.post({ id: crypto.randomUUID(), kind: "sale", date: s.b.today, input: { amount: 5050, income_account_id: s.income, money_account_id: s.cash } });
     const entry = { ...e, kind, input: {}, person_ids: [s.customer] };
     const d = describeEntry(s.b, entry);
-    expect(d).toEqual({ title: kindLabels[kind], who: "Ahmed Khan", sub: kind === "transfer" ? "Transfer ·  → " : `${kindLabels[kind]} · Credit`, flow: ["sale", "receive", "owner_in", "loan_in"].includes(kind) ? "in" : ["purchase", "expense", "pay", "owner_out", "loan_out"].includes(kind) ? "out" : "none", amount: 5050 });
+    expect(d).toEqual({ title: kindLabels[kind], who: "Ahmed Khan", sub: kind === "transfer" ? "Transfer ·  → " : `${kindLabels[kind]} · Credit`, flow: ["sale", "receive", "owner_in", "loan_in", "purchase_return"].includes(kind) ? "in" : ["sale_return", "purchase", "expense", "pay", "owner_out", "loan_out"].includes(kind) ? "out" : "none", amount: 5050 });
   });
   it("overview KPI values and pending notes equal authoritative report inputs", () => {
     const b = sampleBook(), p = { from: "2026-12-01", to: "2026-12-20" }, r = overviewReport(b, p);
