@@ -5,7 +5,7 @@ import { Card } from "../../ui/Card";
 import { Button } from "../../ui/Button";
 import { Link } from "../navigation";
 import { csv, decimalMoney, download } from "../daily/export";
-import { HeaderActions, ReportPeriod, usePeriod, ReportNote, money, printReport } from "./common";
+import { HeaderActions, ReportPeriod, usePeriod, ReportNote, printReport } from "./common";
 export default function ProfitPage() {
   const book = useBook(b => b)!, p = usePeriod(), r = profitReport(book, p.from, p.to);
   const headings = ["Account", "Share", "Amount (Rs)"], rows = r.rows.map(a => [a.name, `${a.share}%`, decimalMoney(a.amount)]);

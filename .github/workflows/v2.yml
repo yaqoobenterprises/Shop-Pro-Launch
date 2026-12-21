@@ -3,10 +3,11 @@ on:
   push:
     branches: [v2-foundation, 'v2/**']
     paths: ['v2/**', '.github/workflows/v2.yml']
+  # Every pull request runs these two jobs, so "v2 app" and "v2 database" can be required checks on main.
   pull_request:
-    paths: ['v2/**', '.github/workflows/v2.yml']
 jobs:
   test:
+    name: v2 app
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: v2 } }
     steps:
@@ -15,6 +16,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: v2/package-lock.json }
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run check:tokens
       - run: npm run build
@@ -22,6 +24,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run shots
   live:
+    name: v2 database
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults: { run: { working-directory: v2 } }

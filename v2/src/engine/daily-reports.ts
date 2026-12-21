@@ -34,14 +34,23 @@ export function profitSummary(book: Book, p: Period) {
 export function pendingCount(book: Book, p: Period) {
   return [...book.entries.values()].filter(e => e.pending && e.date >= p.from && e.date <= p.to).length;
 }
-export function entryFlow(e: Entry): "in" | "out" | "none" {
-  if (["sale", "receive", "owner_in", "loan_in", "purchase_return"].includes(e.kind)) return "in";
-  if (["purchase", "expense", "pay", "owner_out", "loan_out", "sale_return"].includes(e.kind)) return "out";
-  return "none";
+/** Net money into cash and bank accounts from one entry, in paisa: debits minus credits on
+    cash-in-hand and bank lines. A credit sale or bill is 0 (nobody paid yet); a transfer between
+    cash and bank is 0 (the money only moved); a journal that pays cash is negative. */
+export function cashMovement(book: Book, e: Entry): number {
+  if (e.deleted_at) return 0;
+  return sum((book.lines.get(e.id) ?? []).filter(l => { const role = book.accounts.get(l.account_id)?.role; return role === "cash" || role === "bank"; })
+    .map(l => l.debit - l.credit));
 }
-export function flowTotals(entries: Entry[]) {
-  return { incoming: sum(entries.filter(e => !e.deleted_at && entryFlow(e) === "in").map(e => e.amount)),
-    outgoing: sum(entries.filter(e => !e.deleted_at && entryFlow(e) === "out").map(e => e.amount)) };
+/** "in" when money came into cash or bank, "out" when it left, "none" when no money moved. */
+export function entryFlow(book: Book, e: Entry): "in" | "out" | "none" {
+  const net = cashMovement(book, e);
+  return net > 0 ? "in" : net < 0 ? "out" : "none";
+}
+/** Money in and out of cash and bank for a list of entries: actual cash movement, never promises to pay. */
+export function flowTotals(book: Book, entries: Entry[]) {
+  const nets = entries.map(e => cashMovement(book, e));
+  return { incoming: sum(nets.filter(n => n > 0)), outgoing: sum(nets.filter(n => n < 0).map(n => -n)) };
 }
 export function peopleSummary(book: Book, to: string) {
   const balances = personBalances(book, to);

@@ -81,3 +81,22 @@ describe('free operational detection', () => {
     await expect(probePublicApplication(fetcher)).rejects.toThrow();
   });
 });
+
+describe('snapshot storage summary', () => {
+  it('records photos per bucket and says plainly that their bytes are not in the archive', async () => {
+    const { storageSummary } = await import('../scripts/recovery/snapshot.mjs');
+    expect(storageSummary([])).toEqual({ objects: 0, bytes: 0, buckets: [], bytesIncluded: false, catalogIncluded: true });
+    expect(storageSummary([{ bucket_id: 'avatars', objects: 3, bytes: '120400' }, { bucket_id: 'people', objects: 1, bytes: 5000 }]))
+      .toEqual({ objects: 4, bytes: 125400, buckets: [{ bucket: 'avatars', objects: 3, bytes: 120400 }, { bucket: 'people', objects: 1, bytes: 5000 }], bytesIncluded: false, catalogIncluded: true });
+  });
+});
+
+describe('v2 health: backup freshness', () => {
+  it('passes for a recent successful snapshot and names the age otherwise', async () => {
+    const { backupAge } = await import('../scripts/operations/v2-health.mjs');
+    const now = Date.parse('2026-12-21T12:00:00Z');
+    expect(backupAge([{ conclusion: 'success', updated_at: '2026-12-21T01:30:00Z' }], now, 36)).toBe('');
+    expect(backupAge([{ conclusion: 'failure', updated_at: '2026-12-21T01:30:00Z' }, { conclusion: 'success', updated_at: '2026-12-19T01:30:00Z' }], now, 36)).toBe('latest successful snapshot is 59 hours old');
+    expect(backupAge([], now, 36)).toBe('no successful snapshot found');
+  });
+});
