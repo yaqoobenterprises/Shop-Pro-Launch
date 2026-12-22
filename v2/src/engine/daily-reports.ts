@@ -65,18 +65,24 @@ export function peopleSummary(book: Book, to: string) {
   return { rows, receivable: sum(rows.map(r => r.receivable)), payable: sum(rows.map(r => sum([r.payable, r.loan]))),
     net: sum(rows.map(r => r.balance)) };
 }
+/** How the chart groups a period: by day up to a month, by week (Monday first) up to four months, then by month. */
+export function seriesUnit(p: Period): "day" | "week" | "month" {
+  const days = (Date.parse(p.to) - Date.parse(p.from)) / 86400000 + 1;
+  return days <= 31 ? "day" : days <= 120 ? "week" : "month";
+}
+const monday = (d: string) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return iso(t); };
 export function dailySeries(book: Book, p: Period) {
-  const monthly = Date.parse(p.to) - Date.parse(p.from) >= 62 * 86400000;
+  const unit = seriesUnit(p);
+  const keyOf = (d: string) => unit === "month" ? d.slice(0, 7) : unit === "week" ? monday(d) : d;
   const buckets = new Map<string, { income: number[]; expenses: number[] }>();
-  for (let d = new Date(p.from); iso(d) <= p.to;) {
-    const key = iso(d).slice(0, monthly ? 7 : 10);
-    buckets.set(key, { income: [], expenses: [] });
-    if (monthly) { d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1); } else d.setUTCDate(d.getUTCDate() + 1);
+  for (let d = new Date(p.from); iso(d) <= p.to; d.setUTCDate(d.getUTCDate() + 1)) {
+    const key = keyOf(iso(d));
+    if (!buckets.has(key)) buckets.set(key, { income: [], expenses: [] });
   }
   for (const lines of book.lines.values()) for (const l of lines) {
     if (l.date < p.from || l.date > p.to || book.entries.get(l.entry_id)?.kind === "close") continue;
     const a = book.accounts.get(l.account_id)!;
-    const bucket = buckets.get(l.date.slice(0, monthly ? 7 : 10))!;
+    const bucket = buckets.get(keyOf(l.date))!;
     if (a.type === "income") bucket.income.push(sum([l.credit, -l.debit]));
     if (a.type === "expense") bucket.expenses.push(sum([l.debit, -l.credit]));
   }
@@ -84,6 +90,26 @@ export function dailySeries(book: Book, p: Period) {
     const income = sum(b.income), expense = sum(b.expenses);
     return { date, income, expense, net: sum([income, -expense]) };
   });
+}
+/** Days since the oldest charge still unpaid for one person: what they owe is matched to their
+    latest charges first, so the remainder belongs to the oldest one (first in, first out). */
+export function openDays(book: Book, role: "receivable" | "payable", personId: string, to: string, balance: number) {
+  const charge = (l: { debit: number; credit: number }) => role === "receivable" ? l.debit : l.credit;
+  const charges = book.indexes.rows(`p:${book.roleAccount(role).id}:${personId}`).filter(l => l.date <= to && charge(l) > 0).reverse();
+  let left = BigInt(balance), oldest = to;
+  for (const l of charges) { if (left <= 0n) break; oldest = l.date; left -= BigInt(charge(l)); }
+  return Math.max(0, Math.floor((Date.parse(to) - Date.parse(oldest)) / 86400000));
+}
+/** Everyone with an open balance on receivables or payables, oldest first, with how long it has been open. */
+export function duesList(book: Book, role: "receivable" | "payable", to: string) {
+  return ageing(book, role, to).filter(r => r.total > 0)
+    .map(r => ({ person: book.people.get(r.person_id)!, amount: r.total, days: openDays(book, role, r.person_id, to, r.total) }))
+    .sort((a, b) => b.days - a.days || b.amount - a.amount);
+}
+/** Money customers paid you and you paid suppliers in a period: payments only, never sales or bills. */
+export function settledIn(book: Book, p: Period) {
+  const of = (kind: "receive" | "pay") => sum([...book.entries.values()].filter(e => !e.deleted_at && e.kind === kind && e.date >= p.from && e.date <= p.to).map(e => e.amount));
+  return { received: of("receive"), paid: of("pay") };
 }
 export function overviewReport(book: Book, p: Period) {
   const current = profitSummary(book, p), previous = previousPeriod(p), was = profitSummary(book, previous);
@@ -93,16 +119,15 @@ export function overviewReport(book: Book, p: Period) {
   const aged = ageing(book, "receivable", p.to);
   // What customers owe, split by how old it is: the same buckets as the Receivables page.
   const buckets = { d0_30: sum(aged.map(r => r.d0_30)), d31_60: sum(aged.map(r => r.d31_60)), d61_90: sum(aged.map(r => r.d61_90)), d90_plus: sum(aged.map(r => r.d90_plus)) };
+  const payAged = ageing(book, "payable", p.to);
+  const payBuckets = { d0_30: sum(payAged.map(r => r.d0_30)), d31_60: sum(payAged.map(r => r.d31_60)), d61_90: sum(payAged.map(r => r.d61_90)), d90_plus: sum(payAged.map(r => r.d90_plus)) };
   const late = aged.flatMap(r => {
     const amount = sum([r.d31_60, r.d61_90, r.d90_plus]);
     if (!amount) return [];
-    const charges = book.indexes.rows(`p:${book.roleAccount("receivable").id}:${r.person_id}`).filter(l => l.date <= p.to && l.debit > 0).reverse();
-    let left = BigInt(r.total), oldest = p.to;
-    for (const l of charges) { if (left <= 0n) break; oldest = l.date; left -= BigInt(l.debit); }
-    const days = Math.floor((Date.parse(p.to) - Date.parse(oldest)) / 86400000);
-    return [{ person: book.people.get(r.person_id)!, amount, days }];
+    return [{ person: book.people.get(r.person_id)!, amount, days: openDays(book, "receivable", r.person_id, p.to, r.total) }];
   });
   return { ...current, previous, was, cash, cashTotal: sum(cash.map(r => r.balance)), cashWas, people, late, buckets,
+    payBuckets, collect: duesList(book, "receivable", p.to), pay: duesList(book, "payable", p.to), settled: settledIn(book, p), unit: seriesUnit(p),
     series: dailySeries(book, p), pending: pendingCount(book, p), balancePending: pendingCount(book, { from: "2000-01-01", to: p.to }) };
 }
 /** A copied Book runs the exact post/update path, including position and date-sensitive costing. */

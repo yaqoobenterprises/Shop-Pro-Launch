@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { Book } from "../src/engine/book";
 import { EngineError, kinds } from "../src/engine/types";
 import { accountBalances, ageing, ledger, profitAndLoss } from "../src/engine/reports";
-import { cashMovement, dailySeries, flowTotals, itemDefaultCost, itemRowTotals, overviewReport, peopleSummary, percentageChange, personStatement, popularAccounts, previewDraft, previousPeriod } from "../src/engine/daily-reports";
+import { cashMovement, dailySeries, duesList, openDays, seriesUnit, settledIn, flowTotals, itemDefaultCost, itemRowTotals, overviewReport, peopleSummary, percentageChange, personStatement, popularAccounts, previewDraft, previousPeriod } from "../src/engine/daily-reports";
 import { dailyRows, sampleBook } from "../src/dev/daily-fixture";
 import { describeEntry, kindLabels } from "../src/app/describe";
 import { freshDraft, formFromEntry, toDraft } from "../src/app/daily/draft";
@@ -54,13 +54,14 @@ describe("daily entry drafts and exact engine previews", () => {
   it("purchase two rows with 2.5 units and item sale use exact qtyMilli and engine costs", () => {
     const s = setup(), items = [...s.b.items.values()];
     const q = { ...freshDraft(s.b, "purchase"), rows: items.map(i => ({ key: i.id, item: i.id, qty: "2.5", price: "50.50" })) };
-    const d = toDraft(q), p = previewDraft(s.b, d); s.b.post(d);
+    // Explicit times: a minute apart, so the sale never sorts before the purchase that stocked it (same-millisecond posts fall back to their random ids).
+    const d = { ...toDraft(q), created_at: `${s.b.today}T09:00:00Z` }, p = previewDraft(s.b, d); s.b.post(d);
     expect(p.entry.amount).toBe(25250); expect(p.lines).toEqual(s.b.lines.get(d.id));
     expect(p.lines.filter(l => l.qtyMilli).map(l => l.qtyMilli)).toEqual([2500, 2500]);
     expect(itemDefaultCost(s.b, items[0]!.id, s.b.today)).toBe(5050);
     expect(itemRowTotals([{ qtyMilli: 2500, price: 5050 }, { qtyMilli: 2500, price: 5050 }])).toEqual({ amounts: [12625, 12625], total: 25250 });
     const sale = { ...freshDraft(s.b), mode: "items" as const, rows: [{ key: "one", item: items[0]!.id, qty: "1.25", price: "100" }] };
-    const sd = toDraft(sale), sp = previewDraft(s.b, sd); s.b.post(sd);
+    const sd = { ...toDraft(sale), created_at: `${s.b.today}T09:01:00Z` }, sp = previewDraft(s.b, sd); s.b.post(sd);
     expect(sp.entry.amount).toBe(12500); expect(sp.lines).toEqual(s.b.lines.get(sd.id));
     expect(sp.lines.find(l => l.account_id === s.b.roleAccount("cogs").id)?.debit).toBe(6313);
     expect(() => toDraft({ ...q, rows: [{ ...q.rows[0]!, qty: "2.5001" }] })).toThrow(EngineError);
@@ -90,7 +91,12 @@ describe("daily reports, descriptions and exports", () => {
     expect(r.cashTotal).toBe(balances.filter(r => r.role === "cash" || r.role === "bank").reduce((n, r) => n + r.balance, 0));
     expect(r.pending).toBe([...b.entries.values()].filter(e => e.date >= p.from).length);
     const series = dailySeries(b, p); expect(series.reduce((n, r) => n + r.income, 0)).toBe(r.income); expect(series.reduce((n, r) => n + r.expense, 0)).toBe(r.expenses);
-    expect(dailySeries(b, { from: "2026-10-01", to: "2026-12-20" }).map(r => r.date)).toEqual(["2026-10", "2026-11", "2026-12"]);
+    // A quarter is grouped by week (Monday first), a longer range by month; the totals never change.
+    const quarter = dailySeries(b, { from: "2026-10-01", to: "2026-12-20" });
+    expect(quarter[0]!.date).toBe("2026-09-28"); expect(quarter.at(-1)!.date).toBe("2026-12-14"); expect(quarter).toHaveLength(12);
+    expect(quarter.reduce((n, r) => n + r.income, 0)).toBe(profitAndLoss(b, "2026-10-01", "2026-12-20").filter(r => r.type === "income").reduce((n, r) => n + r.amount, 0));
+    expect(dailySeries(b, { from: "2026-07-01", to: "2026-12-20" }).map(r => r.date)).toEqual(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
+    expect([seriesUnit({ from: "2026-12-01", to: "2026-12-31" }), seriesUnit({ from: "2026-10-01", to: "2026-12-31" }), seriesUnit({ from: "2026-01-01", to: "2026-12-31" })]).toEqual(["day", "week", "month"]);
     expect(overviewReport(sampleBook(true), p).income).toBe(0);
     expect(popularAccounts(b, "income")[0]?.code).toBe(4010);
     expect(percentageChange(112000, 100000)).toBe(12); expect(percentageChange(10000, 0)).toBeNull();
@@ -102,6 +108,22 @@ describe("daily reports, descriptions and exports", () => {
     const aged = ageing(b, "receivable", p.to);
     expect(r.buckets).toEqual({ d0_30: aged.reduce((n, a) => n + a.d0_30, 0), d31_60: aged.reduce((n, a) => n + a.d31_60, 0), d61_90: aged.reduce((n, a) => n + a.d61_90, 0), d90_plus: aged.reduce((n, a) => n + a.d90_plus, 0) });
     expect(r.buckets.d0_30 + r.buckets.d31_60 + r.buckets.d61_90 + r.buckets.d90_plus).toBe(aged.reduce((n, a) => n + a.total, 0));
+  });
+  it("overview dues: who owes, who is owed, for how long, and what was settled", () => {
+    const b = sampleBook(), p = { from: "2026-12-01", to: "2026-12-20" };
+    const supplier = [...b.people.values()].find(x => x.kind === "supplier")!;
+    expect(duesList(b, "payable", p.to)).toEqual([{ person: supplier, amount: 700000, days: 18 }]);
+    expect(settledIn(b, p)).toEqual({ received: 650000, paid: 0 });
+    expect(overviewReport(b, p).pay).toEqual(duesList(b, "payable", p.to));
+    // First in, first out: a part payment clears the latest charge first, so the oldest one stays open.
+    const e = sampleBook(true), cash = e.roleAccount("cash").id, income = [...e.accounts.values()].find(a => a.code === 4010)!.id;
+    const customer = [...e.people.values()].find(x => x.kind === "customer")!.id;
+    let n = 0; const post = (kind: "sale" | "receive", input: unknown, date: string) => e.post({ id: crypto.randomUUID(), kind, input, date, memo: "" }, { no: ++n, created_at: `${date}T09:00:00Z` });
+    post("sale", { income_account_id: income, person_id: customer, amount: 10000 }, "2026-11-01");
+    post("sale", { income_account_id: income, person_id: customer, amount: 20000 }, "2026-12-01");
+    expect(openDays(e, "receivable", customer, "2026-12-20", 30000)).toBe(49);
+    post("receive", { money_account_id: cash, person_id: customer, amount: 15000 }, "2026-12-10");
+    expect(duesList(e, "receivable", "2026-12-20").map(r => [r.amount, r.days])).toEqual([[15000, 19]]);
   });
   it.each([
     ["2026-12-01", "2026-12-31", "2026-11-01", "2026-11-30"],

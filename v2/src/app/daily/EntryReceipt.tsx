@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Printer, Pencil, Trash2, Undo2 } from "lucide-react";
+import { CircleCheck, Clock, Printer, Pencil, Trash2, Undo2 } from "lucide-react";
 import { useBook, useRuntime, useWorkspace } from "../../data/hooks";
 import type { Entry } from "../../engine/types";
 import { object } from "../../engine/validation";
@@ -106,19 +106,23 @@ export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit:
     <Button onClick={() => { if (!printReceipt(r)) toast("Allow pop-ups to print"); }}><Printer />Print or PDF</Button>
     <Button variant="primary" disabled={!!entry.deleted_at} onClick={onEdit}><Pencil />Edit</Button>
   </>}>
-    <article className="receipt" aria-label="Receipt">
-      <header className="receipt-head"><strong>{r.business}</strong>{(r.address || r.phone) && <span className="meta">{[r.address, r.phone].filter(Boolean).join(" · ")}</span>}</header>
-      <dl className="receipt-facts">
-        <div><dt>Date</dt><dd>{r.date}{r.time && <span className="meta"> · {r.time}</span>}</dd></div>
-        <div><dt>Number</dt><dd><EntryNumber entry={entry} /></dd></div>
-        {r.person && <div><dt>{entry.kind === "purchase" || entry.kind === "pay" ? "Supplier" : "Customer"}</dt><dd>{r.person}</dd></div>}
-        {r.via && <div><dt>Paid by</dt><dd>{r.via}</dd></div>}
-      </dl>
-      <table className="receipt-lines" aria-label="Lines"><tbody>
+    <div className="receipt-stage"><article className="receipt" aria-label="Receipt">
+      <div className="r-top"><div><div className="r-shop">{r.business}</div>{(r.address || r.phone) && <div className="r-biz">{[r.address, r.phone].filter(Boolean).join(" · ")}</div>}</div>
+        <div className="r-no"><strong className="number"><EntryNumber entry={entry} /></strong>{r.date}{r.time && <> · {r.time}</>}</div></div>
+      <p className="r-amt number"><span className="cur">Rs</span>{formatMoney(r.total)}</p>
+      <p className="r-kind">{r.kind}</p>
+      <hr className="r-rule" />
+      {(r.lines.length > 1 || r.lines.some(l => l.detail)) && <table className="receipt-lines" aria-label="Lines"><tbody>
         {r.lines.map((l, n) => <tr key={n}><td>{l.label}{l.detail && <small className="meta">{l.detail}</small>}</td><td className="numeric">{formatMoney(l.amount)}</td></tr>)}
-      </tbody><tfoot><tr><td>Total</td><td className="numeric">{money(r.total)}</td></tr></tfoot></table>
-      {r.memo && <p className="receipt-memo">{r.memo}</p>}
-      {r.pending && <p className="meta">Waiting to sync. It gets its number when it reaches the server.</p>}
+      </tbody><tfoot><tr><td>Total</td><td className="numeric">{money(r.total)}</td></tr></tfoot></table>}
+      <dl className="kv">
+        {r.lines.length === 1 && !r.lines[0]!.detail && <div><dt>For</dt><dd>{r.lines[0]!.label}</dd></div>}
+        {r.via && <div><dt>{entry.kind === "transfer" ? "Moved" : "Paid by"}</dt><dd>{r.via}</dd></div>}
+        <div><dt>{entry.kind === "purchase" || entry.kind === "pay" || entry.kind === "purchase_return" ? "Supplier" : "Customer"}</dt><dd>{r.person || "—"}</dd></div>
+        <div><dt>Note</dt><dd>{r.memo || "—"}</dd></div>
+      </dl>
+      <p className={`r-foot${r.pending ? " pending" : ""}`}>{r.pending ? <><Clock aria-hidden="true" />Waiting to sync. It gets its number when it reaches the server.</> : <><CircleCheck aria-hidden="true" />Posted and synced</>}</p>
+    </article></div>
       <details className="receipt-journal"><summary>Journal</summary>
         <table aria-label="Journal lines"><thead><tr><th>Account</th><th className="numeric">Debit (Rs)</th><th className="numeric">Credit (Rs)</th></tr></thead>
           <tbody>{lines.map(l => <tr key={l.id}><td>{book.accounts.get(l.account_id)?.name}{l.person_id && <small className="meta">{book.people.get(l.person_id)?.name}</small>}</td><td className="numeric">{l.debit ? formatMoney(l.debit) : ""}</td><td className="numeric">{l.credit ? formatMoney(l.credit) : ""}</td></tr>)}</tbody></table>
@@ -129,7 +133,6 @@ export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit:
           {historyChanges(h.before, h.after).map(c => <span key={c} className="meta">{c}</span>)}
         </li>)}</ol> : <p className="meta">No changes recorded. Changes are kept from 22 Dec 2026, and show when you are online.</p>}
       </details>
-    </article>
     {confirm && <Dialog open title={`Delete entry ${entry.no ? `#${entry.no}` : "waiting to sync"}?`} onOpenChange={v => { if (!v) setConfirm(false); }} footer={<><Button onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => void remove()}>Delete</Button></>}>{null}</Dialog>}
   </Drawer>;
 }

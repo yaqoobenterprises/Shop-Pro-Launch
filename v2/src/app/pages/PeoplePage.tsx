@@ -1,3 +1,4 @@
+import { PersonAvatar } from "../PersonAvatar";
 import { useMemo, useState } from "react";
 import { useBook, useSavePerson } from "../../data/hooks";
 import type { Person } from "../../engine/types";
@@ -6,9 +7,8 @@ import { formatMoney } from "../../lib/money";
 import { KpiStrip } from "../../ui/KpiStrip";
 import { Card } from "../../ui/Card";
 import { Table } from "../../ui/Table";
-import { Avatar } from "../../ui/Avatar";
 import { PhotoButton, PhotoPicker } from "../PhotoPicker";
-import { personPhotoPath, removePhoto, uploadPhoto, usePhotoUrl } from "../../data/photos";
+import { personPhotoPath, removePhoto, uploadPhoto } from "../../data/photos";
 import { Button } from "../../ui/Button";
 import { Menu } from "../../ui/Menu";
 import { SearchInput } from "../../ui/Input";
@@ -83,8 +83,5 @@ export default function PeoplePage() {
   </div>;
 }
 
-function PersonAvatar({ name, path }: { name: string; path: string | null | undefined }) {
-  return <Avatar name={name} src={usePhotoUrl(path)} size={24} />;
-}
 /** A zero balance reads as a dash, so the amounts that matter stand out. */
 function dash(paisa: number) { return paisa ? formatMoney(paisa) : <span className="meta" aria-label="None">—</span>; }
