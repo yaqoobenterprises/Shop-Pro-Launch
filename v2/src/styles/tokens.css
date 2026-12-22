@@ -108,6 +108,7 @@
   --line-receipt: 44px;
   --cur-size: 0.58em;
   --weight-strong: 650;
+  --focus-ring: color-mix(in srgb, var(--accent) 22%, transparent);
   --r-key: 3px;
   --r-dot: 2px;
   --r-xl: 14px;

@@ -60,6 +60,9 @@ select,
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* After a click or tap the ring is not shown on buttons and tabs: it is for keyboard users, who
+   always see it (the root carries data-input="keyboard" from their first key press). */
+:root[data-input="pointer"] :focus-visible:not(input, textarea, select, [contenteditable]) { outline: none; }
 svg.lucide {
   width: 16px;
   height: 16px;
@@ -229,6 +232,7 @@ a:hover {
 .pick.forced-hover:not(:disabled) {
   border-color: var(--ink-3);
 }
+/* A focused field: its own border turns green with a soft ring, never a second outline outside it. */
 .input:focus-visible,
 .pick:focus-visible,
 .state-focus .input:not(:disabled),
@@ -236,8 +240,8 @@ a:hover {
 .input.forced-focus:not(:disabled),
 .pick.forced-focus:not(:disabled) {
   border-color: var(--accent);
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 .input[aria-invalid="true"]:not(:disabled),
 .pick[aria-invalid="true"]:not(:disabled) {
@@ -248,7 +252,7 @@ a:hover {
 .input[aria-invalid="true"]:focus-visible,
 .pick[aria-invalid="true"]:focus-visible {
   border-color: var(--neg);
-  outline-color: var(--neg);
+  box-shadow: 0 0 0 3px var(--neg-soft);
 }
 .input:disabled,
 .pick:disabled {
@@ -1174,8 +1178,8 @@ input[type="checkbox"]:hover:not(:checked) {
   border-color: var(--ink-2);
 }
 input[type="checkbox"]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 /* Sticky table headers keep a rule under them, so rows scroll under a clear edge. */
 .table-scroll thead th {
