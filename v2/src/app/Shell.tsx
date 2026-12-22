@@ -17,12 +17,13 @@ import { useThemeToggle } from "./ThemeButton";
 import { SyncIndicator } from "./SyncIndicator";
 import { authMessage } from "./auth-errors";
 import { openNewEntry, useNewEntryOpen } from "./daily/new-entry";
-const NewEntryHost = lazy(() => import("./daily/NewEntryDrawer"));
 import { duesList, peopleSummary } from "../engine/daily-reports";
 import { compare } from "../engine/indexes";
 import { formatMoney } from "../lib/money";
 import { describeEntry } from "./describe";
 import { SearchHint } from "./SearchHint";
+// The New entry drawer holds the whole Quick entry form, so it loads the first time it opens.
+const NewEntryHost = lazy(() => import("./daily/NewEntryDrawer"));
 const todayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
 const icons = [Home, Plus, List, Users, Package, ArrowDownToLine, ArrowUpFromLine, BookText, BookOpen, Network, TrendingUp, Scale, Settings];
