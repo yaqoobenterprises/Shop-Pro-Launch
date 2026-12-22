@@ -155,6 +155,7 @@ test("ready-made avatars: pick one for a customer (offline too), Shuffle changes
   await expect(page.getByRole("row").filter({ hasText: "Ahmed Khan" }).locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/);
 });
 test("Quick entry never scrolls on a laptop or bigger screen, for every entry type", async ({ page }) => {
+  test.setTimeout(180_000); // 50 page loads
   await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
   // Browser window sizes of common laptops and monitors (screen height minus the browser's own bars).
   for (const [width, height] of [[1280, 610], [1366, 657], [1440, 789], [1536, 730], [1920, 969]] as const) {
