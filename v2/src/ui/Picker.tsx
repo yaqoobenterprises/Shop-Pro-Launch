@@ -1,12 +1,14 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { ChevronDown } from "lucide-react";
-import { useState, type ButtonHTMLAttributes } from "react";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 export type PickOption = {
   value: string;
   label: string;
   meta?: string;
   disabled?: boolean;
+  /** A small picture before the label (a person's avatar), in the list and on the button. */
+  icon?: ReactNode;
 };
 export function Picker({
   options,
@@ -18,6 +20,9 @@ export function Picker({
   className = "",
   addLabel,
   onAdd,
+  display,
+  showMeta = false,
+  placeholder,
   ...triggerProps
 }: {
   options: PickOption[];
@@ -28,11 +33,17 @@ export function Picker({
   id?: string;
   addLabel?: string;
   onAdd?: () => void;
+  /** Fixed button text instead of the chosen option ("All accounts"). Kept in the accessible name. */
+  display?: string;
+  /** Show the chosen option's meta on the button too ("Rs 1,050 due"). */
+  showMeta?: boolean;
+  /** Quiet text on the button while nothing is chosen. Defaults to the label. */
+  placeholder?: string;
 } & Pick<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "aria-invalid" | "aria-describedby" | "aria-labelledby" | "className"
 >) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), selected = options.find((o) => o.value === value);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
@@ -42,14 +53,13 @@ export function Picker({
           id={id}
           className={`pick ${className}`}
           disabled={disabled}
-          aria-label={
-            options.find((o) => o.value === value)
-              ? `${label}: ${options.find((o) => o.value === value)?.label}`
-              : label
-          }
+          aria-label={display ? `${display}: ${label}` : selected ? `${label}: ${selected.label}` : label}
         >
-          {options.find((o) => o.value === value)?.label ?? label}
-          <ChevronDown />
+          {display ? <span className="pick-val">{display}</span> : selected ? <>
+            {selected.icon}<span className="pick-val">{selected.label}</span>
+            {showMeta && selected.meta && <span className="pick-meta">{selected.meta}</span>}
+          </> : <span className="pick-ph">{placeholder ?? label}</span>}
+          <ChevronDown aria-hidden="true" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -71,7 +81,7 @@ export function Picker({
                     setOpen(false);
                   }}
                 >
-                  {o.label}
+                  {o.icon}<span className="pick-option">{o.label}</span>
                   <span className="meta">{o.meta}</span>
                 </Command.Item>
               ))}

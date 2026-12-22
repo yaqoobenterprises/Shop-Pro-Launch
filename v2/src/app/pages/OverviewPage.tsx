@@ -160,7 +160,7 @@ function DueRow({ due, collect, stamped, onOpen, onSettle }: { due: Due; collect
   const late = due.days > 30;
   return <div className={`prow${stamped ? " stamped" : ""}`} role="listitem">
     {!stamped && <button className="prow-btn" type="button" onClick={onOpen} aria-label={`${due.person.name}, ${collect ? "owes" : "you owe"} ${money(due.amount)}, open ${plural(due.days, "day")}`} />}
-    <PersonAvatar name={due.person.name} path={due.person.photo_path} size={32} />
+    <PersonAvatar person={due.person} size={32} />
     <span className="prow-main"><span className="prow-name">{due.person.name}</span><span className={`prow-sub${late ? " warn" : ""}`}>{stamped ? "Settled" : `Open ${plural(due.days, "day")}`}</span></span>
     <span className="prow-end">{!stamped && <button className="act" type="button" onClick={onSettle}>{collect ? "Receive" : "Pay"}</button>}<span className="prow-amt number">{money(due.amount)}</span></span>
     {stamped && <span className="stamp" aria-hidden="true">{collect ? "Received" : "Paid"}</span>}
@@ -185,7 +185,7 @@ function RecentCard({ book, onOpen }: { book: Book; onOpen: (id: string) => void
       return <button key={e.id} type="button" role="listitem" className="tx" onClick={() => onOpen(e.id)} aria-label={`${d.title}, ${amount} rupees, ${day}${time ? ` ${time}` : ""}`}>
         <span className={`glyph${d.flow === "in" ? " in" : ""}`} aria-hidden="true"><Icon /></span>
         <span className="tx-main"><span className="e-title">{d.title}</span><span className="e-sub"><span>{via}</span>{note && <span className="note-tag">{note}</span>}<span className="e-no">{e.no ? `#${e.no}` : <><Clock aria-hidden="true" />Pending</>}</span></span></span>
-        <span className={`e-person${person ? "" : " none"}`}>{person && <><PersonAvatar name={person.name} path={person.photo_path} size={24} /><span>{person.name}</span></>}</span>
+        <span className={`e-person${person ? "" : " none"}`}>{person && <><PersonAvatar person={person} size={24} /><span>{person.name}</span></>}</span>
         <span className="e-when"><b>{day}</b>{time}</span>
         <span className={`e-amt number${d.flow === "in" ? " pos" : d.flow === "none" ? " t" : ""}`}>{amount}</span>
       </button>;

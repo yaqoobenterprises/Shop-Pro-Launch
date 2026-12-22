@@ -66,7 +66,7 @@ export function AmountInput({
           }}
         />
       </div>
-      {onTextChange && /[+*/]|\d\s*-/.test(textValue ?? text) && parseAmount(textValue ?? text).ok && (
+      {onTextChange && /[+*/x×]|\d\s*-/i.test(textValue ?? text) && parseAmount(textValue ?? text).ok && (
         <span className="meta expression-result">= {formatMoney((parseAmount(textValue ?? text) as { ok: true; paisa: number }).paisa)}</span>
       )}
       {error && !props["aria-invalid"] && (

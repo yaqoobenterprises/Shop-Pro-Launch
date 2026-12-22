@@ -1,3 +1,4 @@
+import { PersonName } from "../PersonAvatar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBook, useWorkspace } from "../../data/hooks";
 import type { Entry } from "../../engine/types";
@@ -47,7 +48,7 @@ export default function TransactionsPage() {
       { key: "date", label: "Date", mobile: "meta", render: r => <span className="tx-when">{r.date}{r.time && <small className="meta">{r.time}</small>}</span> },
       { key: "no", label: "No", mobile: "hide", render: r => r.entry ? <EntryNumber entry={r.entry} /> : null },
       { key: "description", label: "Details", mobile: "title", render: r => <span className={`${r.entry?.deleted_at ? "deleted-entry" : ""} ${changed.has(r.id) ? "entry-arrived" : ""}`}><strong>{r.description}</strong>{r.note && <small className="meta tx-note">{r.note}</small>}</span> },
-      { key: "person", label: "Person", mobile: "meta" }, { key: "via", label: "Paid by", mobile: "hide" },
+      { key: "person", label: "Person", mobile: "meta", render: r => r.entry?.person_ids[0] && r.person ? <PersonName id={r.entry.person_ids[0]} name={r.person} /> : r.person }, { key: "via", label: "Paid by", mobile: "hide" },
       { key: "amount", label: "Amount (Rs)", numeric: true, render: r => <span className={r.entry?.deleted_at ? "deleted-entry" : ""}>{r.amount}{r.entry?.deleted_at && <Button size="sm" variant="ghost" onClick={e => { e.stopPropagation(); void writes?.restore(r.entry!.id).then(() => toast("Restored")).catch(e => toast(e.message)); }}>Restore</Button>}</span> },
     ]} />, [data, changed, writes, set]);
   const active = q || type !== "all" || showDeleted || params.has("from") || params.has("period");

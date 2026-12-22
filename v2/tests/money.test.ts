@@ -16,6 +16,10 @@ describe("integer paisa parsing", () => {
     ["-1/200+1", 99],
     ["2*-0.50+3", 200],
     ["999,999,999.99", 99999999999],
+    // A shopkeeper's "3 at 150" and a sum with it.
+    ["3x150", 45000],
+    ["3 × 150", 45000],
+    ["2X12.50+500", 52500],
   ])("%s gives exactly %i paisa", (input, paisa) => {
     expect(parseAmount(input)).toEqual({ ok: true, paisa });
   });
@@ -43,6 +47,9 @@ describe("integer paisa parsing", () => {
     "Infinity",
     "NaN",
     "1 2",
+    "x150",
+    "3x",
+    "3xx150",
   ])("rejects %s", (input) => {
     expect(parseAmount(input)).toEqual({ ok: false });
   });

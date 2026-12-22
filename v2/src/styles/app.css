@@ -13,7 +13,10 @@
 .forgot-link { font-size: var(--text-sm); align-self: flex-end; margin-top: calc(-1 * var(--space-2)); }
 .password-field { position: relative; }
 .password-field > .input { width: 100%; padding-right: var(--space-10); }
-.password-field > .button { position: absolute; top: 0; right: 0; }
+/* The eye sits inside the field: just the icon, no grey box on hover; it darkens instead. */
+.password-field > .button { position: absolute; top: 50%; right: var(--space-1); transform: translateY(-50%); width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-3); box-shadow: none; }
+.password-field > .button:not(:disabled):hover, .password-field > .button:not(:disabled):active { background: transparent; color: var(--ink); transform: translateY(-50%); }
+.password-field > .button > svg, .password-field > .button .button-label > svg { width: 18px; height: 18px; }
 .code-input { text-align: center; letter-spacing: 0.3em; font-size: var(--text-lg); }
 .opening-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 .opening-fields .field { min-width: 0; }
@@ -25,14 +28,14 @@ h1[tabindex="-1"]:focus { outline: none; }
 .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--sidebar); display: flex; flex-direction: column; padding: 22px 14px 14px; background: var(--nav-bg); color: var(--nav-ink); }
 .sidebar .wordmark { color: var(--nav-ink); font-weight: var(--weight-strong); letter-spacing: -0.035em; }
 .sidebar .wordmark > span { color: var(--nav-ink); margin-left: 0.25em; }
-.sidebar .wordmark > b { color: var(--nav-cta); }
+.sidebar .wordmark > b { color: var(--nav-mark); }
 .sidebar :focus-visible { outline-color: var(--nav-focus); }
 .sidebar .brand-link { padding: 0 10px; }
 .brand-link { align-self: flex-start; margin-bottom: 0; }
 .brand-link:hover { text-decoration: none; }
 .biz { margin: 18px 0 14px; padding: 10px; border-radius: var(--r-lg); display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 10px; background: color-mix(in srgb, var(--nav-ink) 4.5%, transparent); transition: background-color var(--hover-ms) var(--ease); }
 .biz:hover { background: color-mix(in srgb, var(--nav-ink) 7.5%, transparent); }
-.biz-tile { width: 34px; height: 34px; border-radius: var(--r-md); display: grid; place-items: center; font-size: var(--text-sm); font-weight: var(--weight-strong); background: color-mix(in srgb, var(--nav-cta) 16%, transparent); color: var(--nav-cta); }
+.biz-tile { width: 34px; height: 34px; border-radius: var(--r-md); display: grid; place-items: center; font-size: var(--text-sm); font-weight: var(--weight-strong); background: color-mix(in srgb, var(--nav-mark) 14%, transparent); color: var(--nav-mark); }
 .business-header { min-width: 0; }
 .business-button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); text-align: left; border: 0; background: transparent; padding: 0; min-height: 18px; color: inherit; }
 .business-button > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -43,7 +46,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .sync-indicator.tone-warn { color: var(--warn); }
 .sync-indicator.tone-neg { color: var(--neg); }
 .sidebar .sync-indicator { color: var(--nav-ink-2); margin-top: 2px; }
-.sidebar .sync-indicator.tone-warn { color: var(--nav-cta); }
+.sidebar .sync-indicator.tone-warn { color: var(--nav-mark); }
 .sidebar .sync-indicator.tone-neg, .sidebar .sync-review { color: var(--nav-ink); }
 .sync-review { font: inherit; color: var(--neg); background: transparent; border: 0; padding: 0; min-height: 24px; text-align: left; text-decoration: underline; text-underline-offset: var(--space-1); }
 .nav-cta { height: 40px; border: 0; border-radius: var(--r-md); padding: 0 var(--space-2) 0 var(--space-3); margin-bottom: var(--space-2); background: var(--nav-cta); color: var(--nav-cta-ink); display: flex; align-items: center; gap: var(--space-2); font: inherit; font-weight: var(--weight-title); box-shadow: 0 1px 0 color-mix(in srgb, white 35%, transparent) inset, 0 4px 14px -6px color-mix(in srgb, var(--nav-cta) 50%, transparent); transition: transform var(--hover-ms) var(--ease), filter var(--hover-ms) var(--ease); }
@@ -67,15 +70,25 @@ h1[tabindex="-1"]:focus { outline: none; }
 .sidebar .nav-link { color: var(--nav-ink-2); }
 .sidebar .nav-link:hover { background: var(--nav-hover); color: var(--nav-ink); }
 .sidebar .nav-link[aria-current="page"] { background: var(--nav-active); color: var(--nav-ink); font-weight: var(--weight-title); }
-.sidebar .nav-link[aria-current="page"] > svg { color: var(--nav-cta); opacity: 1; }
+.sidebar .nav-link[aria-current="page"] > svg { color: var(--nav-mark); opacity: 1; }
 .sidebar .nav-link .count { background: color-mix(in srgb, var(--nav-ink) 8%, transparent); color: var(--nav-ink); }
-/* Short laptop screens (1366 × 768 leaves about 650px): a tighter menu so it fits without scrolling. */
-@media (max-height: 760px) and (min-width: 1024px) {
-  .sidebar { --nav: 30px; padding-top: var(--space-4); }
+/* Short laptop screens (up to 1440 × 900, which leaves about 790px): a tighter menu so it fits without scrolling. */
+/* The menu rows follow the window height, so the whole menu fits without scrolling. */
+@media (min-width: 1024px) { .sidebar { --nav: clamp(28px, calc((100dvh - 480px) / 13), 36px); } }
+@media (max-height: 820px) and (min-width: 1024px) {
+  .sidebar { --nav: clamp(26px, calc((100dvh - 300px) / 12), 32px); padding-top: var(--space-4); }
   .biz { margin: 12px 0 10px; }
-  .nav-group { margin-top: 12px; }
+  .nav-group { margin-top: 10px; }
+  .sidebar .nav-label { display: none; }
+  .sidebar .nav-link + .nav-link { margin-top: 1px; }
   /* Settings stays one click away in the account menu at the bottom. */
   .sidebar .nav-group:last-child { display: none; }
+}
+@media (max-height: 640px) and (min-width: 1024px) {
+  .biz { padding: 7px 10px; margin: 8px 0; }
+  .biz-tile { width: 30px; height: 30px; }
+  .nav-cta { height: 36px; margin-bottom: var(--space-1); }
+  .sidebar .account-button { margin-top: var(--space-2); padding: 6px var(--space-2); }
 }
 .account-button { display: flex; align-items: center; gap: 10px; padding: var(--space-2); width: 100%; border: 0; border-radius: var(--r-lg); background: transparent; text-align: left; color: inherit; transition: background-color var(--hover-ms) var(--ease); }
 .account-button:hover { background: var(--surface-2); }
@@ -83,7 +96,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .sidebar .account-button { margin-top: 14px; }
 .sidebar .account-button:hover { background: var(--nav-hover); }
 .sidebar .account-chevron, .sidebar .account-copy > span { color: var(--nav-ink-2); }
-.sidebar .avatar { background: var(--nav-active); color: var(--nav-ink); box-shadow: 0 0 0 2px var(--nav-bg), 0 0 0 3.5px color-mix(in srgb, var(--nav-cta) 45%, transparent); }
+.sidebar .avatar { background: var(--nav-active); color: var(--nav-ink); box-shadow: 0 0 0 2px var(--nav-bg), 0 0 0 3.5px color-mix(in srgb, var(--nav-mark) 45%, transparent); }
 .account-copy { display: flex; flex-direction: column; min-width: 0; }
 .account-copy strong { font-size: var(--text-sm); line-height: var(--line-sm); }
 .account-copy > span { color: var(--ink-2); font-size: var(--text-xs); line-height: var(--line-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -5,7 +5,7 @@ The prototype (`v2/prototype/`) shows **what** each screen contains and how it b
 ## 1. Principles
 
 1. **Calm.** Neutral surfaces. Colour appears only in data and in the one primary action per screen.
-2. **Numbers first.** Figures are the content. They are tabular and right-aligned in tables. Only the four Overview figures and the donut centre roll into place (owner's decision, 22 Dec 2026); numbers in tables, lists and reports never animate.
+2. **Numbers first.** Figures are the content. They are tabular and right-aligned in tables. Only the four Overview figures, the donut centre and Quick entry's three Today totals roll into place (owner's decisions, 22 Dec 2026); numbers in tables, lists and reports never animate.
 3. **Label first, short words.** "Receivable", not "Total amount receivable from customers". No helper sentences unless an action can lose data.
 4. **One way to do each thing.** One button style per job, one table style, one drawer style.
 5. **Laptop first.** It must work at 1366×768 and 1920×1080. Tablet and phone layouts are adaptations, not separate designs.
@@ -21,32 +21,35 @@ Delivered as CSS custom properties in `src/styles/tokens.css` and mapped into th
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--bg` | `#f3f5f3` | `#0d1210` | page |
-| `--surface` | `#ffffff` | `#161d19` | cards, tables, drawers |
-| `--surface-2` | `#f2f4f2` | `#1c231f` | hovers, segmented track, search box |
-| `--surface-3` | `#e3e7e4` | `#28302c` | pressed, outlined button border, scrollbar |
-| `--line` | `#e7eae7` | `#232b27` | dividers, table rules |
+| `--bg` | `#f4f5f4` | `#0d0f10` | page |
+| `--surface` | `#ffffff` | `#17191b` | cards, tables, drawers |
+| `--surface-2` | `#f2f3f2` | `#1d2022` | hovers, segmented track, search box, filled entry fields |
+| `--surface-3` | `#e3e6e4` | `#292d2f` | pressed, outlined button border, scrollbar |
+| `--line` | `#e6e9e7` | `#25292b` | dividers, table rules |
 | `--line-strong` | `#848b87` | `#6a746f` | field borders, the expense chart series (≥ 3:1 on surface and bg) |
-| `--ink` | `#15201b` | `#eef2ef` | text, figures |
-| `--ink-2` | `#4a5651` | `#a9b3ae` | labels, secondary text |
-| `--ink-3` | `#69746f` | `#8b9590` | meta, table headers, **on `surface` only** (≥ 4.5:1 there). On `bg` (sidebar, page) use `ink-2` for meta text. |
-| `--accent` | `#1d6b4e` | `#7fcfa6` | primary button, active nav, links, focus ring |
-| `--accent-ink` | `#ffffff` | `#0f2a1f` | text on accent |
-| `--accent-soft` | `#e5f0ea` | `#1c2e26` | selected row, active filter |
-| `--nav-bg` | `#0f2c22` | `#0b0c0e` | the sidebar: the app's one strong brand surface |
-| `--nav-ink` / `--nav-ink-2` | `#f1f6f3` / `#a8c1b5` | `#f4f4f5` / `#a1a1aa` | sidebar text and labels |
-| `--nav-hover` / `--nav-active` | `#183a2e` / `#21493a` | `#18181b` / `#1c2e26` | sidebar hover and current page |
-| `--nav-cta` | `#8fdab4` | `#7fcfa6` | "New entry" in the sidebar, with `--nav-cta-ink` text |
-| `--pos-soft` / `--warn-soft` | `#e3f1e9` / `#f8eddb` | `#18291f` / `#33281a` | badge backgrounds |
-| `--pos` | `#13774f` | `#74d1a2` | money in, gains |
-| `--neg` | `#b4432c` | `#f0927b` | losses, overdue, below zero, errors |
-| `--neg-soft` | `#f8e6e1` | `#3a221d` | error field background, overdue badge |
-| `--warn` | `#9a640f` | `#e9b45b` | 31–60 days, pending sync |
+| `--ink` | `#16191b` | `#eef0ef` | text, figures |
+| `--ink-2` | `#4b5350` | `#a6aeaa` | labels, secondary text, any small text on `surface-2` |
+| `--ink-3` | `#6a716e` | `#8c938f` | meta, table headers, **on `surface` only** (≥ 4.5:1 there). On `bg` or `surface-2` use `ink-2`. |
+| `--accent` | `#0f7a55` | `#4fd69b` | primary button, links, focus ring |
+| `--accent-ink` | `#ffffff` | `#062b1d` | text on accent |
+| `--accent-soft` | `#e4f2eb` | `#16281f` | selected row, active filter |
+| `--nav-bg` | `#16191a` | `#121415` | the sidebar: neutral graphite, so green stays for money and actions |
+| `--nav-ink` / `--nav-ink-2` | `#eef0ef` / `#a3aaa6` | `#eef0ef` / `#969e9a` | sidebar text and labels |
+| `--nav-hover` / `--nav-active` | `#202425` / `#2a2f30` | `#1a1d1f` / `#22272a` | sidebar hover and current page |
+| `--nav-cta` | `#13805b` | `#3ccf91` | "New entry" in the sidebar, with `--nav-cta-ink` text |
+| `--nav-mark` / `--toast-mark` | `#4fd69b` / `#4fd69b` | `#4fd69b` / `#0f7a55` | small green marks: the wordmark dot, the current page's icon, the business tile, the toast icon |
+| `--pos-soft` / `--warn-soft` | `#e3f2ea` / `#f8eddb` | `#15271e` / `#33281a` | badge backgrounds |
+| `--pos` | `#11784f` | `#4fd69b` | money in, gains |
+| `--neg` | `#b03a26` | `#f08f78` | losses, overdue, below zero, errors |
+| `--neg-soft` | `#f9e7e2` | `#3a221d` | error field background, overdue badge |
+| `--warn` | `#946010` | `#e9b45b` | 31–60 days, pending sync |
 | `--chart-in` | `= --accent` | `= --accent` | income series |
 | `--chart-out` | `= --line-strong` | `= --line-strong` | expense series (meets 3:1 graphical contrast) |
-| `--in-1` … `--in-5` / `--out-1` … `--out-4` | greens / greys | greens / greys | donut slices: tones of one hue, never a rainbow |
-| `--hero-bg` / `--hero-ink` / `--hero-ink-2` | `#1d6b4e` / white / `#c9e6d7` | `#1f5c45` / `#f2fbf6` / `#a9d9bf` | the Net profit card, the only filled card |
-| `--paper` / `--paper-line` | `#fffcf4` / `#e9e4d8` | `#1a201d` / `#2c3430` | the entry receipt only |
+| `--in-1` … `--in-5` / `--out-1` … `--out-4` | emeralds / neutral greys | emeralds / neutral greys | donut slices: tones of one hue, never a rainbow |
+| `--hero-bg` / `--hero-ink` / `--hero-ink-2` | `#0f6b4c` / white / `#c4e6d6` | `#124f3a` / `#f1faf5` / `#a7dcc3` | the Net profit card, the only filled card |
+| `--paper` / `--paper-line` | `#fffcf4` / `#e9e4d8` | `#1b1e1f` / `#2d3133` | the entry receipt only |
+
+Graphite and emerald (owner's choice, 22 Dec 2026): greys are neutral, not green-tinted, and green appears only on the Net profit card, actions, money in and the sidebar's small marks.
 
 Money-in and money-out signs in lists are plain ink with `+` or `−`. Colour is reserved for profit, loss, overdue and errors.
 
@@ -108,7 +111,7 @@ All motion uses CSS only, with the curve `cubic-bezier(.2,.8,.2,1)`.
 | Share bars | 300ms | grow from the left once, by `transform` |
 | Button press | 120ms | 1px settle |
 
-| Overview figures | 1s | each digit is a 0–9 strip that rolls to the real digit, 45ms apart; the accessible name is always the exact amount |
+| Overview figures, Today totals | 1s | each digit is a 0–9 strip that rolls to the real digit, 45ms apart; the accessible name is always the exact amount |
 | Donut | 1s | slices sweep in from 0, 110ms apart |
 | Settled in full | 420ms + 320ms | a "Received" or "Paid" stamp, then the row folds away |
 
@@ -151,6 +154,18 @@ Built from the owner's approved Overview prototype (21 Dec 2026, kept outside th
 4. `main-side` row: **Recent transactions** (the latest 7; click opens the receipt) beside **Cash and bank** (each account with its share, came in and went out today, and a "Cash in hand is low" nudge below Rs 1,000 that moves money from the bank).
 
 Receive and Pay open a small dialog that posts the same Payment in / Payment out entry as Quick entry. New entry (sidebar button, N, the phone's floating button) opens a drawer with the full Quick entry form.
+
+## 3b. Quick entry
+
+Built from the owner's approved Quick entry prototype (22 Dec 2026, kept outside the repo).
+
+1. **One screen.** From 1200 × 560 up the page never scrolls; the side menu's rows shrink with the window so it fits too. Spacing (`--g`) and control heights (`--ctl`, `--ctl-lg`) follow the window height. Only the Today list and an item list longer than three rows scroll, inside their card. Narrower or shorter windows get a normal page: the form, then Today.
+2. **One control shape** inside the entry form: filled `surface-2`, no border, 12px radius, an accent ring on focus. The rest of the app keeps outlined fields.
+3. **Fixed placement.** A two-column grid that is the same for every type: amount | paid from / received in; account chips (sale, expense, sale return); person | date or date | note; note. Items mode puts the item table first. Below 520px wide (drawers, phones) it is one column.
+4. **Payment buttons** show each account with its balance: Cash, up to two banks, Credit. A third bank or more sits behind "Other bank". The three most used income or expense accounts are chips; "All accounts" opens the full list.
+5. **Errors sit in the label row**, so nothing moves, and clear as soon as the field is answered.
+6. **The journal is always visible** beside Post entry: the biggest debit and credit (one row per account), and "+N more" for the rest. In the drawers it sits under the fields.
+7. **Keys:** Enter posts, Alt+1 to 4 switch the four main types, N goes to the amount, Ctrl K searches. After posting the button says Posted, the entry slides into Today, the totals roll and the form keeps the type and the account it was paid with.
 
 ## 4. Content rules
 

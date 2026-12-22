@@ -3,13 +3,16 @@ import { App } from "./app/App";
 import { Router } from "./app/router";
 import { DataRuntime } from "./data/runtime";
 import { registerServiceWorker } from "./sw/register";
+import { trackInputModality } from "./lib/input-modality";
 import "./styles/tokens.css";
 import "./styles/ui.css";
 import "./styles/app.css";
 import "./styles/daily.css";
 import "./styles/overview.css";
+import "./styles/entry.css";
 async function start() {
   if (import.meta.env.PROD) void registerServiceWorker();
+  trackInputModality();
   const root = createRoot(document.getElementById("root")!);
   if (import.meta.env.DEV && window.location.pathname === "/dev/ui") {
     const { default: UiPage } = await import("./dev/UiPage"); root.render(<UiPage />); return;

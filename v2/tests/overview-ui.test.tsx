@@ -9,6 +9,8 @@ import { overviewReport } from "../src/engine/daily-reports";
 import { ageing } from "../src/engine/reports";
 import { formatMoney } from "../src/lib/money";
 import fixture from "../src/dev/shell-fixture.json";
+import { avatarAssignments } from "../src/lib/avatar-assign";
+import { presetSrc } from "../src/lib/avatars.art";
 
 const stops: (() => void)[] = [];
 beforeAll(async () => {
@@ -16,22 +18,21 @@ beforeAll(async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
   HTMLElement.prototype.scrollIntoView = vi.fn();
-  await Promise.all([import("../src/app/pages/OverviewPage"), import("../src/app/daily/EntryDrawer")]);
+  await Promise.all([import("../src/app/pages/OverviewPage"), import("../src/app/pages/PeoplePage"), import("../src/app/daily/EntryDrawer"), import("../src/app/daily/NewEntryDrawer")]);
 });
 afterEach(async () => {
   cleanup(); stops.splice(0).reverse().forEach(f => f());
   vi.restoreAllMocks();
   for (const d of await indexedDB.databases()) if (d.name?.startsWith(`shop-pro-v2:${fixture.userId}:`)) await new Promise<void>(resolve => { const req = indexedDB.deleteDatabase(d.name!); req.onsuccess = () => resolve(); });
 });
-async function mount() {
+async function mount(screenName = "overview") {
   Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-  history.replaceState(null, "", "/dev/shell?daily=1&screen=overview");
+  history.replaceState(null, "", `/dev/shell?daily=1&screen=${screenName}`);
   const runtime = await createShellRuntime(); stops.push(() => { runtime.dispose(); runtime.auth.dispose(); });
   const router = new Router(); stops.push(() => router.dispose()); render(<App runtime={runtime} router={router} />);
   await waitFor(() => expect(runtime.workspace$.getSnapshot().book?.getSnapshot()).toBeTruthy());
-  await screen.findByRole("heading", { name: "Overview" });
-  await screen.findByRole("heading", { name: "To collect" });
+  if (screenName === "overview") { await screen.findByRole("heading", { name: "Overview" }); await screen.findByRole("heading", { name: "To collect" }); }
   const writes = runtime.workspace$.getSnapshot().book!;
   return { writes, local: runtime.workspace$.getSnapshot().store!, book: () => writes.getSnapshot()! };
 }
@@ -69,7 +70,7 @@ it("N opens New entry with the full Quick entry form and posts from the drawer",
   const s = await mount();
   fireEvent.keyDown(document.body, { key: "n" });
   const drawer = await screen.findByRole("dialog", { name: "New entry" });
-  expect(within(drawer).getByRole("button", { name: "More" })).toBeTruthy();
+  expect(within(drawer).getByRole("button", { name: "More types" })).toBeTruthy();
   fireEvent.change(within(drawer).getByLabelText("Amount", { exact: true }), { target: { value: "250" } });
   fireEvent.click(within(drawer).getByRole("button", { name: "Post entry" }));
   await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));
@@ -87,4 +88,25 @@ it("a recent transaction opens its receipt with history, print and edit", async 
   const drawer = receipt.closest("[role=dialog]") as HTMLElement;
   for (const name of [/Print or PDF/, /Edit/, /Delete/]) expect(within(drawer).getByRole("button", { name })).toBeTruthy();
   expect(within(drawer).getByText("History")).toBeTruthy();
+});
+
+it("people show the same avatar on every screen, and a new person gets a free one of their own", async () => {
+  const s = await mount("people"), before = s.book();
+  const map = avatarAssignments([...before.people.values()]), customer = [...before.people.values()].find(p => p.kind === "customer")!;
+  const row = await screen.findByRole("row", { name: new RegExp(customer.name) });
+  expect(within(row).getByRole("img", { name: customer.name }).querySelector("img")!.getAttribute("src")).toBe(presetSrc(map.get(customer.id)!));
+  fireEvent.click(screen.getByRole("button", { name: "Add person" }));
+  const drawer = await screen.findByRole("dialog", { name: "Add person" });
+  const shown = () => within(drawer).getByRole("img", { name: /New person|Bilal/ }).querySelector("img")!.getAttribute("src");
+  const first = shown();
+  fireEvent.click(within(drawer).getByRole("button", { name: "Shuffle avatar" }));
+  expect(shown()).not.toBe(first);
+  fireEvent.change(within(drawer).getByLabelText("Name"), { target: { value: "Bilal Ahmed" } });
+  const chosen = shown();
+  fireEvent.click(within(drawer).getByRole("button", { name: /^(Save|Add person)$/ }));
+  await waitFor(() => expect(s.local.getSnapshot().outbox.some(i => i.fn === "save_person")).toBe(true));
+  const added = [...s.book().people.values()].find(p => p.name === "Bilal Ahmed")!;
+  expect(added.photo_path).toMatch(/^avatar:\d{3}$/);
+  expect(presetSrc(added.photo_path!)).toBe(chosen);
+  expect([...map.values()]).not.toContain(added.photo_path);
 });

@@ -72,7 +72,7 @@ it("date and picker Enter never implicitly submit the entry form", async () => {
   await userEvent.click(screen.getByRole("button", { name: /^Date:/ }));
   await userEvent.click(screen.getByRole("button", { name: "02 Dec 2026" }));
   expect(s.local.getSnapshot().outbox).toHaveLength(0);
-  await userEvent.click(screen.getByRole("button", { name: /^Choose income account/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^All accounts: Choose income account/ }));
   await userEvent.keyboard("{Enter}");
   expect(s.local.getSnapshot().outbox).toHaveLength(0);
   expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("1,550");
@@ -144,4 +144,33 @@ it("Add person drawer saves opening offline in order and existing edit has no op
   await act(async () => { s.router.navigate(`/people?id=${person.id}`); }); fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   const edit = await screen.findByRole("dialog", { name: "Edit person" });
   expect(within(edit).queryByLabelText("Opening balance")).toBeNull(); expect(within(edit).queryByRole("tablist", { name: "Person type" })).toBeNull();
+});
+it("each bank is its own payment button with its balance, and the entry posts to the bank chosen", async () => {
+  const s = await mount(), book = s.writes.getSnapshot()!, bank = [...book.accounts.values()].find(a => a.role === "bank")!;
+  const button = screen.getByRole("button", { name: new RegExp(`^${bank.name} Rs `) });
+  expect(screen.getByRole("button", { name: /^Cash Rs / }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button); expect(button.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.change(screen.getByLabelText("Amount", { exact: true }), { target: { value: "3x150" } });
+  fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+  await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));
+  const entry = [...s.writes.getSnapshot()!.entries.values()][0]!;
+  expect(entry.amount).toBe(45000); expect((entry.input as Record<string, unknown>).money_account_id).toBe(bank.id);
+  // The next entry starts from the same bank.
+  expect(screen.getByRole("button", { name: new RegExp(`^${bank.name} Rs `) }).getAttribute("aria-pressed")).toBe("true");
+});
+it("an error sits in its label row and clears as soon as the field is answered", async () => {
+  await mount("entry", "&kind=receive");
+  fireEvent.click(await screen.findByRole("button", { name: "Post entry" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Enter an amount");
+  fireEvent.change(screen.getByLabelText("Amount", { exact: true }), { target: { value: "100" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+it("the journal shows beside Post entry, worked out live, and Alt+2 switches to Expense", async () => {
+  await mount(); const journal = screen.getByRole("group", { name: "Journal preview" });
+  expect(journal.textContent).toContain("Cash in hand"); expect(journal.textContent).not.toContain("Dr = Cr");
+  fireEvent.change(screen.getByLabelText("Amount", { exact: true }), { target: { value: "1550" } });
+  expect(journal.textContent).toContain("Rs 1,550"); expect(journal.textContent).toContain("Dr = Cr");
+  fireEvent.keyDown(document, { key: "2", code: "Digit2", altKey: true });
+  await waitFor(() => expect(location.search).toContain("kind=expense"));
+  expect(screen.getByText("Expense account")).toBeTruthy();
 });
