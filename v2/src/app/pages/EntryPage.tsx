@@ -1,23 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronDown, Flag, HandCoins } from "lucide-react";
 import { useBook, useWorkspace } from "../../data/hooks";
-import type { EntryKind } from "../../engine/types";
+import type { Book } from "../../engine/book";
+import type { Entry, EntryKind } from "../../engine/types";
+import { object } from "../../engine/validation";
 import { pendingCount, profitSummary, itemDefaultCost } from "../../engine/daily-reports";
 import { formatMoney } from "../../lib/money";
 import { compare } from "../../engine/indexes";
 import { Button } from "../../ui/Button";
-import { Card } from "../../ui/Card";
-import { Empty } from "../../ui/Empty";
 import { Segmented } from "../../ui/Segmented";
 import { Menu } from "../../ui/Menu";
+import { RollingFigure } from "../../ui/RollingFigure";
 import { toast } from "../../ui/Toast";
 import { Link } from "../navigation";
-import { kindLabels } from "../describe";
-import { EntryForm } from "../daily/EntryForm";
+import { describeEntry, kindLabels } from "../describe";
+import { EntryForm, JournalStrip } from "../daily/EntryForm";
 import { entryError } from "../daily/EntryDrawer";
-import { freshDraft, moreKinds, primaryKinds, quickKinds, returnOf, toDraft } from "../daily/draft";
-import { EntryList, HeaderActions, PendingNote, money, useQuery } from "../daily/shared";
-/** Today shows the latest few; the rest are one click away on Transactions. */
-const TODAY_ROWS = 6;
+import { freshDraft, newRow, moreKinds, primaryKinds, quickKinds, returnOf, toDraft } from "../daily/draft";
+import { EntryNumber, HeaderActions, PendingNote, entryTime, money, useChanged, useQuery } from "../daily/shared";
+
+/** Quick entry fits one laptop screen: the form on the left, today on the right. Only the Today
+ *  list and a long item list scroll, inside their cards; the page itself never does. */
 export default function EntryPage() {
   const book = useBook(b => b)!, { book: writes } = useWorkspace(), { params, set } = useQuery();
   const selected = params.get("kind") as EntryKind, kind = quickKinds.includes(selected) ? selected : "sale";
@@ -26,19 +29,31 @@ export default function EntryPage() {
   const prefill = (date = book.today) => {
     if (kind === "sale_return" && returnSale?.kind === "sale" && !returnSale.deleted_at) return returnOf(book, returnSale);
     const fresh = { ...freshDraft(book, kind, date), person, ...(method === "credit" ? { method: "credit" as const, account: "" } : {}) }, item = itemId ? book.items.get(itemId) : null;
-    if (["sale", "purchase", "sale_return", "purchase_return"].includes(kind) && (mode === "items" || item)) fresh.mode = "items";
+    if (["sale", "purchase", "sale_return", "purchase_return"].includes(kind) && (mode === "items" || item)) { fresh.mode = "items"; if (!fresh.rows.length) fresh.rows = [newRow()]; }
     if (item) fresh.rows = [{ key: crypto.randomUUID(), item: item.id, qty: "1", price: formatMoney(kind === "purchase" || kind === "purchase_return" ? itemDefaultCost(book, item.id, date) : item.sale_price) }];
     if (amount) fresh.amount = amount;
     return fresh;
   };
   const [q, setQ] = useState(() => prefill());
   const [busy, setBusy] = useState(false), [errors, setErrors] = useState<Record<string, string>>({}), guard = useRef(false);
-  const form = useRef<HTMLDivElement>(null);
+  const [posted, setPosted] = useState<string | null>(null), [shake, setShake] = useState(0);
+  const card = useRef<HTMLElement>(null);
   useEffect(() => {
     setQ(old => ({ ...prefill(old.date), amount: amount ?? old.amount, memo: old.memo })); setErrors({});
   }, [kind, person, method, itemId, mode, amount, returnSale?.id]);
+  // Alt+1 to Alt+4 switch between the four main types.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || !/^Digit[1-4]$/.test(e.code)) return;
+      e.preventDefault(); set({ kind: primaryKinds[Number(e.code.slice(5)) - 1]! });
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [set]);
+  useEffect(() => { if (!posted) return; const t = setTimeout(() => setPosted(null), 1400); return () => clearTimeout(t); }, [posted]);
   const today = useMemo(() => [...book.entries.values()].filter(e => !e.deleted_at && e.date === book.today && e.kind !== "close").sort(compare).reverse(), [book]);
   const totals = profitSummary(book, { from: book.today, to: book.today });
+  const focusFirst = () => requestAnimationFrame(() => card.current?.querySelector<HTMLElement>(".amt input, .it-row .pick")?.focus());
   async function post() {
     if (guard.current || !writes) return;
     guard.current = true; setBusy(true); setErrors({});
@@ -47,21 +62,61 @@ export default function EntryPage() {
       await writes.post(draft);
       const entry = writes.getSnapshot()!.entries.get(draft.id)!;
       toast(`${kindLabels[q.kind]} · ${money(entry.amount)}`, { label: "Undo", onClick: () => { void writes.remove(draft.id).then(() => toast("Undone")).catch(e => toast(e.message)); } });
-      setQ(freshDraft(writes.getSnapshot()!, q.kind, q.date));
-      requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.focus());
-    } catch (e) { setErrors(entryError(e, q.kind)); }
+      setPosted(entry.no ? `Posted #${entry.no}` : "Posted");
+      // A fresh form of the same type, paid the same way, on the same date.
+      const next = freshDraft(writes.getSnapshot()!, q.kind, q.date);
+      setQ(q.method === "credit" ? next : { ...next, method: q.method, account: q.account, category: q.category });
+      focusFirst();
+    } catch (e) { setErrors(entryError(e, q.kind)); setShake(n => n + 1); requestAnimationFrame(() => card.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); }
     finally { guard.current = false; setBusy(false); }
   }
+  const shown = [...primaryKinds, ...(moreKinds.includes(kind as typeof moreKinds[number]) ? [kind] : [])];
   return <>
     <HeaderActions><Link className="button secondary md" href="/journal?new=1">Journal entry</Link></HeaderActions>
-    <div className="quick-entry-grid"><Card><div className="entry-kind-row"><Segmented label="Entry kind" value={kind} disabled={busy} onValueChange={kind => set({ kind })} options={[...primaryKinds, ...(moreKinds.includes(kind as typeof moreKinds[number]) ? [kind] : [])].map(value => ({ value, label: kindLabels[value] }))} /><Menu trigger={<Button variant="ghost" disabled={busy}>More</Button>} items={moreKinds.map(k => ({ label: kindLabels[k], onSelect: () => set({ kind: k }) }))} /></div>
-      <div ref={form}><EntryForm value={q} onChange={setQ} onSubmit={() => void post()} busy={busy} errors={errors} /></div>
-      <div className="postbar"><Button variant="primary" loading={busy} onClick={() => void post()}>Post entry</Button><kbd>Enter</kbd></div>
-    </Card><Card title="Today" className="today-card" action={<span className="meta">{today.length} {today.length === 1 ? "entry" : "entries"}</span>}>
-      <div className="today-totals">{[["Income", totals.income], ["Expenses", totals.expenses], ["Net", totals.net]].map(([label, value]) => <div key={label}><span className="meta">{label}</span><strong className={`number ${label === "Net" && Number(value) < 0 ? "tone-neg" : ""}`}>{money(Number(value))}</strong></div>)}</div>
-      <PendingNote count={pendingCount(book, { from: book.today, to: book.today })} />
-      {today.length ? <EntryList book={book} entries={today.slice(0, TODAY_ROWS)} compact onEdit={view => set({ view })} /> : <Empty title="No entries today" />}
-      {today.length > TODAY_ROWS && <Link className="today-more" href={`/transactions?from=${book.today}&to=${book.today}`}>All {today.length} entries today</Link>}
-    </Card></div>
+    <div className="qe">
+      <section ref={card} className={`card entry${shake ? ` shake-${shake % 2}` : ""}`} aria-label="New entry">
+        <div className="entry-top">
+          <Segmented label="Entry kind" value={kind} disabled={busy} onValueChange={kind => set({ kind })} options={shown.map(value => ({ value, label: kindLabels[value] }))} />
+          <Menu trigger={<button type="button" className="more-btn" disabled={busy}>More types<ChevronDown aria-hidden="true" /></button>} items={moreKinds.map(k => ({ label: kindLabels[k], onSelect: () => set({ kind: k }) }))} />
+        </div>
+        <div className="entry-body"><EntryForm value={q} onChange={setQ} onSubmit={() => void post()} busy={busy} errors={errors} onErrors={setErrors} journal={false} /></div>
+        <div className="postbar">
+          <div className="post-l">
+            <Button variant="primary" className={`post-btn${posted ? " done" : ""}`} loading={busy} onClick={() => void post()}>{posted ? <><Check aria-hidden="true" />{posted}</> : "Post entry"}</Button>
+            <span className="post-hint"><kbd>Enter</kbd>to post</span>
+          </div>
+          <JournalStrip q={q} />
+        </div>
+      </section>
+      <TodayCard book={book} entries={today} totals={totals} onOpen={view => set({ view })} />
+    </div>
   </>;
+}
+
+const glyphs: Partial<Record<Entry["kind"], typeof Flag>> = { receive: HandCoins, transfer: ArrowLeftRight, opening: Flag };
+function TodayCard({ book, entries, totals, onOpen }: { book: Book; entries: Entry[]; totals: { income: number; expenses: number; net: number }; onOpen: (id: string) => void }) {
+  const changed = useChanged(entries);
+  return <section className="card today" aria-labelledby="today-title">
+    <div className="today-head"><h2 id="today-title">Today</h2><span className="meta">{entries.length} {entries.length === 1 ? "entry" : "entries"}</span></div>
+    <div className="today-tot">
+      <div className="tt"><span>Income</span><strong className="number"><RollingFigure paisa={totals.income} /></strong></div>
+      <div className="tt"><span>Expenses</span><strong className="number"><RollingFigure paisa={totals.expenses} /></strong></div>
+      <div className={`tt net${totals.net < 0 ? " loss" : ""}`}><span>{totals.net < 0 ? "Net loss" : "Net"}</span><strong className="number"><RollingFigure paisa={totals.net} /></strong></div>
+    </div>
+    <PendingNote count={pendingCount(book, { from: book.today, to: book.today })} />
+    <div className="today-list" role="list">
+      {entries.length ? entries.map(e => {
+        const d = describeEntry(book, e), i = object(e.input), via = book.accounts.get(String(i.money_account_id ?? i.from_account_id ?? ""))?.name;
+        const note = e.memo && e.memo !== d.title ? e.memo : "";
+        const Icon = glyphs[e.kind] ?? (d.flow === "in" ? ArrowDownLeft : d.flow === "out" ? ArrowUpRight : ArrowLeftRight);
+        const figure = formatMoney(d.flow === "out" ? -d.amount : d.amount, { sign: d.flow !== "none" });
+        return <button type="button" role="listitem" key={e.id} className={`trow${changed.has(e.id) ? " fresh" : ""}`} onClick={() => onOpen(e.id)} aria-label={`${e.no ? `#${e.no} ` : ""}${d.title}, ${figure} rupees`}>
+          <span className={`glyph${d.flow === "in" ? " in" : ""}`} aria-hidden="true"><Icon /></span>
+          <span className="t-main"><span className="t-title">{d.title}</span><span className="t-sub">{[entryTime(e), d.who || via, note].filter(Boolean).join("  ·  ")}</span></span>
+          <span className={`t-amt number${d.flow === "none" ? " t" : ""}`}>{figure}<small><EntryNumber entry={e} /></small></span>
+        </button>;
+      }) : <div className="today-empty"><strong>No entries today</strong>Post a sale and it shows here.</div>}
+    </div>
+    <div className="today-foot"><span className="meta">Tap an entry for its receipt</span><Link className="card-link" href={`/transactions?from=${book.today}&to=${book.today}`}>All transactions</Link></div>
+  </section>;
 }

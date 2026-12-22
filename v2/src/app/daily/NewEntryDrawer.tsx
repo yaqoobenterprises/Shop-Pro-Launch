@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { useBook, useWorkspace } from "../../data/hooks";
 import type { EntryKind } from "../../engine/types";
 import { Drawer } from "../../ui/Drawer";
@@ -47,8 +48,8 @@ function NewEntryDrawer({ request, onClose }: { request: NewEntryRequest; onClos
     <Button onClick={onClose} disabled={busy}>Cancel</Button>
     <Button variant="primary" loading={busy} onClick={() => void post()}>Post entry</Button>
   </>}>
-    <div className="entry-kind-row"><Segmented label="Entry kind" value={q.kind} disabled={busy} onValueChange={setKind} options={shown.map(value => ({ value, label: kindLabels[value] }))} />
-      <Menu trigger={<Button variant="ghost" disabled={busy}>More</Button>} items={moreKinds.map(k => ({ label: kindLabels[k], onSelect: () => setKind(k) }))} /></div>
-    <EntryForm value={q} onChange={setQ} onSubmit={() => void post()} busy={busy} errors={errors} id="new-entry-form" />
+    <div className="entry-top in-drawer"><Segmented label="Entry kind" value={q.kind} disabled={busy} onValueChange={setKind} options={shown.map(value => ({ value, label: kindLabels[value] }))} />
+      <Menu trigger={<button type="button" className="more-btn" disabled={busy}>More types<ChevronDown aria-hidden="true" /></button>} items={moreKinds.map(k => ({ label: kindLabels[k], onSelect: () => setKind(k) }))} /></div>
+    <EntryForm value={q} onChange={setQ} onSubmit={() => void post()} busy={busy} errors={errors} onErrors={setErrors} id="new-entry-form" />
   </Drawer>;
 }

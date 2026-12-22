@@ -14,7 +14,9 @@ export function parseAmount(text: string): Amount {
     const source = text
       .trim()
       .replace(/^Rs\s*/i, "")
-      .replaceAll("−", "-");
+      .replaceAll("−", "-")
+      // "3x150" and "3×150" mean 3 times 150, the way a shopkeeper writes it.
+      .replace(/(\d)\s*[x×]\s*(?=\d)/gi, "$1*");
     if (!source || source.length > 512) return { ok: false };
     const tokens =
       source.match(/(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?|[+*/-]/g) ?? [];

@@ -5,7 +5,7 @@ The prototype (`v2/prototype/`) shows **what** each screen contains and how it b
 ## 1. Principles
 
 1. **Calm.** Neutral surfaces. Colour appears only in data and in the one primary action per screen.
-2. **Numbers first.** Figures are the content. They are tabular and right-aligned in tables. Only the four Overview figures and the donut centre roll into place (owner's decision, 22 Dec 2026); numbers in tables, lists and reports never animate.
+2. **Numbers first.** Figures are the content. They are tabular and right-aligned in tables. Only the four Overview figures, the donut centre and Quick entry's three Today totals roll into place (owner's decisions, 22 Dec 2026); numbers in tables, lists and reports never animate.
 3. **Label first, short words.** "Receivable", not "Total amount receivable from customers". No helper sentences unless an action can lose data.
 4. **One way to do each thing.** One button style per job, one table style, one drawer style.
 5. **Laptop first.** It must work at 1366×768 and 1920×1080. Tablet and phone layouts are adaptations, not separate designs.
@@ -108,7 +108,7 @@ All motion uses CSS only, with the curve `cubic-bezier(.2,.8,.2,1)`.
 | Share bars | 300ms | grow from the left once, by `transform` |
 | Button press | 120ms | 1px settle |
 
-| Overview figures | 1s | each digit is a 0–9 strip that rolls to the real digit, 45ms apart; the accessible name is always the exact amount |
+| Overview figures, Today totals | 1s | each digit is a 0–9 strip that rolls to the real digit, 45ms apart; the accessible name is always the exact amount |
 | Donut | 1s | slices sweep in from 0, 110ms apart |
 | Settled in full | 420ms + 320ms | a "Received" or "Paid" stamp, then the row folds away |
 
@@ -151,6 +151,18 @@ Built from the owner's approved Overview prototype (21 Dec 2026, kept outside th
 4. `main-side` row: **Recent transactions** (the latest 7; click opens the receipt) beside **Cash and bank** (each account with its share, came in and went out today, and a "Cash in hand is low" nudge below Rs 1,000 that moves money from the bank).
 
 Receive and Pay open a small dialog that posts the same Payment in / Payment out entry as Quick entry. New entry (sidebar button, N, the phone's floating button) opens a drawer with the full Quick entry form.
+
+## 3b. Quick entry
+
+Built from the owner's approved Quick entry prototype (22 Dec 2026, kept outside the repo).
+
+1. **One screen.** From 1200 × 560 up the page never scrolls; the side menu's rows shrink with the window so it fits too. Spacing (`--g`) and control heights (`--ctl`, `--ctl-lg`) follow the window height. Only the Today list and an item list longer than three rows scroll, inside their card. Narrower or shorter windows get a normal page: the form, then Today.
+2. **One control shape** inside the entry form: filled `surface-2`, no border, 12px radius, an accent ring on focus. The rest of the app keeps outlined fields.
+3. **Fixed placement.** A two-column grid that is the same for every type: amount | paid from / received in; account chips (sale, expense, sale return); person | date or date | note; note. Items mode puts the item table first. Below 520px wide (drawers, phones) it is one column.
+4. **Payment buttons** show each account with its balance: Cash, up to two banks, Credit. A third bank or more sits behind "Other bank". The three most used income or expense accounts are chips; "All accounts" opens the full list.
+5. **Errors sit in the label row**, so nothing moves, and clear as soon as the field is answered.
+6. **The journal is always visible** beside Post entry: the biggest debit and credit (one row per account), and "+N more" for the rest. In the drawers it sits under the fields.
+7. **Keys:** Enter posts, Alt+1 to 4 switch the four main types, N goes to the amount, Ctrl K searches. After posting the button says Posted, the entry slides into Today, the totals roll and the form keeps the type and the account it was paid with.
 
 ## 4. Content rules
 
