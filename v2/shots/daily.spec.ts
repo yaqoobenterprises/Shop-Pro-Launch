@@ -121,28 +121,32 @@ test("sale return on account reduces what the customer owes; purchase return by 
   mkdirSync("review/17", { recursive: true });
   await page.screenshot({ path: "review/17/purchase-return-1366.png", fullPage: true });
 });
-test("ready-made avatars: pick one for a customer (offline too), Surprise me changes it, and the list shows it", async ({ page, context }) => {
+test("ready-made avatars: pick one for a customer (offline too), Shuffle changes it, and the list shows it", async ({ page, context }) => {
   await page.setViewportSize({ width: 1366, height: 768 }); await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
   await page.goto(`/dev/shell?daily=1&screen=people&id=${customer}`);
   await page.getByRole("button", { name: /^Change photo/ }).waitFor();
   await context.setOffline(true);
   await page.getByRole("button", { name: /^Change photo/ }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("button", { name: /^Avatar \d+$/ })).toHaveCount(16);
+  // Men show first; avatars other people already have are not offered (the fixture's other people take one each).
+  const offered = await dialog.getByRole("button", { name: /^Avatar \d+$/ }).count();
+  expect(offered).toBeGreaterThan(140); expect(offered).toBeLessThanOrEqual(150);
+  await dialog.getByRole("radio", { name: "Women" }).or(dialog.getByRole("tab", { name: "Women" })).click();
+  await expect(dialog.getByRole("button", { name: /^Avatar \d+$/ })).toHaveCount(10);
   await expect(dialog.getByText("Avatars work offline. Connect to the internet to upload a photo.")).toBeVisible();
   await page.addScriptTag({ content: axe.source });
   const issues = await page.evaluate(async () => (await (window as unknown as { axe: typeof axe }).axe.run(document.querySelector('[role="dialog"]')!, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa"] })).violations.filter(v => v.impact === "serious" || v.impact === "critical").map(v => v.id));
   expect(issues).toEqual([]);
   mkdirSync("review/20", { recursive: true });
   await page.screenshot({ path: "review/20/avatar-picker-1366.png" });
-  await dialog.getByRole("button", { name: "Avatar 6", exact: true }).click();
+  await dialog.getByRole("button", { name: "Avatar 152", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Avatar saved" })).toBeVisible();
   const hero = page.locator(".photo-button img");
   await expect(hero).toHaveAttribute("src", /^data:image\/svg\+xml/);
   const first = await hero.getAttribute("src");
   await page.getByRole("button", { name: /^Change photo/ }).click();
-  await expect(dialog.getByRole("button", { name: "Avatar 6", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await dialog.getByRole("button", { name: "Surprise me" }).click();
+  await expect(dialog.getByRole("button", { name: "Avatar 152", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "Shuffle" }).click();
   await expect.poll(() => hero.getAttribute("src")).not.toBe(first);
   await context.setOffline(false);
   await page.getByRole("link", { name: "← People" }).click();

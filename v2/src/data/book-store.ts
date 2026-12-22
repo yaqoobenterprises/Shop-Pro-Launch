@@ -345,7 +345,7 @@ export class BookStore extends Atom<Book | null> {
     return request;
   }
   /** Person and optional opening are committed together, in queue order. */
-  async addPerson(p: { id: string; name: string; kind: Person["kind"]; phone: string }, opening?: Draft): Promise<void> {
+  async addPerson(p: { id: string; name: string; kind: Person["kind"]; phone: string; photo_path?: string | null }, opening?: Draft): Promise<void> {
     if (!p.name.trim()) throw new EngineError("name", "Enter a name");
     await this.addMaster("save_person", p, opening);
   }

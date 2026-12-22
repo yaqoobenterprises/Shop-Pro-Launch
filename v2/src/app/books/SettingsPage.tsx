@@ -1,3 +1,4 @@
+import { useUsedPresets } from "../PersonAvatar";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useEffect, useRef, useState } from "react";
 import { useBook, useRuntime, useSession, useWorkspace, useSync, useSaveProfile, useSaveOrganization, useCloseBooks, useReopenBooks } from "../../data/hooks";
@@ -35,7 +36,7 @@ function useAction(authErrors = false) {
 function Profile() {
   const session = useSession(), { store } = useWorkspace(), { auth } = useRuntime(), save = useSaveProfile(), a = useAction();
   const edited = useRef(false);
-  const [photoOpen, setPhotoOpen] = useState(false), photoPath = useProfilePhotoPath(session?.user.id);
+  const [photoOpen, setPhotoOpen] = useState(false), photoPath = useProfilePhotoPath(session?.user.id), used = useUsedPresets(photoPath);
   const [name, setName] = useState(() => {
     const pending = store?.getSnapshot().outbox.filter(i => i.fn === "save_profile" && i.status !== "rejected").at(-1)?.args.p as { name?: string } | undefined;
     return pending?.name ?? String(session?.user.user_metadata.name ?? "");
@@ -48,7 +49,7 @@ function Profile() {
     return () => { active = false; };
   }, []);
   return <form className="stack" onSubmit={e => { e.preventDefault(); void a.run(async () => { if (!name.trim()) throw new Error("Enter your name"); await save({ name: name.trim() }); toast("Profile saved"); }); }}>{a.error && <p className="error" role="alert">{a.error}</p>}<div className="row"><PhotoButton name={name || "You"} path={photoPath} label="Change your photo" onClick={() => setPhotoOpen(true)} /><div><strong>Your photo</strong><p className="meta">Shown next to your name in Shop Pro.</p></div></div>
-    <PhotoPicker open={photoOpen} onOpenChange={setPhotoOpen} title="Your photo" name={name || "You"} path={photoPath} onSave={async photo => {
+    <PhotoPicker open={photoOpen} onOpenChange={setPhotoOpen} title="Your photo" name={name || "You"} path={photoPath} used={used} onSave={async photo => {
       const user = session!.user.id, previous = photoPath, path = typeof photo === "string" ? photo : photo ? userPhotoPath(user) : null;
       if (photo instanceof Blob && path) await uploadPhoto(path, photo);
       await save({ name: name.trim() || String(session?.user.user_metadata.name ?? "") || "Owner", photo_path: path });

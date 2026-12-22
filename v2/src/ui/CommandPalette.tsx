@@ -8,6 +8,8 @@ export type CommandItem = {
   group: "Go to" | "Actions" | "Pages" | "People" | "Accounts" | "Items" | "Entries";
   /** A short fact shown on the right, like "Owes you Rs 1,050" or "entry 713 · +1,050". */
   meta?: string;
+  /** A small picture before the label, such as the person's avatar. */
+  icon?: ReactNode;
   onSelect: () => void;
 };
 export function CommandPalette({
@@ -77,7 +79,7 @@ export function CommandPalette({
                         setOpen(false);
                       }}
                     >
-                      <span>{i.label}</span>
+                      {i.icon}<span>{i.label}</span>
                       {i.meta && <span className="palette-meta">{i.meta}</span>}
                     </Command.Item>
                   ))}

@@ -1,4 +1,4 @@
-import { PersonAvatar } from "../PersonAvatar";
+import { PersonAvatar, usePersonPhotoPath, useUsedPresets } from "../PersonAvatar";
 import { useMemo, useState } from "react";
 import { useBook, useSavePerson } from "../../data/hooks";
 import type { Person } from "../../engine/types";
@@ -26,6 +26,8 @@ export default function PeoplePage() {
   const id = params.get("id"), kind = params.get("kind") ?? "all", q = params.get("q") ?? "";
   const report = useMemo(() => peopleSummary(book, book.today), [book]);
   const person = id ? book.people.get(id) : undefined, balance = report.rows.find(r => r.person.id === id);
+  // What this person shows now, and every avatar someone else already wears.
+  const shownPhoto = usePersonPhotoPath(person), used = useUsedPresets(shownPhoto);
   const pending = pendingCount(book, { from: "2000-01-01", to: book.today });
   const counts = (k: string) => [...book.people.values()].filter(p => !p.archived_at && (k === "all" || p.kind === k)).length;
   const rows = report.rows.filter(r => !r.person.archived_at && (kind === "all" || r.person.kind === kind) && `${r.person.name} ${r.person.phone ?? ""}`.toLowerCase().includes(q.toLowerCase())).map(r => ({ ...r, id: r.person.id, name: r.person.name, type: personLabels[r.person.kind], phone: r.person.phone ?? "" }));
@@ -45,8 +47,8 @@ export default function PeoplePage() {
       { label: person.archived_at ? "Restore" : "Archive", onSelect: () => { void save({ id: person.id, archived: !person.archived_at }).then(() => toast(person.archived_at ? "Restored" : "Archived")).catch(e => toast(e.message)); } },
     ]} /><Link className="button primary md" href={`/entry?kind=${action[0]}&person=${person.id}`}>{action[1]}</Link></> : !id ? <Button variant="primary" onClick={() => setAdding(true)}>Add person</Button> : null}</HeaderActions>
     {id && !person ? <Empty title="This person no longer exists" action={<Link href="/people">People</Link>} /> : person && balance && stmt ? <>
-      <div className="person-hero"><Link href="/people">← People</Link><div className="row"><PhotoButton name={person.name} path={person.photo_path} label={`Change photo for ${person.name}`} onClick={() => setPhotoOpen(true)} /><div><h2>{person.name}</h2><p className="meta">{personLabels[person.kind]}{person.phone ? ` · ${person.phone}` : ""}{person.archived_at ? " · Archived" : ""}</p></div></div></div>
-      <PhotoPicker open={photoOpen} onOpenChange={setPhotoOpen} title={`Photo · ${person.name}`} name={person.name} path={person.photo_path} onSave={async photo => {
+      <div className="person-hero"><Link href="/people">← People</Link><div className="row"><PhotoButton name={person.name} path={shownPhoto} label={`Change photo for ${person.name}`} onClick={() => setPhotoOpen(true)} /><div><h2>{person.name}</h2><p className="meta">{personLabels[person.kind]}{person.phone ? ` · ${person.phone}` : ""}{person.archived_at ? " · Archived" : ""}</p></div></div></div>
+      <PhotoPicker open={photoOpen} onOpenChange={setPhotoOpen} title={`Photo · ${person.name}`} name={person.name} path={shownPhoto} saved={person.photo_path} used={used} onSave={async photo => {
         const previous = person.photo_path;
         if (typeof photo === "string") await save({ id: person.id, photo_path: photo });
         else if (photo) { const path = personPhotoPath(book.organization.id, person.id); await uploadPhoto(path, photo); await save({ id: person.id, photo_path: path }); }
@@ -71,7 +73,7 @@ export default function PeoplePage() {
       <div><KpiStrip cells={[{ label: "Receivable", paisa: report.receivable, meta: "Customers" }, { label: "Payable", paisa: report.payable, meta: "Suppliers & lenders" }, { label: "Net", paisa: report.net, meta: "After advances" }]} /><PendingNote count={pending} /></div>
       <div className="daily-toolbar"><div className="filter-chips">{[["all", "All"], ["customer", "Customers"], ["supplier", "Suppliers"], ["lender", "Lenders"]].map(([value, label]) => <button type="button" key={value} className="filter-chip" aria-pressed={kind === value} onClick={() => set({ kind: value === "all" ? null : value! })}>{label} <span className="meta">{counts(value!)}</span></button>)}</div><SearchInput aria-label="Search people" placeholder="Search name or phone" value={q} onChange={e => set({ q: e.target.value || null }, true)} /></div>
       <Card><Table label="People" data={rows} onRowClick={r => set({ id: r.id, q: null, kind: null })} columns={[
-        { key: "name", label: "Name", render: r => <span className="row"><PersonAvatar name={r.name} path={book.people.get(r.id)?.photo_path} /><strong>{r.name}</strong></span> },
+        { key: "name", label: "Name", render: r => <span className="row"><PersonAvatar person={book.people.get(r.id) ?? { id: r.id, name: r.name, photo_path: null }} /><strong>{r.name}</strong></span> },
         { key: "type", label: "Type", mobile: "meta" }, { key: "phone", label: "Phone" },
         { key: "receivable", label: "Receivable", numeric: true, render: r => dash(r.receivable) },
         { key: "payable", label: "Payable", numeric: true, render: r => dash(r.payable || r.loan) },

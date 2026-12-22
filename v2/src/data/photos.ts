@@ -1,5 +1,5 @@
 import { isPresetPath, presetSrc } from "../lib/avatars.art";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Atom } from "./observable";
 import { AppError, getSupabase } from "./supabase";
@@ -115,4 +115,8 @@ export function useProfilePhotoPath(user: string | undefined) {
     return () => { active = false; };
   }, [user]);
   return path;
+}
+/** The signed-in account's photo path as last loaded, for keeping its avatar away from people. */
+export function useAccountPhotoPath() {
+  return useSyncExternalStore(fn => profilePhoto$.subscribe(fn), () => profilePhoto$.getSnapshot()?.path ?? null, () => null);
 }
