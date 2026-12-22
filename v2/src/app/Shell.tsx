@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Home, Plus, List, Users, Package, ArrowDownToLine, ArrowUpFromLine, BookOpen, BookText, Network, TrendingUp, Scale, Settings, Menu as MenuIcon, Search, ChevronsUpDown } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Home, Plus, List, Users, Package, ArrowDownToLine, ArrowUpFromLine, BookOpen, BookText, Network, TrendingUp, Scale, Settings, Menu as MenuIcon, Search, ChevronsUpDown, Moon, Sun } from "lucide-react";
 import { useBook, useBusiness, useOrg, useRuntime, useSession, useSync, useWorkspace } from "../data/hooks";
 import { deleteLocalStores, pendingLocalWork } from "../data/store";
 import { Button } from "../ui/Button";
@@ -16,6 +16,15 @@ import { pages } from "./router";
 import { useThemeToggle } from "./ThemeButton";
 import { SyncIndicator } from "./SyncIndicator";
 import { authMessage } from "./auth-errors";
+import { openNewEntry, useNewEntryOpen } from "./daily/new-entry";
+const NewEntryHost = lazy(() => import("./daily/NewEntryDrawer"));
+import { duesList, peopleSummary } from "../engine/daily-reports";
+import { compare } from "../engine/indexes";
+import { formatMoney } from "../lib/money";
+import { describeEntry } from "./describe";
+import { SearchHint } from "./SearchHint";
+const todayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
 const icons = [Home, Plus, List, Users, Package, ArrowDownToLine, ArrowUpFromLine, BookText, BookOpen, Network, TrendingUp, Scale, Settings];
 const shortcuts: [string, string][] = [["N", "New entry"], ["Ctrl K", "Search"], ["?", "Keyboard shortcuts"], ["Esc", "Close"], ["G then O", "Overview"], ["G then T", "Transactions"], ["G then P", "People"], ["G then L", "Ledger"], ["G then J", "Journal"], ["G then R", "Receivables"], ["G then A", "Chart of accounts"], ["G then B", "Balance sheet"]];
 export function Shell({ title, children, onReview }: { title: string; children: ReactNode; onReview?: (id: string) => void }) {
@@ -39,7 +48,19 @@ export function Shell({ title, children, onReview }: { title: string; children: 
   const photo = usePhotoUrl(useProfilePhotoPath(session?.user.id));
   const go = useCallback((path: string) => { setDrawer(false); router.navigate(path); }, [router]);
   const pending = async () => session ? pendingLocalWork(session.user.id) : 0;
-  const newEntryVariant = ["/entry", "/people", "/items", "/journal", "/accounts"].includes(route.path) ? "secondary" : "primary";
+  const newEntryOpen = useNewEntryOpen();
+  const newEntry = useCallback(() => { setDrawer(false); if (router.getSnapshot().path === "/entry") return; openNewEntry(); }, [router]);
+  // Open balances for the Receivables and Payables links: a count of people, not money.
+  // A business still loading its books has no accounts yet, so it shows no counts.
+  const counts = useMemo(() => {
+    const has = (role: "receivable" | "payable") => !!book && [...book.accounts.values()].some(x => x.role === role);
+    return { receivables: has("receivable") ? duesList(book!, "receivable", book!.today).length : 0, payables: has("payable") ? duesList(book!, "payable", book!.today).length : 0 } as Record<string, number>;
+  }, [book]);
+  const [scrolled, setScrolled] = useState(false), sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = sentinel.current; if (!node || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setScrolled(!e!.isIntersecting)); io.observe(node); return () => io.disconnect();
+  }, []);
   async function requestOut() { const n = await pending(); setCount(n); if (n) setOut(true); else await finish(false); }
   async function requestRemove() { setCount(await pending()); setError(""); setRemove(true); }
   async function finish(removing: boolean) {
@@ -75,12 +96,12 @@ export function Shell({ title, children, onReview }: { title: string; children: 
         if (target) { event.preventDefault(); router.navigate(`/${target}`); } return;
       }
       if (key === "g") then = Date.now();
-      if (key === "n") { event.preventDefault(); router.navigate("/entry"); }
+      if (key === "n") { event.preventDefault(); newEntry(); }
       if (key === "?") { event.preventDefault(); setKeys(true); }
     };
     document.addEventListener("keydown", handler); return () => document.removeEventListener("keydown", handler);
-  }, [router, openPalette]);
-  const account = <Menu onOpenChange={captureRoute} onCloseAutoFocus={focusAfterNavigation} trigger={<button type="button" className="account-button" aria-label="Account menu"><Avatar name={name} src={photo} /><span className="account-copy"><strong>{name}</strong><span>{email}</span></span></button>} items={[
+  }, [router, openPalette, newEntry]);
+  const account = <Menu onOpenChange={captureRoute} onCloseAutoFocus={focusAfterNavigation} trigger={<button type="button" className="account-button" aria-label="Account menu"><Avatar name={name} src={photo} size={40} /><span className="account-copy"><strong>{name}</strong><span>{email}</span></span><ChevronsUpDown className="account-chevron" aria-hidden="true" /></button>} items={[
     { label: "Settings", onSelect: () => go("/settings") },
     { label: dark ? "Light theme" : "Dark theme", onSelect: toggle },
     { label: "Keyboard shortcuts", onSelect: () => setKeys(true) },
@@ -91,20 +112,32 @@ export function Shell({ title, children, onReview }: { title: string; children: 
     ...org.businesses.map(b => ({ label: b.name, disabled: b.id === org.selected, onSelect: () => { org.select(b.id); } })),
     { label: "New business", onSelect: () => go("/setup") },
   ]} /><SyncIndicator onReview={onReview} /></div>;
-  function navigation() { return <nav className="side-nav" aria-label="Main navigation">{["Daily", "Books", "Results", ""].map(group => <div className="nav-group" key={group}>{group && <div className="nav-label">{group}</div>}{pages.map(([path, label, g], index) => { if (g !== group) return null; const Icon = icons[index]!; return <Link key={path} href={`/${path}`} onClick={() => setDrawer(false)} className="nav-link" aria-current={route.path === `/${path}` ? "page" : undefined}><Icon aria-hidden="true" />{label}</Link>; })}</div>)}</nav>; }
+  // The sidebar shows the business as a card: its initials, its name and whether the books are synced.
+  const businessCard = <div className="biz"><span className="biz-tile" aria-hidden="true">{initials(business?.name ?? "")}</span>{businessHeader}</div>;
+  function navigation() { return <nav className="side-nav" aria-label="Main navigation">{["Daily", "Books", "Results", ""].map(group => <div className="nav-group" key={group}>{group && <div className="nav-label">{group}</div>}{pages.map(([path, label, g], index) => { if (g !== group) return null; const Icon = icons[index]!; return <Link key={path} href={`/${path}`} onClick={() => setDrawer(false)} className="nav-link" aria-current={route.path === `/${path}` ? "page" : undefined}><Icon aria-hidden="true" /><span>{label}</span>{counts[path] ? <span className="count" aria-label={`${counts[path]} open`}>{counts[path]}</span> : null}</Link>; })}</div>)}</nav>; }
   const commands: CommandItem[] = palette ? [
     ...pages.map(([path, label]) => ({ id: path, label, group: "Go to" as const, onSelect: () => go(`/${path}`) })),
-    { id: "new-entry", label: "New entry", group: "Actions", onSelect: () => go("/entry") },
+    { id: "new-entry", label: "New entry", group: "Actions", onSelect: () => openNewEntry() },
+    { id: "new-expense", label: "New expense", group: "Actions", onSelect: () => openNewEntry({ kind: "expense" }) },
+    { id: "transfer", label: "Move money between accounts", group: "Actions", onSelect: () => openNewEntry({ kind: "transfer" }) },
     { id: "theme", label: "Switch theme", group: "Actions", onSelect: toggle },
     { id: "sign-out", label: "Sign out", group: "Actions", onSelect: () => { void requestOut(); } },
-    ...[...(book?.people.values() ?? [])].filter(p => !p.archived_at).map(p => ({ id: `person:${p.id}`, label: p.name, group: "People" as const, onSelect: () => go(`/people?id=${encodeURIComponent(p.id)}`) })),
+    ...(book ? peopleSummary(book, book.today).rows : []).filter(r => !r.person.archived_at).map(r => ({ id: `person:${r.person.id}`, label: r.person.name, group: "People" as const,
+      meta: r.balance > 0 ? `Owes you ${formatMoney(r.balance, { rs: true })}` : r.balance < 0 ? `You owe ${formatMoney(-r.balance, { rs: true })}` : undefined, onSelect: () => go(`/people?id=${encodeURIComponent(r.person.id)}`) })),
+    // The latest 300 entries: search by what it was, its number, its note or its amount.
+    ...(book ? [...book.entries.values()].filter(e => !e.deleted_at && e.kind !== "close").sort(compare).slice(-300).reverse() : []).map(e => {
+      const d = describeEntry(book!, e);
+      return { id: `entry:${e.id}`, label: `${d.title}${e.memo && e.memo !== d.title ? `, ${e.memo}` : ""}${d.who ? ` · ${d.who}` : ""}`, group: "Entries" as const,
+        meta: `${e.no ? `#${e.no}` : "Pending"} · ${formatMoney(d.flow === "out" ? -d.amount : d.amount, { sign: d.flow !== "none" })}`, onSelect: () => go(`${route.path}?view=${encodeURIComponent(e.id)}`) };
+    }),
     ...[...(book?.accounts.values() ?? [])].filter(a => !a.archived_at).map(a => ({ id: `account:${a.id}`, label: `${a.code} · ${a.name}`, group: "Accounts" as const, onSelect: () => go(`/ledger?account=${encodeURIComponent(a.id)}`) })),
   ] : [];
   return <div className="app-shell"><a className="skip-link" href="#page-title">Skip to content</a>
-    <aside className="sidebar" aria-label="Workspace"><Link href="/overview" className="brand-link"><Brand /></Link>{businessHeader}<Button variant={newEntryVariant} onClick={() => go("/entry")}><Plus />New entry</Button>{navigation()}{account}</aside>
+    <aside className="sidebar" aria-label="Workspace"><Link href="/overview" className="brand-link"><Brand /></Link>{businessCard}<button type="button" className="nav-cta" aria-keyshortcuts="N" onClick={newEntry}><Plus aria-hidden="true" />New entry<kbd aria-hidden="true">N</kbd></button>{navigation()}{account}</aside>
     <header className="mobile-topbar"><Button variant="ghost" iconOnly aria-label="Open navigation" onClick={() => { captureRoute(true); setDrawer(true); }}><MenuIcon /></Button>{businessHeader}<Button variant="ghost" iconOnly aria-label="Search" onClick={() => openPalette(true)}><Search /></Button>{account}</header>
-    <main className="workspace-content"><div className="page-header"><h1 id="page-title" tabIndex={-1}>{title}</h1><button type="button" className="desktop-search" aria-label="Search" aria-keyshortcuts="Control+K" onClick={() => openPalette(true)}><Search aria-hidden="true" /><span>Search</span><kbd>Ctrl K</kbd></button><div id="page-actions" className="row page-actions" />{palette && <Suspense fallback={null}><CommandPalette open onOpenChange={openPalette} onCloseAutoFocus={focusAfterNavigation} items={commands} trigger={false} /></Suspense>}</div><div className="page-body">{error && !remove && !out && <p role="alert" className="error">{error}</p>}{children}</div></main>
-    {route.path !== "/entry" && <div className="mobile-new"><Button variant={newEntryVariant} onClick={() => go("/entry")}><Plus />New entry</Button></div>}
+    <main className="workspace-content"><div ref={sentinel} className="scroll-sentinel" aria-hidden="true" /><div className={`page-header${scrolled ? " scrolled" : ""}`}><div className="title-block"><h1 id="page-title" tabIndex={-1}>{title}</h1>{book && <span className="today">{todayFormat.format(Date.parse(`${book.today}T00:00:00Z`))}</span>}</div><button type="button" className="desktop-search tool" aria-label="Search people, entries and actions" aria-keyshortcuts="Control+K" onClick={() => openPalette(true)}><Search aria-hidden="true" /><span className="hint" aria-hidden="true"><span className="hint-a">Search</span><SearchHint book={book} /></span><kbd>Ctrl K</kbd></button><div id="page-actions" className="row page-actions" /><button type="button" className="tool icon theme-tool" aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} onClick={toggle}>{dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}</button>{palette && <Suspense fallback={null}><CommandPalette open onOpenChange={openPalette} onCloseAutoFocus={focusAfterNavigation} items={commands} trigger={false} /></Suspense>}</div><div className="page-body">{error && !remove && !out && <p role="alert" className="error">{error}</p>}{children}</div></main>
+    {route.path !== "/entry" && <div className="mobile-new"><button type="button" className="fab" onClick={newEntry}><Plus aria-hidden="true" />New entry</button></div>}
+    {newEntryOpen && <Suspense fallback={null}><NewEntryHost /></Suspense>}
     {drawer && <Drawer title="Navigation" onCloseAutoFocus={focusAfterNavigation} open={drawer} onOpenChange={setDrawer}><div className="drawer-navigation"><Brand />{navigation()}</div></Drawer>}
     {keys && <Dialog title="Keyboard shortcuts" open={keys} onOpenChange={setKeys}><dl className="shortcut-list">{shortcuts.map(([key, label]) => <div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl></Dialog>}
     {out && <Dialog title="Sign out?" description={`${count} entries haven't been sent yet. They stay on this computer and send when you sign in again.`} open={out} onOpenChange={setOut} footer={<><Button onClick={() => setOut(false)} disabled={busy}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => { void finish(false); }}>Sign out</Button></>}>{error && <p className="error" role="alert">{error}</p>}</Dialog>}

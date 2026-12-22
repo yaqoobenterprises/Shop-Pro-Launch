@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { Book } from "../src/engine/book";
 import { EngineError, kinds } from "../src/engine/types";
 import { accountBalances, ageing, ledger, profitAndLoss } from "../src/engine/reports";
-import { cashMovement, dailySeries, flowTotals, itemDefaultCost, itemRowTotals, overviewReport, peopleSummary, percentageChange, personStatement, popularAccounts, previewDraft, previousPeriod } from "../src/engine/daily-reports";
+import { cashMovement, dailySeries, duesList, openDays, seriesUnit, settledIn, flowTotals, itemDefaultCost, itemRowTotals, overviewReport, peopleSummary, percentageChange, personStatement, popularAccounts, previewDraft, previousPeriod } from "../src/engine/daily-reports";
 import { dailyRows, sampleBook } from "../src/dev/daily-fixture";
 import { describeEntry, kindLabels } from "../src/app/describe";
 import { freshDraft, formFromEntry, toDraft } from "../src/app/daily/draft";
@@ -90,7 +90,12 @@ describe("daily reports, descriptions and exports", () => {
     expect(r.cashTotal).toBe(balances.filter(r => r.role === "cash" || r.role === "bank").reduce((n, r) => n + r.balance, 0));
     expect(r.pending).toBe([...b.entries.values()].filter(e => e.date >= p.from).length);
     const series = dailySeries(b, p); expect(series.reduce((n, r) => n + r.income, 0)).toBe(r.income); expect(series.reduce((n, r) => n + r.expense, 0)).toBe(r.expenses);
-    expect(dailySeries(b, { from: "2026-10-01", to: "2026-12-20" }).map(r => r.date)).toEqual(["2026-10", "2026-11", "2026-12"]);
+    // A quarter is grouped by week (Monday first), a longer range by month; the totals never change.
+    const quarter = dailySeries(b, { from: "2026-10-01", to: "2026-12-20" });
+    expect(quarter[0]!.date).toBe("2026-09-28"); expect(quarter.at(-1)!.date).toBe("2026-12-14"); expect(quarter).toHaveLength(12);
+    expect(quarter.reduce((n, r) => n + r.income, 0)).toBe(profitAndLoss(b, "2026-10-01", "2026-12-20").filter(r => r.type === "income").reduce((n, r) => n + r.amount, 0));
+    expect(dailySeries(b, { from: "2026-07-01", to: "2026-12-20" }).map(r => r.date)).toEqual(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
+    expect([seriesUnit({ from: "2026-12-01", to: "2026-12-31" }), seriesUnit({ from: "2026-10-01", to: "2026-12-31" }), seriesUnit({ from: "2026-01-01", to: "2026-12-31" })]).toEqual(["day", "week", "month"]);
     expect(overviewReport(sampleBook(true), p).income).toBe(0);
     expect(popularAccounts(b, "income")[0]?.code).toBe(4010);
     expect(percentageChange(112000, 100000)).toBe(12); expect(percentageChange(10000, 0)).toBeNull();
@@ -102,6 +107,22 @@ describe("daily reports, descriptions and exports", () => {
     const aged = ageing(b, "receivable", p.to);
     expect(r.buckets).toEqual({ d0_30: aged.reduce((n, a) => n + a.d0_30, 0), d31_60: aged.reduce((n, a) => n + a.d31_60, 0), d61_90: aged.reduce((n, a) => n + a.d61_90, 0), d90_plus: aged.reduce((n, a) => n + a.d90_plus, 0) });
     expect(r.buckets.d0_30 + r.buckets.d31_60 + r.buckets.d61_90 + r.buckets.d90_plus).toBe(aged.reduce((n, a) => n + a.total, 0));
+  });
+  it("overview dues: who owes, who is owed, for how long, and what was settled", () => {
+    const b = sampleBook(), p = { from: "2026-12-01", to: "2026-12-20" };
+    const supplier = [...b.people.values()].find(x => x.kind === "supplier")!;
+    expect(duesList(b, "payable", p.to)).toEqual([{ person: supplier, amount: 700000, days: 18 }]);
+    expect(settledIn(b, p)).toEqual({ received: 650000, paid: 0 });
+    expect(overviewReport(b, p).pay).toEqual(duesList(b, "payable", p.to));
+    // First in, first out: a part payment clears the latest charge first, so the oldest one stays open.
+    const e = sampleBook(true), cash = e.roleAccount("cash").id, income = [...e.accounts.values()].find(a => a.code === 4010)!.id;
+    const customer = [...e.people.values()].find(x => x.kind === "customer")!.id;
+    let n = 0; const post = (kind: "sale" | "receive", input: unknown, date: string) => e.post({ id: crypto.randomUUID(), kind, input, date, memo: "" }, { no: ++n, created_at: `${date}T09:00:00Z` });
+    post("sale", { income_account_id: income, person_id: customer, amount: 10000 }, "2026-11-01");
+    post("sale", { income_account_id: income, person_id: customer, amount: 20000 }, "2026-12-01");
+    expect(openDays(e, "receivable", customer, "2026-12-20", 30000)).toBe(49);
+    post("receive", { money_account_id: cash, person_id: customer, amount: 15000 }, "2026-12-10");
+    expect(duesList(e, "receivable", "2026-12-20").map(r => [r.amount, r.days])).toEqual([[15000, 19]]);
   });
   it.each([
     ["2026-12-01", "2026-12-31", "2026-11-01", "2026-11-30"],
