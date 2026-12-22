@@ -1106,14 +1106,14 @@ tr.final {
 /* Ready-made avatars in the photo picker: a 8 by 2 grid on desktop, 4 across on phones. */
 .avatar-choices { display: grid; gap: var(--space-3); margin-bottom: var(--space-5); }
 .avatar-choices h3 { margin: 0; }
-.avatar-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-2); }
+.avatar-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-2); max-height: 264px; overflow-y: auto; padding: 2px; scrollbar-width: thin; }
 .avatar-choice { display: grid; place-items: center; padding: 2px; border: 2px solid transparent; border-radius: 9999px; background: none; cursor: pointer; transition: border-color var(--hover-ms) var(--ease), transform var(--hover-ms) var(--ease); }
 .avatar-choice img { width: 100%; max-width: 48px; height: auto; aspect-ratio: 1; border-radius: 9999px; display: block; }
 .avatar-choice:hover:not(:disabled) { border-color: var(--line-strong); }
 .avatar-choice:active:not(:disabled) { transform: translateY(1px); }
 .avatar-choice[aria-pressed="true"] { border-color: var(--accent); }
 .avatar-choice:disabled { cursor: default; opacity: .6; }
-@media (max-width: 479px) { .avatar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 479px) { .avatar-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
 /* Scrollbars: thin, in the theme's colours, with no arrow buttons. Chromium (which draws arrows
    for the standard "thin" scrollbar on Windows) uses the -webkit rules; Firefox the standard ones. */
@@ -1260,3 +1260,7 @@ input[type="checkbox"]:focus-visible {
 .palette-foot > span { display: inline-flex; align-items: center; gap: 5px; }
 .palette-foot kbd { font: inherit; font-size: var(--text-xs); padding: 0 5px; border-radius: var(--r-sm); background: var(--surface-2); border: 0; color: var(--ink-2); }
 .drawer-hint { margin-right: auto; align-self: center; }
+.new-avatar { display: flex; align-items: center; gap: var(--space-3); }
+.palette [cmdk-item] { gap: var(--space-2); }
+.person-name { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.person-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

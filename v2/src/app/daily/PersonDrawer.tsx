@@ -10,6 +10,11 @@ import { AmountInput } from "../../ui/AmountInput";
 import { Segmented } from "../../ui/Segmented";
 import { Button } from "../../ui/Button";
 import { toast } from "../../ui/Toast";
+import { Avatar } from "../../ui/Avatar";
+import { Shuffle } from "lucide-react";
+import { useAccountPhotoPath } from "../../data/photos";
+import { presetSrc, randomPreset } from "../../lib/avatars.art";
+import { pickNewPreset, useUsedPresets } from "../PersonAvatar";
 export const personLabels = { customer: "Customer", supplier: "Supplier", lender: "Lender" };
 export function PersonDrawer({ person, kind: initialKind = "customer", onClose, onSaved }: {
   person?: Person; kind?: PersonKind; onClose: () => void; onSaved?: (id: string) => void;
@@ -19,6 +24,8 @@ export function PersonDrawer({ person, kind: initialKind = "customer", onClose, 
   const [kind, setKind] = useState<PersonKind>(initialKind), [side, setSide] = useState(initialKind === "customer" ? "dr" : "cr");
   const [amount, setAmount] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<Record<string, string>>({});
   const guard = useRef(false), ids = useRef({ person: crypto.randomUUID(), opening: crypto.randomUUID() });
+  // A new person gets a free avatar straight away; Shuffle picks another free one.
+  const account = useAccountPhotoPath(), used = useUsedPresets(), [preset, setPreset] = useState(() => pickNewPreset(book, account));
   async function save() {
     if (guard.current || !writes) return;
     guard.current = true; setBusy(true); setError({});
@@ -29,7 +36,7 @@ export function PersonDrawer({ person, kind: initialKind = "customer", onClose, 
         const parsed = amount.trim() ? parseAmount(amount) : { ok: true as const, paisa: 0 };
         if (!parsed.ok) throw new EngineError("opening", "Enter an opening amount");
         const role = kind === "lender" ? "loan" : kind === "customer" ? side === "dr" ? "receivable" : "customer_advance" : side === "dr" ? "supplier_advance" : "payable";
-        await writes.addPerson({ id: ids.current.person, name: name.trim(), kind, phone: phone.trim() }, parsed.paisa ? {
+        await writes.addPerson({ id: ids.current.person, name: name.trim(), kind, phone: phone.trim(), photo_path: preset }, parsed.paisa ? {
           id: ids.current.opening, kind: "opening", date: book.today, memo: "Opening balance", input: { account_id: book.roleAccount(role).id, person_id: ids.current.person, amount: parsed.paisa, side: kind === "lender" ? "cr" : side },
         } : undefined);
       }
@@ -40,6 +47,7 @@ export function PersonDrawer({ person, kind: initialKind = "customer", onClose, 
   return <Drawer title={person ? "Edit person" : "Add person"} open onOpenChange={v => { if (!v && !busy) onClose(); }} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void save()}>{person ? "Save" : "Add person"}</Button></>}>
     <form className="stack" onSubmit={e => { e.preventDefault(); void save(); }}>
       {error.form && <p className="error" role="alert">{error.form}</p>}
+      {!person && <div className="new-avatar"><Avatar name={name || "New person"} src={presetSrc(preset)} size={64} /><Button size="sm" variant="ghost" disabled={busy} onClick={() => setPreset(randomPreset(preset, Math.random, used))}><Shuffle size={16} />Shuffle avatar</Button></div>}
       <Field label="Name" error={error.name}><Input value={name} maxLength={60} onChange={e => setName(e.target.value)} autoFocus /></Field>
       {!person && <div className="field"><span className="field-label">Type</span><Segmented label="Person type" value={kind} onValueChange={v => { setKind(v); setSide(v === "customer" ? "dr" : "cr"); }} options={Object.entries(personLabels).map(([value, label]) => ({ value: value as PersonKind, label }))} /></div>}
       <Field label="Phone"><Input type="tel" value={phone} maxLength={30} onChange={e => setPhone(e.target.value)} /></Field>

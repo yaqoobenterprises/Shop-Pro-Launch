@@ -41,7 +41,7 @@ export function SettleDialog({ kind, person, owed, onClose, onSettled }: {
     <Button variant="primary" loading={busy} onClick={() => void save()}>{kind === "receive" ? "Receive payment" : "Record payment"}</Button>
   </>}>
     <form className="settle" onSubmit={e => { e.preventDefault(); void save(); }}>
-      <div className="who"><PersonAvatar name={person.name} path={person.photo_path} size={40} /><div><strong>{person.name}</strong><span className="number">{kind === "receive" ? "Owes you" : "You owe"} {formatMoney(owed, { rs: true })}</span></div></div>
+      <div className="who"><PersonAvatar person={person} size={40} /><div><strong>{person.name}</strong><span className="number">{kind === "receive" ? "Owes you" : "You owe"} {formatMoney(owed, { rs: true })}</span></div></div>
       <Field label="Amount" error={error || undefined}><AmountInput autoFocus textValue={text} onTextChange={t => { setText(t); setError(""); }} onValueChange={() => {}} /></Field>
       <div className="opt-row"><button type="button" className="opt" onClick={() => setText(formatMoney(owed))}>Full {formatMoney(owed, { rs: true })}</button>
         {owed >= 20000 && <button type="button" className="opt" onClick={() => setText(formatMoney(Math.round(owed / 2)))}>Half</button>}</div>

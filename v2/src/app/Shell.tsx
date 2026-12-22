@@ -22,6 +22,7 @@ import { compare } from "../engine/indexes";
 import { formatMoney } from "../lib/money";
 import { describeEntry } from "./describe";
 import { SearchHint } from "./SearchHint";
+import { PersonAvatar } from "./PersonAvatar";
 // The New entry drawer holds the whole Quick entry form, so it loads the first time it opens.
 const NewEntryHost = lazy(() => import("./daily/NewEntryDrawer"));
 const todayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -124,7 +125,7 @@ export function Shell({ title, children, onReview }: { title: string; children: 
     { id: "theme", label: "Switch theme", group: "Actions", onSelect: toggle },
     { id: "sign-out", label: "Sign out", group: "Actions", onSelect: () => { void requestOut(); } },
     ...(book ? peopleSummary(book, book.today).rows : []).filter(r => !r.person.archived_at).map(r => ({ id: `person:${r.person.id}`, label: r.person.name, group: "People" as const,
-      meta: r.balance > 0 ? `Owes you ${formatMoney(r.balance, { rs: true })}` : r.balance < 0 ? `You owe ${formatMoney(-r.balance, { rs: true })}` : undefined, onSelect: () => go(`/people?id=${encodeURIComponent(r.person.id)}`) })),
+      icon: <PersonAvatar person={r.person} size={24} />, meta: r.balance > 0 ? `Owes you ${formatMoney(r.balance, { rs: true })}` : r.balance < 0 ? `You owe ${formatMoney(-r.balance, { rs: true })}` : undefined, onSelect: () => go(`/people?id=${encodeURIComponent(r.person.id)}`) })),
     // The latest 300 entries: search by what it was, its number, its note or its amount.
     ...(book ? [...book.entries.values()].filter(e => !e.deleted_at && e.kind !== "close").sort(compare).slice(-300).reverse() : []).map(e => {
       const d = describeEntry(book!, e);
