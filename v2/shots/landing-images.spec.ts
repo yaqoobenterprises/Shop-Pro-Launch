@@ -12,7 +12,7 @@ for (const theme of ["light", "dark"] as const) for (const [name, set, screen] o
     await page.goto(`/dev/shell?${set}=1&screen=${screen}`);
     await expect(page.locator("#page-title")).toBeVisible();
     if (screen === "entry") await page.getByLabel("Amount", { exact: true }).fill("1200+350");
-    if (screen === "overview") await expect(page.locator(".kpi-cell").first()).toBeVisible();
+    if (screen === "overview") await expect(page.locator(".kpi").first()).toBeVisible();
     else await page.waitForTimeout(800);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(700);
