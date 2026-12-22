@@ -18,7 +18,7 @@ async function prepare(page: Page, scenario: string) {
     await page.getByLabel("Amount", { exact: true }).fill("2500");
     await page.getByRole("button", { name: /^Date:/ }).click();
     await page.getByRole("button", { name: "02 Dec 2026", exact: true }).click();
-    await expect(page.getByText("Advance Rs 2,000 applied first")).toBeVisible();
+    await expect(page.getByText("Advance Rs 2,000 used first")).toBeVisible();
   }
   if (scenario === "purchase") {
     await page.getByRole("button", { name: "Item 1", exact: true }).click();
@@ -29,7 +29,9 @@ async function prepare(page: Page, scenario: string) {
     await page.getByRole("option", { name: /Cooking oil/ }).click();
     await page.getByLabel("Quantity 2", { exact: true }).fill("2.5");
   }
-  if (scenario === "preview" || scenario === "purchase") await page.locator("summary").click();
+  // The journal is always beside Post entry; an item entry's other lines open from "+N more".
+  if (scenario === "preview") await expect(page.getByRole("group", { name: "Journal preview" })).toContainText("Dr = Cr");
+  if (scenario === "purchase") { await expect(page.getByRole("group", { name: "Journal preview" })).toContainText("Inventory"); await page.getByRole("button", { name: /^\+\d+ more$/ }).or(page.getByText("Dr = Cr")).first().click(); }
   if (scenario === "error") { await page.getByLabel("Amount", { exact: true }).fill("12..5"); await page.getByRole("button", { name: "Post entry" }).click(); await expect(page.getByRole("alert")).toContainText("Enter an amount"); }
   if (scenario === "rejection") {
     await page.getByRole("button", { name: "2 not saved" }).click();
@@ -99,17 +101,17 @@ test("10,000 entries show 100 rows at a time and search renders below 100 ms aft
 test("sale return on account reduces what the customer owes; purchase return by item refunds into cash", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 }); await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
   await page.goto("/dev/shell?daily=1&screen=entry");
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "More types", exact: true }).click();
   await page.getByRole("menuitem", { name: "Sale return" }).click();
   await expect(page.getByText("Refund from", { exact: true })).toBeVisible();
   await page.getByLabel("Amount", { exact: true }).fill("500");
-  await page.getByRole("tab", { name: "Their account" }).click();
+  await page.getByRole("button", { name: /^Their account/ }).click();
   await page.getByRole("button", { name: "Choose customer", exact: true }).click();
   await page.getByRole("option", { name: /Ahmed Khan/ }).click();
-  await expect(page.getByText("Reduces what Ahmed Khan owes. Any extra is kept as their advance.")).toBeVisible();
+  await expect(page.getByText("Reduces what Ahmed owes")).toBeVisible();
   await page.getByRole("button", { name: "Post entry", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Sale return · Rs 500" })).toBeVisible();
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "More types", exact: true }).click();
   await page.getByRole("menuitem", { name: "Purchase return" }).click();
   await expect(page.getByText("Refund into", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Item 1", exact: true }).click();
@@ -151,4 +153,17 @@ test("ready-made avatars: pick one for a customer (offline too), Shuffle changes
   await context.setOffline(false);
   await page.getByRole("link", { name: "← People" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Ahmed Khan" }).locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/);
+});
+test("Quick entry never scrolls on a laptop or bigger screen, for every entry type", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
+  // Browser window sizes of common laptops and monitors (screen height minus the browser's own bars).
+  for (const [width, height] of [[1280, 610], [1366, 657], [1440, 789], [1536, 730], [1920, 969]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const kind of ["sale", "sale&mode=items", "expense", "receive", "pay", "purchase", "transfer", "sale&method=credit", "sale_return", "loan_in"]) {
+      await page.goto(`/dev/shell?daily=1&screen=entry&kind=${kind}`);
+      await expect(page.getByRole("button", { name: "Post entry" })).toBeVisible();
+      const overflow = await page.evaluate(() => ({ page: document.scrollingElement!.scrollHeight - innerHeight, menu: (() => { const n = document.querySelector(".side-nav")!; return n.scrollHeight - n.clientHeight; })() }));
+      expect(overflow, `${width}x${height} ${kind}`).toEqual({ page: 0, menu: 0 });
+    }
+  }
 });

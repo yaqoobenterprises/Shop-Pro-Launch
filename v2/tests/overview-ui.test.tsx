@@ -70,7 +70,7 @@ it("N opens New entry with the full Quick entry form and posts from the drawer",
   const s = await mount();
   fireEvent.keyDown(document.body, { key: "n" });
   const drawer = await screen.findByRole("dialog", { name: "New entry" });
-  expect(within(drawer).getByRole("button", { name: "More" })).toBeTruthy();
+  expect(within(drawer).getByRole("button", { name: "More types" })).toBeTruthy();
   fireEvent.change(within(drawer).getByLabelText("Amount", { exact: true }), { target: { value: "250" } });
   fireEvent.click(within(drawer).getByRole("button", { name: "Post entry" }));
   await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));

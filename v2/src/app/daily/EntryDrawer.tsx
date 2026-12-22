@@ -52,7 +52,7 @@ export function EntryDrawer({ entry, rejected, onClose }: { entry?: Entry; rejec
     <Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void save()}>{rejected ? "Post again" : "Save"}</Button>
   </>}>
     {rejected && <p role="alert" className="review-message">{conflict ? "Someone else changed this entry. Your changes are kept below" : rejected.error?.message}</p>}
-    <EntryForm value={q} onChange={setQ} onSubmit={() => void save()} errors={errors} busy={busy} editing={!!entry && (!rejected || rejected.fn === "update_entry")} id="edit-entry-form" />
+    <EntryForm value={q} onChange={setQ} onSubmit={() => void save()} errors={errors} onErrors={setErrors} busy={busy} editing={!!entry && (!rejected || rejected.fn === "update_entry")} id="edit-entry-form" />
     {conflict && <section className="kept-draft" aria-label="Your changes"><h3>Your changes</h3><p className="meta">Copy these details into the server version above.</p><textarea aria-label="Your original draft" readOnly value={JSON.stringify({ ...p, input: inputFromSql(p.input) }, null, 2)} /></section>}
     {confirm && <Dialog open title={confirm === "discard" ? "Discard this rejected entry?" : `Delete entry ${entry?.no ? `#${entry.no}` : "waiting to sync"}?`} description={confirm === "discard" ? "Only this rejected request will be removed." : undefined} onOpenChange={v => { if (!v) setConfirm(null); }} footer={<><Button onClick={() => setConfirm(null)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => void confirmed()}>{confirm === "discard" ? "Discard" : "Delete"}</Button></>}>{null}</Dialog>}
   </Drawer>;

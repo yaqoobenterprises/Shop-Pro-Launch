@@ -28,7 +28,7 @@ const NewEntryHost = lazy(() => import("./daily/NewEntryDrawer"));
 const todayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
 const icons = [Home, Plus, List, Users, Package, ArrowDownToLine, ArrowUpFromLine, BookText, BookOpen, Network, TrendingUp, Scale, Settings];
-const shortcuts: [string, string][] = [["N", "New entry"], ["Ctrl K", "Search"], ["?", "Keyboard shortcuts"], ["Esc", "Close"], ["G then O", "Overview"], ["G then T", "Transactions"], ["G then P", "People"], ["G then L", "Ledger"], ["G then J", "Journal"], ["G then R", "Receivables"], ["G then A", "Chart of accounts"], ["G then B", "Balance sheet"]];
+const shortcuts: [string, string][] = [["N", "New entry"], ["Alt 1 to 4", "Quick entry: Sale, Expense, Payment in, Payment out"], ["Enter", "Quick entry: Post"], ["Ctrl K", "Search"], ["?", "Keyboard shortcuts"], ["Esc", "Close"], ["G then O", "Overview"], ["G then T", "Transactions"], ["G then P", "People"], ["G then L", "Ledger"], ["G then J", "Journal"], ["G then R", "Receivables"], ["G then A", "Chart of accounts"], ["G then B", "Balance sheet"]];
 export function Shell({ title, children, onReview }: { title: string; children: ReactNode; onReview?: (id: string) => void }) {
   const router = useRouter(), route = useRoute(), runtime = useRuntime(), session = useSession();
   const business = useBusiness(), org = useOrg(), book = useBook(b => b), sync = useSync(), workspace = useWorkspace();
@@ -51,7 +51,8 @@ export function Shell({ title, children, onReview }: { title: string; children: 
   const go = useCallback((path: string) => { setDrawer(false); router.navigate(path); }, [router]);
   const pending = async () => session ? pendingLocalWork(session.user.id) : 0;
   const newEntryOpen = useNewEntryOpen();
-  const newEntry = useCallback(() => { setDrawer(false); if (router.getSnapshot().path === "/entry") return; openNewEntry(); }, [router]);
+  const newEntry = useCallback(() => { setDrawer(false); // On Quick entry the form is already open: N goes to its amount (or first item) instead.
+    if (router.getSnapshot().path === "/entry") { document.querySelector<HTMLElement>(".qe .amt input, .qe .it-row .pick")?.focus(); return; } openNewEntry(); }, [router]);
   // Open balances for the Receivables and Payables links: a count of people, not money.
   // A business still loading its books has no accounts yet, so it shows no counts.
   const counts = useMemo(() => {
