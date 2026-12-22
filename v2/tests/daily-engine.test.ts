@@ -54,13 +54,14 @@ describe("daily entry drafts and exact engine previews", () => {
   it("purchase two rows with 2.5 units and item sale use exact qtyMilli and engine costs", () => {
     const s = setup(), items = [...s.b.items.values()];
     const q = { ...freshDraft(s.b, "purchase"), rows: items.map(i => ({ key: i.id, item: i.id, qty: "2.5", price: "50.50" })) };
-    const d = toDraft(q), p = previewDraft(s.b, d); s.b.post(d);
+    // Explicit times: a minute apart, so the sale never sorts before the purchase that stocked it (same-millisecond posts fall back to their random ids).
+    const d = { ...toDraft(q), created_at: `${s.b.today}T09:00:00Z` }, p = previewDraft(s.b, d); s.b.post(d);
     expect(p.entry.amount).toBe(25250); expect(p.lines).toEqual(s.b.lines.get(d.id));
     expect(p.lines.filter(l => l.qtyMilli).map(l => l.qtyMilli)).toEqual([2500, 2500]);
     expect(itemDefaultCost(s.b, items[0]!.id, s.b.today)).toBe(5050);
     expect(itemRowTotals([{ qtyMilli: 2500, price: 5050 }, { qtyMilli: 2500, price: 5050 }])).toEqual({ amounts: [12625, 12625], total: 25250 });
     const sale = { ...freshDraft(s.b), mode: "items" as const, rows: [{ key: "one", item: items[0]!.id, qty: "1.25", price: "100" }] };
-    const sd = toDraft(sale), sp = previewDraft(s.b, sd); s.b.post(sd);
+    const sd = { ...toDraft(sale), created_at: `${s.b.today}T09:01:00Z` }, sp = previewDraft(s.b, sd); s.b.post(sd);
     expect(sp.entry.amount).toBe(12500); expect(sp.lines).toEqual(s.b.lines.get(sd.id));
     expect(sp.lines.find(l => l.account_id === s.b.roleAccount("cogs").id)?.debit).toBe(6313);
     expect(() => toDraft({ ...q, rows: [{ ...q.rows[0]!, qty: "2.5001" }] })).toThrow(EngineError);
