@@ -207,3 +207,15 @@ test("monthly bills: add a fixed bill with a rise and one that changes, record o
   mkdirSync("review/21", { recursive: true });
   await page.screenshot({ path: "review/21/overview-bill-reminder-1366.png", fullPage: true });
 });
+test("Overview: figures stay still; cards below the fold wait and rise in when scrolled to", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 }); await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
+  await page.goto("/dev/shell?daily=1&screen=overview");
+  await expect(page.locator(".overview-page .kpi").first()).toBeVisible();
+  expect(await page.locator(".overview-page .dg-strip").count()).toBe(0);
+  await expect(page.locator(".kpi.hero")).toContainText("Rs");
+  const recent = page.locator(".ov-card", { has: page.getByRole("heading", { name: "Recent transactions" }) });
+  await expect(recent).toHaveClass(/waiting/);
+  await recent.scrollIntoViewIfNeeded();
+  await expect(recent).not.toHaveClass(/waiting/);
+  await expect(page.locator(".ov-card", { has: page.getByRole("heading", { name: "Income and expenses" }) })).not.toHaveClass(/waiting/);
+});

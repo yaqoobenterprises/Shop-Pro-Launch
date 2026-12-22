@@ -266,3 +266,5 @@ svg.hovering .bar-pair:not(.on) .bar { opacity: 0.32; }
   .card-head { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .reveal, .bar, .trend-line, .trend-area, .age-fill, .lrow-bar i, .acct-bar i, .donut .seg, .stamp, .prow.stamped { animation: none; } .dg-strip.go { transition: none; } }
+/* A card below the fold waits, with everything inside it (bars, donut, age bars), until it scrolls into view. */
+.reveal.waiting, .reveal.waiting * { animation-play-state: paused; }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatMoney } from "../../lib/money";
-import { RollingFigure } from "../../ui/RollingFigure";
+import { MoneyFigure } from "../../ui/MoneyFigure";
 import { Link } from "../navigation";
 
 export type FlowRow = { id: string; name: string; amount: number; href: string };
@@ -29,7 +29,7 @@ export function FlowDonut({ rows, direction }: { rows: FlowRow[]; direction: "in
         })}</svg>
       <div className="donut-mid">{active
         ? <><span className="k">{active.name}</span><span className="v number">{formatMoney(active.amount, { rs: true })}</span><span className="s">{percent(active.amount, total)}% of {direction === "in" ? "income" : "expenses"}</span></>
-        : <><span className="k">{direction === "in" ? "Came in" : "Went out"}</span><span className="v number"><RollingFigure paisa={total} delay={120} /></span><span className="s">{shown.length} {direction === "in" ? shown.length === 1 ? "source" : "sources" : shown.length === 1 ? "kind of expense" : "kinds of expense"}</span></>}</div>
+        : <><span className="k">{direction === "in" ? "Came in" : "Went out"}</span><span className="v number"><MoneyFigure paisa={total} /></span><span className="s">{shown.length} {direction === "in" ? shown.length === 1 ? "source" : "sources" : shown.length === 1 ? "kind of expense" : "kinds of expense"}</span></>}</div>
     </div>
     <div className="legend" onPointerLeave={() => setHot(null)}>
       {shown.map((r, i) => <Link key={r.id} className={`lrow${hot === i ? " on" : ""}`} href={r.href} onPointerEnter={() => setHot(i)} onFocus={() => setHot(i)} onBlur={() => setHot(null)}>
