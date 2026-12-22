@@ -13,7 +13,10 @@
 .forgot-link { font-size: var(--text-sm); align-self: flex-end; margin-top: calc(-1 * var(--space-2)); }
 .password-field { position: relative; }
 .password-field > .input { width: 100%; padding-right: var(--space-10); }
-.password-field > .button { position: absolute; top: 0; right: 0; }
+/* The eye sits inside the field: just the icon, no grey box on hover; it darkens instead. */
+.password-field > .button { position: absolute; top: 50%; right: var(--space-1); transform: translateY(-50%); width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-3); box-shadow: none; }
+.password-field > .button:not(:disabled):hover, .password-field > .button:not(:disabled):active { background: transparent; color: var(--ink); transform: translateY(-50%); }
+.password-field > .button > svg, .password-field > .button .button-label > svg { width: 18px; height: 18px; }
 .code-input { text-align: center; letter-spacing: 0.3em; font-size: var(--text-lg); }
 .opening-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 .opening-fields .field { min-width: 0; }
