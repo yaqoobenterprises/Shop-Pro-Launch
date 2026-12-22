@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, Check, CircleCheck, Clock, HandCoins, Landmark, Receipt } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, CalendarClock, Check, CircleCheck, Clock, HandCoins, Landmark, Receipt } from "lucide-react";
+import { billsToRecord } from "../../engine/bills";
 import { useBook } from "../../data/hooks";
 import type { Book } from "../../engine/book";
 import type { Entry, Person } from "../../engine/types";
@@ -69,7 +70,7 @@ export default function OverviewPage() {
           </div>
           <PendingNote count={report.pending} />
         </section>
-        <DuesCard kind="pay" report={report} inPeriod={inPeriod} stamp={stamp?.kind === "pay" ? stamp.due : null} onSettle={due => openSettle("pay", due)} />
+        <DuesCard kind="pay" report={report} inPeriod={inPeriod} stamp={stamp?.kind === "pay" ? stamp.due : null} onSettle={due => openSettle("pay", due)} bills={billsToRecord(book).map(m => m.bill.name)} />
       </div>
       <div className="ov-row">
         <RecentCard book={book} onOpen={id => set({ view: id })} />
@@ -127,7 +128,7 @@ function ChartCard({ book, report, mode, endsToday, onMode }: { book: Book; repo
   </section>;
 }
 
-function DuesCard({ kind, report, inPeriod, stamp, onSettle }: { kind: "receive" | "pay"; report: Report; inPeriod: string; stamp: Due | null; onSettle: (due: Due) => void }) {
+function DuesCard({ kind, report, inPeriod, stamp, onSettle, bills = [] }: { kind: "receive" | "pay"; report: Report; inPeriod: string; stamp: Due | null; onSettle: (due: Due) => void; bills?: string[] }) {
   const collect = kind === "receive", list = collect ? report.collect : report.pay, router = useRouter();
   const total = collect ? report.people.receivable : list.reduce((s, r) => s + r.amount, 0);
   const b = collect ? report.buckets : report.payBuckets, buckets = [b.d0_30, b.d31_60, b.d61_90, b.d90_plus];
@@ -151,6 +152,7 @@ function DuesCard({ kind, report, inPeriod, stamp, onSettle }: { kind: "receive"
       </div>
     </> : ghost ? <div className="plist" role="list"><DueRow due={ghost} collect={collect} stamped /></div>
       : <div className="empty-note"><strong>{collect ? "Nobody owes you" : "You owe nobody"}</strong><span>{collect ? "Sales on credit will show here." : "Purchases on credit will show here."}</span></div>}
+    {bills.length > 0 && <Link className="bill-nudge" href="/payables#monthly-bills"><CalendarClock aria-hidden="true" /><span>{bills.length === 1 ? "1 bill" : `${bills.length} bills`} to record: {[...new Set(bills)].join(", ")}</span><b>Record</b></Link>}
     <div className="foot-row"><span>{collect ? "Received" : "Paid"} {inPeriod}</span><strong className="number">{money(collect ? report.settled.received : report.settled.paid)}</strong></div>
     <PendingNote count={report.balancePending} />
   </section>;

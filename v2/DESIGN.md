@@ -167,6 +167,10 @@ Built from the owner's approved Quick entry prototype (22 Dec 2026, kept outside
 6. **The journal is always visible** beside Post entry: the biggest debit and credit (one row per account), and "+N more" for the rest. In the drawers it sits under the fields.
 7. **Keys:** Enter posts, Alt+1 to 4 switch the four main types, N goes to the amount, Ctrl K searches. After posting the button says Posted, the entry slides into Today, the totals roll and the form keeps the type and the account it was paid with.
 
+## 3c. Monthly bills
+
+Payables has a **Monthly bills** card: each active bill's months still to record (late first) and this month's state (Late, Due today, In N days, Recorded). A bill is either **Same every month** (an amount, and optionally a new amount from a known month, like rent going up) or **Changes every month** (no amount; Quick entry suggests last month's). Record opens Quick entry already filled in (expense account, the supplier on credit, amount, "Shop rent, December 2026"). Nothing posts by itself. Overview's To pay card shows "N bills to record" when a bill is late or due within a week.
+
 ## 4. Content rules
 
 - **Numbers:** International grouping (`1,250,000`). Show "Rs" in figures and totals, and omit it in table cells when the column header says "(Rs)". Show decimals only when they aren't `.00`. Negative numbers use `−` (U+2212), never brackets.

@@ -72,6 +72,18 @@ export interface Person extends Master {
   note: string | null;
   photo_path: string | null;
 }
+/** A monthly bill (rent, electricity): a reminder only. Recording it posts an ordinary expense whose
+ *  input carries bill_id and bill_month ("2026-12"). amount null means it changes every month. */
+export interface Bill extends Master {
+  expense_account_id: string;
+  person_id: string | null;
+  amount: number | null;
+  due_day: number;
+  starts_on: string;
+  next_amount: number | null;
+  next_from: string | null;
+  note: string | null;
+}
 export interface Item extends Master {
   note?: string | null;
   sku: string | null;

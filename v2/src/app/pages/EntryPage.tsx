@@ -6,6 +6,7 @@ import type { Entry, EntryKind } from "../../engine/types";
 import { object } from "../../engine/validation";
 import { pendingCount, profitSummary, itemDefaultCost } from "../../engine/daily-reports";
 import { formatMoney } from "../../lib/money";
+import { billAmount, billEntry, monthName } from "../../engine/bills";
 import { compare } from "../../engine/indexes";
 import { Button } from "../../ui/Button";
 import { Segmented } from "../../ui/Segmented";
@@ -26,12 +27,19 @@ export default function EntryPage() {
   const selected = params.get("kind") as EntryKind, kind = quickKinds.includes(selected) ? selected : "sale";
   const person = params.get("person") ?? "", method = params.get("method"), itemId = params.get("item"), mode = params.get("mode"), amount = params.get("amount");
   const returnSale = params.get("sale") ? book.entries.get(params.get("sale")!) : undefined;
+  const bill = params.get("bill") ? book.bills.get(params.get("bill")!) : undefined, billMonth = params.get("month") ?? "";
   const prefill = (date = book.today) => {
     if (kind === "sale_return" && returnSale?.kind === "sale" && !returnSale.deleted_at) return returnOf(book, returnSale);
     const fresh = { ...freshDraft(book, kind, date), person, ...(method === "credit" ? { method: "credit" as const, account: "" } : {}) }, item = itemId ? book.items.get(itemId) : null;
     if (["sale", "purchase", "sale_return", "purchase_return"].includes(kind) && (mode === "items" || item)) { fresh.mode = "items"; if (!fresh.rows.length) fresh.rows = [newRow()]; }
     if (item) fresh.rows = [{ key: crypto.randomUUID(), item: item.id, qty: "1", price: formatMoney(kind === "purchase" || kind === "purchase_return" ? itemDefaultCost(book, item.id, date) : item.sale_price) }];
     if (amount) fresh.amount = amount;
+    // Recording a monthly bill: its account, who it is owed to, its amount and month, all filled in.
+    if (kind === "expense" && bill && /^\d{4}-\d{2}$/.test(billMonth) && !billEntry(book, bill.id, billMonth)) {
+      const due = billAmount(bill, billMonth);
+      Object.assign(fresh, { category: bill.expense_account_id, memo: `${bill.name}, ${monthName(billMonth)}`, bill: { id: bill.id, month: billMonth },
+        ...(bill.person_id ? { method: "credit" as const, account: "", person: bill.person_id } : {}), ...(due !== null ? { amount: formatMoney(due) } : {}) });
+    }
     return fresh;
   };
   const [q, setQ] = useState(() => prefill());
@@ -40,7 +48,7 @@ export default function EntryPage() {
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
     setQ(old => ({ ...prefill(old.date), amount: amount ?? old.amount, memo: old.memo })); setErrors({});
-  }, [kind, person, method, itemId, mode, amount, returnSale?.id]);
+  }, [kind, person, method, itemId, mode, amount, returnSale?.id, bill?.id, billMonth]);
   // Alt+1 to Alt+4 switch between the four main types.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -63,6 +71,7 @@ export default function EntryPage() {
       const entry = writes.getSnapshot()!.entries.get(draft.id)!;
       toast(`${kindLabels[q.kind]} · ${money(entry.amount)}`, { label: "Undo", onClick: () => { void writes.remove(draft.id).then(() => toast("Undone")).catch(e => toast(e.message)); } });
       setPosted(entry.no ? `Posted #${entry.no}` : "Posted");
+      if (q.bill) set({ bill: null, month: null }, true);
       // A fresh form of the same type, paid the same way, on the same date.
       const next = freshDraft(writes.getSnapshot()!, q.kind, q.date);
       setQ(q.method === "credit" ? next : { ...next, method: q.method, account: q.account, category: q.category });
