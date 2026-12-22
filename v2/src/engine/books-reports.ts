@@ -40,6 +40,19 @@ export function duesReport(book: Book, receivable: boolean, to: string) {
     .map(r => ({ ...r, id: r.person_id, name: book.people.get(r.person_id)!.name }));
   return { rows, advances, total: sumMoney(rows.map(r => r.total)), overdue: sumMoney(rows.map(r => sumMoney([r.d31_60, r.d61_90, r.d90_plus]))), advance: sumMoney(advances.map(r => r.balance)) };
 }
+/** Money borrowed from each lender: how much came in, how much went back, what is still owed and since when. */
+export function loansReport(book: Book, to: string) {
+  const account = book.roleAccount("loan"), people = new Map<string, { borrowed: bigint; repaid: bigint; since: string }>();
+  for (const l of book.indexes.rows(`a:${account.id}`)) {
+    if (l.date > to || !l.person_id) continue;
+    const r = people.get(l.person_id) ?? { borrowed: 0n, repaid: 0n, since: l.date };
+    r.borrowed += BigInt(l.credit); r.repaid += BigInt(l.debit); if (l.date < r.since) r.since = l.date;
+    people.set(l.person_id, r);
+  }
+  const rows = [...people].map(([id, r]) => ({ id, name: book.people.get(id)!.name, borrowed: safe(r.borrowed), repaid: safe(r.repaid), owed: safe(r.borrowed - r.repaid), since: r.since }))
+    .filter(r => r.borrowed || r.repaid).sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
+  return { rows, owed: sumMoney(rows.map(r => r.owed)), lenders: rows.filter(r => r.owed > 0).length };
+}
 export function journalTotals(lines: { debit: number; credit: number }[]) {
   const debit = sumMoney(lines.map(l => l.debit)), credit = sumMoney(lines.map(l => l.credit));
   return { debit, credit, difference: sumMoney([debit, -credit]), balanced: lines.length >= 2 && debit > 0 && debit === credit && lines.every(l => (l.debit > 0) !== (l.credit > 0)) };
