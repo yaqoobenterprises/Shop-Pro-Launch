@@ -606,7 +606,7 @@ tr.final {
   box-shadow: var(--shadow-pop);
   animation: rise var(--toast-ms) var(--ease);
 }
-.toast > svg { width: 16px; height: 16px; flex: none; color: var(--nav-cta); }
+.toast > svg { width: 16px; height: 16px; flex: none; color: var(--toast-mark); }
 .toast > span { padding-right: var(--space-1); }
 .toast button {
   height: var(--control-sm);
