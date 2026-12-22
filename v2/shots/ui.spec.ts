@@ -107,10 +107,8 @@ for (const [width, height] of [
                 invalid,
                 foreground: style.color,
                 expectedForeground: colors.hover,
-                ring: style.outlineWidth,
-                ringOffset: style.outlineOffset,
-                ringColor: style.outlineColor,
-                focusColor: colors.focus,
+                outline: style.outlineStyle,
+                ring: style.boxShadow,
               };
             });
           }, state);
@@ -125,10 +123,10 @@ for (const [width, height] of [
           if (state === "Disabled") expect(style.disabled).toBe(true);
           if (style.disabled)
             expect(style.foreground).toBe(style.expectedForeground);
+          // Focus is the field's own green border plus a 3px soft ring, never an outline outside it.
           if (state === "Focus") {
-            expect(style.ring).toBe("2px");
-            expect(style.ringOffset).toBe("2px");
-            expect(style.ringColor).toBe(style.focusColor);
+            expect(style.outline).toBe("none");
+            expect(style.ring).toMatch(/ 0px 0px 0px 3px$/);
           }
         }
       }
