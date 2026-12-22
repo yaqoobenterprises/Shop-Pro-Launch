@@ -48,7 +48,7 @@ for (const [theme, tokens] of [
       it(`${theme}: ${foreground} contrasts at least 3:1 with ${background}`, () => {
         expect(tokens["--chart-out"]).toBe("var(--line-strong)");
         expect(resolve(tokens, "--line-strong")).toBe(
-          theme === "light" ? "#848a94" : "#66666f",
+          theme === "light" ? "#848b87" : "#6a746f",
         );
         expect(
           contrast(resolve(tokens, foreground), resolve(tokens, background)),

@@ -5,7 +5,7 @@ The prototype (`v2/prototype/`) shows **what** each screen contains and how it b
 ## 1. Principles
 
 1. **Calm.** Neutral surfaces. Colour appears only in data and in the one primary action per screen.
-2. **Numbers first.** Figures are the content. They are tabular, right-aligned in tables, and never animated.
+2. **Numbers first.** Figures are the content. They are tabular and right-aligned in tables. Only the four Overview figures and the donut centre roll into place (owner's decision, 22 Dec 2026); numbers in tables, lists and reports never animate.
 3. **Label first, short words.** "Receivable", not "Total amount receivable from customers". No helper sentences unless an action can lose data.
 4. **One way to do each thing.** One button style per job, one table style, one drawer style.
 5. **Laptop first.** It must work at 1366×768 and 1920×1080. Tablet and phone layouts are adaptations, not separate designs.
@@ -21,15 +21,15 @@ Delivered as CSS custom properties in `src/styles/tokens.css` and mapped into th
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--bg` | `#f4f5f7` | `#0f0f11` | page |
-| `--surface` | `#ffffff` | `#18181b` | cards, tables, drawers |
-| `--surface-2` | `#f2f4f6` | `#1f1f23` | hovers, segmented track, search box |
-| `--surface-3` | `#e3e6ea` | `#2b2b30` | pressed, outlined button border, scrollbar |
-| `--line` | `#e3e6ea` | `#26262b` | dividers, table rules |
-| `--line-strong` | `#848a94` | `#66666f` | field borders, the expense chart series (≥ 3:1 on surface and bg) |
-| `--ink` | `#111827` | `#f4f4f5` | text, figures |
-| `--ink-2` | `#4b5563` | `#a1a1aa` | labels, secondary text |
-| `--ink-3` | `#6b7280` | `#8b8b94` | meta, table headers, **on `surface` only** (≥ 4.5:1 there). On `bg` (sidebar, page) use `ink-2` for meta text. |
+| `--bg` | `#f3f5f3` | `#0d1210` | page |
+| `--surface` | `#ffffff` | `#161d19` | cards, tables, drawers |
+| `--surface-2` | `#f2f4f2` | `#1c231f` | hovers, segmented track, search box |
+| `--surface-3` | `#e3e7e4` | `#28302c` | pressed, outlined button border, scrollbar |
+| `--line` | `#e7eae7` | `#232b27` | dividers, table rules |
+| `--line-strong` | `#848b87` | `#6a746f` | field borders, the expense chart series (≥ 3:1 on surface and bg) |
+| `--ink` | `#15201b` | `#eef2ef` | text, figures |
+| `--ink-2` | `#4a5651` | `#a9b3ae` | labels, secondary text |
+| `--ink-3` | `#69746f` | `#8b9590` | meta, table headers, **on `surface` only** (≥ 4.5:1 there). On `bg` (sidebar, page) use `ink-2` for meta text. |
 | `--accent` | `#1d6b4e` | `#7fcfa6` | primary button, active nav, links, focus ring |
 | `--accent-ink` | `#ffffff` | `#0f2a1f` | text on accent |
 | `--accent-soft` | `#e5f0ea` | `#1c2e26` | selected row, active filter |
@@ -44,6 +44,9 @@ Delivered as CSS custom properties in `src/styles/tokens.css` and mapped into th
 | `--warn` | `#9a640f` | `#e9b45b` | 31–60 days, pending sync |
 | `--chart-in` | `= --accent` | `= --accent` | income series |
 | `--chart-out` | `= --line-strong` | `= --line-strong` | expense series (meets 3:1 graphical contrast) |
+| `--in-1` … `--in-5` / `--out-1` … `--out-4` | greens / greys | greens / greys | donut slices: tones of one hue, never a rainbow |
+| `--hero-bg` / `--hero-ink` / `--hero-ink-2` | `#1d6b4e` / white / `#c9e6d7` | `#1f5c45` / `#f2fbf6` / `#a9d9bf` | the Net profit card, the only filled card |
+| `--paper` / `--paper-line` | `#fffcf4` / `#e9e4d8` | `#1a201d` / `#2c3430` | the entry receipt only |
 
 Money-in and money-out signs in lists are plain ink with `+` or `−`. Colour is reserved for profit, loss, overdue and errors.
 
@@ -105,7 +108,11 @@ All motion uses CSS only, with the curve `cubic-bezier(.2,.8,.2,1)`.
 | Share bars | 300ms | grow from the left once, by `transform` |
 | Button press | 120ms | 1px settle |
 
-Charts draw bars from 0 over 300ms once. Everything animates `transform` and `opacity` only. Numbers never animate, and every animation is disabled under `prefers-reduced-motion`.
+| Overview figures | 1s | each digit is a 0–9 strip that rolls to the real digit, 45ms apart; the accessible name is always the exact amount |
+| Donut | 1s | slices sweep in from 0, 110ms apart |
+| Settled in full | 420ms + 320ms | a "Received" or "Paid" stamp, then the row folds away |
+
+Charts draw bars from 0 over 750ms once, and redraw only when the data or the chart style changes, never on hover. Everything else animates `transform` and `opacity` only. Every animation, the rolling digits included, is disabled under `prefers-reduced-motion`.
 
 ## 3. Components
 
@@ -136,9 +143,14 @@ Each component lives in `src/ui/` and is dumb: props in, events out, with no dat
 
 ## 3a. Overview
 
-1. A `KpiStrip` of four cells: net profit for the period, income, expenses, cash and bank. Each meta line compares with the same span of the previous period.
-2. `main-side` row: the income and expense chart (Bars, Trend, Net) beside To collect (total, the four age buckets as bars, the top five people, and what you owe suppliers at the foot).
-3. `main-side` row: recent entries as a table beside Cash and bank (each account with a share bar, total at the foot) and Where money went.
+Built from the owner's approved Overview prototype (21 Dec 2026, kept outside the repo because it holds his email and photo). Cards have no outline: `shadow-1` on light, a lighter surface on dark.
+
+1. Four cards: Net profit (the green hero card), Income, Expenses, Cash and bank. Name and figure only; the figures roll into place.
+2. `main-side` row (2 : 1): Income and expenses chart (Bars, Trend, Net; by day up to a month, by week up to four months, then by month) with Best, Average and Days in profit underneath, beside **To collect** (total, four age bars, oldest first, Receive on hover, received in the period at the foot).
+3. `main-side` row: **Money in and out**, one donut with Came in / Went out and the income − expenses = net equation, beside **To pay** (the same as To collect, by days since the bill; Pay on hover).
+4. `main-side` row: **Recent transactions** (the latest 7; click opens the receipt) beside **Cash and bank** (each account with its share, came in and went out today, and a "Cash in hand is low" nudge below Rs 1,000 that moves money from the bank).
+
+Receive and Pay open a small dialog that posts the same Payment in / Payment out entry as Quick entry. New entry (sidebar button, N, the phone's floating button) opens a drawer with the full Quick entry form.
 
 ## 4. Content rules
 

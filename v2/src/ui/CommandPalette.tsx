@@ -6,6 +6,8 @@ export type CommandItem = {
   id: string;
   label: string;
   group: "Go to" | "Actions" | "Pages" | "People" | "Accounts" | "Items" | "Entries";
+  /** A short fact shown on the right, like "Owes you Rs 1,050" or "entry 713 · +1,050". */
+  meta?: string;
   onSelect: () => void;
 };
 export function CommandPalette({
@@ -55,14 +57,14 @@ export function CommandPalette({
         </Button>
       }
     >
-      <Command loop>
+      <Command loop className="palette">
         <Command.Input
           aria-label="Search pages, people, accounts, items and entries"
-          placeholder="Pages, people, accounts or items"
+          placeholder="Search people, entries and actions"
         />
         <Command.List>
           <Command.Empty>No matches</Command.Empty>
-          {(["Go to", "Actions", "Pages", "People", "Accounts", "Items", "Entries"] as const).map(
+          {(["Actions", "People", "Entries", "Go to", "Pages", "Accounts", "Items"] as const).map(
             (group) => (
               <Command.Group key={group} heading={group}>
                 {items
@@ -75,13 +77,15 @@ export function CommandPalette({
                         setOpen(false);
                       }}
                     >
-                      {i.label}
+                      <span>{i.label}</span>
+                      {i.meta && <span className="palette-meta">{i.meta}</span>}
                     </Command.Item>
                   ))}
               </Command.Group>
             ),
           )}
         </Command.List>
+        <div className="palette-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>Enter</kbd> Open</span><span><kbd>Esc</kbd> Close</span></div>
       </Command>
     </Dialog>
   );

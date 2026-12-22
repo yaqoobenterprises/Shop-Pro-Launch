@@ -7,6 +7,7 @@ import "./styles/tokens.css";
 import "./styles/ui.css";
 import "./styles/app.css";
 import "./styles/daily.css";
+import "./styles/overview.css";
 async function start() {
   if (import.meta.env.PROD) void registerServiceWorker();
   const root = createRoot(document.getElementById("root")!);

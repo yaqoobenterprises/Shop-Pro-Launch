@@ -106,47 +106,6 @@
 
 /* Keyboard hints mean nothing on a phone or tablet without a keyboard. */
 @media (hover: none), (max-width: 719px) { .postbar kbd { display: none; } }
-/* Overview: a KPI strip, then two rows of a wide card beside a side card. Cards in a row share its height. */
-.overview-page .kpi-cell { display: grid; gap: var(--space-1); align-content: start; }
-.overview-page .kpi-cell .figure { margin: var(--space-1) 0; }
-.overview-page .kpi-cell:hover .figure { color: var(--accent); }
-.overview-page .kpi-cell .figure.tone-neg { color: var(--neg); }
-.side-stack { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.side-stack > .card:last-child { flex: 1; }
-.side-total { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); }
-.side-list { flex: 1; }
-/* Receivables by age: four equal cells, each with a bar filled to its share of the total. */
-.age-bars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-3); }
-.age-bar { display: grid; gap: var(--space-1); min-width: 0; }
-.age-bar .number { font-size: var(--text-sm); line-height: var(--line-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.age-fill { display: block; height: 6px; border-radius: var(--r-sm); background: var(--surface-2); position: relative; overflow: hidden; }
-.age-fill::after { content: ""; position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--share, 0)); background: var(--chart-in); animation: share-grow var(--chart-ms) var(--ease) both; }
-.age-fill.a1::after { background: var(--warn); }
-.age-fill.a2::after, .age-fill.a3::after { background: var(--neg); }
-.card-foot { margin-top: auto; border-top: 1px solid var(--line); border-bottom: 0; color: var(--ink-2); }
-.card-foot.total { color: var(--ink); font-weight: var(--weight-title); }
-.chart-legend.start { justify-content: flex-start; gap: var(--space-4); margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
-.chart-legend.start > .row { gap: var(--space-2); }
-.ov-chart .chart, .ov-chart svg { flex: 1; }
-.ov-recent td small { margin-top: 2px; }
-.side-subhead { margin: var(--space-4) 0 0; font-size: var(--text-xs); line-height: var(--line-xs); font-weight: var(--weight-title); color: var(--ink-2); }
-.share-row { display: grid; gap: var(--space-2); padding: var(--space-2) 0 var(--space-3); color: var(--ink); border-bottom: 1px solid var(--line); }
-.share-row:hover { text-decoration: none; color: var(--accent); }
-.share-row:last-of-type { border-bottom: 0; }
-/* Proportion bars grow from the left once, by transform only. */
-.share-bar { display: block; height: 6px; border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; position: relative; }
-.share-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; transform-origin: left center; transform: scaleX(var(--share, 0)); animation: share-grow var(--chart-ms) var(--ease) both; }
-.share-bar.cash::after, .share-bar.income::after { background: var(--chart-in); }
-.share-bar.expense::after { background: var(--chart-out); }
-@keyframes share-grow { from { transform: scaleX(0); } }
-/* Overview cards rise in once, in reading order. */
-.reveal { animation: reveal-rise var(--reveal-ms) var(--ease) both; }
-.overview-page > :nth-child(3) .reveal { animation-delay: 60ms; }
-.overview-page > :nth-child(4) .reveal { animation-delay: 120ms; }
-@keyframes reveal-rise { from { opacity: 0; transform: translateY(8px); } }
-@media (max-width: 1199px) { .overview-page .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .overview-page .kpi-cell:nth-child(3) { border-left: 0; } .overview-page .kpi-cell:nth-child(n + 3) { border-top: 1px solid var(--line); } }
-@media (max-width: 479px) { .overview-page .kpi-strip { grid-template-columns: minmax(0, 1fr); } .overview-page .kpi-cell + .kpi-cell { border-left: 0; border-top: 1px solid var(--line); } }
-@media (prefers-reduced-motion: reduce) { .reveal, .share-bar::after, .age-fill::after { animation: none; } }
 /* First run: a short checklist instead of a page of zeros. */
 .getting-started { display: grid; gap: var(--space-2); padding: var(--space-6); }
 .getting-started h2 { margin: 0; font-size: var(--text-lg); line-height: var(--line-lg); letter-spacing: -0.02em; }
@@ -178,16 +137,35 @@ a.summary-row:hover > span:first-child { color: var(--accent); }
 .tx-when small, .tx-note { display: block; }
 .tx-more { width: 100%; margin-top: var(--space-2); }
 /* Receipt drawer */
-.receipt { display: grid; gap: var(--space-5); }
-.receipt-head { display: grid; gap: var(--space-1); padding-bottom: var(--space-4); border-bottom: 1px dashed var(--line-strong); }
-.receipt-head strong { font-size: var(--text-md); line-height: var(--line-md); }
-.receipt-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: 0; }
-.receipt-facts dt { font-size: var(--text-xs); line-height: var(--line-xs); color: var(--ink-2); }
-.receipt-facts dd { margin: var(--space-1) 0 0; font-weight: 500; }
+/* The receipt: a slip of paper on a grey stage, its bottom edge torn in small half circles. */
+.receipt-stage { background: var(--surface-2); border-radius: var(--r-xl); padding: 18px var(--space-4) 22px; margin-bottom: var(--space-4); }
+:root[data-theme="dark"] .receipt-stage { background: var(--bg); }
+.receipt { display: grid; gap: 0; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 22px 22px 32px;
+  -webkit-mask: radial-gradient(circle at 8px 100%, transparent 6.5px, black 7px) 0 0 / 16px 100% repeat-x;
+  mask: radial-gradient(circle at 8px 100%, transparent 6.5px, black 7px) 0 0 / 16px 100% repeat-x;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--ink) 7%, transparent)); animation: print-out 420ms var(--ease) both; }
+@keyframes print-out { from { transform: translateY(-10px); opacity: 0; } }
+.r-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.r-shop { font-weight: var(--weight-strong); letter-spacing: -0.01em; }
+.r-biz { font-size: var(--text-xs); color: var(--ink-3); }
+.r-no { text-align: right; font-size: var(--text-xs); color: var(--ink-3); }
+.r-no strong { display: block; color: var(--ink); font-size: var(--text-base); font-weight: var(--weight-title); }
+.r-amt { margin: 22px 0 var(--space-1); font-size: var(--text-receipt); line-height: var(--line-receipt); font-weight: var(--weight-title); letter-spacing: -0.035em; }
+.r-amt .cur { margin-top: 0.4em; }
+.r-kind { font-size: var(--text-sm); color: var(--ink-2); }
+.r-rule { border: 0; border-top: 1.5px dashed var(--paper-line); margin: 18px 0 var(--space-3); }
+.receipt .kv { margin: 0; }
+.receipt .kv > div { display: flex; justify-content: space-between; gap: var(--space-4); padding: 6px 0; font-size: var(--text-sm); }
+.receipt .kv dt { color: var(--ink-3); }
+.receipt .kv dd { margin: 0; text-align: right; font-weight: 500; }
+.r-foot { font-size: var(--text-xs); color: var(--ink-3); margin-top: 14px; display: flex; align-items: center; gap: 6px; }
+.r-foot > svg { width: 13px; height: 13px; color: var(--pos); flex: none; }
+.r-foot.pending > svg { color: var(--warn); }
+.receipt-lines { margin-bottom: var(--space-2); }
+@media (prefers-reduced-motion: reduce) { .receipt { animation: none; } }
 .receipt-lines td { height: auto; padding: var(--space-2) 0; }
 .receipt-lines td small { display: block; }
 .receipt-lines tfoot td { padding-top: var(--space-3); border-top: 1px solid var(--ink); font-weight: var(--weight-title); font-size: var(--text-md); line-height: var(--line-md); }
-.receipt-memo { padding: var(--space-3); background: var(--surface-2); border-radius: var(--r-md); }
 .receipt-journal summary { cursor: pointer; min-height: var(--control); display: flex; align-items: center; color: var(--ink-2); }
 .receipt-journal td small { display: block; }
 /* Quick entry fits a laptop screen: 40px controls and tighter gaps; both cards are one height. */
