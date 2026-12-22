@@ -14,6 +14,7 @@ WITH entry_totals AS (
   UNION ALL SELECT 'public.accounts', count(*) FROM public.accounts
   UNION ALL SELECT 'public.people', count(*) FROM public.people
   UNION ALL SELECT 'public.items', count(*) FROM public.items
+  UNION ALL SELECT 'public.bills', count(*) FROM public.bills
   UNION ALL SELECT 'public.entries', count(*) FROM public.entries
   UNION ALL SELECT 'public.entry_lines', count(*) FROM public.entry_lines
   UNION ALL SELECT 'public.entry_history', count(*) FROM public.entry_history

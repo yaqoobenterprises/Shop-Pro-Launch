@@ -1,4 +1,10 @@
+import { useState } from "react";
 import { PersonName } from "../PersonAvatar";
+import { billMonths, monthName, type BillMonth } from "../../engine/bills";
+import type { Bill } from "../../engine/types";
+import { Button } from "../../ui/Button";
+import { Badge } from "../../ui/Badge";
+import { BillDrawer } from "./BillDrawer";
 import { useBook } from "../../data/hooks";
 import { duesReport, loansReport } from "../../engine/books-reports";
 import { formatMoney } from "../../lib/money";
@@ -23,6 +29,7 @@ export default function DuesPage() {
       { key: "d90_plus", label: "90+ (Rs)", numeric: true, render: p => cell(p.d90_plus) }, { key: "total", label: "Total (Rs)", numeric: true, mobile: "value", render: p => formatMoney(p.total) }, { key: "days", label: "Oldest (days)", numeric: true, mobile: "meta", mobileLabel: "Oldest, days:" },
       { key: "id", label: "Action", mobile: "action", render: p => <Link className="button ghost sm" onClick={e => e.stopPropagation()} href={`/entry?kind=${receivable ? "receive" : "pay"}&person=${p.id}&amount=${decimalMoney(p.total)}`}>{receivable ? "Receive" : "Pay"}</Link> },
     ]} /><ReportNote to={date} /></Card>
+    {!receivable && <BillsCard />}
     {loans && <Card title="Loans"><Table label="Loans" empty="No money borrowed" data={loans.rows} onRowClick={p => router.navigate(`/people?id=${p.id}`)} columns={[
       { key: "name", label: "Lender", render: p => <PersonName id={p.id} name={p.name} /> }, { key: "since", label: "Since", mobile: "meta", render: p => dateLabel(p.since) },
       { key: "borrowed", label: "Borrowed (Rs)", numeric: true, render: p => formatMoney(p.borrowed) }, { key: "repaid", label: "Repaid (Rs)", numeric: true, render: p => cell(p.repaid) },
@@ -34,3 +41,25 @@ export default function DuesPage() {
 }
 /** An empty ageing bucket reads as a dash, so the amounts that are due stand out. */
 function cell(paisa: number) { return paisa ? formatMoney(paisa) : <span className="meta" aria-label="None">—</span>; }
+
+/** Monthly bills: each bill's months still to record (late first) and where this month stands. */
+function BillsCard() {
+  const book = useBook(b => b)!, [editing, setEditing] = useState<Bill | "new" | null>(null);
+  const rows = billMonths(book).map(m => ({ ...m, id: `${m.bill.id}:${m.month}` }));
+  const day = (d: string) => new Intl.DateTimeFormat("en-PK", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+  const when = (m: BillMonth) => m.state === "recorded" ? <Badge tone="pos">Recorded</Badge> : m.state === "late" ? <Badge tone="neg">Late, {day(m.due)}</Badge>
+    : m.daysLeft === 0 ? <Badge tone="warn">Due today</Badge> : <span className="meta">In {m.daysLeft} {m.daysLeft === 1 ? "day" : "days"}, {day(m.due)}</span>;
+  const amount = (m: BillMonth) => m.amount !== null ? formatMoney(m.amount) : m.entry ? formatMoney(m.entry.amount) : <span className="meta">{m.suggested ? `Last ${formatMoney(m.suggested)}` : "Changes"}</span>;
+  return <Card title="Monthly bills" action={<Button size="sm" onClick={() => setEditing("new")}>Add bill</Button>}>
+    {book.bills.size === 0 ? <p className="meta bills-empty">Add rent, electricity or any bill you pay every month. Shop Pro reminds you when it is due, and records it in one click.</p>
+      : <Table label="Monthly bills" empty="No bills to record" data={rows} onRowClick={m => setEditing(m.bill)} columns={[
+        { key: "id", label: "Bill", render: m => <span className="bill-name"><strong>{m.bill.name}</strong><span className="meta">{monthName(m.month)}{m.bill.person_id ? ` · ${book.people.get(m.bill.person_id)?.name ?? ""}` : ""}</span></span> },
+        { key: "due", label: "When", mobile: "meta", render: when },
+        { key: "amount", label: "Amount (Rs)", numeric: true, mobile: "value", render: amount },
+        { key: "state", label: "Action", mobile: "action", render: m => m.entry
+          ? <Link className="button ghost sm" onClick={e => e.stopPropagation()} href={`/payables?view=${m.entry.id}`}>{m.entry.no ? `#${m.entry.no}` : "View"}</Link>
+          : <Link className="button ghost sm" onClick={e => e.stopPropagation()} href={`/entry?kind=expense&bill=${m.bill.id}&month=${m.month}`}>Record</Link> },
+      ]} />}
+    {editing && <BillDrawer bill={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+  </Card>;
+}

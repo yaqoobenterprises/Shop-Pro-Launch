@@ -2,6 +2,7 @@ import type {
   Account,
   AccountRole,
   AccountType,
+  Bill,
   Draft,
   Entry,
   Item,
@@ -21,6 +22,8 @@ export interface BookRows {
   accounts: Account[];
   people: Person[];
   items: Item[];
+  /** Monthly bills ride along for the screens; they never change the books. */
+  bills?: Bill[];
   entries?: Entry[];
   lines?: Line[];
 }
@@ -61,6 +64,7 @@ export class Book {
   readonly accounts: Map<string, Account>;
   readonly people: Map<string, Person>;
   readonly items: Map<string, Item>;
+  readonly bills: Map<string, Bill>;
   readonly entries = new Map<string, Entry>();
   readonly lines = new Map<string, Line[]>();
   readonly indexes = new LineIndexes();
@@ -81,6 +85,7 @@ export class Book {
     this.accounts = scoped(rows.accounts);
     this.people = scoped(rows.people);
     this.items = scoped(rows.items);
+    this.bills = scoped(rows.bills ?? []);
     for (const a of this.accounts.values())
       if (a.role) this.roles.set(a.role, a);
     this.clock = options.now ?? (() => new Date().toISOString());
@@ -126,7 +131,7 @@ export class Book {
   /** Isolated provisional copy retaining the clock and business date. */
   fork(): Book {
     return new Book({ organization: this.organization, accounts: [...this.accounts.values()], people: [...this.people.values()],
-      items: [...this.items.values()], entries: [...this.entries.values()], lines: [...this.lines.values()].flat() }, { today: this.today, now: this.clock });
+      items: [...this.items.values()], bills: [...this.bills.values()], entries: [...this.entries.values()], lines: [...this.lines.values()].flat() }, { today: this.today, now: this.clock });
   }
   account(
     id: string | null,

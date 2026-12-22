@@ -59,7 +59,7 @@ describe('RPC and table security', () => {
   });
   it('denies direct master/financial writes and execution of new private helpers', async () => {
     await expect(f.db.query(`insert into public.entries (id,org_id,no,date,kind) values ($1,$2,1000,$3,'owner_in')`,[uid(),f.org,DAY])).rejects.toMatchObject({code:'42501'});
-    for (const table of ['organizations','accounts','people','items','entries','entry_lines']) {
+    for (const table of ['organizations','accounts','people','items','bills','entries','entry_lines']) {
       await expect(f.db.exec(`delete from public.${table}`)).rejects.toMatchObject({code:'42501'});
     }
     const helpers = (await f.db.query<{name:string,allowed:boolean}>(`select p.proname name, has_function_privilege('authenticated',p.oid,'execute') allowed
@@ -71,7 +71,7 @@ describe('RPC and table security', () => {
     const functions = (await f.db.query<any>(`select p.oid::regprocedure::text signature,p.proname name,p.prosecdef definer,p.proconfig config,p.provolatile volatility,
       has_function_privilege('anon',p.oid,'execute') anon_execute,has_function_privilege('authenticated',p.oid,'execute') member_execute
       from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'`)).rows;
-    expect(functions).toHaveLength(20);
+    expect(functions).toHaveLength(21);
     for(const fn of functions) {
       expect(fn.definer).toBe(true); expect(fn.config).toEqual(['search_path=""']);
       expect(fn.anon_execute).toBe(false); expect(fn.member_execute).toBe(true);

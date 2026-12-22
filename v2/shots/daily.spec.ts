@@ -168,3 +168,42 @@ test("Quick entry never scrolls on a laptop or bigger screen, for every entry ty
     }
   }
 });
+test("monthly bills: add a fixed bill with a rise and one that changes, record one, reminders on Overview", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1366, height: 768 }); await page.clock.install({ time: new Date("2026-12-22T10:30:00Z") });
+  await page.goto("/dev/shell?daily=1&screen=payables");
+  // Load the pages once, then work offline so the sample server does not answer the writes.
+  for (const n of ["Quick entry", "Overview", "Payables"]) { await page.getByRole("link", { name: new RegExp(`^${n}`) }).first().click(); await expect(page.locator("#page-title")).toHaveText(n); }
+  await context.setOffline(true);
+  await expect(page.getByText("Add rent, electricity or any bill you pay every month.")).toBeVisible();
+  await page.getByRole("button", { name: "Add bill" }).click();
+  let d = page.getByRole("dialog", { name: "New monthly bill" });
+  await d.getByLabel("Name").fill("Shop rent");
+  await d.getByRole("button", { name: /^Choose who it is paid to/ }).click(); await page.getByRole("option", { name: /Hassan/ }).click();
+  await d.getByLabel("Amount every month").fill("10000");
+  await d.getByLabel("The amount changes from a month I know").check(); await d.getByLabel("New amount").fill("12000");
+  await d.getByRole("button", { name: "Save bill" }).click();
+  await page.getByRole("button", { name: "Add bill" }).click(); d = page.getByRole("dialog", { name: "New monthly bill" });
+  await d.getByLabel("Name").fill("Electricity");
+  await d.getByRole("button", { name: /^Choose expense account/ }).click(); await page.getByRole("option", { name: /Electricity/ }).click();
+  await d.getByRole("tab", { name: "Changes every month" }).click();
+  await d.getByRole("button", { name: /^Choose the day/ }).click(); await page.getByRole("option", { name: "15", exact: true }).click();
+  await d.getByRole("button", { name: "Save bill" }).click();
+  const bills = page.getByRole("table", { name: "Monthly bills" });
+  await expect(bills.getByRole("row", { name: /Shop rent/ })).toContainText("Late, 1 Dec");
+  await expect(bills.getByRole("row", { name: /Electricity/ })).toContainText("Changes");
+  await page.addScriptTag({ content: axe.source });
+  expect(await page.evaluate(async () => (await (window as unknown as { axe: typeof axe }).axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa"] })).violations.filter(v => v.impact === "serious" || v.impact === "critical").map(v => v.id))).toEqual([]);
+  // Record: Quick entry opens filled in from the bill.
+  await bills.getByRole("row", { name: /Shop rent/ }).getByRole("link", { name: "Record" }).click();
+  await expect(page.getByLabel("Amount", { exact: true })).toHaveValue("10,000");
+  await expect(page.getByLabel("Note")).toHaveValue("Shop rent, December 2026");
+  await expect(page.getByRole("group", { name: "Journal preview" })).toContainText("Payables · Hassan Wholesale");
+  await page.getByRole("button", { name: "Post entry" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Expense · Rs 10,000" })).toBeVisible();
+  await page.getByRole("link", { name: /^Payables/ }).first().click();
+  await expect(bills.getByRole("row", { name: /Shop rent/ })).toContainText("Recorded");
+  await page.getByRole("link", { name: /^Overview/ }).first().click();
+  await expect(page.getByRole("link", { name: /1 bill to record: Electricity/ })).toBeVisible();
+  mkdirSync("review/21", { recursive: true });
+  await page.screenshot({ path: "review/21/overview-bill-reminder-1366.png", fullPage: true });
+});

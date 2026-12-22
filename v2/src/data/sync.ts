@@ -245,7 +245,7 @@ export class Sync {
                 result as ServerEntry
               ).edit_version;
             } else if (
-              ["save_person", "save_account", "save_item"].includes(item.fn)
+              ["save_person", "save_account", "save_item", "save_bill"].includes(item.fn)
             ) {
               if (row.org_id !== current.meta.orgId)
                 throw new AppError(
@@ -257,7 +257,9 @@ export class Sync {
                   ? "people"
                   : item.fn === "save_item"
                     ? "items"
-                    : "accounts";
+                    : item.fn === "save_bill"
+                      ? "bills"
+                      : "accounts";
               const at = current[table].findIndex((v) => v.id === row.id);
               if (at < 0) (current[table] as unknown[]).push(result);
               else (current[table] as unknown[])[at] = result;

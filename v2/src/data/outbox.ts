@@ -24,7 +24,9 @@ function affected(item: OutboxItem): string[] {
           ? "account"
           : item.fn === "save_item"
             ? "item"
-            : "entry";
+            : item.fn === "save_bill"
+              ? "bill"
+              : "entry";
   return [
     ...(id ? [`${prefix}:${id}`] : []),
     ...refs(object(item.args.p).input, "person_id").map((id) => `person:${id}`),
