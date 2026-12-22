@@ -5,7 +5,7 @@ The prototype (`v2/prototype/`) shows **what** each screen contains and how it b
 ## 1. Principles
 
 1. **Calm.** Neutral surfaces. Colour appears only in data and in the one primary action per screen.
-2. **Numbers first.** Figures are the content. They are tabular and right-aligned in tables. Only the four Overview figures, the donut centre and Quick entry's three Today totals roll into place (owner's decisions, 22 Dec 2026); numbers in tables, lists and reports never animate.
+2. **Numbers first.** Figures are the content. They are tabular and right-aligned in tables. Only Quick entry's three Today totals roll into place (owner's decision, 22 Dec 2026; the Overview figures stopped rolling the same day); numbers in tables, lists and reports never animate.
 3. **Label first, short words.** "Receivable", not "Total amount receivable from customers". No helper sentences unless an action can lose data.
 4. **One way to do each thing.** One button style per job, one table style, one drawer style.
 5. **Laptop first.** It must work at 1366×768 and 1920×1080. Tablet and phone layouts are adaptations, not separate designs.
@@ -111,7 +111,7 @@ All motion uses CSS only, with the curve `cubic-bezier(.2,.8,.2,1)`.
 | Share bars | 300ms | grow from the left once, by `transform` |
 | Button press | 120ms | 1px settle |
 
-| Overview figures, Today totals | 1s | each digit is a 0–9 strip that rolls to the real digit, 45ms apart; the accessible name is always the exact amount |
+| Quick entry Today totals | 1s | each digit is a 0–9 strip that rolls to the real digit, 45ms apart; the accessible name is always the exact amount |
 | Donut | 1s | slices sweep in from 0, 110ms apart |
 | Settled in full | 420ms + 320ms | a "Received" or "Paid" stamp, then the row folds away |
 
@@ -148,7 +148,9 @@ Each component lives in `src/ui/` and is dumb: props in, events out, with no dat
 
 Built from the owner's approved Overview prototype (21 Dec 2026, kept outside the repo because it holds his email and photo). Cards have no outline: `shadow-1` on light, a lighter surface on dark.
 
-1. Four cards: Net profit (the green hero card), Income, Expenses, Cash and bank. Name and figure only; the figures roll into place.
+1. Four cards: Net profit (the green hero card), Income, Expenses, Cash and bank. Name and figure only; the figures do not animate.
+
+Cards on screen when the page opens rise in, in reading order. Cards further down wait, charts included, and rise in once as they scroll into view.
 2. `main-side` row (2 : 1): Income and expenses chart (Bars, Trend, Net; by day up to a month, by week up to four months, then by month) with Best, Average and Days in profit underneath, beside **To collect** (total, four age bars, oldest first, Receive on hover, received in the period at the foot).
 3. `main-side` row: **Money in and out**, one donut with Came in / Went out and the income − expenses = net equation, beside **To pay** (the same as To collect, by days since the bill; Pay on hover).
 4. `main-side` row: **Recent transactions** (the latest 7; click opens the receipt) beside **Cash and bank** (each account with its share, came in and went out today, and a "Cash in hand is low" nudge below Rs 1,000 that moves money from the bank).
@@ -166,6 +168,10 @@ Built from the owner's approved Quick entry prototype (22 Dec 2026, kept outside
 5. **Errors sit in the label row**, so nothing moves, and clear as soon as the field is answered.
 6. **The journal is always visible** beside Post entry: the biggest debit and credit (one row per account), and "+N more" for the rest. In the drawers it sits under the fields.
 7. **Keys:** Enter posts, Alt+1 to 4 switch the four main types, N goes to the amount, Ctrl K searches. After posting the button says Posted, the entry slides into Today, the totals roll and the form keeps the type and the account it was paid with.
+
+## 3c. Monthly bills
+
+Payables has a **Monthly bills** card: each active bill's months still to record (late first) and this month's state (Late, Due today, In N days, Recorded). A bill is either **Same every month** (an amount, and optionally a new amount from a known month, like rent going up) or **Changes every month** (no amount; Quick entry suggests last month's). Record opens Quick entry already filled in (expense account, the supplier on credit, amount, "Shop rent, December 2026"). Nothing posts by itself. Overview's To pay card shows "N bills to record" when a bill is late or due within a week.
 
 ## 4. Content rules
 

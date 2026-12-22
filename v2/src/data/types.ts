@@ -1,5 +1,6 @@
 import type {
   Account,
+  Bill,
   Entry,
   Item,
   Line,
@@ -23,6 +24,7 @@ export const writeFunctions = [
   "save_person",
   "save_account",
   "save_item",
+  "save_bill",
   "save_organization",
   "save_profile",
   "close_books",
@@ -61,6 +63,7 @@ export interface LocalState {
   accounts: Account[];
   people: Person[];
   items: Item[];
+  bills: Bill[];
   entries: EntryRecord[];
   outbox: OutboxItem[];
 }
@@ -71,6 +74,8 @@ export interface PullPage {
   accounts: Account[];
   people: Person[];
   items: Item[];
+  /** Missing from a server that predates monthly bills. */
+  bills?: Bill[];
   entries: ServerEntry[];
 }
 export interface Transport {

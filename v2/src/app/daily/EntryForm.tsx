@@ -5,6 +5,7 @@ import { useBook, useWorkspace } from "../../data/hooks";
 import type { Book } from "../../engine/book";
 import { itemDefaultCost, itemRowTotals, peopleSummary, popularAccounts, previewDraft } from "../../engine/daily-reports";
 import { accountBalances, stockOnHand } from "../../engine/reports";
+import { lastBillAmount } from "../../engine/bills";
 import { parseQty } from "../../lib/qty";
 import { formatMoney, parseAmount } from "../../lib/money";
 import { Button } from "../../ui/Button";
@@ -124,6 +125,7 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
   const due = q.kind === "receive" ? person?.receivable : q.kind === "pay" ? person?.payable : q.kind === "loan_out" ? person?.loan : 0;
   const advance = q.kind === "sale" ? person?.customerAdvance : q.kind === "purchase" || q.kind === "expense" ? person?.supplierAdvance : 0;
   const bal = (id: string) => money(balances.get(id) ?? 0);
+  const lastBill = q.bill ? lastBillAmount(book, q.bill.id) : null;
   let totals: ReturnType<typeof itemRowTotals> | null = null;
   try { totals = itemRowTotals(q.rows.map(r => ({ qtyMilli: parseQty(r.qty), price: pricePaisa(r.price) }))); } catch { /* Incomplete rows have no financial total. */ }
   function selectItem(key: string, item: string) {
@@ -189,7 +191,8 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
     </div>);
     else parts.push(<F key="amount" label="Amount" error={errors.amount} side={selling
         ? <button type="button" className="linkish" onClick={() => patch({ mode: "items", rows: q.rows.length ? q.rows : [newRow()] })}>{q.kind === "sale" ? "Sell items" : "Return items"}</button>
-        : due ? <button type="button" className="linkish" onClick={() => patch({ amount: formatMoney(due) })}>Fill {money(due)} due</button> : undefined}>
+        : due ? <button type="button" className="linkish" onClick={() => patch({ amount: formatMoney(due) })}>Fill {money(due)} due</button>
+        : lastBill && !q.amount ? <button type="button" className="linkish" onClick={() => patch({ amount: formatMoney(lastBill) })}>Last month {money(lastBill)}</button> : undefined}>
       <AmountBox autoFocus={!editing} value={q.amount} onChange={amount => patch({ amount })} />
     </F>);
     if (q.kind === "transfer") parts.push(<div key="date">{dateField}</div>,

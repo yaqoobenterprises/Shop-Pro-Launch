@@ -137,3 +137,12 @@ a.summary-row:hover > span:first-child { color: var(--accent); }
 .receipt-journal td small { display: block; }
 .history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .history-list li { display: grid; gap: 2px; padding-left: var(--space-3); border-left: 2px solid var(--line); }
+/* Monthly bills */
+.bill-name { display: flex; flex-direction: column; min-width: 0; }
+.bill-name > .meta { font-size: var(--text-xs); line-height: var(--line-xs); }
+.bills-empty { max-width: 560px; }
+.bill-nudge { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); padding: 10px 12px; border-radius: var(--r-lg); background: var(--warn-soft); color: var(--ink); font-size: var(--text-sm); line-height: var(--line-sm); text-decoration: none; transition: filter var(--hover-ms) var(--ease); }
+.bill-nudge:hover { text-decoration: none; filter: brightness(0.98); }
+.bill-nudge > svg { width: 16px; height: 16px; flex: none; color: var(--warn); }
+.bill-nudge > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bill-nudge > b { font-weight: var(--weight-title); color: var(--accent); }

@@ -2,6 +2,7 @@ import { Book } from "../engine/book";
 import {
   EngineError,
   type Account,
+  type Bill,
   type Draft,
   type Entry,
   type Item,
@@ -68,7 +69,8 @@ export function applyPage(state: LocalState, page: PullPage) {
     typeof page.more !== "boolean"
   )
     throw new AppError("sync_data", "The server returned an invalid sync page");
-  for (const rows of [page.accounts, page.people, page.items, page.entries])
+  const bills = page.bills ?? [];
+  for (const rows of [page.accounts, page.people, page.items, bills, page.entries])
     if (!Array.isArray(rows) || rows.some((r) => r.org_id !== state.meta.orgId))
       throw new AppError(
         "sync_scope",
@@ -80,6 +82,12 @@ export function applyPage(state: LocalState, page: PullPage) {
   for (const i of page.items) {
     safe(i.sale_price);
     upsert(state.items, i);
+  }
+  state.bills ??= [];
+  for (const b of bills) {
+    if (b.amount !== null) safe(b.amount);
+    if (b.next_amount !== null) safe(b.next_amount);
+    upsert(state.bills, b);
   }
   for (const e of page.entries) saveServerEntry(state, e);
   // The store commits the page and cursor in the same transaction.
@@ -148,6 +156,21 @@ function pendingMaster(state: LocalState, item: OutboxItem) {
       sale_price,
       archived_at: archived(old),
     } as Item);
+  } else if (item.fn === "save_bill") {
+    state.bills ??= [];
+    const old = state.bills.find((r) => r.id === id);
+    upsert(state.bills, {
+      person_id: null,
+      amount: null,
+      next_amount: null,
+      next_from: null,
+      note: null,
+      ...old,
+      ...p,
+      ...metadata,
+      name: String(p.name ?? old?.name ?? "").trim(),
+      archived_at: archived(old),
+    } as Bill);
   } else if (item.fn === "save_organization" && state.organizations[0]) {
     state.organizations[0] = {
       ...state.organizations[0],
@@ -193,6 +216,7 @@ export function project(source: LocalState): {
       accounts: state.accounts,
       people: state.people,
       items: state.items,
+      bills: state.bills ?? [],
       entries,
       lines,
     },
@@ -249,6 +273,7 @@ function financialKey(book: Book | null) {
         [...book.accounts],
         [...book.people],
         [...book.items],
+        [...book.bills],
         [...book.entries],
         [...book.lines],
       ])
@@ -271,6 +296,7 @@ function reuseRows(previous: Book, next: Book) {
   reuse(previous.accounts, next.accounts);
   reuse(previous.people, next.people);
   reuse(previous.items, next.items);
+  reuse(previous.bills, next.bills);
   reuse(previous.entries, next.entries);
   reuse(previous.lines, next.lines);
 }

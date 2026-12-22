@@ -18,6 +18,7 @@ const tables = [
   "items",
   "entries",
   "outbox",
+  "bills",
 ] as const;
 export async function openLocalStore(
   userId: string,
@@ -26,14 +27,16 @@ export async function openLocalStore(
 ): Promise<LocalStore> {
   if (!userId || !orgId) throw new Error("Choose a user and business");
   const name = `${namespace}:${encodeURIComponent(userId)}:${encodeURIComponent(orgId)}`;
-  const db = await openDB(name, 1, {
+  // Version 2 adds monthly bills; an older device keeps everything and gains the empty store.
+  const db = await openDB(name, 2, {
     blocking() { close(); },
     upgrade(db) {
-      db.createObjectStore("meta");
+      if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta");
       for (const table of tables)
-        db.createObjectStore(table, {
-          keyPath: table === "outbox" ? "op_id" : "id",
-        });
+        if (!db.objectStoreNames.contains(table))
+          db.createObjectStore(table, {
+            keyPath: table === "outbox" ? "op_id" : "id",
+          });
     },
   });
   const initial = {
@@ -64,6 +67,7 @@ export async function openLocalStore(
       items: rows[3]!,
       entries: rows[4]!,
       outbox: rows[5]!,
+      bills: rows[6] ?? [],
     } as LocalState;
   };
   const atom = new Atom(await read(db.transaction(["meta", ...tables])));

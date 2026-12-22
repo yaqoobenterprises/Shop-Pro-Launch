@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, Check, CircleCheck, Clock, HandCoins, Landmark, Receipt } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, CalendarClock, Check, CircleCheck, Clock, HandCoins, Landmark, Receipt } from "lucide-react";
+import { billsToRecord } from "../../engine/bills";
 import { useBook } from "../../data/hooks";
 import type { Book } from "../../engine/book";
 import type { Entry, Person } from "../../engine/types";
@@ -9,7 +10,7 @@ import { object } from "../../engine/validation";
 import { formatMoney } from "../../lib/money";
 import { PeriodPicker } from "../../ui/PeriodPicker";
 import { Segmented } from "../../ui/Segmented";
-import { RollingFigure } from "../../ui/RollingFigure";
+import { MoneyFigure } from "../../ui/MoneyFigure";
 import { Link, useRouter } from "../navigation";
 import { HeaderActions, PendingNote, dateLabel, entryTime, money, periodQuery, queryPeriod, useQuery } from "../daily/shared";
 import { describeEntry, kindLabels } from "../describe";
@@ -36,13 +37,14 @@ export default function OverviewPage() {
   const report = useMemo(() => overviewReport(book, p), [book, p.from, p.to]);
   const [flow, setFlow] = useState<"in" | "out">("in"), [settle, setSettle] = useState<Settle | null>(null), [stamp, setStamp] = useState<{ kind: "receive" | "pay"; due: Due } | null>(null);
   useEffect(() => { if (!stamp) return; const t = setTimeout(() => setStamp(null), 1100); return () => clearTimeout(t); }, [stamp]);
+  const page = useRevealOnScroll();
   // Before the first real entry (openings do not count) the page is a short checklist, not a wall of zeros.
   const started = useMemo(() => [...book.entries.values()].some(e => !e.deleted_at && e.kind !== "opening" && e.kind !== "close"), [book]);
   const thisMonth = p.from === `${book.today.slice(0, 7)}-01` && p.to === book.today;
   const inPeriod = thisMonth ? "this month" : "in this period";
   const settled = (kind: "receive" | "pay", due: Due) => (full: boolean) => { if (full) setStamp({ kind, due }); };
   const openSettle = (kind: "receive" | "pay", due: Due) => setSettle({ kind, person: due.person, owed: due.amount });
-  return <div className="daily-stack overview-page">
+  return <div ref={page} className="daily-stack overview-page">
     <HeaderActions><PeriodPicker value={p} fyStartMonth={book.organization.fy_start_month} onValueChange={p => set(periodQuery(p))} /></HeaderActions>
     {!started && <div className="ov-row"><GettingStarted book={book} /><CashCard book={book} report={report} /></div>}
     {started && <>
@@ -69,7 +71,7 @@ export default function OverviewPage() {
           </div>
           <PendingNote count={report.pending} />
         </section>
-        <DuesCard kind="pay" report={report} inPeriod={inPeriod} stamp={stamp?.kind === "pay" ? stamp.due : null} onSettle={due => openSettle("pay", due)} />
+        <DuesCard kind="pay" report={report} inPeriod={inPeriod} stamp={stamp?.kind === "pay" ? stamp.due : null} onSettle={due => openSettle("pay", due)} bills={billsToRecord(book).map(m => m.bill.name)} />
       </div>
       <div className="ov-row">
         <RecentCard book={book} onOpen={id => set({ view: id })} />
@@ -83,7 +85,7 @@ export default function OverviewPage() {
 function Kpi({ label, paisa, hero, delay, href }: { label: string; paisa: number; hero?: boolean; delay: number; href: string }) {
   return <Link className={`card kpi reveal${hero ? " hero" : ""}`} style={{ animationDelay: `${delay}ms` }} href={href}>
     <h2 className="kpi-label">{label}</h2>
-    <p className="kpi-fig number"><RollingFigure paisa={paisa} delay={260 + delay} /></p>
+    <p className="kpi-fig number"><MoneyFigure paisa={paisa} /></p>
   </Link>;
 }
 
@@ -127,7 +129,7 @@ function ChartCard({ book, report, mode, endsToday, onMode }: { book: Book; repo
   </section>;
 }
 
-function DuesCard({ kind, report, inPeriod, stamp, onSettle }: { kind: "receive" | "pay"; report: Report; inPeriod: string; stamp: Due | null; onSettle: (due: Due) => void }) {
+function DuesCard({ kind, report, inPeriod, stamp, onSettle, bills = [] }: { kind: "receive" | "pay"; report: Report; inPeriod: string; stamp: Due | null; onSettle: (due: Due) => void; bills?: string[] }) {
   const collect = kind === "receive", list = collect ? report.collect : report.pay, router = useRouter();
   const total = collect ? report.people.receivable : list.reduce((s, r) => s + r.amount, 0);
   const b = collect ? report.buckets : report.payBuckets, buckets = [b.d0_30, b.d31_60, b.d61_90, b.d90_plus];
@@ -151,6 +153,7 @@ function DuesCard({ kind, report, inPeriod, stamp, onSettle }: { kind: "receive"
       </div>
     </> : ghost ? <div className="plist" role="list"><DueRow due={ghost} collect={collect} stamped /></div>
       : <div className="empty-note"><strong>{collect ? "Nobody owes you" : "You owe nobody"}</strong><span>{collect ? "Sales on credit will show here." : "Purchases on credit will show here."}</span></div>}
+    {bills.length > 0 && <Link className="bill-nudge" href="/payables#monthly-bills"><CalendarClock aria-hidden="true" /><span>{bills.length === 1 ? "1 bill" : `${bills.length} bills`} to record: {[...new Set(bills)].join(", ")}</span><b>Record</b></Link>}
     <div className="foot-row"><span>{collect ? "Received" : "Paid"} {inPeriod}</span><strong className="number">{money(collect ? report.settled.received : report.settled.paid)}</strong></div>
     <PendingNote count={report.balancePending} />
   </section>;
@@ -220,4 +223,22 @@ function CashCard({ book, report }: { book: Book; report: Report }) {
     <div className="foot-row"><span>Total</span><strong className="number">{money(report.cashTotal)}</strong></div>
     <PendingNote count={report.balancePending} />
   </section>;
+}
+
+/** Cards already on screen rise in when the page opens; cards further down wait, with their charts,
+ *  and rise in once as they scroll into view. */
+function useRevealOnScroll() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || typeof IntersectionObserver === "undefined") return;
+    const cards = [...root.querySelectorAll<HTMLElement>(".reveal")].filter(c => c.getBoundingClientRect().top > innerHeight * 0.85);
+    cards.forEach(c => { c.classList.add("waiting"); c.style.animationDelay = "0ms"; });
+    const seen = new IntersectionObserver(found => {
+      for (const f of found) if (f.isIntersecting) { f.target.classList.remove("waiting"); seen.unobserve(f.target); }
+    }, { rootMargin: "0px 0px -10% 0px", threshold: 0.12 });
+    cards.forEach(c => seen.observe(c));
+    return () => seen.disconnect();
+  }, []);
+  return ref;
 }
