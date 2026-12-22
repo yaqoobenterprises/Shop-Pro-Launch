@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountBalances, ledger, profitAndLoss, stockOnHand, stockCard } from "../src/engine/reports";
-import { inventoryReport, adjustmentPreview, stockCardReport, duesReport, journalTotals, ledgerReport, accountsReport, profitReport, balanceSheetReport, roundedUnitCost } from "../src/engine/books-reports";
+import { inventoryReport, adjustmentPreview, stockCardReport, duesReport, loansReport, journalTotals, ledgerReport, accountsReport, profitReport, balanceSheetReport, roundedUnitCost } from "../src/engine/books-reports";
 import { booksSampleBook } from "../src/dev/books-fixture";
 import { sampleBook, bookPage } from "../src/dev/daily-fixture";
 import { fixture, rpc, uid, type Fixture } from "./fixture";
@@ -86,4 +86,18 @@ describe("item notes and account master RPCs", () => {
     expect((await rpc(f.db, "save_account", f.org, { id, archived: false })).archived_at).toBeNull();
     await expect(rpc(f.db, "save_account", f.org, { id: f.byRole.cash, archived: true })).rejects.toThrow("This account cannot be archived");
   });
+});
+
+it("loans: borrowed, repaid and still owed per lender, in exact paisa, up to the chosen date", () => {
+  const b = sampleBook(true), cash = b.roleAccount("cash").id, lender = [...b.people.values()].find(p => p.kind === "lender")!;
+  const post = (kind: "loan_in" | "loan_out", date: string, amount: number) => b.post({ id: crypto.randomUUID(), kind, date, input: { amount, money_account_id: cash, person_id: lender.id } });
+  post("loan_in", "2026-08-29", 20000000); post("loan_out", "2026-10-01", 12000000); post("loan_in", "2026-11-05", 1500050);
+  expect(loansReport(b, b.today)).toEqual({ owed: 9500050, lenders: 1, rows: [{ id: lender.id, name: lender.name, borrowed: 21500050, repaid: 12000000, owed: 9500050, since: "2026-08-29" }] });
+  // Before the second loan only the first one and its repayment count.
+  expect(loansReport(b, "2026-10-31").rows[0]).toMatchObject({ borrowed: 20000000, repaid: 12000000, owed: 8000000 });
+  // The total matches the Loans control account.
+  expect(loansReport(b, b.today).owed).toBe(accountBalances(b, b.today).find(a => a.role === "loan")!.balance);
+  // Fully repaid lenders stay listed but are not counted as owed to.
+  post("loan_out", "2026-12-01", 9500050);
+  expect(loansReport(b, b.today)).toMatchObject({ owed: 0, lenders: 0 });
 });
