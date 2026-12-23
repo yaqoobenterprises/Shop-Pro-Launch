@@ -101,11 +101,20 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
           // Goods come back: sales go down by the price, stock comes back at its average cost.
           book.account(it.income_account_id, "income");
           put(it.income_account_id, null, null, null, value, 0);
-          const cost = uuid(i, "sale_id") === null ? averageValue(stock(it.id), q) : returnCost(book, e, uuid(i, "sale_id")!, it.id, it.name, q, role("inventory"));
+          const saleId = uuid(i, "sale_id");
+          if (saleId === null) {
+            // Audit A4: a counter return can only bring back what was sold and not yet returned.
+            const left = soldNotReturned(book, e, it.id, role("inventory"), lines);
+            if (q > left) fail("qty", `Only ${Math.max(left, 0) / 1000} ${it.name} sold and not yet returned`);
+          }
+          const cost = saleId === null ? averageValue(stock(it.id), q) : returnCost(book, e, saleId, it.id, it.name, q, role("inventory"), person, integer(row, "unit_price", 0));
           put(role("inventory"), null, it.id, q, cost, 0);
           put(role("cogs"), null, null, null, 0, cost);
         } else if (e.kind === "purchase_return") {
           // Goods go back at their average cost; a refund above or below it goes to cost of goods sold.
+          // Audit A2: goods that are not in stock cannot go back.
+          const onHand = stock(it.id).qtyMilli;
+          if (onHand < q) fail("stock", `Only ${Math.max(onHand, 0) / 1000} ${it.name} in stock to return`);
           const cost = issueCost(stock(it.id), q);
           put(role("inventory"), null, it.id, -q, 0, cost);
           put(role("cogs"), null, null, null, Math.max(cost - value, 0), Math.max(value - cost, 0));
@@ -147,6 +156,9 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
         value,
       );
     } else {
+      // Audit A3: stock cannot be adjusted below zero.
+      const onHand = stock(it.id).qtyMilli;
+      if (onHand < -q) fail("qty", `Only ${Math.max(onHand, 0) / 1000} ${it.name} in stock`);
       value = issueCost(stock(it.id), -q);
       put(role("cogs"), null, null, null, value, 0);
       put(role("inventory"), null, it.id, q, 0, value);
@@ -173,9 +185,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
       0n,
     );
     if (diff) {
-      const n = diff < 0n ? -diff : diff;
-      const rs = `${(n / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${(n % 100n).toString().padStart(2, "0")}`;
-      fail("unbalanced", `Debits and credits differ by Rs ${rs}`);
+      fail("unbalanced", `Debits and credits differ by ${rs(diff < 0n ? -diff : diff)}`);
     }
   } else {
     total = integer(i, "amount");
@@ -309,7 +319,8 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
 
 /** Audit F-001 (mirrors private.derive): a return of a known sale takes back exactly that sale's
     cost. Earlier returns of the same sale count first; the last unit carries the rounding remainder. */
-function returnCost(book: Book, e: Entry, saleId: string, itemId: string, itemName: string, q: number, inventory: string): number {
+function returnCost(book: Book, e: Entry, saleId: string, itemId: string, itemName: string, q: number, inventory: string,
+  person: string | null, price: number): number {
   const sale = book.entries.get(saleId);
   if (!sale || sale.kind !== "sale") fail("sale", "Choose the original sale");
   if (sale.deleted_at) fail("sale", `Sale #${sale.no} has returns. Delete them first`);
@@ -318,6 +329,14 @@ function returnCost(book: Book, e: Entry, saleId: string, itemId: string, itemNa
   const sold = (book.lines.get(sale.id) ?? []).filter(item);
   const soldQ = -sold.reduce((n, l) => n + (l.qtyMilli ?? 0), 0), soldCost = sold.reduce((n, l) => n + l.credit, 0);
   if (soldQ <= 0) fail("item", `${itemName} is not on sale #${sale.no}`);
+  // Audit A5: the return belongs to the sale's customer and cannot pay back more than the sale price.
+  const saleInput = object(sale.input), salePerson = uuid(saleInput, "person_id");
+  if (salePerson !== person)
+    fail("person", salePerson === null ? `Sale #${sale.no} was a cash sale. Refund it from cash or bank` : `This return must go to the customer on sale #${sale.no}`);
+  const prices = (Array.isArray(saleInput.items) ? saleInput.items : []).map(object)
+    .filter(r => r.item_id === itemId).map(r => Number(r.unit_price));
+  const maxPrice = prices.length ? Math.max(...prices) : 0;
+  if (price > maxPrice) fail("amount", `The return price cannot be more than ${rs(maxPrice)}, the price on sale #${sale.no}`);
   let backQ = 0, backCost = 0;
   for (const r of book.entries.values()) {
     if (r.kind !== "sale_return" || r.deleted_at || r.id === e.id || uuid(object(r.input), "sale_id") !== sale.id || compare(r, e) >= 0) continue;
@@ -326,4 +345,21 @@ function returnCost(book: Book, e: Entry, saleId: string, itemId: string, itemNa
   const left = soldQ - backQ;
   if (q > left) fail("qty", `Only ${left / 1000} left to return from sale #${sale.no}`);
   return q === left ? safe(BigInt(soldCost) - BigInt(backCost)) : safe(round(BigInt(soldCost) * BigInt(q), BigInt(soldQ)));
+}
+
+/** Audit A4 (mirrors private.derive): quantity of an item sold before this entry and not yet returned. */
+function soldNotReturned(book: Book, e: Entry, itemId: string, inventory: string, own: Line[]): number {
+  let net = 0;
+  for (const r of book.entries.values()) {
+    if ((r.kind !== "sale" && r.kind !== "sale_return") || r.deleted_at || r.id === e.id || compare(r, e) >= 0) continue;
+    for (const l of book.lines.get(r.id) ?? []) if (l.item_id === itemId && l.account_id === inventory) net -= l.qtyMilli ?? 0;
+  }
+  for (const l of own) if (l.item_id === itemId && l.account_id === inventory) net -= l.qtyMilli ?? 0;
+  return net;
+}
+
+/** Mirrors private.rs: "Rs 1,234.50". */
+function rs(paisa: bigint | number): string {
+  const n = BigInt(paisa);
+  return `Rs ${(n / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${(n % 100n).toString().padStart(2, "0")}`;
 }

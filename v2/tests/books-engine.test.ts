@@ -20,7 +20,7 @@ it("+2.5 at Rs 120 adds exactly 30000 paisa; negative adjustment errors without 
   const d = { id: crypto.randomUUID(), created_at: "2026-12-20T12:00:00Z", kind: "stock_adjust" as const, date: b.today, input: { item_id: id, qtyMilli: 2500, unit_cost: 12000 } };
   const r = adjustmentPreview(b, d); expect(r.value).toBe(30000); expect(r.qtyMilli).toBe(2500); expect(b.entries.size).toBe(0);
   const entry = b.post(d); expect(b.lines.get(entry.id)).toEqual(r.lines);
-  expect(() => adjustmentPreview(b, { ...d, id: crypto.randomUUID(), input: { item_id: id, qtyMilli: -3000 } })).toThrow("Stock would go below zero");
+  expect(() => adjustmentPreview(b, { ...d, id: crypto.randomUUID(), input: { item_id: id, qtyMilli: -3000 } })).toThrow(/in stock/);
   expect(inventoryReport(b, b.today).rows.find(i => i.item_id === id)?.value).toBe(30000);
 });
 it("ageing boundaries 30/31 and 90/91 days and totals equal the control account", () => {
