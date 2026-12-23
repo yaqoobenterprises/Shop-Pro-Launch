@@ -34,7 +34,7 @@ it("adjustment previews exact stock, puts the below-zero engine error under quan
   const dialog = await screen.findByRole("dialog", { name: "Adjust stock" });
   const qty = within(dialog).getByLabelText("Quantity change"); fireEvent.change(qty, { target: { value: "-1000" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Post" }));
-  await screen.findByText("Stock would go below zero"); expect(qty.getAttribute("aria-invalid")).toBe("true"); expect(s.local.getSnapshot().outbox).toHaveLength(0);
+  await screen.findByText(/^Only [\d.,]+ .* in stock$/); expect(qty.getAttribute("aria-invalid")).toBe("true"); expect(s.local.getSnapshot().outbox).toHaveLength(0);
   fireEvent.change(qty, { target: { value: "2.5" } }); fireEvent.change(within(dialog).getByLabelText("Cost per unit"), { target: { value: "120" } });
   expect(within(dialog).getByText("22.5 kg")).toBeTruthy(); const post = within(dialog).getByRole("button", { name: "Post" }); fireEvent.click(post); fireEvent.click(post);
   await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));

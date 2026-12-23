@@ -128,7 +128,10 @@ describe("SQL / TypeScript accounting parity", () => {
       const e = await post("stock_adjust", { item_id: item.id, qty: -1.5 });
       expect(e.amount).toBe(1);
       await post("stock_adjust", { item_id: item.id, qty: -1.5 }); // Full liquidation: zero value, last acquisition remains 1 / 0.5.
-      await post("stock_adjust", { item_id: item.id, qty: -0.5 });
+      // Audit A3 (batch 1): stock can no longer go below zero, in SQL or in the engine.
+      const below = { id: uid(), kind: "stock_adjust" as EntryKind, input: { item_id: item.id, qty: -0.5 }, date: "2020-01-10" };
+      await expect(rpc(f.db, "post_entry", f.org, below)).rejects.toThrow(/Only 0 Rational in stock/);
+      expect(() => book.post({ ...below, input: inputFromSql(below.input) })).toThrow(/Only 0 Rational in stock/);
       const last = await rpc(f.db, "save_item", f.org, {
         id: uid(),
         name: "Last cost rational",
@@ -137,12 +140,10 @@ describe("SQL / TypeScript accounting parity", () => {
       book.items.set(last.id, last);
       await post("opening", { item_id: last.id, qty: 1.5, unit_cost: 1 });
       await post("stock_adjust", { item_id: last.id, qty: -1.5 });
+      // With stock at zero, a positive adjustment without a cost uses the last acquisition cost (2 / 1.5).
       expect(
-        (await post("stock_adjust", { item_id: last.id, qty: -0.375 })).amount,
-      ).toBe(1);
-      expect(
-        (await post("stock_adjust", { item_id: last.id, qty: 0.375 })).amount,
-      ).toBe(1);
+        (await post("stock_adjust", { item_id: last.id, qty: 1.5 })).amount,
+      ).toBe(2);
       expect(
         (
           await f.db.query(

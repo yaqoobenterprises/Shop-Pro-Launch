@@ -18,6 +18,19 @@ describe("entry receipt", () => {
     const cash = [...b.entries.values()].find(e => e.kind === "sale" && (e.input as { money_account_id?: string }).money_account_id === b.roleAccount("cash").id)!;
     expect(receiptOf(b, cash).via).toBe("Cash in hand");
   });
+  it("item entries show each line's quantity and value, adding up to the total", () => {
+    const b = sampleBook();
+    const withItems = [...b.entries.values()].filter(e => !e.deleted_at && Array.isArray((e.input as { items?: unknown }).items));
+    expect(withItems.length).toBeGreaterThan(0);
+    for (const e of withItems) {
+      const r = receiptOf(b, e);
+      for (const l of r.lines) {
+        expect(Number.isSafeInteger(l.amount)).toBe(true);
+        expect(l.detail).toMatch(/^\d[\d,.]* \S+ × \d/);
+      }
+      expect(r.lines.reduce((n, l) => n + l.amount, 0)).toBe(e.amount);
+    }
+  });
   it("a note that only repeats the title is not printed again", () => {
     const b = sampleBook(), e = [...b.entries.values()].find(e => e.kind === "sale")!;
     expect(receiptOf(b, { ...e, memo: receiptOf(b, e).lines[0]!.label }).memo).toBe("");

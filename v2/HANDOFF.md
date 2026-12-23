@@ -75,6 +75,8 @@ npx playwright test          # about 150 screen, axe, phone and production-build
 - the 10 base migrations;
 - `20261220180000_avatars` (private photo bucket and 4 policies);
 - `20261221090000_returns` (`sale_return` and `purchase_return` kinds).
+- `20261222161332_close_rls_auto_enable_execute`.
+- `20261223190000_money_guards` (23 Dec, audit batch 1: stock and return guards, owner-only delete, restore, close and reopen; task 52).
 
 **Known advisor items that are fine to leave:**
 - authenticated users can execute the public RPCs (by design);

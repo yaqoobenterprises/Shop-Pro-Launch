@@ -579,7 +579,8 @@ export class Book {
     return this.transaction(() => {
       this.remember(old.id);
       this.clearLines(old);
-      const e = { ...old, deleted_at: this.clock(), pending: true };
+      // Mirrors reopen_books: the changed edit_version records the reopen in entry history.
+      const e = { ...old, edit_version: old.edit_version + 1, deleted_at: this.clock(), pending: true };
       this.entries.set(e.id, e);
       this.organization.lock_date =
         [...this.entries.values()]

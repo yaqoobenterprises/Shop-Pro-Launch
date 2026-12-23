@@ -492,6 +492,12 @@ export async function runScenario(
       ),
     );
   }
+  // Batch 1 guards: returns need stock on hand (purchase returns) or earlier sales (counter returns),
+  // so every item is bought and partly sold before the random operations start.
+  for (const item_id of items) {
+    bootstrap.push(post("purchase", { items: [{ item_id, qtyMilli: 50000, unit_cost: 1000 }], money_account_id: cash }, "2020-01-05"));
+    bootstrap.push(post("sale", { items: [{ item_id, qtyMilli: 20000, unit_price: 1500 }], money_account_id: cash }, "2020-01-06"));
+  }
   for (const kind of kinds) bootstrap.push(randomPost(kind, "2020-01-10"));
   const itemKinds: EntryKind[] = ["sale", "purchase", "journal"];
   const editKinds = [

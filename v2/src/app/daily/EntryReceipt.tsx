@@ -4,6 +4,8 @@ import { useBook, useRuntime, useWorkspace } from "../../data/hooks";
 import type { Entry } from "../../engine/types";
 import { object } from "../../engine/validation";
 import { formatMoney } from "../../lib/money";
+import { formatQty } from "../../lib/qty";
+import { valueAt } from "../../engine/math";
 import { Drawer } from "../../ui/Drawer";
 import { Dialog } from "../../ui/Dialog";
 import { Button } from "../../ui/Button";
@@ -55,8 +57,10 @@ export function receiptOf(book: Book, entry: Entry) {
   const items = Array.isArray(i.items) ? i.items.map(object) : [];
   const lines: ReceiptLine[] = items.length
     ? items.map(row => {
-      const item = book.items.get(String(row.item_id)), qty = Number(row.qty), price = Number(row.unit_price ?? row.unit_cost ?? 0);
-      return { label: item?.name ?? "Item", detail: `${qty} ${item?.unit ?? ""} × ${formatMoney(price)}`.replace(/\s+×/, " ×"), amount: Math.round(qty * price) };
+      const item = book.items.get(String(row.item_id)), qtyMilli = Number(row.qtyMilli), price = Number(row.unit_price ?? row.unit_cost ?? 0);
+      const known = Number.isSafeInteger(qtyMilli) && Number.isSafeInteger(price);
+      return { label: item?.name ?? "Item", detail: known ? `${formatQty(qtyMilli)} ${item?.unit ?? ""} × ${formatMoney(price)}`.replace(/\s+×/, " ×") : undefined,
+        amount: known ? valueAt(qtyMilli, price) : 0 };
     })
     : [{ label: d.title, amount: entry.amount }];
   const moneyAccount = book.accounts.get(String(i.money_account_id ?? i.from_account_id ?? ""));
