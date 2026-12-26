@@ -1,0 +1,71 @@
+name: Backup restore test
+# Every week: read the live database (read-only), restore it into a new empty database on the runner,
+# and compare every table and the accounting checks. Nothing is uploaded and nothing is written to live.
+# On pull requests that touch the backup code or the database, the same test runs on made-up data only.
+on:
+  schedule:
+    - cron: '43 2 * * 0'
+  workflow_dispatch:
+  pull_request:
+    paths: ['scripts/recovery/**', 'v2/supabase/**', 'v2/scripts/audit_v2_readonly.sql', '.github/workflows/restore-test.yml']
+permissions:
+  contents: read
+jobs:
+  live:
+    name: Restore the live books into an empty database
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.SHOP_PRO_BACKUPS_ENABLED == 'true'
+    environment: production-backups
+    concurrency:
+      group: shop-pro-encrypted-database-backup
+      cancel-in-progress: false
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: bash scripts/recovery/install-ci-tools.sh
+      - name: Snapshot, encrypt, decrypt, restore and compare
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_DATABASE_PASSWORD: ${{ secrets.BACKUP_DATABASE_PASSWORD }}
+          BACKUP_DATABASE_CA: ${{ secrets.BACKUP_DATABASE_CA }}
+          SHOP_PRO_AUDIT_SQL: v2/scripts/audit_v2_readonly.sql
+          SHOP_PRO_PROJECT_REF: iqbkrcgntlaphsjxwtnn
+        run: node scripts/recovery/weekly-restore.mjs
+  isolated:
+    name: Restore test on made-up data
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            v2/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci
+        working-directory: v2
+      - uses: supabase/setup-cli@v3
+        with: { version: '3.7.0' }
+      - run: bash scripts/recovery/install-ci-tools.sh
+      - run: npm run db:start && npm run db:reset
+        working-directory: v2
+      - name: Post made-up books, then restore them into an empty database
+        env:
+          SHOP_PRO_AUDIT_SQL: v2/scripts/audit_v2_readonly.sql
+        run: |
+          supabase status --workdir v2 -o json > "$RUNNER_TEMP/status.json"
+          psql "$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).DB_URL' "$RUNNER_TEMP/status.json")" -q -f scripts/recovery/drill-seed.sql
+          node scripts/recovery/weekly-restore.mjs --isolated < "$RUNNER_TEMP/status.json"

@@ -18,7 +18,7 @@ export function draftFacts(book: Book, request: Record<string, unknown>): [strin
   if (Number.isSafeInteger(i.amount)) add("Amount", money(Number(i.amount)));
   if (Array.isArray(i.items)) for (const raw of i.items) {
     const r = object(raw), item = book.items.get(String(r.item_id ?? ""));
-    add("Item", `${formatQty(Number(r.qtyMilli))} × ${item?.name ?? "Unknown item"} at ${money(Number(r.unit_price ?? r.unit_cost ?? 0))}`);
+    add("Item", `${formatQty(Number(r.qtyMilli))} × ${item?.name ?? "Unknown item"} ${Number.isSafeInteger(r.amount) ? `for ${money(Number(r.amount))}` : `at ${money(Number(r.unit_price ?? r.unit_cost ?? 0))}`}`);
   }
   if (i.income_account_id) add("Income account", account(i.income_account_id));
   if (i.expense_account_id) add("Expense account", account(i.expense_account_id));

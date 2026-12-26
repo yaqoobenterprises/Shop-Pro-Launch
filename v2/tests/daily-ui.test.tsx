@@ -11,6 +11,8 @@ import { bookPage, sampleBook } from "../src/dev/daily-fixture";
 import { applyPage } from "../src/data/book-store";
 import { ordered } from "../src/data/outbox";
 import { closeNewEntry } from "../src/app/daily/new-entry";
+import { formFromEntry } from "../src/app/daily/draft";
+import { receiptOf } from "../src/app/daily/EntryReceipt";
 import { toast, Toast } from "../src/ui/Toast";
 import fixture from "../src/dev/shell-fixture.json";
 vi.mock("../src/ui/Toast", async original => { const m = await original<typeof import("../src/ui/Toast")>(); return { ...m, toast: vi.fn(m.toast) }; });
@@ -207,4 +209,32 @@ it("posting right after the computer wakes uses the new day even before the form
   await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));
   expect([...s.writes.getSnapshot()!.entries.values()][0]?.date).toBe("2026-12-21");
   await waitFor(() => expect(screen.getByLabelText(/^Date:/).textContent).toBe("Today, 21 Dec"));
+});
+it("a purchase takes the price of the whole row, and going back to the cost of one drops it", async () => {
+  const s = await mount("entry", "&daily=1&kind=purchase"), item = [...s.writes.getSnapshot()!.items.values()][0]!;
+  fireEvent.click(await screen.findByLabelText("Item 1")); fireEvent.click(await screen.findByRole("option", { name: new RegExp(item.name) }));
+  fireEvent.change(screen.getByLabelText("Quantity 1"), { target: { value: "12" } });
+  fireEvent.change(screen.getByLabelText("Total 1"), { target: { value: "1000" } });
+  expect((screen.getByLabelText("Cost 1") as HTMLInputElement).value).toBe("83.33");
+  // The typed total stays when the quantity changes; the cost of one follows.
+  fireEvent.change(screen.getByLabelText("Quantity 1"), { target: { value: "8" } });
+  expect((screen.getByLabelText("Cost 1") as HTMLInputElement).value).toBe("125");
+  fireEvent.change(screen.getByLabelText("Cost 1"), { target: { value: "100" } });
+  expect((screen.getByLabelText("Total 1") as HTMLInputElement).value).toBe("800");
+  fireEvent.change(screen.getByLabelText("Quantity 1"), { target: { value: "12" } }); fireEvent.change(screen.getByLabelText("Total 1"), { target: { value: "1000" } });
+  fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+  await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));
+  expect((s.local.getSnapshot().outbox[0]!.args.p as { input: { items: unknown[] } }).input.items).toEqual([{ item_id: item.id, qty: 12, unit_cost: 8333, amount: 100000 }]);
+  const entry = [...s.writes.getSnapshot()!.entries.values()].find(e => e.pending)!;
+  expect(entry.amount).toBe(100000);
+  // Opening it again shows what was typed, and the receipt never shows a sum that does not add up.
+  expect(formFromEntry(s.writes.getSnapshot()!, entry).rows[0]).toMatchObject({ qty: "12", price: "83.33", total: "1,000" });
+  expect(receiptOf(s.writes.getSnapshot()!, entry).lines).toEqual([{ label: item.name, detail: `12 ${item.unit}`, amount: 100000 }]);
+});
+it("a refund bigger than any recent sale is pointed out but can still be posted", async () => {
+  const s = await mount("entry", "&daily=1&kind=sale_return"), input = await screen.findByLabelText("Amount", { exact: true });
+  fireEvent.change(input, { target: { value: "50" } }); expect(screen.queryByText(/Bigger than any sale/)).toBeNull();
+  fireEvent.change(input, { target: { value: "900000" } }); expect(screen.getByText("Bigger than any sale in 30 days")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+  await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));
 });

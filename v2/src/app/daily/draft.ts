@@ -2,6 +2,7 @@ import type { Book } from "../../engine/book";
 import type { Draft, Entry, EntryKind, PersonKind } from "../../engine/types";
 import { EngineError } from "../../engine/types";
 import { object } from "../../engine/validation";
+import { round } from "../../engine/math";
 import { formatMoney, parseAmount } from "../../lib/money";
 import { formatQty, parseQty } from "../../lib/qty";
 import { popularAccounts } from "../../engine/daily-reports";
@@ -9,7 +10,9 @@ export const primaryKinds = ["sale", "expense", "receive", "pay"] as const;
 export const moreKinds = ["purchase", "sale_return", "purchase_return", "transfer", "owner_in", "owner_out", "loan_in", "loan_out"] as const;
 export const quickKinds: readonly EntryKind[] = [...primaryKinds, ...moreKinds];
 export const personKinds: Partial<Record<EntryKind, PersonKind>> = { sale: "customer", receive: "customer", expense: "supplier", purchase: "supplier", pay: "supplier", loan_in: "lender", loan_out: "lender", sale_return: "customer", purchase_return: "supplier" };
-export type ItemRow = { key: string; item: string; qty: string; price: string };
+export type ItemRow = { key: string; item: string; qty: string; price: string;
+  /** Buying only: what the whole row cost, when that is what was typed. It wins over the cost of one. */
+  total?: string };
 export type FormDraft = { id: string; created_at: string; kind: EntryKind; mode: "amount" | "items"; amount: string; rows: ItemRow[]; category: string;
   method: "cash" | "bank" | "credit"; account: string; to: string; person: string; date: string; memo: string; original?: unknown;
   /** A sale return of a known sale: its stock comes back at that sale's exact cost (audit F-001). */
@@ -32,7 +35,7 @@ export const followToday = <T extends { date: string }>(q: T, shown: string, tod
 export function formFromEntry(book: Book, e: Pick<Entry, "id" | "kind" | "input" | "date" | "memo">): FormDraft {
   const i = object(e.input), rows = Array.isArray(i.items) ? i.items.map(raw => {
     const r = object(raw);
-    return { key: crypto.randomUUID(), item: String(r.item_id ?? ""), qty: formatQty(Number(r.qtyMilli)), price: formatMoney(Number(r.unit_price ?? r.unit_cost ?? 0)) };
+    return { key: crypto.randomUUID(), item: String(r.item_id ?? ""), qty: formatQty(Number(r.qtyMilli)), price: formatMoney(Number(r.unit_price ?? r.unit_cost ?? 0)), ...(buying(e.kind) && Number.isSafeInteger(r.amount) ? { total: formatMoney(Number(r.amount)) } : {}) };
   }) : [];
   const money = book.accounts.get(String(i.money_account_id ?? ""));
   return { ...freshDraft(book, e.kind, e.date), id: e.id, amount: i.amount ? formatMoney(Number(i.amount)) : "", rows, mode: rows.length ? "items" : "amount",
@@ -46,6 +49,13 @@ export function pricePaisa(text: string): number {
   if (!parsed.ok) throw new EngineError("amount", "Enter an amount");
   return parsed.paisa;
 }
+/** The cost of one, to the nearest paisa: shown and kept beside the row's amount, never used in the books. */
+export const costOfOne = (amount: number, qtyMilli: number) => Number(round(BigInt(amount) * 1000n, BigInt(qtyMilli)));
+/** A buying row whose total was typed (or whose quantity changed under a typed total) shows what one costs. */
+export function withTotal(r: ItemRow): ItemRow {
+  if (r.total === undefined) return r;
+  try { return { ...r, price: formatMoney(costOfOne(pricePaisa(r.total), parseQty(r.qty))) }; } catch { return { ...r, price: "" }; }
+}
 export function toDraft(q: FormDraft): Draft {
   if (!quickKinds.includes(q.kind)) return { id: q.id, kind: q.kind, date: q.date, memo: q.memo, input: q.original };
   const input: Record<string, unknown> = {};
@@ -53,6 +63,10 @@ export function toDraft(q: FormDraft): Draft {
     input.items = q.rows.map(r => {
       let qtyMilli: number;
       try { qtyMilli = parseQty(r.qty); } catch { throw new EngineError("qty", "Enter a quantity with at most 3 decimals"); }
+      if (buying(q.kind) && r.total !== undefined) {
+        try { const amount = pricePaisa(r.total); return { item_id: r.item, qtyMilli, unit_cost: costOfOne(amount, qtyMilli), amount }; }
+        catch { throw new EngineError("item", "Enter a cost on every row"); }
+      }
       let price: number;
       try { price = pricePaisa(r.price); } catch { throw new EngineError("item", `Enter a ${buying(q.kind) ? "cost" : "price"} on every row`); }
       return { item_id: r.item, qtyMilli, [buying(q.kind) ? "unit_cost" : "unit_price"]: price };

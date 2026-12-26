@@ -247,6 +247,7 @@ export async function runScenario(
     income_account_id: f.byCode[4020],
   });
   const items = [f.item, secondItem.id as string],
+    bills = [uid(), uid()],
     cash = f.byRole.cash!,
     bank = f.byCode[1010]!,
     income = f.byCode[4010]!;
@@ -303,6 +304,10 @@ export async function runScenario(
       ],
     };
   };
+  const live = (kind?: EntryKind) =>
+    state.entries.filter(
+      (e) => !e.deleted_at && e.kind !== "close" && (!kind || e.kind === kind),
+    );
   const randomPost = (
     kind = pick(kinds),
     date = `2020-${String(1 + Math.floor(rng() * 6)).padStart(2, "0")}-${String(10 + Math.floor(rng() * 15)).padStart(2, "0")}`,
@@ -330,7 +335,8 @@ export async function runScenario(
         return post(
           kind,
           {
-            items: [{ item_id: item, qtyMilli, unit_cost: a }],
+            // Half the purchases carry the price of the whole row.
+            items: [{ item_id: item, qtyMilli, unit_cost: a, ...(rng() < 0.5 ? { amount: amount() } : {}) }],
             person_id: pick(people.supplier),
           },
           date,
@@ -342,6 +348,8 @@ export async function runScenario(
             amount: a,
             expense_account_id: f.byCode[5020],
             person_id: pick(people.supplier),
+            // Some record a monthly bill; a second one for the same month is refused.
+            ...(rng() < 0.4 ? { bill_id: pick(bills), bill_month: date.slice(0, 7) } : {}),
           },
           date,
         );
@@ -395,12 +403,20 @@ export async function runScenario(
         return post(kind, { item_id: item, qtyMilli, unit_cost: a }, date);
       // Returns cover refunds and both settlement thresholds (dues first, then advance).
       case "sale_return": {
+        // A third return a known sale, often with the same item on two rows.
+        const sales = live("sale").filter((e) => Array.isArray(object(e.input).items));
+        if (sales.length && rng() < 0.34) {
+          const sale = pick(sales), i = object(inputFromSql(sale.input)), row = object((i.items as unknown[])[0]);
+          const back = { item_id: row.item_id, qtyMilli: pick([125, 500, Number(row.qtyMilli)]), unit_price: row.unit_price };
+          return post(kind, { items: rng() < 0.5 ? [back, { ...back }] : [back], sale_id: sale.id, person_id: i.person_id ?? null, money_account_id: i.money_account_id ?? null },
+            sale.date > date ? sale.date : date);
+        }
         const settle = rng() < 0.5 ? { money_account_id: cash } : { person_id: pick(people.customer) };
         return post(
           kind,
           rng() < 0.5
             ? { amount: a, income_account_id: income, ...settle }
-            : { items: [{ item_id: item, qtyMilli, unit_price: a }], ...settle },
+            : { items: [{ item_id: item, qtyMilli, unit_price: rng() < 0.7 ? 1 + Math.floor(rng() * 1500) : a * 4 }], ...settle },
           date,
         );
       }
@@ -517,10 +533,6 @@ export async function runScenario(
   let editIndex = 0,
     deleteIndex = 0;
   const visits = new Map<EntryKind, number>();
-  const live = (kind?: EntryKind) =>
-    state.entries.filter(
-      (e) => !e.deleted_at && e.kind !== "close" && (!kind || e.kind === kind),
-    );
   const deleted = () =>
     state.entries.filter((e) => e.deleted_at && e.kind !== "close");
   const threshold = (e: Entry) => {
