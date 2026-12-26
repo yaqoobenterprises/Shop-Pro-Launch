@@ -34,7 +34,7 @@ describe("stock and return guards (database)", () => {
 
   it("A4: a counter return cannot bring back more than was sold and not yet returned", async () => {
     const item = await newItem("Paint C");
-    const counter = (qty: number, date: string) => f.post("sale_return", { items: [{ item_id: item, qty, unit_price: 99999 }], money_account_id: f.byRole.cash }, date);
+    const counter = (qty: number, date: string) => f.post("sale_return", { items: [{ item_id: item, qty, unit_price: 1500 }], money_account_id: f.byRole.cash }, date);
     await expect(counter(50, "2020-04-01")).rejects.toThrow(/Only 0 Paint C sold and not yet returned/);
     await buy(item, 3, 1000, "2020-04-02");
     await sell(item, 2, 1500, "2020-04-03");

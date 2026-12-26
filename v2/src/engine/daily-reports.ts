@@ -137,8 +137,9 @@ export function previewDraft(book: Book, draft: Draft, editing = false) {
   const lines = copy.lines.get(entry.id) ?? [];
   return { entry, lines, debit: sum(lines.map(l => l.debit)), credit: sum(lines.map(l => l.credit)) };
 }
-export function itemRowTotals(rows: { qtyMilli: number; price: number }[]) {
-  const amounts = rows.map(r => valueAt(r.qtyMilli, r.price));
+/** A row bought for one price (12 for Rs 1,000) is worth that amount; any other row is quantity times price. */
+export function itemRowTotals(rows: { qtyMilli: number; price: number; amount?: number }[]) {
+  const amounts = rows.map(r => r.amount ?? valueAt(r.qtyMilli, r.price));
   return { amounts, total: sum(amounts) };
 }
 export function itemDefaultCost(book: Book, item: string, date: string) {
@@ -163,6 +164,14 @@ export function personStatement(book: Book, person: Person, p: Period) {
   const volume = sum([...book.entries.values()].filter(e => !e.deleted_at && e.person_ids.includes(person.id) && e.date >= fyStart && e.date <= book.today &&
     (person.kind === "customer" ? e.kind === "sale" : person.kind === "supplier" ? ["purchase", "expense"].includes(e.kind) : e.kind === "loan_in") && (person.kind === "lender" || !object(e.input).money_account_id)).map(e => e.amount));
   return { rows: rows.map((r, i) => ({ ...r, account_id: i ? lines[i - 1]!.account_id : null })), closing: rows.at(-1)!.balance, volume };
+}
+/** The most one sale put into an income account in the 30 days up to a date: what a return is measured against. */
+export function biggestSale(book: Book, account: string, date: string): number {
+  const from = iso(new Date(Date.parse(date) - 29 * 86400000));
+  let most = 0;
+  for (const e of book.entries.values()) if (e.kind === "sale" && !e.deleted_at && e.date >= from && e.date <= date)
+    most = Math.max(most, sum((book.lines.get(e.id) ?? []).filter(l => l.account_id === account).map(l => l.credit)));
+  return most;
 }
 export function percentageChange(now: number, before: number): number | null {
   return before ? safe(round((BigInt(now) - BigInt(before)) * 100n, BigInt(Math.abs(before)))) : null;

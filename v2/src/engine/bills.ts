@@ -16,10 +16,10 @@ export function billAmount(bill: Bill, month: string): number | null {
   return bill.next_from && bill.next_amount !== null && firstOf(month) >= bill.next_from ? bill.next_amount : bill.amount;
 }
 
-/** The expense that recorded a bill for a month, if there is one. */
-export function billEntry(book: Book, bill: string, month: string): Entry | undefined {
+/** The expense that recorded a bill for a month, if there is one. `except` leaves out the entry being checked. */
+export function billEntry(book: Book, bill: string, month: string, except?: string): Entry | undefined {
   for (const e of book.entries.values()) {
-    if (e.deleted_at || e.kind !== "expense") continue;
+    if (e.deleted_at || e.kind !== "expense" || e.id === except) continue;
     const i = object(e.input);
     if (i.bill_id === bill && i.bill_month === month) return e;
   }
