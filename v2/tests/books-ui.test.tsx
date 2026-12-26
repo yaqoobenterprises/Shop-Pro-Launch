@@ -75,3 +75,15 @@ it("security enrol, verify, current-code removal and password errors use Auth wi
   fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "wrong-password" } }); fireEvent.change(screen.getByLabelText("New password"), { target: { value: "new-password" } }); await userEvent.click(screen.getByRole("button", { name: "Change password" }));
   expect(password).toHaveBeenCalledWith("wrong-password", "new-password"); expect(await screen.findByText("Current password is wrong")).toBeTruthy();
 });
+it("close books starts at the end of last month and spells out what closing does", async () => {
+  await mount("settings&tab=books"); expect(await screen.findByText(/Closing stops anyone adding or changing entries/)).toBeTruthy();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date()), picked = screen.getByLabelText(/^Close through/).textContent!;
+  expect(new Date(`${picked} UTC`).toISOString().slice(0, 7) < today.slice(0, 7)).toBe(true);
+});
+it("work left unsent for hours is announced above the page, and clears once it is sent", async () => {
+  const s = await mount("items"); await screen.findByRole("table", { name: "Items" });
+  await act(async () => { await s.local.update(state => { state.outbox.push({ op_id: "old", fn: "save_profile", args: { p: { name: "Owner" } }, created_at: new Date(Date.now() - 3 * 3600_000).toISOString(), status: "queued", attempts: 0 }); }); });
+  expect(await screen.findByText(/1 change is only on this device since/)).toBeTruthy();
+  await act(async () => { await s.local.update(state => { state.outbox = []; }); });
+  await waitFor(() => expect(screen.queryByText(/only on this device/)).toBeNull());
+});

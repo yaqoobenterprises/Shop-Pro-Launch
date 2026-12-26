@@ -155,7 +155,7 @@ Cards on screen when the page opens rise in, in reading order. Cards further dow
 3. `main-side` row: **Money in and out**, one donut with Came in / Went out and the income − expenses = net equation, beside **To pay** (the same as To collect, by days since the bill; Pay on hover).
 4. `main-side` row: **Recent transactions** (the latest 7; click opens the receipt) beside **Cash and bank** (each account with its share, came in and went out today, and a "Cash in hand is low" nudge below Rs 1,000 that moves money from the bank).
 
-Receive and Pay open a small dialog that posts the same Payment in / Payment out entry as Quick entry. New entry (sidebar button, N, the phone's floating button) opens a drawer with the full Quick entry form.
+Receive and Pay open a small dialog that posts the same Payment in / Payment out entry as Quick entry. New entry (sidebar button, N, the phone's bottom bar) opens a drawer with the full Quick entry form.
 
 ## 3b. Quick entry
 

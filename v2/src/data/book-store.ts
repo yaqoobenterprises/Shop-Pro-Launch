@@ -179,6 +179,14 @@ function pendingMaster(state: LocalState, item: OutboxItem) {
     } as Organization;
   }
 }
+/** Today's date where the business is, whatever this device's own time zone. */
+const businessDay = (timeZone: string) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 export function project(source: LocalState): {
   book: Book | null;
   held: Set<string>;
@@ -204,12 +212,7 @@ export function project(source: LocalState): {
       })) ?? [],
   );
   let now = organization.updated_at;
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: organization.timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = businessDay(organization.timezone);
   const book = new Book(
     {
       organization: state.organizations[0]!,
@@ -269,6 +272,8 @@ export function persistProjection(state: LocalState) {
 function financialKey(book: Book | null) {
   return book
     ? JSON.stringify([
+        // The day is part of the books: at midnight every "today" figure and form changes.
+        book.today,
         book.organization,
         [...book.accounts],
         [...book.people],
@@ -303,6 +308,7 @@ function reuseRows(previous: Book, next: Book) {
 export class BookStore extends Atom<Book | null> {
   private signature = "";
   private unsubscribe: () => void;
+  private day: ReturnType<typeof setInterval>;
   constructor(
     readonly store: LocalStore,
     private kick: () => void = () => {},
@@ -311,6 +317,19 @@ export class BookStore extends Atom<Book | null> {
     super(null);
     this.unsubscribe = store.subscribe(() => this.refresh());
     this.refresh();
+    // The app can stay open overnight. Timers stop while a computer sleeps, so coming back to the tab checks too.
+    this.day = setInterval(this.checkDay, 30000);
+    if (typeof window !== "undefined") window.addEventListener("focus", this.checkDay);
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", this.checkDay);
+  }
+  private checkDay = () => {
+    const book = this.getSnapshot();
+    if (book && businessDay(book.organization.timezone) !== book.today) this.refresh();
+  };
+  /** The business date at this moment, moving the books to it first if the day has just changed. */
+  today(): string {
+    this.checkDay();
+    return this.getSnapshot()?.today ?? "";
   }
   private refresh() {
     const next = project(this.store.getSnapshot()).book,
@@ -323,6 +342,9 @@ export class BookStore extends Atom<Book | null> {
   }
   dispose() {
     this.unsubscribe();
+    clearInterval(this.day);
+    if (typeof window !== "undefined") window.removeEventListener("focus", this.checkDay);
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", this.checkDay);
   }
   async post(draft: Draft): Promise<string> {
     return this.entryWrite("post_entry", draft.id, draft);
