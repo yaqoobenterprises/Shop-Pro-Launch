@@ -176,7 +176,8 @@ const purchase = z
   .object({
     items: z
       .array(
-        z.object({ item_id: id, qtyMilli, unit_cost: price }).passthrough(),
+        // amount: what the whole row cost; it wins over unit_cost, the rounded cost of one.
+        z.object({ item_id: id, qtyMilli, unit_cost: price.optional(), amount: price.optional() }).passthrough(),
       )
       .min(1),
     ...person,
@@ -187,10 +188,10 @@ const purchase = z
       (!!i.money_account_id || !!i.person_id) &&
       i.items.every(
         (r) =>
-          Number.isSafeInteger(r.qtyMilli) && Number.isSafeInteger(r.unit_cost),
+          Number.isSafeInteger(r.qtyMilli) && Number.isSafeInteger(r.amount ?? r.unit_cost),
       ) &&
       i.items.reduce(
-        (n, r) => n + round(BigInt(r.qtyMilli) * BigInt(r.unit_cost), 1000n),
+        (n, r) => n + (r.amount === undefined ? round(BigInt(r.qtyMilli) * BigInt(r.unit_cost!), 1000n) : BigInt(r.amount)),
         0n,
       ) <= 99_999_999_999n,
   );

@@ -3,7 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { Plus, X } from "lucide-react";
 import { useBook, useWorkspace } from "../../data/hooks";
 import type { Book } from "../../engine/book";
-import { itemDefaultCost, itemRowTotals, peopleSummary, popularAccounts, previewDraft } from "../../engine/daily-reports";
+import { biggestSale, itemDefaultCost, itemRowTotals, peopleSummary, popularAccounts, previewDraft } from "../../engine/daily-reports";
 import { accountBalances, stockOnHand } from "../../engine/reports";
 import { lastBillAmount } from "../../engine/bills";
 import { parseQty } from "../../lib/qty";
@@ -15,7 +15,7 @@ import { Picker } from "../../ui/Picker";
 import { PersonAvatar } from "../PersonAvatar";
 import { PersonDrawer, personLabels } from "./PersonDrawer";
 const ItemDrawer = lazy(() => import("../books/ItemDrawer").then(m => ({ default: m.ItemDrawer })));
-import { buying, canCredit, itemsMode, needsPerson, newRow, personKinds, pricePaisa, quickKinds, toDraft, type FormDraft } from "./draft";
+import { buying, canCredit, itemsMode, needsPerson, newRow, personKinds, pricePaisa, quickKinds, toDraft, withTotal, type FormDraft, type ItemRow } from "./draft";
 import { money } from "./shared";
 
 /** One field: its label on the left of the label row, a short hint or the error on the right,
@@ -95,6 +95,8 @@ export function JournalStrip({ q, editing = false }: { q: FormDraft; editing?: b
   </div>;
 }
 
+/** What a buying row comes to while its own total has not been typed. */
+const rowTotal = (r: ItemRow) => { try { return formatMoney(itemRowTotals([{ qtyMilli: parseQty(r.qty), price: pricePaisa(r.price) }]).total); } catch { return ""; } };
 const outKinds = ["expense", "purchase", "pay", "owner_out", "loan_out"];
 /** Which errors a change answers: typing an amount clears "Enter an amount", and so on. */
 const answers: Partial<Record<keyof FormDraft, string[]>> = { amount: ["amount"], rows: ["items", "item", "qty"], mode: ["amount", "items", "item", "qty"], category: ["category"], method: ["account", "person"], account: ["account", "category"], to: ["to"], person: ["person"], date: ["date"], memo: ["memo"] };
@@ -127,12 +129,17 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
   const bal = (id: string) => money(balances.get(id) ?? 0);
   const lastBill = q.bill ? lastBillAmount(book, q.bill.id) : null;
   let totals: ReturnType<typeof itemRowTotals> | null = null;
-  try { totals = itemRowTotals(q.rows.map(r => ({ qtyMilli: parseQty(r.qty), price: pricePaisa(r.price) }))); } catch { /* Incomplete rows have no financial total. */ }
+  try { totals = itemRowTotals(q.rows.map(r => buying(q.kind) && r.total !== undefined ? { qtyMilli: parseQty(r.qty), price: 0, amount: pricePaisa(r.total) } : { qtyMilli: parseQty(r.qty), price: pricePaisa(r.price) })); } catch { /* Incomplete rows have no financial total. */ }
   function selectItem(key: string, item: string) {
     const current = writes?.getSnapshot() ?? book, it = current.items.get(item);
     const price = it ? buying(q.kind) ? itemDefaultCost(current, item, q.date) : it.sale_price : 0;
-    patch({ rows: q.rows.map(r => r.key === key ? { ...r, item, qty: r.qty || "1", price: formatMoney(price) } : r) });
+    patch({ rows: q.rows.map(r => r.key === key ? { ...r, item, qty: r.qty || "1", price: formatMoney(price), total: undefined } : r) });
   }
+  const setRow = (key: string, change: Partial<ItemRow>) => patch({ rows: q.rows.map(r => r.key === key ? withTotal({ ...r, ...change }) : r) });
+  // A refund by amount has no sale to check against, so an unusually big one is pointed out, never blocked.
+  const refund = q.kind === "sale_return" && !itemMode ? parseAmount(q.amount) : null;
+  const biggest = useMemo(() => q.kind === "sale_return" && q.category ? biggestSale(book, q.category, q.date) : 0, [book, q.kind, q.category, q.date]);
+  const bigRefund = !!refund?.ok && refund.paisa > biggest;
 
   /* Cash, then up to two banks as their own buttons; a third bank or more sits behind "Other bank". */
   const shownBank = banks.find(b => q.method === "bank" && b.id === q.account) ?? banks[0];
@@ -176,15 +183,16 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
     if (itemMode) parts.push(<div key="items" className={`items full${errors.items ? " err" : ""}`}>
       <div className="f-head"><span className="f-lbl">Items</span>{errors.items ? <span className="f-err" role="alert">{errors.items}</span>
         : selling ? <button type="button" className="linkish" onClick={() => patch({ mode: "amount" })}>Amount only</button>
-        : <span className="f-side">Cost is what you paid per unit</span>}</div>
+        : <span className="f-side">Type the cost of one, or the row total</span>}</div>
       <div className="it-grid it-head" aria-hidden="true"><span>Item</span><span>Qty</span><span>{buying(q.kind) ? "Cost" : "Price"}</span><span>Total</span><span /></div>
       <div className="it-rows">{q.rows.map((r, index) => <div className="it-grid it-row" key={r.key}>
         <Picker label={`Item ${index + 1}`} placeholder="Choose item" value={r.item} onValueChange={v => selectItem(r.key, v)} addLabel="New item" onAdd={() => setNewItem(r.key)}
           options={[...book.items.values()].filter(i => !i.archived_at || i.id === r.item).map(i => ({ value: i.id, label: i.name,
             meta: `${money(buying(q.kind) ? itemDefaultCost(book, i.id, q.date) : i.sale_price)} · ${stock.find(s => s.item_id === i.id)?.qty ?? "0"} ${i.unit}` }))} />
-        <input className="ctl number" aria-label={`Quantity ${index + 1}`} inputMode="decimal" autoComplete="off" placeholder="1" value={r.qty} onChange={e => patch({ rows: q.rows.map(row => row.key === r.key ? { ...row, qty: e.target.value } : row) })} />
-        <input className="ctl number" aria-label={`${buying(q.kind) ? "Cost" : "Price"} ${index + 1}`} inputMode="decimal" autoComplete="off" placeholder="0" value={r.price} onChange={e => patch({ rows: q.rows.map(row => row.key === r.key ? { ...row, price: e.target.value } : row) })} />
-        <span className={`it-total number${totals?.amounts[index] === undefined ? " empty" : ""}`}>{totals?.amounts[index] === undefined ? "—" : formatMoney(totals.amounts[index]!)}</span>
+        <input className="ctl number" aria-label={`Quantity ${index + 1}`} inputMode="decimal" autoComplete="off" placeholder="1" value={r.qty} onChange={e => setRow(r.key, { qty: e.target.value })} />
+        <input className="ctl number" aria-label={`${buying(q.kind) ? "Cost" : "Price"} ${index + 1}`} inputMode="decimal" autoComplete="off" placeholder="0" value={r.price} onChange={e => setRow(r.key, { price: e.target.value, total: undefined })} />
+        {buying(q.kind) ? <><span className="it-sum-label" aria-hidden="true">Row total</span><input className="ctl number it-sum" aria-label={`Total ${index + 1}`} inputMode="decimal" autoComplete="off" placeholder="Total" value={r.total ?? rowTotal(r)} onChange={e => setRow(r.key, { total: e.target.value })} /></>
+        : <span className={`it-total number${totals?.amounts[index] === undefined ? " empty" : ""}`}>{totals?.amounts[index] === undefined ? "—" : formatMoney(totals.amounts[index]!)}</span>}
         <button type="button" className="it-x" aria-label={`Remove item ${index + 1}`} hidden={q.rows.length === 1} onClick={() => patch({ rows: q.rows.filter(row => row.key !== r.key) })}><X aria-hidden="true" /></button>
       </div>)}</div>
       <div className="it-foot"><Button variant="ghost" size="sm" onClick={() => patch({ rows: [...q.rows, newRow()] })}><Plus aria-hidden="true" />Add item</Button><span className="sum">Total <strong className="number">{totals ? money(totals.total) : "—"}</strong></span></div>
@@ -203,7 +211,8 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
       if (category) {
         const current = accounts.find(a => a.id === q.category), top = accounts.slice(0, 3);
         const shown = !current || top.some(a => a.id === current.id) ? top : [...top.slice(0, 2), current];
-        parts.push(<F key="cat" full group label={selling ? "Income account" : "Expense account"} error={errors.category}>
+        parts.push(<F key="cat" full group label={selling ? "Income account" : "Expense account"} error={errors.category}
+          side={bigRefund ? <span className="tone-warn" role="status">Bigger than any sale in 30 days</span> : undefined}>
           <div className="chips">{shown.map(a => <button type="button" className="chip" key={a.id} aria-pressed={q.category === a.id} onClick={() => patch({ category: a.id })}>{a.name}</button>)}
             <Picker className="chip-pick" display="All accounts" label={selling ? "Choose income account" : "Choose expense account"} value={q.category} onValueChange={category => patch({ category })} options={accounts.map(a => ({ value: a.id, label: a.name, meta: String(a.code) }))} />
           </div>

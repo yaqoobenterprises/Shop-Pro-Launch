@@ -59,6 +59,8 @@ export function receiptOf(book: Book, entry: Entry) {
     ? items.map(row => {
       const item = book.items.get(String(row.item_id)), qtyMilli = Number(row.qtyMilli), price = Number(row.unit_price ?? row.unit_cost ?? 0);
       const known = Number.isSafeInteger(qtyMilli) && Number.isSafeInteger(price);
+      // Bought for one price: the cost of one is rounded, so the receipt shows only the quantity and the amount.
+      if (!("unit_price" in row) && Number.isSafeInteger(row.amount)) return { label: item?.name ?? "Item", detail: `${formatQty(qtyMilli)} ${item?.unit ?? ""}`.trim(), amount: Number(row.amount) };
       return { label: item?.name ?? "Item", detail: known ? `${formatQty(qtyMilli)} ${item?.unit ?? ""} × ${formatMoney(price)}`.replace(/\s+×/, " ×") : undefined,
         amount: known ? valueAt(qtyMilli, price) : 0 };
     })
