@@ -14,7 +14,8 @@ import { Input } from "../../ui/Input";
 import { Button } from "../../ui/Button";
 import { toast } from "../../ui/Toast";
 import { pricePaisa } from "../daily/draft";
-import { money } from "./common";
+import { money, useFollowToday } from "./common";
+import { KeptDraft } from "../daily/KeptDraft";
 type Row = { id: string; account: string; person: string; debit: string; credit: string };
 const blank = (): Row => ({ id: crypto.randomUUID(), account: "", person: "", debit: "", credit: "" });
 const rowsFrom = (input: unknown): Row[] => Array.isArray(object(input).lines) ? (object(input).lines as unknown[]).map(raw => { const r = object(raw); return { id: crypto.randomUUID(), account: String(r.account_id ?? ""), person: String(r.person_id ?? ""), debit: r.debit ? formatMoney(Number(r.debit)) : "", credit: r.credit ? formatMoney(Number(r.credit)) : "" }; }) : [blank(), blank()];
@@ -24,6 +25,7 @@ export function JournalDrawer({ entry, rejected, onClose }: { entry?: Entry; rej
   const source = rejected && !conflict ? { input: inputFromSql(request.input), date: String(request.date ?? book.today), memo: String(request.memo ?? "") } : entry;
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(source?.input));
   const [date, setDate] = useState(source?.date ?? book.today), [memo, setMemo] = useState(source?.memo ?? ""), [error, setError] = useState(""), [busy, setBusy] = useState(false), [deleting, setDeleting] = useState(false);
+  useFollowToday(book.today, date, setDate, !entry && !rejected);
   const id = useRef(entry?.id ?? crypto.randomUUID()), created = useRef(new Date().toISOString()), guard = useRef(false);
   const serverVersion = useRef(entry?.version);
   useEffect(() => { if (conflict && entry && serverVersion.current !== entry.version) { setRows(rowsFrom(entry.input)); setDate(entry.date); setMemo(entry.memo); serverVersion.current = entry.version; } }, [entry, conflict]);
@@ -45,7 +47,7 @@ export function JournalDrawer({ entry, rejected, onClose }: { entry?: Entry; rej
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save. Try again."); } finally { guard.current = false; setBusy(false); }
   }
   return <Drawer title={rejected ? "Review journal entry" : entry ? "Edit journal entry" : "New journal entry"} size="lg" open onOpenChange={v => { if (!v && !busy) onClose(); }} footer={<>{(entry || rejected) && <Button variant="danger" disabled={busy} onClick={() => setDeleting(true)}>{rejected ? "Discard" : "Delete"}</Button>}<Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" loading={busy} disabled={!totals?.balanced} onClick={() => void save()}>{rejected ? "Post again" : entry ? "Save" : "Post"}</Button></>}>
-    {rejected && <p className="review-message" role="alert">{conflict ? "Someone else changed this entry. Your changes are kept below" : rejected.error?.message}</p>}{conflict && <textarea className="kept-journal" aria-label="Your original draft" readOnly value={JSON.stringify(request, null, 2)} />}<form className="stack" onSubmit={e => { e.preventDefault(); if (totals?.balanced) void save(); }}>{error && <p className="error" role="alert">{error}</p>}
+    {rejected && <p className="review-message" role="alert">{conflict && rejected.fn === "update_entry" ? "Someone else changed this entry. Your changes are kept below" : rejected.error?.message}</p>}{conflict && rejected.fn === "update_entry" && <KeptDraft book={book} rejected={rejected} busy={busy} onUse={() => { setRows(rowsFrom(inputFromSql(request.input))); setDate(String(request.date ?? date)); setMemo(String(request.memo ?? "")); toast("Your changes are in the form"); }} />}<form className="stack" onSubmit={e => { e.preventDefault(); if (totals?.balanced) void save(); }}>{error && <p className="error" role="alert">{error}</p>}
       <Field label="Date"><DateInput value={date} onValueChange={setDate} /></Field><Field label="Note"><Input value={memo} maxLength={200} onChange={e => setMemo(e.target.value)} /></Field>
       {rows.map((r, n) => <div className="journal-input-row" key={r.id}><Field label={`Account ${n + 1}`}><Picker label={`Choose account ${n + 1}`} value={r.account} onValueChange={account => setRow(r.id, { account, person: "" })} options={[...book.accounts.values()].filter(a => a.role !== "inventory" && (!a.archived_at || a.id === r.account)).map(a => ({ value: a.id, label: a.name, meta: a.code ? String(a.code) : "Waiting to sync" }))} /></Field>
         {book.accounts.get(r.account)?.control && <Field label={`Person ${n + 1}`}><Picker label={`Choose person ${n + 1}`} value={r.person} onValueChange={person => setRow(r.id, { person })} options={[...book.people.values()].filter(p => p.kind === book.accounts.get(r.account)?.control && !p.archived_at).map(p => ({ value: p.id, label: p.name }))} /></Field>}

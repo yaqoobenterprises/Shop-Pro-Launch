@@ -12,7 +12,7 @@ import { Button } from "../../ui/Button";
 import { AmountInput } from "../../ui/AmountInput";
 import { toast } from "../../ui/Toast";
 import { pricePaisa } from "../daily/draft";
-import { money } from "./common";
+import { money, useFollowToday } from "./common";
 
 /** True while an item has no entries at all, so opening stock is still the right way to add what was already there. */
 export function canAddOpeningStock(book: Book, itemId: string): boolean {
@@ -48,6 +48,7 @@ export function OpeningStockDrawer({ itemId, onClose }: { itemId: string; onClos
   const book = useBook(b => b)!, { book: writes } = useWorkspace(), item = book.items.get(itemId);
   const [qty, setQty] = useState(""), [cost, setCost] = useState(""), [date, setDate] = useState(book.today);
   const [error, setError] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false);
+  useFollowToday(book.today, date, setDate);
   const id = useRef(crypto.randomUUID()), guard = useRef(false);
   async function post() {
     if (guard.current || !writes) return; guard.current = true; setBusy(true); setError({});

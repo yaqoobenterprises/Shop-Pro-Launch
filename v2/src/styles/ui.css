@@ -988,6 +988,8 @@ tr.final {
     display: block;
     height: auto;
     padding: 0;
+    /* The row draws the one line between entries, not each cell. */
+    border-bottom: 0;
     min-width: 0;
   }
   table[data-mobile="list"] td[data-m="title"] {

@@ -15,6 +15,7 @@ import { Link, useRoute, useRouter } from "./navigation";
 import { pages } from "./router";
 import { useThemeToggle } from "./ThemeButton";
 import { SyncIndicator } from "./SyncIndicator";
+import { WaitingNotice, keepLocalData } from "./WaitingNotice";
 import { authMessage } from "./auth-errors";
 import { openNewEntry, useNewEntryOpen } from "./daily/new-entry";
 import { duesList, peopleSummary } from "../engine/daily-reports";
@@ -64,6 +65,7 @@ export function Shell({ title, children, onReview }: { title: string; children: 
     const node = sentinel.current; if (!node || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(([e]) => setScrolled(!e!.isIntersecting)); io.observe(node); return () => io.disconnect();
   }, []);
+  useEffect(() => { void keepLocalData(); }, []);
   async function requestOut() { const n = await pending(); setCount(n); if (n) setOut(true); else await finish(false); }
   async function requestRemove() { setCount(await pending()); setError(""); setRemove(true); }
   async function finish(removing: boolean) {
@@ -138,7 +140,7 @@ export function Shell({ title, children, onReview }: { title: string; children: 
   return <div className="app-shell"><a className="skip-link" href="#page-title">Skip to content</a>
     <aside className="sidebar" aria-label="Workspace"><Link href="/overview" className="brand-link"><Brand /></Link>{businessCard}<button type="button" className="nav-cta" aria-keyshortcuts="N" onClick={newEntry}><Plus aria-hidden="true" />New entry<kbd aria-hidden="true">N</kbd></button>{navigation()}{account}</aside>
     <header className="mobile-topbar"><Button variant="ghost" iconOnly aria-label="Open navigation" onClick={() => { captureRoute(true); setDrawer(true); }}><MenuIcon /></Button>{businessHeader}<Button variant="ghost" iconOnly aria-label="Search" onClick={() => openPalette(true)}><Search /></Button>{account}</header>
-    <main className="workspace-content"><div ref={sentinel} className="scroll-sentinel" aria-hidden="true" /><div className={`page-header${scrolled ? " scrolled" : ""}`}><div className="title-block"><h1 id="page-title" tabIndex={-1}>{title}</h1>{book && <span className="today">{todayFormat.format(Date.parse(`${book.today}T00:00:00Z`))}</span>}</div><button type="button" className="desktop-search tool" aria-label="Search people, entries and actions" aria-keyshortcuts="Control+K" onClick={() => openPalette(true)}><Search aria-hidden="true" /><span className="hint" aria-hidden="true"><span className="hint-a">Search</span><SearchHint book={book} /></span><kbd>Ctrl K</kbd></button><div id="page-actions" className="row page-actions" /><button type="button" className="tool icon theme-tool" aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} onClick={toggle}>{dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}</button>{palette && <Suspense fallback={null}><CommandPalette open onOpenChange={openPalette} onCloseAutoFocus={focusAfterNavigation} items={commands} trigger={false} /></Suspense>}</div><div className="page-body">{error && !remove && !out && <p role="alert" className="error">{error}</p>}{children}</div></main>
+    <main className="workspace-content"><div ref={sentinel} className="scroll-sentinel" aria-hidden="true" /><div className={`page-header${scrolled ? " scrolled" : ""}`}><div className="title-block"><h1 id="page-title" tabIndex={-1}>{title}</h1>{book && <span className="today">{todayFormat.format(Date.parse(`${book.today}T00:00:00Z`))}</span>}</div><button type="button" className="desktop-search tool" aria-label="Search people, entries and actions" aria-keyshortcuts="Control+K" onClick={() => openPalette(true)}><Search aria-hidden="true" /><span className="hint" aria-hidden="true"><span className="hint-a">Search</span><SearchHint book={book} /></span><kbd>Ctrl K</kbd></button><div id="page-actions" className="row page-actions" /><button type="button" className="tool icon theme-tool" aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} onClick={toggle}>{dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}</button>{palette && <Suspense fallback={null}><CommandPalette open onOpenChange={openPalette} onCloseAutoFocus={focusAfterNavigation} items={commands} trigger={false} /></Suspense>}</div><div className="page-body"><WaitingNotice />{error && !remove && !out && <p role="alert" className="error">{error}</p>}{children}</div></main>
     {route.path !== "/entry" && <div className="mobile-new"><button type="button" className="fab" onClick={newEntry}><Plus aria-hidden="true" />New entry</button></div>}
     {newEntryOpen && <Suspense fallback={null}><NewEntryHost /></Suspense>}
     {drawer && <Drawer title="Navigation" onCloseAutoFocus={focusAfterNavigation} open={drawer} onOpenChange={setDrawer}><div className="drawer-navigation"><Brand />{navigation()}</div></Drawer>}

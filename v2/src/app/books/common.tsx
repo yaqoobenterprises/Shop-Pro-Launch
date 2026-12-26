@@ -5,7 +5,7 @@ import { pendingCount } from "../../engine/daily-reports";
 import { formatMoney } from "../../lib/money";
 import { PendingNote, dateLabel, useQuery, queryPeriod, periodQuery } from "../daily/shared";
 import { PeriodPicker } from "../../ui/PeriodPicker";
-export { money, dateLabel, HeaderActions, EntryNumber, PendingNote, useQuery } from "../daily/shared";
+export { money, dateLabel, HeaderActions, EntryNumber, PendingNote, useQuery, useFollowToday } from "../daily/shared";
 export function ReportPeriod() {
   const book = useBook(b => b)!, { params, set } = useQuery();
   return <PeriodPicker value={queryPeriod(params, book.today)} fyStartMonth={book.organization.fy_start_month} onValueChange={p => set(periodQuery(p))} />;

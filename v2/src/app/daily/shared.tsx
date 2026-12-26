@@ -32,6 +32,14 @@ export function queryPeriod(params: URLSearchParams, today: string): Period {
 export function periodQuery(p: Period) {
   return p.to === "9999-12-31" ? { period: "all", from: null, to: null } : { period: null, from: p.from, to: p.to };
 }
+/** Keeps an open form on "today" when the day changes under it. Pass on = false for an entry being edited. */
+export function useFollowToday(today: string, date: string, setDate: (date: string) => void, on = true) {
+  const shown = useRef(today);
+  useEffect(() => {
+    const before = shown.current; shown.current = today;
+    if (on && before !== today && date === before) setDate(today);
+  }, [today, date, setDate, on]);
+}
 export function PendingNote({ count }: { count: number }) { return count ? <p className="meta pending-note">Includes {count} pending {count === 1 ? "entry" : "entries"}</p> : null; }
 export function EntryNumber({ entry }: { entry: Entry }) { return entry.pending ? <span className="pending-number" role="img" aria-label="Waiting to sync"><Clock3 aria-hidden="true" /></span> : <>#{entry.no}</>; }
 export function useChanged(entries: Entry[]) {

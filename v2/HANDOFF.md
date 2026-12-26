@@ -135,6 +135,16 @@ npx playwright test          # about 150 screen, axe, phone and production-build
    - after about a week, delete the v1 code at the repo root.
 4. **When users grow:** custom SMTP, email confirmation and CAPTCHA on sign-up, a paid Supabase plan (leaked-password protection, email templates), and maybe a custom domain.
 
+### Agreed after the full review (26 Dec 2026)
+
+Jamal agreed to these, in this order. Database changes still need his yes each time.
+
+1. **Built, not released:** the open app moves to the new day by itself; phone layout; close books suggests the end of last month; a readable conflict screen; a warning when work waits unsent for two hours, and a request to the browser to keep local data.
+2. **Database guards:** returns (same item on two rows, counter return then linked return, return price above the sale), one entry per bill per month, purchase by row total. Also a weekly automatic restore test of the backup.
+3. **Screens:** every income category as a button in Quick entry with its usual notes; a shorter Overview that shows Drawings and real cash; an A4 print design for statements and reports; accounting pages grouped in the menu; a switch that hides stock.
+4. **Speed and cleanup:** the local store writes only changed rows; tag and then remove the v1 code.
+5. **New:** daily cash count, part payment on a sale, WhatsApp reminder and app icon.
+
 ## 10. Release checklist (every time)
 
 1. Feature or fix PR into `v2-foundation`, CI green, then merge it (Claude may merge into `v2-foundation`).

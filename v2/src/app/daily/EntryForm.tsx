@@ -163,7 +163,7 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
       options={people.rows.filter(r => r.person.kind === kind && (!r.person.archived_at || r.person.id === q.person)).map(r => ({ value: r.person.id, label: r.person.name, icon: <PersonAvatar person={r.person} size={24} />,
         meta: r.balance ? `${money(Math.abs(r.balance))} ${r.balance > 0 ? "due" : "owed"}` : r.person.phone ?? "" }))} />
   </F> : null;
-  const dateField = <F label="Date" error={errors.date}><DateInput friendly value={q.date} label="Date" onValueChange={date => patch({ date })} /></F>;
+  const dateField = <F label="Date" error={errors.date} side={!editing && q.date !== book.today ? <span className="tone-warn">Not today</span> : undefined}><DateInput friendly value={q.date} label="Date" onValueChange={date => patch({ date })} /></F>;
   const noteField = (full: boolean) => <F label="Note" optional full={full} error={errors.memo}>
     <input className="ctl" maxLength={200} autoComplete="off" placeholder={q.kind === "expense" || q.kind === "purchase" ? "Optional, like a bill number" : "Optional, like who or what it was for"} value={q.memo} onChange={e => patch({ memo: e.target.value })} />
   </F>;

@@ -10,6 +10,7 @@ import { accountBalances } from "../src/engine/reports";
 import { bookPage, sampleBook } from "../src/dev/daily-fixture";
 import { applyPage } from "../src/data/book-store";
 import { ordered } from "../src/data/outbox";
+import { closeNewEntry } from "../src/app/daily/new-entry";
 import { toast, Toast } from "../src/ui/Toast";
 import fixture from "../src/dev/shell-fixture.json";
 vi.mock("../src/ui/Toast", async original => { const m = await original<typeof import("../src/ui/Toast")>(); return { ...m, toast: vi.fn(m.toast) }; });
@@ -22,7 +23,7 @@ beforeAll(async () => {
   await Promise.all([import("../src/app/pages/EntryPage"), import("../src/app/daily/EntryDrawer")]);
 });
 afterEach(async () => {
-  cleanup(); stops.splice(0).reverse().forEach(f => f());
+  act(() => closeNewEntry()); cleanup(); stops.splice(0).reverse().forEach(f => f());
   for (const r of vi.mocked(toast).mock.results) if (typeof r.value === "function") r.value();
   vi.useRealTimers(); vi.clearAllMocks(); vi.restoreAllMocks();
   const dbs = await indexedDB.databases();
@@ -116,13 +117,19 @@ it("rejected review exposes message and Post again creates a fresh request", asy
   await waitFor(() => expect(s.local.getSnapshot().outbox.filter(i => i.status === "queued")).toHaveLength(1));
   expect(s.local.getSnapshot().outbox.find(i => i.status === "queued")!.op_id).not.toMatch(/^91910000/);
 });
-it("conflict opens server version and keeps the user's draft visible to copy", async () => {
+it("conflict opens server version, shows the user's draft in plain words and puts it back on request", async () => {
   const s = await mount("overview"), remote = sampleBook(), page = bookPage(remote), e = page.entries.find(e => e.kind === "sale")!;
   await act(async () => { await s.local.update(state => { applyPage(state, page); state.outbox.push({ op_id: "conflict-ui", fn: "update_entry", attempts: 1, status: "rejected", created_at: "2026-12-20T12:00:00Z", args: { p: { id: e.id, kind: e.kind, date: e.date, memo: "My preserved changes", input: e.input } }, error: { code: "conflict", message: "Changed on another device", retryable: false } }); }); });
   const drawer = await screen.findByRole("dialog", { name: "Review entry" });
   expect(within(drawer).getByText("Someone else changed this entry. Your changes are kept below")).toBeTruthy();
-  expect((within(drawer).getByLabelText("Your original draft") as HTMLTextAreaElement).value).toContain("My preserved changes");
+  const kept = within(drawer).getByRole("region", { name: "Your changes" });
+  expect(within(kept).getByText("My preserved changes")).toBeTruthy();
+  expect(kept.textContent).not.toMatch(/[{}"]|account_id|[0-9a-f]{8}-/);
   expect((within(drawer).getByLabelText("Note") as HTMLInputElement).value).toBe(e.memo);
+  fireEvent.click(within(kept).getByRole("button", { name: "Use my changes" }));
+  expect((within(drawer).getByLabelText("Note") as HTMLInputElement).value).toBe("My preserved changes");
+  fireEvent.click(within(drawer).getByRole("button", { name: "Post again" }));
+  await waitFor(() => expect(s.writes.getSnapshot()!.entries.get(e.id)?.memo).toBe("My preserved changes"));
 });
 it("query filters survive Back and unknown people have a recovery link", async () => {
   const s = await mount("transactions"); await screen.findByLabelText("Search transactions");
@@ -173,4 +180,31 @@ it("the journal shows beside Post entry, worked out live, and Alt+2 switches to 
   fireEvent.keyDown(document, { key: "2", code: "Digit2", altKey: true });
   await waitFor(() => expect(location.search).toContain("kind=expense"));
   expect(screen.getByText("Expense account")).toBeTruthy();
+});
+it.each([["page", "Quick entry"], ["drawer", "New entry"]])("a form left open overnight on the %s posts on the new day, and a picked date stays", async where => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T18:00:00Z") });
+  const s = await mount(where === "page" ? "entry" : "overview");
+  if (where === "drawer") fireEvent.click(screen.getAllByRole("button", { name: /New entry/ })[0]!);
+  const scope = where === "page" ? within(await screen.findByRole("region", { name: "New entry" })) : within(await screen.findByRole("dialog", { name: "New entry" }));
+  expect((await scope.findByLabelText(/^Date:/)).textContent).toBe("Today, 20 Dec");
+  vi.setSystemTime(new Date("2026-12-21T04:00:00Z"));
+  act(() => { window.dispatchEvent(new Event("focus")); });
+  await waitFor(() => expect(scope.getByLabelText(/^Date:/).textContent).toBe("Today, 21 Dec"));
+  expect(scope.queryByText("Not today")).toBeNull();
+  fireEvent.click(scope.getByLabelText(/^Date:/)); fireEvent.click(await screen.findByRole("button", { name: "Yesterday" }));
+  expect(scope.getByText("Not today")).toBeTruthy();
+  vi.setSystemTime(new Date("2026-12-22T04:00:00Z"));
+  act(() => { window.dispatchEvent(new Event("focus")); });
+  await waitFor(() => expect(s.writes.getSnapshot()!.today).toBe("2026-12-22"));
+  expect(scope.getByLabelText(/^Date:/).textContent).toBe("Sun, 20 Dec");
+});
+it("posting right after the computer wakes uses the new day even before the form redraws", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T18:00:00Z") });
+  const s = await mount(), input = await screen.findByLabelText("Amount", { exact: true });
+  fireEvent.change(input, { target: { value: "500" } });
+  vi.setSystemTime(new Date("2026-12-21T04:00:00Z"));
+  fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+  await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));
+  expect([...s.writes.getSnapshot()!.entries.values()][0]?.date).toBe("2026-12-21");
+  await waitFor(() => expect(screen.getByLabelText(/^Date:/).textContent).toBe("Today, 21 Dec"));
 });
