@@ -27,6 +27,8 @@ export function freshDraft(book: Book, kind: EntryKind = "sale", date = book.tod
   return { id: crypto.randomUUID(), created_at: new Date().toISOString(), kind, mode: buying(kind) ? "items" : "amount", amount: "", rows: buying(kind) ? [newRow()] : [],
     category: popularAccounts(book, kind === "expense" ? "expense" : "income")[0]?.id ?? "", method: "cash", account: cash, to: banks[0]?.id ?? "", person: "", date, memo: "" };
 }
+/** A form still on the day it was showing as "Today" moves to the new day; a date the person picked stays. */
+export const followToday = <T extends { date: string }>(q: T, shown: string, today: string): T => today && shown !== today && q.date === shown ? { ...q, date: today } : q;
 export function formFromEntry(book: Book, e: Pick<Entry, "id" | "kind" | "input" | "date" | "memo">): FormDraft {
   const i = object(e.input), rows = Array.isArray(i.items) ? i.items.map(raw => {
     const r = object(raw);

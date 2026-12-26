@@ -10,8 +10,8 @@ import { toast } from "../../ui/Toast";
 import { kindLabels } from "../describe";
 import { EntryForm } from "./EntryForm";
 import { entryError } from "./EntryDrawer";
-import { freshDraft, moreKinds, primaryKinds, quickKinds, toDraft, type FormDraft } from "./draft";
-import { money } from "./shared";
+import { followToday, freshDraft, moreKinds, primaryKinds, quickKinds, toDraft, type FormDraft } from "./draft";
+import { money, useFollowToday } from "./shared";
 import { closeNewEntry, useNewEntryOpen, type NewEntryRequest } from "./new-entry";
 
 /** Rendered once by the shell. The drawer holds the full Quick entry form, so nothing is lost by not opening the page. */
@@ -29,12 +29,13 @@ function NewEntryDrawer({ request, onClose }: { request: NewEntryRequest; onClos
     return { ...fresh, ...(request.from ? { account: request.from } : {}), ...(request.to ? { to: request.to } : {}), ...(request.person ? { person: request.person } : {}), ...(request.amount ? { amount: request.amount } : {}) };
   });
   const [busy, setBusy] = useState(false), [errors, setErrors] = useState<Record<string, string>>({}), guard = useRef(false);
+  useFollowToday(book.today, q.date, date => setQ(old => ({ ...old, date })));
   const setKind = (kind: EntryKind) => { setQ(old => ({ ...freshDraft(book, kind, old.date), amount: old.amount, memo: old.memo })); setErrors({}); };
   async function post() {
     if (guard.current || !writes) return;
     guard.current = true; setBusy(true); setErrors({});
     try {
-      const draft = toDraft(q);
+      const draft = toDraft(followToday(q, book.today, writes.today()));
       await writes.post(draft);
       const entry = writes.getSnapshot()!.entries.get(draft.id)!;
       toast(`${kindLabels[q.kind]} · ${money(entry.amount)}`, { label: "Undo", onClick: () => { void writes.remove(draft.id).then(() => toast("Undone")).catch(e => toast(e.message)); } });

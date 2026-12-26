@@ -15,11 +15,12 @@ import { AmountInput } from "../../ui/AmountInput";
 import { Dialog } from "../../ui/Dialog";
 import { toast } from "../../ui/Toast";
 import { pricePaisa } from "../daily/draft";
-import { money } from "./common";
+import { money, useFollowToday } from "./common";
 export function StockDrawer({ itemId, entry, onClose, onOpening }: { itemId: string; entry?: Entry; onClose: () => void; onOpening?: () => void }) {
   const book = useBook(b => b)!, { book: writes } = useWorkspace(), i = object(entry?.input);
   const [qty, setQty] = useState(entry ? formatQty(Number(i.qtyMilli)) : ""), [cost, setCost] = useState(formatMoney(Number(i.unit_cost ?? itemDefaultCost(book, itemId, book.today))));
   const [date, setDate] = useState(entry?.date ?? book.today), [memo, setMemo] = useState(entry?.memo ?? ""), [error, setError] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [deleting, setDeleting] = useState(false);
+  useFollowToday(book.today, date, setDate, !entry);
   const id = useRef(entry?.id ?? crypto.randomUUID()), created = useRef(new Date().toISOString()), guard = useRef(false);
   function draft() {
     let qtyMilli: number; try { qtyMilli = parseQty(qty); } catch { throw new EngineError("qty", "Enter a quantity with at most 3 decimals"); }

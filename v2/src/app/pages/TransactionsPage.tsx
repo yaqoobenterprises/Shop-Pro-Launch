@@ -1,5 +1,6 @@
 import { PersonName } from "../PersonAvatar";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { useBook, useWorkspace } from "../../data/hooks";
 import type { Entry } from "../../engine/types";
 import { flowTotals } from "../../engine/daily-reports";
@@ -51,11 +52,14 @@ export default function TransactionsPage() {
       { key: "person", label: "Person", mobile: "meta", render: r => r.entry?.person_ids[0] && r.person ? <PersonName id={r.entry.person_ids[0]} name={r.person} /> : r.person }, { key: "via", label: "Paid by", mobile: "hide" },
       { key: "amount", label: "Amount (Rs)", numeric: true, render: r => <span className={r.entry?.deleted_at ? "deleted-entry" : ""}>{r.amount}{r.entry?.deleted_at && <Button size="sm" variant="ghost" onClick={e => { e.stopPropagation(); void writes?.restore(r.entry!.id).then(() => toast("Restored")).catch(e => toast(e.message)); }}>Restore</Button>}</span> },
     ]} />, [data, changed, writes, set]);
+  const [filters, setFilters] = useState(false), narrowed = [type !== "all", showDeleted, params.has("from") || params.has("period")].filter(Boolean).length;
   const active = q || type !== "all" || showDeleted || params.has("from") || params.has("period");
   return <div className="daily-stack">
     <HeaderActions><Button onClick={() => download("transactions.csv", transactionsCsv(book, entries))}>Export CSV</Button></HeaderActions>
-    <div className="daily-toolbar"><div className="filter-chips">{transactionTypes.map(([value, label]) => <button type="button" className="filter-chip" key={value} aria-pressed={type === value} onClick={() => set({ type: value === "all" ? null : value })}>{label}</button>)}</div>
+    <div className={`daily-toolbar tx-toolbar${filters ? " open" : ""}`}><div className="filter-chips">{transactionTypes.map(([value, label]) => <button type="button" className="filter-chip" key={value} aria-pressed={type === value} onClick={() => set({ type: value === "all" ? null : value })}>{label}</button>)}</div>
       <SearchInput ref={input} aria-label="Search transactions" placeholder="Search person, note or #" value={search} onChange={e => { const value = e.target.value; setSearch(value); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => set({ q: value || null }, true), 120); }} />
+      {/* On a phone the filters sit behind this button, so the first entry is near the top. */}
+      <Button className="phone-filters" aria-expanded={filters} onClick={() => setFilters(open => !open)}><SlidersHorizontal aria-hidden="true" />Filters{narrowed ? <span className="count" aria-label={`${narrowed} on`}>{narrowed}</span> : null}</Button>
       <PeriodPicker value={p} fyStartMonth={book.organization.fy_start_month} allDates onValueChange={p => set(periodQuery(p))} />
       <label className="checkbox-label"><input type="checkbox" checked={showDeleted} onChange={e => set({ deleted: e.target.checked ? "1" : null })} />Show deleted</label>
       {active && <Button variant="ghost" onClick={() => { if (timer.current) clearTimeout(timer.current); setSearch(""); set({ q: null, type: null, deleted: null, from: null, to: null, period: null }); }}>Clear</Button>}

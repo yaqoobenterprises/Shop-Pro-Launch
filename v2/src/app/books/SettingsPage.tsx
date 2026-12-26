@@ -14,6 +14,7 @@ import { toast } from "../../ui/Toast";
 import { useRouter } from "../navigation";
 import { authMessage } from "../auth-errors";
 import { useQuery, dateLabel } from "./common";
+import { defaultCloseDate } from "./close-date";
 import { businessBackup, backupName, downloadBackup } from "./backup";
 import { download, transactionsCsv } from "../daily/export";
 import { PhotoButton, PhotoPicker } from "../PhotoPicker";
@@ -78,13 +79,14 @@ function Security() {
   </div>;
 }
 function Books() {
-  const business = useBook(b => b!.organization), sync = useSync(), close = useCloseBooks(), reopen = useReopenBooks(), a = useAction();
-  const [date, setDate] = useState(business.lock_date ?? new Intl.DateTimeFormat("en-CA", { timeZone: business.timezone }).format(new Date())), [confirm, setConfirm] = useState<"close" | "reopen" | null>(null);
+  const business = useBook(b => b!.organization), today = useBook(b => b!.today), sync = useSync(), close = useCloseBooks(), reopen = useReopenBooks(), a = useAction();
+  const [date, setDate] = useState(() => defaultCloseDate(today, business.lock_date)), [confirm, setConfirm] = useState<"close" | "reopen" | null>(null);
   const offline = sync.state === "offline" || !navigator.onLine;
   return <div className="stack"><p>{business.lock_date ? `Books closed through ${dateLabel(business.lock_date)}` : "Books are open"}</p>{a.error && <p className="error" role="alert">{a.error}</p>}
+    <p className="meta">Closing stops anyone adding or changing entries on or before the date you choose. Do it when a month is finished and checked. You can reopen the books later.</p>
     <DateInput label="Close through" value={date} onValueChange={setDate} />{offline && <p role="status">Connect to the internet to close or reopen the books</p>}
     <div className="row"><Button variant="primary" disabled={offline || a.busy} onClick={() => setConfirm("close")}>Close books</Button>{business.lock_date && <Button disabled={offline || a.busy} onClick={() => setConfirm("reopen")}>Reopen</Button>}</div>
-    {confirm && <Dialog title={confirm === "close" ? `Close the books through ${dateLabel(date)}? Entries on or before this date can't be added or changed.` : "Reopen the books?"} open onOpenChange={v => { if (!v && !a.busy) setConfirm(null); }} footer={<><Button disabled={a.busy} onClick={() => setConfirm(null)}>Cancel</Button><Button variant="primary" disabled={offline} loading={a.busy} onClick={() => void a.run(async () => { if (confirm === "close") await close(date); else await reopen(); setConfirm(null); toast(confirm === "close" ? "Closing queued" : "Reopening queued"); })}>Confirm</Button></>}>{a.error && <p className="error" role="alert">{a.error}</p>}</Dialog>}
+    {confirm && <Dialog title={confirm === "close" ? `Close the books through ${dateLabel(date)}? Entries on or before this date can't be added or changed.` : "Reopen the books?"} open onOpenChange={v => { if (!v && !a.busy) setConfirm(null); }} footer={<><Button disabled={a.busy} onClick={() => setConfirm(null)}>Cancel</Button><Button variant="primary" disabled={offline} loading={a.busy} onClick={() => void a.run(async () => { if (confirm === "close") await close(date); else await reopen(); setConfirm(null); toast(confirm === "close" ? "Closing queued" : "Reopening queued"); })}>Confirm</Button></>}>{a.error && <p className="error" role="alert">{a.error}</p>}{confirm === "close" && date >= today && <p className="tone-warn">This closes today as well. You won't be able to add any more entries today.</p>}</Dialog>}
   </div>;
 }
 function Data() {

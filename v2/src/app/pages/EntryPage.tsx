@@ -17,8 +17,8 @@ import { Link } from "../navigation";
 import { describeEntry, kindLabels } from "../describe";
 import { EntryForm, JournalStrip } from "../daily/EntryForm";
 import { entryError } from "../daily/EntryDrawer";
-import { freshDraft, newRow, moreKinds, primaryKinds, quickKinds, returnOf, toDraft } from "../daily/draft";
-import { EntryNumber, HeaderActions, PendingNote, entryTime, money, useChanged, useQuery } from "../daily/shared";
+import { followToday, freshDraft, newRow, moreKinds, primaryKinds, quickKinds, returnOf, toDraft } from "../daily/draft";
+import { EntryNumber, HeaderActions, PendingNote, entryTime, money, useChanged, useFollowToday, useQuery } from "../daily/shared";
 
 /** Quick entry fits one laptop screen: the form on the left, today on the right. Only the Today
  *  list and a long item list scroll, inside their cards; the page itself never does. */
@@ -46,6 +46,7 @@ export default function EntryPage() {
   const [busy, setBusy] = useState(false), [errors, setErrors] = useState<Record<string, string>>({}), guard = useRef(false);
   const [posted, setPosted] = useState<string | null>(null), [shake, setShake] = useState(0);
   const card = useRef<HTMLElement>(null);
+  useFollowToday(book.today, q.date, date => setQ(old => ({ ...old, date })));
   useEffect(() => {
     setQ(old => ({ ...prefill(old.date), amount: amount ?? old.amount, memo: old.memo })); setErrors({});
   }, [kind, person, method, itemId, mode, amount, returnSale?.id, bill?.id, billMonth]);
@@ -66,14 +67,15 @@ export default function EntryPage() {
     if (guard.current || !writes) return;
     guard.current = true; setBusy(true); setErrors({});
     try {
-      const draft = toDraft(q);
+      // Midnight may have passed since the form last drew (a computer waking from sleep): "Today" means the day it is now.
+      const sent = followToday(q, book.today, writes.today()), draft = toDraft(sent);
       await writes.post(draft);
       const entry = writes.getSnapshot()!.entries.get(draft.id)!;
       toast(`${kindLabels[q.kind]} · ${money(entry.amount)}`, { label: "Undo", onClick: () => { void writes.remove(draft.id).then(() => toast("Undone")).catch(e => toast(e.message)); } });
       setPosted(entry.no ? `Posted #${entry.no}` : "Posted");
       if (q.bill) set({ bill: null, month: null }, true);
       // A fresh form of the same type, paid the same way, on the same date.
-      const next = freshDraft(writes.getSnapshot()!, q.kind, q.date);
+      const next = freshDraft(writes.getSnapshot()!, q.kind, sent.date);
       setQ(q.method === "credit" ? next : { ...next, method: q.method, account: q.account, category: q.category });
       focusFirst();
     } catch (e) { setErrors(entryError(e, q.kind)); setShake(n => n + 1); requestAnimationFrame(() => card.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); }
@@ -113,19 +115,18 @@ function TodayCard({ book, entries, totals, onOpen }: { book: Book; entries: Ent
       <div className={`tt net${totals.net < 0 ? " loss" : ""}`}><span>{totals.net < 0 ? "Net loss" : "Net"}</span><strong className="number"><RollingFigure paisa={totals.net} /></strong></div>
     </div>
     <PendingNote count={pendingCount(book, { from: book.today, to: book.today })} />
-    <div className="today-list" role="list">
-      {entries.length ? entries.map(e => {
+    {entries.length ? <ul className="today-list">
+      {entries.map(e => {
         const d = describeEntry(book, e), i = object(e.input), via = book.accounts.get(String(i.money_account_id ?? i.from_account_id ?? ""))?.name;
         const note = e.memo && e.memo !== d.title ? e.memo : "";
         const Icon = glyphs[e.kind] ?? (d.flow === "in" ? ArrowDownLeft : d.flow === "out" ? ArrowUpRight : ArrowLeftRight);
         const figure = formatMoney(d.flow === "out" ? -d.amount : d.amount, { sign: d.flow !== "none" });
-        return <button type="button" role="listitem" key={e.id} className={`trow${changed.has(e.id) ? " fresh" : ""}`} onClick={() => onOpen(e.id)} aria-label={`${e.no ? `#${e.no} ` : ""}${d.title}, ${figure} rupees`}>
+        return <li key={e.id}><button type="button" className={`trow${changed.has(e.id) ? " fresh" : ""}`} onClick={() => onOpen(e.id)} aria-label={`${e.no ? `#${e.no} ` : ""}${d.title}, ${figure} rupees`}>
           <span className={`glyph${d.flow === "in" ? " in" : ""}`} aria-hidden="true"><Icon /></span>
           <span className="t-main"><span className="t-title">{d.title}</span><span className="t-sub">{[entryTime(e), d.who || via, note].filter(Boolean).join("  ·  ")}</span></span>
           <span className={`t-amt number${d.flow === "none" ? " t" : ""}`}>{figure}<small><EntryNumber entry={e} /></small></span>
-        </button>;
-      }) : <div className="today-empty"><strong>No entries today</strong>Post a sale and it shows here.</div>}
-    </div>
+        </button></li>;
+      })}</ul> : <div className="today-list"><div className="today-empty"><strong>No entries today</strong>Post a sale and it shows here.</div></div>}
     <div className="today-foot"><span className="meta">Tap an entry for its receipt</span><Link className="card-link" href={`/transactions?from=${book.today}&to=${book.today}`}>All transactions</Link></div>
   </section>;
 }
