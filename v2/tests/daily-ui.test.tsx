@@ -64,6 +64,7 @@ it("lost local reply retries the original draft id and input before resetting", 
   fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
   await waitFor(() => expect(spy).toHaveBeenCalledTimes(2)); expect(spy.mock.calls[0]?.[0].id).toBe(spy.mock.calls[1]?.[0].id);
   expect(s.local.getSnapshot().outbox).toHaveLength(1);
+  await screen.findByRole("button", { name: "Undo" });
 });
 it("engine field error keeps input and queues nothing", async () => {
   const s = await mount(), input = await screen.findByLabelText("Amount", { exact: true });
