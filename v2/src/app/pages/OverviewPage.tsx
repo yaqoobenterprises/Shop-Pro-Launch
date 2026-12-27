@@ -78,7 +78,7 @@ export default function OverviewPage() {
         <CashCard book={book} report={report} />
       </div>
     </>}
-    {settle && <SettleDialog kind={settle.kind} person={settle.person} owed={settle.owed} onClose={() => setSettle(null)} onSettled={settled(settle.kind, { person: settle.person, amount: settle.owed, days: 0 })} />}
+    {settle && <SettleDialog kind={settle.kind} person={settle.person} onClose={() => setSettle(null)} onSettled={settled(settle.kind, { person: settle.person, amount: settle.owed, days: 0 })} />}
   </div>;
 }
 

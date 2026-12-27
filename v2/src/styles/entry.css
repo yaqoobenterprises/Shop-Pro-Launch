@@ -57,6 +57,7 @@
 .entry-form .ctl { padding: 0 14px; }
 .entry-form .ctl::placeholder { color: var(--ink-3); }
 .entry-form .ctl:hover, .entry-form .pick:not(:disabled):hover { background: color-mix(in srgb, var(--surface-2) 60%, var(--surface-3)); border-color: transparent; }
+.entry-form .ctl[readonly], .entry-form .ctl[readonly]:hover { background: transparent; border-color: var(--surface-3); color: var(--ink-2); }
 .entry-form .ctl:focus-visible, .entry-form .pick:focus-visible, .entry-form .pick[data-state="open"], .entry-form .amt:focus-within {
   outline: none; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 4px var(--focus-ring);
 }

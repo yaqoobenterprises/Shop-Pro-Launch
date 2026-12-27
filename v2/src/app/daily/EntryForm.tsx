@@ -3,9 +3,10 @@ import * as Popover from "@radix-ui/react-popover";
 import { Plus, X } from "lucide-react";
 import { useBook, useWorkspace } from "../../data/hooks";
 import type { Book } from "../../engine/book";
-import { biggestSale, itemDefaultCost, itemRowTotals, peopleSummary, popularAccounts, previewDraft } from "../../engine/daily-reports";
+import { biggestSale, itemDefaultCost, itemRowTotals, paymentDue, peopleSummary, popularAccounts, previewDraft } from "../../engine/daily-reports";
 import { accountBalances, stockOnHand } from "../../engine/reports";
 import { lastBillAmount } from "../../engine/bills";
+import { object } from "../../engine/validation";
 import { parseQty } from "../../lib/qty";
 import { formatMoney, parseAmount } from "../../lib/money";
 import { Button } from "../../ui/Button";
@@ -124,7 +125,9 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
   const accounts = popularAccounts(book, q.kind === "expense" ? "expense" : "income");
   const cash = book.roleAccount("cash");
   const banks = [...book.accounts.values()].filter(a => a.role === "bank" && (!a.archived_at || a.id === q.account || a.id === q.to)).sort((a, b) => a.code - b.code);
-  const due = q.kind === "receive" ? person?.receivable : q.kind === "pay" ? person?.payable : q.kind === "loan_out" ? person?.loan : 0;
+  // What this payment can clear on its own date. While editing, the payment itself is left out.
+  const due = useMemo(() => paymentDue(book, q.kind, q.person, q.date, editing ? q.id : undefined), [book, q.kind, q.person, q.date, q.id, editing]);
+  const paying = ["receive", "pay", "loan_out"].includes(q.kind), typed = paying ? parseAmount(q.amount) : null, extra = typed?.ok && person ? Math.max(0, typed.paisa - due) : 0;
   const advance = q.kind === "sale" ? person?.customerAdvance : q.kind === "purchase" || q.kind === "expense" ? person?.supplierAdvance : 0;
   const bal = (id: string) => money(balances.get(id) ?? 0);
   const lastBill = q.bill ? lastBillAmount(book, q.bill.id) : null;
@@ -141,6 +144,8 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
   const biggest = useMemo(() => q.kind === "sale_return" && q.category ? biggestSale(book, q.category, q.date) : 0, [book, q.kind, q.category, q.date]);
   const bigRefund = !!refund?.ok && refund.paisa > biggest;
 
+  // A return of a known sale stays with that sale's customer; a cash sale has none, so it is paid back in money.
+  const sale = q.kind === "sale_return" && q.sale ? book.entries.get(q.sale) : undefined, soldTo = sale ? object(sale.input).person_id : null;
   /* Cash, then up to two banks as their own buttons; a third bank or more sits behind "Other bank". */
   const shownBank = banks.find(b => q.method === "bank" && b.id === q.account) ?? banks[0];
   const bankSlots = banks.length <= 2 ? banks : [shownBank!];
@@ -148,7 +153,7 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
     { key: "cash", label: "Cash", sub: bal(cash.id), pressed: q.method === "cash", onPick: () => patch({ method: "cash", account: cash.id }) },
     ...bankSlots.map(b => ({ key: b.id, label: b.name, sub: bal(b.id), pressed: q.method === "bank" && q.account === b.id, onPick: () => patch({ method: "bank" as const, account: b.id }) })),
     ...(banks.length > 2 ? [{ key: "other", label: "Other bank", pressed: false, menu: banks.filter(b => b.id !== shownBank!.id && !b.archived_at).map(b => ({ label: `${b.name} · ${bal(b.id)}`, onSelect: () => patch({ method: "bank" as const, account: b.id }) })) }] : []),
-    ...(canCredit(q.kind) ? [{ key: "credit", label: returning ? "Their account" : "Credit", sub: returning ? "Their balance" : "Pay later", pressed: q.method === "credit",
+    ...(canCredit(q.kind) && (!sale || soldTo) ? [{ key: "credit", label: returning ? "Their account" : "Credit", sub: returning ? "Their balance" : "Pay later", pressed: q.method === "credit",
       onPick: () => patch({ method: "credit" as const, account: "" }) }] : []),
   ];
   const moneyAccounts = [cash, ...banks.filter(b => !b.archived_at || b.id === q.account || b.id === q.to)];
@@ -160,12 +165,15 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
 
   const first = person?.person.name.split(" ")[0] ?? "";
   const personSide = !person ? undefined
-    : ["receive", "pay", "loan_out"].includes(q.kind) && !due ? "No dues, saved as advance"
+    : paying && !due ? q.kind === "loan_out" ? "Nothing owed on this loan" : "No dues, saved as advance"
+    : extra ? `${money(extra)} ${q.kind === "loan_out" ? "more than the loan" : "extra, kept as advance"}`
     : q.method === "credit" && advance ? `Advance ${money(advance)} used first`
     : returning && q.method === "credit" ? q.kind === "sale_return" ? `Reduces what ${first} owes` : `Reduces what you owe ${first}`
     : q.method === "credit" && q.kind === "sale" ? `Adds to what ${first} owes`
     : q.method === "credit" && (q.kind === "expense" || q.kind === "purchase") ? "Adds to what you owe" : undefined;
-  const personField = needsPerson(q) && kind ? <F label={personLabels[kind]} error={errors.person} side={personSide && <span title={personSide}>{personSide}</span>}>
+  const personField = sale && soldTo ? <F label={personLabels.customer} error={errors.person} side={personSide ?? `From sale ${sale.no ? `#${sale.no}` : "waiting to sync"}`}>
+    <input className="ctl" readOnly value={book.people.get(String(soldTo))?.name ?? ""} />
+  </F> : needsPerson(q) && kind ? <F label={personLabels[kind]} error={errors.person} side={personSide && <span title={personSide}>{personSide}</span>}>
     <Picker label={`Choose ${kind}`} value={q.person} onValueChange={person => patch({ person })} addLabel={`New ${kind}`} onAdd={() => setNewPerson(true)} showMeta
       options={people.rows.filter(r => r.person.kind === kind && (!r.person.archived_at || r.person.id === q.person)).map(r => ({ value: r.person.id, label: r.person.name, icon: <PersonAvatar person={r.person} size={24} />,
         meta: r.balance ? `${money(Math.abs(r.balance))} ${r.balance > 0 ? "due" : "owed"}` : r.person.phone ?? "" }))} />
@@ -182,6 +190,7 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
   else {
     if (itemMode) parts.push(<div key="items" className={`items full${errors.items ? " err" : ""}`}>
       <div className="f-head"><span className="f-lbl">Items</span>{errors.items ? <span className="f-err" role="alert">{errors.items}</span>
+        : sale ? <span className="f-side">Return of sale {sale.no ? `#${sale.no}` : "waiting to sync"}</span>
         : selling ? <button type="button" className="linkish" onClick={() => patch({ mode: "amount" })}>Amount only</button>
         : <span className="f-side">Type the cost of one, or the row total</span>}</div>
       <div className="it-grid it-head" aria-hidden="true"><span>Item</span><span>Qty</span><span>{buying(q.kind) ? "Cost" : "Price"}</span><span>Total</span><span /></div>

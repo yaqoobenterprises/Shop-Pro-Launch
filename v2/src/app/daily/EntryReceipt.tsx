@@ -12,7 +12,8 @@ import { Drawer } from "../../ui/Drawer";
 import { Dialog } from "../../ui/Dialog";
 import { Button } from "../../ui/Button";
 import { toast } from "../../ui/Toast";
-import { describeEntry, kindLabels } from "../describe";
+import { describeEntry, kindLabels, personLabels } from "../describe";
+import { leftToReturn } from "./draft";
 import { escapeHtml } from "../books/common";
 import { EntryNumber, dateLabel, entryTime, money } from "./shared";
 import { useRouter } from "../navigation";
@@ -97,8 +98,9 @@ export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit:
   const book = useBook(b => b)!, { book: writes } = useWorkspace();
   const [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false), router = useRouter();
   const asked = useRef<EditBase | undefined>(undefined); // The entry as it was when Delete was pressed.
-  const returnable = entry.kind === "sale" && !entry.deleted_at && Array.isArray(object(entry.input).items);
+  const returnable = entry.kind === "sale" && !entry.deleted_at && leftToReturn(book, entry).some(q => q > 0);
   const r = receiptOf(book, entry), lines = book.lines.get(entry.id) ?? [], changes = useEntryHistory(book.organization.id, entry.id);
+  const gone = entry.person_ids.map(id => book.people.get(id)).find(p => p?.archived_at);
   async function remove() {
     if (!writes || busy) return;
     setBusy(true);
@@ -142,6 +144,6 @@ export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit:
           {historyChanges(h.before, h.after).map(c => <span key={c} className="meta">{c}</span>)}
         </li>)}</ol> : <p className="meta">No changes recorded. Changes are kept from 22 Dec 2026, and show when you are online.</p>}
       </details>
-    {confirm && <Dialog open title={`Delete entry ${entry.no ? `#${entry.no}` : "waiting to sync"}?`} onOpenChange={v => { if (!v) setConfirm(false); }} footer={<><Button onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => void remove()}>Delete</Button></>}>{null}</Dialog>}
+    {confirm && <Dialog open title={`Delete entry ${entry.no ? `#${entry.no}` : "waiting to sync"}?`} onOpenChange={v => { if (!v) setConfirm(false); }} footer={<><Button onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => void remove()}>Delete</Button></>}>{gone && <p>{gone.name} is archived. If this leaves a balance, they show in People again.</p>}</Dialog>}
   </Drawer>;
 }
