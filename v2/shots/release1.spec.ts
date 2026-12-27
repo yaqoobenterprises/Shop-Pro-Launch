@@ -1,6 +1,7 @@
 // Release 1 (27 Dec 2026) in a real browser, on the phones the plan names: no figure is cut, no two cells overlap,
 // nothing scrolls sideways, and every new screen passes the accessibility rules. The pictures are kept with the run.
 import { test, expect, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
 import { check } from "./look";
 const phones = [[320, 640], [390, 844], [430, 932]] as const;
 test.beforeEach(async ({ page }) => {

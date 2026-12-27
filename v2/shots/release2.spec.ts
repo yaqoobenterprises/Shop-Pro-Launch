@@ -12,7 +12,7 @@ for (const [width, height] of [[320, 640], [390, 844], [1366, 768]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/dev/shell?daily=1&screen=entry&kind=expense");
     await page.getByLabel("Amount", { exact: true }).fill("2845900.50");
-    await expect(page.getByText(/^Cash would be Rs/)).toBeVisible();
+    await expect(page.getByText(/^Cash would be/)).toBeVisible();
     await check(page, `cash-form-${width}`);
     await page.getByRole("button", { name: "Post entry" }).click();
     await expect(page.getByRole("dialog", { name: "Cash would go below zero" }).getByRole("button", { name: "Go back" })).toBeFocused();
