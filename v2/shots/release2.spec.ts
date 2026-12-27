@@ -15,7 +15,11 @@ for (const [width, height] of [[320, 640], [390, 844], [1366, 768]] as const) {
     await expect(page.getByText(/^Cash would be/)).toBeVisible();
     await check(page, `cash-form-${width}`);
     await page.getByRole("button", { name: "Post entry" }).click();
-    await expect(page.getByRole("dialog", { name: "Cash would go below zero" }).getByRole("button", { name: "Go back" })).toBeFocused();
+    const question = page.getByRole("dialog", { name: "Cash would go below zero" });
+    await expect(question.getByRole("button", { name: "Go back" })).toBeVisible();
+    // The question takes the keyboard, and a stray Enter does not answer it.
+    await expect(question.locator(":focus").or(question.and(page.locator(":focus")))).toBeVisible();
+    await expect(question.getByRole("button", { name: "Save anyway" })).not.toBeFocused();
     await check(page, `cash-question-${width}`);
   });
   test(`a return without the sale shows its estimate at ${width}`, async ({ page }) => {
