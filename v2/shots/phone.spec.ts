@@ -24,7 +24,7 @@ for (const [name, query] of screens) {
     if (name === "journal") {
       // Every account name and amount has its own room: no two cells of a row overlap.
       const rows = page.locator(".journal-table tbody tr");
-      expect(await rows.count()).toBeGreaterThan(3);
+      await expect(rows.nth(3)).toBeVisible();
       for (const row of (await rows.all()).slice(0, 12)) {
         const boxes = (await Promise.all((await row.locator("td").all()).map(td => td.boundingBox()))).filter(b => b && b.width > 0) as { x: number; width: number }[];
         boxes.sort((a, b) => a.x - b.x);
