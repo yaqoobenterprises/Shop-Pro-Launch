@@ -236,5 +236,7 @@ it("a refund bigger than any recent sale is pointed out but can still be posted"
   fireEvent.change(input, { target: { value: "50" } }); expect(screen.queryByText(/Bigger than any sale/)).toBeNull();
   fireEvent.change(input, { target: { value: "900000" } }); expect(screen.getByText("Bigger than any sale in 30 days")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+  // More than the cash in hand too, so it asks once.
+  fireEvent.click(await screen.findByRole("button", { name: "Save anyway" }));
   await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));
 });

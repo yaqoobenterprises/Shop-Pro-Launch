@@ -1,10 +1,10 @@
 import { inputFromSql, inputToSql, object } from "../engine/validation";
-import { applyPage, contentOf, persistProjection, rebaseEdit, saveServerEntry, serverEntry } from "./book-store";
+import { applyPage, contentOf, mergeDetails, persistProjection, rebaseEdit, saveServerEntry, serverEntry } from "./book-store";
 import { heldItems, ordered, target } from "./outbox";
 import { appError, AppError } from "./supabase";
 import { Status } from "./status";
 import type { LocalStore } from "./store";
-import type { OutboxItem, PullPage, ServerEntry, Transport } from "./types";
+import type { LocalState, OutboxItem, PullPage, ServerEntry, Transport } from "./types";
 
 const tails = new Map<string, Promise<void>>();
 const backoff = [1000, 2000, 5000, 10000, 30000];
@@ -52,6 +52,8 @@ function mergeEdit(item: OutboxItem | undefined, row: ServerEntry | null | undef
   }
   return clash;
 }
+const detailRow = (state: LocalState, item: OutboxItem | undefined) =>
+  item?.fn === "save_person" ? state.people.find((r) => r.id === target(item)) : item?.fn === "save_item" ? state.items.find((r) => r.id === target(item)) : undefined;
 export class Sync {
   readonly status = new Status();
   private online: () => boolean;
@@ -201,7 +203,7 @@ export class Sync {
                 i.args.p = { ...object(i.args.p), version };
               else i.args.p_version = version;
             }
-            if (!i.prepared && mergeEdit(i, current.entries.find((r) => r.id === target(i))?.server)) {
+            if (!i.prepared && (mergeEdit(i, current.entries.find((r) => r.id === target(i))?.server) || mergeDetails(i, detailRow(current, i)))) {
               persistProjection(current);
               refused = true;
               return;
@@ -249,6 +251,17 @@ export class Sync {
                   this.now(),
               );
               break;
+            }
+            if (e.code === "conflict" && sending.was) {
+              // A person or an item: read the newer change, then put this one on top of it or stop for review.
+              await this.pull(alive);
+              if (!alive()) return;
+              await this.store.update((current) => {
+                const i = current.outbox.find((i) => i.op_id === item.op_id);
+                mergeDetails(i, detailRow(current, i));
+                persistProjection(current);
+              });
+              continue;
             }
             if (e.code === "conflict") {
               const id = target(sending),

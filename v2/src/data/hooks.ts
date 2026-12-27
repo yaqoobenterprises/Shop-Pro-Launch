@@ -132,8 +132,6 @@ const savePerson = (b: BookStore, p: Record<string, unknown>) =>
     b.write("save_person", p),
   saveAccount = (b: BookStore, p: Record<string, unknown>) =>
     b.write("save_account", p),
-  saveItem = (b: BookStore, p: Record<string, unknown>) =>
-    b.write("save_item", p),
   saveBill = (b: BookStore, p: Record<string, unknown>) =>
     b.write("save_bill", p),
   saveOrganization = (b: BookStore, p: Record<string, unknown>) =>
@@ -146,7 +144,6 @@ const close = (b: BookStore, through: string) =>
 export const useSavePerson = () => useMutation(savePerson);
 export const useSaveAccount = () => useMutation(saveAccount);
 export const useSaveBill = () => useMutation(saveBill);
-export const useSaveItem = () => useMutation(saveItem);
 export const useSaveOrganization = () => useMutation(saveOrganization);
 export const useSaveProfile = () => useMutation(saveProfile);
 export const useCloseBooks = () => useMutation(close);

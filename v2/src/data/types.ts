@@ -55,6 +55,8 @@ export interface OutboxItem {
   retry_at?: number;
   /** Edits only: what the form showed when it opened, so a conflict keeps just the fields the person changed. */
   base?: EditBase;
+  /** Changes to a person or an item only: the changed fields as they were, so a newer change is never overwritten unseen. */
+  was?: Record<string, unknown>;
 }
 export interface LocalState {
   meta: {

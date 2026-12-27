@@ -78,6 +78,11 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
   const control = (a: Account, p: string | null) => book.controlPerson(a, p);
   const selling = e.kind === "sale" || e.kind === "sale_return";
   if (selling || e.kind === "purchase" || e.kind === "purchase_return") {
+    // A return of a known sale: the sale is checked once, and together its returns never pay back more than the bill.
+    const sale = e.kind === "sale_return" ? returnedSale(book, e, uuid(i, "sale_id"), person) : null;
+    if (sale && "amount" in i) fail("item", `Choose what came back from sale #${sale.no}`);
+    let left = sale ? sale.amount - refunded(book, e, sale.id) : 0;
+    const back = new Map<string, Sold[]>();
     if ("items" in i) {
       if (!Array.isArray(i.items)) fail("item", "Choose an item");
       for (const source of i.items) {
@@ -85,9 +90,14 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
           it = book.item(uuid(row, "item_id")),
           q = quantity(row);
         // Goods bought for one price (12 for Rs 1,000) carry that price as the row's amount.
-        const value = !selling && "amount" in row
+        let value = !selling && "amount" in row
           ? integer(row, "amount", 0)
           : valueAt(q, integer(row, selling ? "unit_price" : "unit_cost", 0));
+        // Prices are checked below, so this only trims the paisa that rounding parts of a unit can add.
+        if (sale) {
+          value = Math.min(value, Math.max(left, 0));
+          left -= value;
+        }
         total = safe(BigInt(total) + BigInt(value));
         if (total > LIMIT) fail("amount", "Enter an amount");
         if (e.kind === "sale") {
@@ -99,28 +109,13 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
           put(role("cogs"), null, null, null, cost, 0);
           put(role("inventory"), null, it.id, -q, 0, cost);
         } else if (e.kind === "sale_return") {
-          // Goods come back: sales go down by the price, stock comes back at its average cost.
+          // Goods come back: sales go down by the price, stock comes back at what it cost when it was sold.
           book.account(it.income_account_id, "income");
           put(it.income_account_id, null, null, null, value, 0);
-          const saleId = uuid(i, "sale_id");
           const price = integer(row, "unit_price", 0);
-          // Audit A4: no return can bring back more than was sold and not yet returned, counting counter
-          // returns, returns of a known sale and the earlier rows of this entry together.
-          const checkFree = () => {
-            const free = soldNotReturned(book, e, it.id, role("inventory"), lines);
-            if (q > free) fail("qty", `Only ${Math.max(free, 0) / 1000} ${it.name} sold and not yet returned`);
-          };
-          let cost: number;
-          if (saleId === null) {
-            checkFree();
-            // Without the sale, the most it was ever sold for is the most that can be paid back.
-            const most = highestPrice(book, e, it.id);
-            if (price > most) fail("amount", `The return price cannot be more than ${rs(most)}, the highest price ${it.name} was sold for`);
-            cost = averageValue(stock(it.id), q);
-          } else {
-            cost = returnCost(book, e, saleId, it.id, it.name, q, role("inventory"), person, price, lines);
-            checkFree();
-          }
+          const earlier = back.get(it.id) ?? [];
+          const cost = returnCost(book, e, sale, it, q, price, role("inventory"), lines, earlier);
+          back.set(it.id, [...earlier, { qty: q, price }]);
           put(role("inventory"), null, it.id, q, cost, 0);
           put(role("cogs"), null, null, null, 0, cost);
         } else if (e.kind === "purchase_return") {
@@ -154,6 +149,11 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
     const it = book.item(uuid(i, "item_id")),
       q = quantity(i, e.kind === "stock_adjust");
     let value: number;
+    if (e.kind === "opening") {
+      // Opening stock is there once, even when two offline devices each entered it.
+      const twin = [...book.entries.values()].filter(r => r.kind === "opening" && !r.deleted_at && r.id !== e.id && r.item_ids.includes(it.id)).sort(compare)[0];
+      if (twin) fail("opening", `${it.name} already has opening stock${twin.no ? `, in entry #${twin.no}` : ""}. Use Adjust stock to change the count`);
+    }
     if (q > 0) {
       if (i.unit_cost !== undefined && i.unit_cost !== null)
         value = valueAt(q, integer(i, "unit_cost", 0));
@@ -337,57 +337,93 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
   return { lines, amount: total };
 }
 
-/** Audit F-001 (mirrors private.derive): a return of a known sale takes back exactly that sale's
-    cost. Earlier returns of the same sale count first; the last unit carries the rounding remainder. */
-function returnCost(book: Book, e: Entry, saleId: string, itemId: string, itemName: string, q: number, inventory: string,
-  person: string | null, price: number, own: Line[]): number {
+type Sold = { qty: number; price: number };
+const rowsOf = (e: Entry, itemId: string): Sold[] => {
+  const items = object(e.input).items;
+  return (Array.isArray(items) ? items : []).map(object).filter(r => uuid(r, "item_id") === itemId)
+    .map(r => ({ qty: Number(r.qtyMilli), price: Number(r.unit_price) }));
+};
+
+/** The sale a return belongs to, checked: it is there, it is not later, and the refund goes to its customer (audit A5). */
+function returnedSale(book: Book, e: Entry, saleId: string | null, person: string | null): Entry | null {
+  if (saleId === null) return null;
   const sale = book.entries.get(saleId);
   if (!sale || sale.kind !== "sale") fail("sale", "Choose the original sale");
   if (sale.deleted_at) fail("sale", `Sale #${sale.no} has returns. Delete them first`);
   if (compare(sale, e) > 0) fail("sale", "The return must be on or after the sale date");
-  const item = (l: Line) => l.item_id === itemId && l.account_id === inventory;
-  const sold = (book.lines.get(sale.id) ?? []).filter(item);
-  const soldQ = -sold.reduce((n, l) => n + (l.qtyMilli ?? 0), 0), soldCost = sold.reduce((n, l) => n + l.credit, 0);
-  if (soldQ <= 0) fail("item", `${itemName} is not on sale #${sale.no}`);
-  // Audit A5: the return belongs to the sale's customer and cannot pay back more than the sale price.
-  const saleInput = object(sale.input), salePerson = uuid(saleInput, "person_id");
+  const salePerson = uuid(object(sale.input), "person_id");
   if (salePerson !== person)
     fail("person", salePerson === null ? `Sale #${sale.no} was a cash sale. Refund it from cash or bank` : `This return must go to the customer on sale #${sale.no}`);
-  const prices = (Array.isArray(saleInput.items) ? saleInput.items : []).map(object)
-    .filter(r => uuid(r, "item_id") === itemId).map(r => Number(r.unit_price));
-  const maxPrice = prices.length ? Math.max(...prices) : 0;
-  if (price > maxPrice) fail("amount", `The return price cannot be more than ${rs(maxPrice)}, the price on sale #${sale.no}`);
-  let backQ = 0, backCost = 0;
-  for (const l of own.filter(item)) { backQ += l.qtyMilli ?? 0; backCost += l.debit; }
-  for (const r of book.entries.values()) {
-    if (r.kind !== "sale_return" || r.deleted_at || r.id === e.id || uuid(object(r.input), "sale_id") !== sale.id || compare(r, e) >= 0) continue;
-    for (const l of (book.lines.get(r.id) ?? []).filter(item)) { backQ += l.qtyMilli ?? 0; backCost += l.debit; }
-  }
-  const left = soldQ - backQ;
-  if (q > left) fail("qty", `Only ${left / 1000} left to return from sale #${sale.no}`);
-  return q === left ? safe(BigInt(soldCost) - BigInt(backCost)) : safe(round(BigInt(soldCost) * BigInt(q), BigInt(soldQ)));
+  return sale;
+}
+const returnsOf = (r: Entry, e: Entry, saleId: string) =>
+  r.kind === "sale_return" && !r.deleted_at && r.id !== e.id && compare(r, e) < 0 && uuid(object(r.input), "sale_id") === saleId;
+/** Paid back already on earlier returns of a sale. */
+function refunded(book: Book, e: Entry, saleId: string): number {
+  let sum = 0;
+  for (const r of book.entries.values()) if (returnsOf(r, e, saleId)) sum += r.amount;
+  return sum;
+}
+/** Mirrors private.return_room. Units that can still come back at a price: at every price level, no more units
+ *  come back at that price or above than were sold at it or above. So a unit sold for 600 never pays back 900. */
+function returnRoom(sold: Sold[], back: Sold[], price: number): number {
+  const above = (rows: Sold[], level: number) => rows.reduce((n, r) => n + (r.price >= level ? r.qty : 0), 0);
+  let room = above(sold, price) - above(back, price);
+  for (const level of new Set(back.map(r => r.price))) if (level < price) room = Math.min(room, above(sold, level) - above(back, level));
+  return Math.max(room, 0);
 }
 
-/** Audit A4 (mirrors private.derive): quantity of an item sold before this entry and not yet returned. */
-function soldNotReturned(book: Book, e: Entry, itemId: string, inventory: string, own: Line[]): number {
-  let net = 0;
+/** What returned goods cost, after checking that they can come back (audits F-001 and A4, mirrors private.derive).
+ *  With the sale: exactly that sale's cost. Without it: the average cost of the units sold and not yet returned,
+ *  so profit goes back to where it was. The last unit out carries the rounding remainder. `own` and `back` are
+ *  the lines, and this item's rows, of this same return so far. */
+function returnCost(book: Book, e: Entry, sale: Entry | null, item: { id: string; name: string }, q: number, price: number,
+  inventory: string, own: Line[], back: Sold[]): number {
+  const stockLines = (lines: Line[] = []) => lines.filter(l => l.item_id === item.id && l.account_id === inventory);
+  // Everything sold before this return and still with customers, its cost, and the prices it was sold and returned at.
+  let out = 0, outCost = 0, most = 0;
+  const sold: Sold[] = [], gone: Sold[] = [...back];
   for (const r of book.entries.values()) {
-    if ((r.kind !== "sale" && r.kind !== "sale_return") || r.deleted_at || r.id === e.id || compare(r, e) >= 0) continue;
-    for (const l of book.lines.get(r.id) ?? []) if (l.item_id === itemId && l.account_id === inventory) net -= l.qtyMilli ?? 0;
+    if ((r.kind !== "sale" && r.kind !== "sale_return") || r.deleted_at || r.id === e.id || !r.item_ids.includes(item.id) || compare(r, e) >= 0) continue;
+    for (const l of stockLines(book.lines.get(r.id))) { out -= l.qtyMilli ?? 0; outCost += l.credit - l.debit; }
+    if (r.kind === "sale_return") gone.push(...rowsOf(r, item.id));
+    else for (const row of rowsOf(r, item.id)) { sold.push(row); most = Math.max(most, row.price); }
   }
-  for (const l of own) if (l.item_id === itemId && l.account_id === inventory) net -= l.qtyMilli ?? 0;
-  return net;
-}
-
-/** The highest unit price an item was sold for before this entry; 0 when it never was. */
-function highestPrice(book: Book, e: Entry, itemId: string): number {
-  let most = 0;
-  for (const r of book.entries.values()) {
-    if (r.kind !== "sale" || r.deleted_at || r.id === e.id || !r.item_ids.includes(itemId) || compare(r, e) >= 0) continue;
-    const rows = object(r.input).items;
-    for (const row of (Array.isArray(rows) ? rows : []).map(object)) if (uuid(row, "item_id") === itemId) most = Math.max(most, Number(row.unit_price));
+  for (const l of stockLines(own)) { out -= l.qtyMilli ?? 0; outCost -= l.debit; }
+  const checkOut = () => { if (q > out) fail("qty", `Only ${Math.max(out, 0) / 1000} ${item.name} sold and not yet returned`); };
+  const checkPrice = (from: Sold[], returned: Sold[], where = "") => {
+    const room = returnRoom(from, returned, price);
+    if (q > room) fail("amount", `Only ${room / 1000} ${item.name} can still be returned at ${rs(price)}${where}`);
+  };
+  let cost: number;
+  if (!sale) {
+    checkOut();
+    // Without the sale, the most it was ever sold for is the most that can be paid back.
+    if (price > most) fail("amount", `The return price cannot be more than ${rs(most)}, the highest price ${item.name} was sold for`);
+    checkPrice(sold, gone);
+    cost = safe(round(BigInt(Math.max(outCost, 0)) * BigInt(q), BigInt(out)));
+  } else {
+    const lines = stockLines(book.lines.get(sale.id));
+    const soldQ = -lines.reduce((n, l) => n + (l.qtyMilli ?? 0), 0), soldCost = lines.reduce((n, l) => n + l.credit, 0);
+    if (soldQ <= 0) fail("item", `${item.name} is not on sale #${sale.no}`);
+    const saleRows = rowsOf(sale, item.id), highest = Math.max(0, ...saleRows.map(r => r.price));
+    if (price > highest) fail("amount", `The return price cannot be more than ${rs(highest)}, the price on sale #${sale.no}`);
+    let backQ = 0, backCost = 0;
+    const saleBack = [...back];
+    for (const l of stockLines(own)) { backQ += l.qtyMilli ?? 0; backCost += l.debit; }
+    for (const r of book.entries.values()) if (returnsOf(r, e, sale.id)) {
+      for (const l of stockLines(book.lines.get(r.id))) { backQ += l.qtyMilli ?? 0; backCost += l.debit; }
+      saleBack.push(...rowsOf(r, item.id));
+    }
+    const left = soldQ - backQ;
+    if (q > left) fail("qty", `Only ${left / 1000} left to return from sale #${sale.no}`);
+    checkOut();
+    checkPrice(saleRows, saleBack, ` from sale #${sale.no}`);
+    checkPrice(sold, gone);
+    cost = q === left ? safe(BigInt(soldCost) - BigInt(backCost)) : safe(round(BigInt(soldCost) * BigInt(q), BigInt(soldQ)));
   }
-  return most;
+  // Returns with and without the sale share one pool: together they never bring back more cost than was sold.
+  return Math.max(0, q === out ? outCost : Math.min(cost, outCost));
 }
 
 /** Mirrors private.rs: "Rs 1,234.50". */

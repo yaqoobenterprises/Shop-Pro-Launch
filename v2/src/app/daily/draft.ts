@@ -86,19 +86,19 @@ export function toDraft(q: FormDraft): Draft {
   if (q.kind === "expense" && q.bill) { input.bill_id = q.bill.id; input.bill_month = q.bill.month; }
   return { id: q.id, created_at: q.created_at, kind: q.kind, date: q.date, memo: q.memo, input };
 }
-/** What is still with the customer from each row of a sale, in milli units, after the returns already made of it. */
+/** What is still with the customer from each row of a sale, in milli units, after the returns already made of it.
+ *  A returned unit is taken from the row sold at its price, or else the cheapest row that sold for more. */
 export function leftToReturn(book: Book, sale: Entry): number[] {
-  const back = new Map<string, number>();
+  const rowsOf = (e: Entry) => { const items = object(e.input).items; return (Array.isArray(items) ? items : []).map(object).map(r => ({ item: String(r.item_id), price: Number(r.unit_price), qty: Number(r.qtyMilli) })); };
+  const rows = rowsOf(sale), byPrice = [...rows].sort((a, b) => a.price - b.price);
   for (const e of book.entries.values()) {
     if (e.kind !== "sale_return" || e.deleted_at || object(e.input).sale_id !== sale.id) continue;
-    for (const r of (object(e.input).items as unknown[] ?? []).map(object)) back.set(String(r.item_id), (back.get(String(r.item_id)) ?? 0) + Number(r.qtyMilli));
+    for (const back of rowsOf(e)) for (const row of byPrice) if (row.item === back.item && row.price >= back.price) {
+      const taken = Math.min(row.qty, back.qty);
+      row.qty -= taken; back.qty -= taken;
+    }
   }
-  const items = object(sale.input).items;
-  return (Array.isArray(items) ? items : []).map(object).map(r => {
-    const id = String(r.item_id), sold = Number(r.qtyMilli), gone = Math.min(sold, back.get(id) ?? 0);
-    back.set(id, (back.get(id) ?? 0) - gone);
-    return sold - gone;
-  });
+  return rows.map(r => r.qty);
 }
 /** A return form filled from a sale with items: what is still out of it, its prices, customer and payment, linked to the sale. */
 export function returnOf(book: Book, sale: Entry): FormDraft {

@@ -307,6 +307,32 @@ export function rebaseEdit(base: EditBase, form: EditBase, mine: EditBase, now: 
   const draft = { date: pick("date"), memo: pick("memo"), input: pick("input") };
   return { draft, clash };
 }
+type Details = Record<string, unknown>;
+const pick = (row: Details, keys: string[]): Details => Object.fromEntries(keys.map((k) => [k, row[k] ?? ""]));
+/** The fields another device changed after this one read them, to something other than what is being saved. */
+const clashes = (was: Details, mine: Details, now: Details) =>
+  Object.keys(was).some((k) => !same(now[k] ?? "", was[k] ?? "") && !same(now[k] ?? "", mine[k] ?? ""));
+const changedElsewhere = (name: unknown) => ({ code: "conflict", message: `${String(name)} was changed on another device`, retryable: false });
+/** Puts a waiting change to a person or an item on top of the record as the server has it now. If both changed
+ *  the same field the change stops for review and nothing is overwritten. True when it stopped. */
+export function mergeDetails(item: OutboxItem | undefined, record: { version: number } | undefined): boolean {
+  if (!item?.was || !record) return false;
+  const row = record as unknown as Details & { version: number }, p = object(item.args.p);
+  // Refused for a newer version that did not arrive: asking again would go round in circles.
+  const stuck = item.error?.code === "conflict" && p.version === row.version;
+  const stop = stuck || clashes(item.was, p, row);
+  item.args.p = { ...p, version: row.version };
+  delete item.retry_at;
+  if (stop) {
+    item.status = "rejected";
+    item.error = changedElsewhere(row.name);
+  } else {
+    item.was = pick(row, Object.keys(item.was));
+    item.status = "queued";
+    delete item.error;
+  }
+  return stop;
+}
 /** The pending row a write just made. Missing means the write depends on something that was refused. */
 function pendingRow(state: LocalState, id: string) {
   const row = state.entries.find((r) => r.id === id);
@@ -441,7 +467,10 @@ export class BookStore extends Atom<Book | null> {
       if (args.p) args.p = { ...object(args.p), ...fix, op_id: request };
       if ("p_op_id" in args) args.p_op_id = request;
       if (old.fn === "delete_entry") args.p_version = state.entries.find(r => r.id === target(old))?.server?.edit_version ?? args.p_version;
-      state.outbox[at] = { op_id: request, fn: old.fn, args, created_at: old.created_at, status: "queued", attempts: 0 };
+      // Saving mine over a newer change: the newer values have been seen, so only a change after this moment stops it again.
+      const seen = old.was && (old.fn === "save_person" ? state.people : state.items).find(r => r.id === target(old));
+      state.outbox[at] = { op_id: request, fn: old.fn, args, created_at: old.created_at, status: "queued", attempts: 0,
+        ...(old.was ? { was: seen ? pick(seen as unknown as Details, Object.keys(old.was)) : old.was } : {}) };
       for (const item of state.outbox) if (item.after_op_id === op_id) { item.after_op_id = request; delete item.prepared; }
       persistProjection(state);
     });
@@ -495,6 +524,28 @@ export class BookStore extends Atom<Book | null> {
       if (opening) pendingRow(state, opening.id).post_request = requestKey(state.outbox.find(i => i.op_id === opening.id)!.args.p);
     });
     this.kick();
+  }
+  /** Saves a person or an item from a form that may have been open for a while. `opened` is the record as the form
+   *  got it. Only what was changed here is sent. When another device changed the same field meanwhile, nothing is
+   *  overwritten: the change waits for review, and its id comes back. */
+  async saveDetails(fn: "save_person" | "save_item", id: string, opened: object, form: Details, archived?: boolean): Promise<string | null> {
+    const before = opened as Details, changed = Object.keys(form).filter(k => !same(form[k] ?? "", before[k] ?? ""));
+    if (!changed.length && archived === undefined) return null;
+    const op_id = crypto.randomUUID(), mine = pick(form, changed);
+    let stopped = false;
+    await this.store.update(state => {
+      const book = project(state).book;
+      if (!book) throw new AppError("business", "Choose a business first");
+      const now = (fn === "save_person" ? book.people : book.items).get(id) as unknown as Details | undefined;
+      if (!now) throw new AppError("review", "This was not saved yet. Open “not saved” and review it first");
+      stopped = clashes(pick(before, changed), mine, now);
+      state.outbox.push({ op_id, fn, args: { p_org: state.meta.orgId, p: { id, ...mine, ...(archived === undefined ? {} : { archived }), op_id } },
+        created_at: nextCreatedAt(state.outbox), status: stopped ? "rejected" : "queued", attempts: 0,
+        was: pick(stopped ? before : now, changed), ...(stopped ? { error: changedElsewhere(now.name) } : {}) });
+      persistProjection(state);
+    });
+    this.kick();
+    return stopped ? op_id : null;
   }
   /** How a queued change ended, waiting a moment for the server: so a message never says "Archived" too early. */
   outcome(op_id: string, wait = 6000): Promise<"done" | "refused" | "waiting"> {

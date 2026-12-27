@@ -18,7 +18,7 @@ import { describeEntry, kindLabels } from "../describe";
 import { EntryForm, JournalStrip } from "../daily/EntryForm";
 import { entryError } from "../daily/EntryDrawer";
 import { followToday, freshDraft, newRow, moreKinds, personKinds, primaryKinds, quickKinds, returnOf, toDraft, type FormDraft } from "../daily/draft";
-import { useAdvanceCheck } from "../daily/AdvanceCheck";
+import { useSaveChecks } from "../daily/SaveChecks";
 import { EntryNumber, HeaderActions, PendingNote, entryTime, money, useChanged, useFollowToday, useQuery } from "../daily/shared";
 
 /** Quick entry fits one laptop screen: the form on the left, today on the right. Only the Today
@@ -49,7 +49,7 @@ export default function EntryPage() {
   const [q, setQ] = useState(() => prefill());
   const [busy, setBusy] = useState(false), [errors, setErrors] = useState<Record<string, string>>({}), guard = useRef(false);
   const [posted, setPosted] = useState<string | null>(null), [shake, setShake] = useState(0);
-  const card = useRef<HTMLElement>(null), advance = useAdvanceCheck(), keep = useRef(false);
+  const card = useRef<HTMLElement>(null), checks = useSaveChecks(), keep = useRef(false);
   // While the amount is still the one filled in for them, it follows the date.
   const change = (next: FormDraft) => setQ(old => fillDue && next.date !== old.date && next.person === person && next.amount === dueText(old.date) ? { ...next, amount: dueText(next.date) } : next);
   useFollowToday(book.today, q.date, date => setQ(old => ({ ...old, date })));
@@ -77,7 +77,7 @@ export default function EntryPage() {
     try {
       // Midnight may have passed since the form last drew (a computer waking from sleep): "Today" means the day it is now.
       const sent = followToday(q, book.today, writes.today()), draft = toDraft(sent);
-      if (!await advance.check(writes.getSnapshot()!, draft)) { focusFirst(); return; }
+      if (!await checks.check(writes.getSnapshot()!, draft)) { focusFirst(); return; }
       setBusy(true);
       await writes.post(draft);
       const entry = writes.getSnapshot()!.entries.get(draft.id)!;
@@ -112,7 +112,7 @@ export default function EntryPage() {
         </div>
       </section>
       <TodayCard book={book} entries={today} totals={totals} onOpen={view => set({ view })} />
-      {advance.dialog}
+      {checks.dialog}
     </div>
   </>;
 }
