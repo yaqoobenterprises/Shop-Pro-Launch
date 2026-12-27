@@ -1,6 +1,6 @@
 # Shop Pro v2: handoff for a new chat
 
-Last updated: 21 December 2026 (Asia/Karachi). Give this whole file to a new Claude chat first. It contains no passwords, tokens or keys, and must never contain any.
+Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Claude chat first. It contains no passwords, tokens or keys, and must never contain any.
 
 ---
 
@@ -22,6 +22,7 @@ Last updated: 21 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 - The **old Supabase project `xarbzazjzcaezcpstiga` is an archive. Never change it.**
 - Use the **publishable** Supabase key only, never the secret key.
 - Merges to `main` need a human approving review. **Never try to self-approve or bypass it.** An attempt was blocked as "Undermining Oversight". Jamal merges release PRs himself: tick "bypass rules", then Squash and merge.
+  - The repo was private for about an hour on 27 December. GitHub's free plan has no branch rules on a private repo, and after it went public again `main` had none left. Until Jamal sets them again (approving review, required checks), nothing stops a wrong merge. Keep to this rule anyway. #261 was merged by Claude on Jamal's "live kar do", without the review from the second account; do not repeat that.
 - No more new features for now (his decision on 21 Dec). The focus is fixing and improving what exists from real use and tester feedback.
 
 ## 3. Where everything is
@@ -33,6 +34,7 @@ Last updated: 21 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 | Live site | https://shop-pro-launch.vercel.app (`/` shows the landing page `/welcome` when signed out, and the app when signed in) |
 | Supabase (prod) | project `iqbkrcgntlaphsjxwtnn`, eu-west-2, Free plan |
 | Vercel | project `shop-pro-launch`, root `v2`, `npm ci`, `npm run build`, output `dist`. Env `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (publishable) |
+| Vercel and a private repo | On the free Hobby plan, Vercel deploys a commit from a private repo only when its author's GitHub account is the one connected to the Vercel team's owner. Otherwise the commit status says "Deployment was blocked" and the last version stays live. A public repo has no such limit ([Vercel docs](https://vercel.com/docs/deployments/troubleshoot-project-collaboration)). A squash merge takes the author from whoever opened the pull request |
 | Backups | private repo `yaqoobenterprises/shop-pro-backups`, workflow `.github/workflows/daily-backup.yml` (nightly at about 06:17 PKT), environment `production-backups` |
 | Backup key | Jamal holds the age identity on his PC and a copy in his Google Drive. It is never given to Claude or to a runner |
 
@@ -140,7 +142,8 @@ npx playwright test          # about 150 screen, axe, phone and production-build
 Jamal agreed to these, in this order. Database changes still need his yes each time.
 
 1. **Released 26 Dec (#258):** the open app moves to the new day by itself; phone layout; close books suggests the end of last month; a readable conflict screen; a warning when work waits unsent for two hours, and a request to the browser to keep local data.
-2. **Built, not released; needs his yes for the database** (task 53, migration `20261227090000_return_bill_guards`)**:** returns (same item on two rows, counter return then linked return, return price above the sale), one entry per bill per month, purchase by row total. Also a weekly automatic restore test of the backup (`restore-test.yml`).
+2. **Released 27 Dec (#260)** (task 53, migration `20261227090000_return_bill_guards`)**:** returns (same item on two rows, counter return then linked return, return price above the sale), one entry per bill per month, purchase by row total. Also a weekly automatic restore test of the backup (`restore-test.yml`).
+   - **Then the full review of 27 Dec and its plan of 11 releases.** Release 1 (#261, app only) is merged: entries that are refused stay in view, "Synced" is only said when it is true, old forms and old balances no longer overwrite newer work, waiting work is marked on statements, reports and prints, and amounts are no longer cut on a phone. Release 2 is refund and stock rules and needs his yes for the database.
 3. **Screens:** every income category as a button in Quick entry with its usual notes; a shorter Overview that shows Drawings and real cash; an A4 print design for statements and reports; accounting pages grouped in the menu; a switch that hides stock.
 4. **Speed and cleanup:** the local store writes only changed rows; tag and then remove the v1 code.
 5. **New:** daily cash count, part payment on a sale, WhatsApp reminder and app icon.
