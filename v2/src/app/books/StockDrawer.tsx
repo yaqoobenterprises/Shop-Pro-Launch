@@ -16,6 +16,8 @@ import { Dialog } from "../../ui/Dialog";
 import { toast } from "../../ui/Toast";
 import { pricePaisa } from "../daily/draft";
 import { money, useFollowToday } from "./common";
+import { contentOf } from "../../data/book-store";
+import type { EditBase } from "../../data/types";
 export function StockDrawer({ itemId, entry, onClose, onOpening }: { itemId: string; entry?: Entry; onClose: () => void; onOpening?: () => void }) {
   const book = useBook(b => b)!, { book: writes } = useWorkspace(), i = object(entry?.input);
   const [qty, setQty] = useState(entry ? formatQty(Number(i.qtyMilli)) : ""), [cost, setCost] = useState(formatMoney(Number(i.unit_cost ?? itemDefaultCost(book, itemId, book.today))));
@@ -26,12 +28,15 @@ export function StockDrawer({ itemId, entry, onClose, onOpening }: { itemId: str
     let qtyMilli: number; try { qtyMilli = parseQty(qty); } catch { throw new EngineError("qty", "Enter a quantity with at most 3 decimals"); }
     return { id: id.current, kind: "stock_adjust" as const, created_at: created.current, date, memo, input: { item_id: itemId, qtyMilli, ...(qtyMilli > 0 ? { unit_cost: pricePaisa(cost || "0") } : {}) } };
   }
+  const [opened] = useState(() => { if (!entry) return null; const base = contentOf(entry); try { return { entry: base, form: contentOf(draft() as EditBase) }; } catch { return { entry: base, form: base }; } });
   const preview = useMemo(() => { try { return adjustmentPreview(book, draft(), !!entry); } catch { return null; } }, [book, qty, cost, date, memo, entry]);
   async function post(remove = false) {
     if (guard.current || !writes) return; guard.current = true; setBusy(true); setError({});
     try {
-      if (remove && entry) { await writes.remove(entry.id); toast("Entry deleted", { label: "Undo", onClick: () => { void writes.restore(entry.id).then(() => toast("Undone")).catch(e => toast(e.message)); } }); }
-      else { const d = draft(); adjustmentPreview(book, d, !!entry); if (entry) { const { created_at: _, ...edit } = d; await writes.update(d.id, edit); toast("Saved"); }
+      if (remove && entry) { await writes.remove(entry.id, opened?.entry); toast("Entry deleted", { label: "Undo", onClick: () => { void writes.restore(entry.id).then(() => toast("Undone")).catch(e => toast(e.message)); } }); }
+      else { const d = draft(); adjustmentPreview(book, d, !!entry); if (entry) { const { created_at: _, ...edit } = d, outcome = await writes.saveEdit(d.id, edit, opened!.entry, opened!.form);
+          if (outcome === "conflict") return; // Its review opens by itself, with both versions.
+          toast(outcome === "merged" ? "Saved. Newer changes from another device were kept" : "Saved"); }
         else { await writes.post(d); toast(`Stock adjustment · ${money(writes.getSnapshot()!.entries.get(d.id)!.amount)}`, { label: "Undo", onClick: () => { void writes.remove(d.id).then(() => toast("Undone")).catch(e => toast(e.message)); } }); } }
       onClose();
     } catch (e) { setError({ [e instanceof EngineError ? e.code === "qty" ? "qty" : e.field ?? "form" : "form"]: e instanceof Error ? e.message : "Could not save. Try again." }); }

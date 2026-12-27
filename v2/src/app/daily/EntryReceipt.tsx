@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { contentOf } from "../../data/book-store";
+import type { EditBase } from "../../data/types";
 import { CircleCheck, Clock, Printer, Pencil, Trash2, Undo2 } from "lucide-react";
 import { useBook, useRuntime, useWorkspace } from "../../data/hooks";
 import type { Entry } from "../../engine/types";
@@ -94,20 +96,21 @@ hr{border:0;border-top:1px dashed darkgray;margin:12px 0}table{width:100%;border
 export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit: () => void; onClose: () => void }) {
   const book = useBook(b => b)!, { book: writes } = useWorkspace();
   const [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false), router = useRouter();
+  const asked = useRef<EditBase | undefined>(undefined); // The entry as it was when Delete was pressed.
   const returnable = entry.kind === "sale" && !entry.deleted_at && Array.isArray(object(entry.input).items);
   const r = receiptOf(book, entry), lines = book.lines.get(entry.id) ?? [], changes = useEntryHistory(book.organization.id, entry.id);
   async function remove() {
     if (!writes || busy) return;
     setBusy(true);
     try {
-      await writes.remove(entry.id);
+      await writes.remove(entry.id, asked.current);
       toast("Entry deleted", { label: "Undo", onClick: () => { void writes.restore(entry.id).then(() => toast("Undone")).catch(e => toast(e.message)); } });
       onClose();
     } catch (e) { toast(e instanceof Error ? e.message : "Could not delete. Try again."); }
     finally { setBusy(false); setConfirm(false); }
   }
   return <Drawer title={`${r.kind}${entry.no ? ` #${entry.no}` : ""}`} open onOpenChange={open => { if (!open && !busy) onClose(); }} footer={<>
-    <Button variant="danger" disabled={busy || !!entry.deleted_at} onClick={() => setConfirm(true)}><Trash2 />Delete</Button>
+    <Button variant="danger" disabled={busy || !!entry.deleted_at} onClick={() => { asked.current = contentOf(entry); setConfirm(true); }}><Trash2 />Delete</Button>
     {returnable && <Button onClick={() => { onClose(); router.navigate(`/entry?kind=sale_return&sale=${entry.id}`); }}><Undo2 />Return items</Button>}
     <Button onClick={() => { if (!printReceipt(r)) toast("Allow pop-ups to print"); }}><Printer />Print or PDF</Button>
     <Button variant="primary" disabled={!!entry.deleted_at} onClick={onEdit}><Pencil />Edit</Button>

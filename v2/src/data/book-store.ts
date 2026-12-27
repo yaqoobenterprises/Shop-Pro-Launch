@@ -491,6 +491,19 @@ export class BookStore extends Atom<Book | null> {
     });
     this.kick();
   }
+  /** How a queued change ended, waiting a moment for the server: so a message never says "Archived" too early. */
+  outcome(op_id: string, wait = 6000): Promise<"done" | "refused" | "waiting"> {
+    const now = () => {
+      const item = this.store.getSnapshot().outbox.find((i) => i.op_id === op_id);
+      return !item ? "done" as const : item.status === "rejected" ? "refused" as const : null;
+    };
+    const first = now();
+    if (first || !this.online()) return Promise.resolve(first ?? "waiting");
+    return new Promise((resolve) => {
+      const end = (value: "done" | "refused" | "waiting") => { clearTimeout(timer); stop(); resolve(value); };
+      const timer = setTimeout(() => end("waiting"), wait), stop = this.store.subscribe(() => { const value = now(); if (value) end(value); });
+    });
+  }
   private async entryWrite(
     fn: WriteFunction,
     id: string,
