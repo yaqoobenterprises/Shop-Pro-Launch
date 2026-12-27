@@ -11,7 +11,7 @@ import { Field } from "../../ui/Field";
 import { toast } from "../../ui/Toast";
 import { PersonAvatar } from "../PersonAvatar";
 import { entryError } from "../daily/EntryDrawer";
-import { useAdvanceCheck } from "../daily/AdvanceCheck";
+import { useSaveChecks } from "../daily/SaveChecks";
 import { paymentDue } from "../../engine/daily-reports";
 
 /** Receive from a customer or pay a supplier, straight from the Overview. It posts the same
@@ -21,7 +21,7 @@ export function SettleDialog({ kind, person, onClose, onSettled }: {
 }) {
   const book = useBook(b => b)!, { book: writes } = useWorkspace();
   // The balance on the day this posts, not the one the report period ended with.
-  const owed = paymentDue(book, kind, person.id, book.today), advance = useAdvanceCheck();
+  const owed = paymentDue(book, kind, person.id, book.today), checks = useSaveChecks();
   const money = accountBalances(book, book.today).filter(r => r.role === "cash" || r.role === "bank");
   const [account, setAccount] = useState(() => (kind === "pay" ? money.find(r => r.role === "bank") : undefined)?.account_id ?? book.roleAccount("cash").id);
   const [text, setText] = useState(owed ? formatMoney(owed) : ""), [error, setError] = useState(""), [busy, setBusy] = useState(false), guard = useRef(false), id = useRef(crypto.randomUUID());
@@ -33,7 +33,7 @@ export function SettleDialog({ kind, person, onClose, onSettled }: {
     try {
       if (!parsed.ok || paisa <= 0) throw new EngineError("amount", "Enter an amount above zero");
       const now = writes.getSnapshot()!, draft = { id: id.current, kind, date: now.today, memo: "", input: { money_account_id: account, person_id: person.id, amount: paisa } };
-      if (!await advance.check(now, draft)) return;
+      if (!await checks.check(now, draft)) return;
       setBusy(true);
       await writes.post(draft);
       toast(kind === "receive" ? `Received ${formatMoney(paisa, { rs: true })} from ${person.name}` : `Paid ${formatMoney(paisa, { rs: true })} to ${person.name}`,
@@ -57,6 +57,6 @@ export function SettleDialog({ kind, person, onClose, onSettled }: {
       <p className="preview">{chosen?.name} goes to <b className="number">{formatMoney(after, { rs: true })}</b>. {paisa > owed ? <><b className="number">{formatMoney(paisa - owed, { rs: true })}</b> is kept as an advance.</> : paisa === owed ? `${first}'s balance is cleared.` : <><b className="number">{formatMoney(Math.max(0, owed - paisa), { rs: true })}</b> stays open.</>}</p>
       <button type="submit" hidden aria-hidden="true" />
     </form>
-    {advance.dialog}
+    {checks.dialog}
   </Dialog>;
 }

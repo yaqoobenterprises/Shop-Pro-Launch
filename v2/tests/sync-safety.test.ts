@@ -205,3 +205,83 @@ it("a message can wait for the real answer: done, refused or still waiting", asy
   a.online();
   expect(await a.book.outcome(later, 20)).toBe("waiting");
 });
+
+// Release 2: a customer or an item form that was open for a while.
+it("two devices change different fields of one item: both changes stay", async () => {
+  const s = await shop(), rice = uid();
+  await rpc(f.db, "save_item", s.org, { id: rice, name: "Rice", unit: "kg", sale_price: 20000, income_account_id: s.income });
+  const a = await s.device(), b = await s.device(), of = (d: typeof a) => d.book.getSnapshot()!.items.get(rice)!, form = (i: ReturnType<typeof of>, change: object) => ({ name: i.name, unit: i.unit, sale_price: i.sale_price, note: i.note, ...change });
+  const openedA = of(a), openedB = of(b);
+  expect(await a.book.saveDetails("save_item", rice, openedA, form(openedA, { sale_price: 25000 }))).toBeNull(); await a.sync.run();
+  // B has not heard of it yet, and only its note was typed, so only the note is sent.
+  expect(await b.book.saveDetails("save_item", rice, openedB, form(openedB, { note: "Basmati" }))).toBeNull();
+  expect(b.store.getSnapshot().outbox[0]!.args.p).toMatchObject({ note: "Basmati" });
+  expect(b.store.getSnapshot().outbox[0]!.args.p).not.toHaveProperty("sale_price");
+  await b.sync.run(); await a.sync.run();
+  for (const d of [a, b]) expect(of(d)).toMatchObject({ sale_price: 25000, note: "Basmati" });
+  expect(b.refused()).toEqual([]);
+  // Nothing changed: nothing is sent.
+  expect(await a.book.saveDetails("save_item", rice, of(a), form(of(a), {}))).toBeNull();
+  expect(a.store.getSnapshot().outbox).toEqual([]);
+});
+
+it("two devices change the same field: the second stops for review, then either value can win", async () => {
+  const s = await shop(), rice = uid();
+  await rpc(f.db, "save_item", s.org, { id: rice, name: "Rice", unit: "kg", sale_price: 20000, income_account_id: s.income });
+  const a = await s.device(), b = await s.device(), price = (d: typeof a) => d.book.getSnapshot()!.items.get(rice)!.sale_price;
+  const opened = b.book.getSnapshot()!.items.get(rice)!;
+  b.offline();
+  await b.book.saveDetails("save_item", rice, opened, { sale_price: 30000 });
+  await a.book.saveDetails("save_item", rice, a.book.getSnapshot()!.items.get(rice)!, { sale_price: 25000 }); await a.sync.run();
+  b.online(); await b.sync.run();
+  expect(b.refused()).toMatchObject([{ error: { code: "conflict", message: "Rice was changed on another device" }, was: { sale_price: 20000 } }]);
+  expect(price(b)).toBe(25000);
+  await b.book.retryChange(b.refused()[0]!.op_id); await b.sync.run(); await a.sync.run();
+  expect([price(a), price(b), b.store.getSnapshot().outbox.length]).toEqual([30000, 30000, 0]);
+  // The form was still open while the newer price arrived: the clash shows at once, before anything is sent.
+  const late = await b.book.saveDetails("save_item", rice, opened, { sale_price: 31000 });
+  expect(b.refused().map(i => i.op_id)).toEqual([late]);
+  await b.book.discardRejected(late!);
+  expect(price(b)).toBe(30000);
+});
+
+it("several offline changes to one customer go out in order, also right after adding them", async () => {
+  const s = await shop(), ali = uid(), a = await s.device();
+  const of = () => a.book.getSnapshot()!.people.get(ali)!;
+  a.offline();
+  await a.book.addPerson({ id: ali, name: "Ali", kind: "customer", phone: "" });
+  await a.book.saveDetails("save_person", ali, of(), { name: "Ali", phone: "0300", note: "" });
+  await a.book.saveDetails("save_person", ali, of(), { name: "Ali Khan", phone: "0300", note: "" });
+  await a.book.saveDetails("save_person", ali, of(), { name: "Ali Khan", phone: "0301", note: "" });
+  a.online(); await a.sync.run();
+  expect(a.store.getSnapshot().outbox).toEqual([]);
+  expect(of()).toMatchObject({ name: "Ali Khan", phone: "0301", kind: "customer" });
+});
+
+it("a change that crosses another on the way to the server is put on top of it, not refused", async () => {
+  const s = await shop(), rice = uid();
+  await rpc(f.db, "save_item", s.org, { id: rice, name: "Rice", unit: "kg", sale_price: 20000, income_account_id: s.income });
+  const a = await s.device(), opened = a.book.getSnapshot()!.items.get(rice)!, send = s.transport.rpc;
+  let crossed = false;
+  s.transport.rpc = async function <T>(fn: string, args: Record<string, unknown>) {
+    if (fn === "save_item" && !crossed) { crossed = true; await rpc(f.db, "save_item", s.org, { id: rice, note: "From the other counter" }); }
+    return send<T>(fn, args);
+  };
+  await a.book.saveDetails("save_item", rice, opened, { sale_price: 22000 }); await a.sync.run();
+  expect(a.refused()).toEqual([]);
+  expect(a.book.getSnapshot()!.items.get(rice)).toMatchObject({ sale_price: 22000, note: "From the other counter" });
+  // An old version is refused by the database itself.
+  await expect(rpc(f.db, "save_item", s.org, { id: rice, sale_price: 1, version: 1 })).rejects.toMatchObject({ hint: "conflict", message: "Rice was changed on another device" });
+});
+
+it("two offline devices enter the same opening stock: the second one waits for review", async () => {
+  const s = await shop(), rice = uid();
+  await rpc(f.db, "save_item", s.org, { id: rice, name: "Rice", unit: "kg", sale_price: 20000, income_account_id: s.income });
+  const a = await s.device(), b = await s.device(), opening = () => ({ id: uid(), kind: "opening" as const, date: "2020-06-01", memo: "Opening stock", input: { item_id: rice, qtyMilli: 10000, unit_cost: 60000 } });
+  a.offline(); b.offline();
+  await a.book.post(opening()); await b.book.post(opening());
+  a.online(); await a.sync.run(); b.online(); await b.sync.run();
+  expect(b.refused()).toMatchObject([{ error: { code: "opening" } }]);
+  expect(b.refused()[0]!.error!.message).toMatch(/^Rice already has opening stock, in entry #\d+\. Use Adjust stock to change the count$/);
+  expect(b.book.getSnapshot()!.stock(rice)).toMatchObject({ qtyMilli: 10000, value: 600000 });
+});

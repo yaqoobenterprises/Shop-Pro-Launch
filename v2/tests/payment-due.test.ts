@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixture, uid, type Fixture } from "./fixture";
 import { paymentDue } from "../src/engine/daily-reports";
-import { paymentSplit } from "../src/app/daily/AdvanceCheck";
+import { paymentSplit } from "../src/app/daily/SaveChecks";
 import { leftToReturn, returnOf, toDraft } from "../src/app/daily/draft";
 import { sampleBook } from "../src/dev/daily-fixture";
 

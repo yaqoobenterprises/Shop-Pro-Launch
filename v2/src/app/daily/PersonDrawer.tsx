@@ -16,11 +16,14 @@ import { useAccountPhotoPath } from "../../data/photos";
 import { presetSrc, randomPreset } from "../../lib/avatars.art";
 import { pickNewPreset, useUsedPresets } from "../PersonAvatar";
 import { personLabels } from "../describe";
+import { ReviewChange } from "./ReviewChange";
 export { personLabels };
 export function PersonDrawer({ person, kind: initialKind = "customer", onClose, onSaved }: {
   person?: Person; kind?: PersonKind; onClose: () => void; onSaved?: (id: string) => void;
 }) {
-  const book = useBook(b => b)!, { book: writes } = useWorkspace();
+  const book = useBook(b => b)!, { book: writes, store } = useWorkspace();
+  // The person as this form got them: a newer change from another device is compared with it when saving.
+  const [opened] = useState(person), [review, setReview] = useState<string | null>(null);
   const [name, setName] = useState(person?.name ?? ""), [phone, setPhone] = useState(person?.phone ?? ""), [note, setNote] = useState(person?.note ?? "");
   const [kind, setKind] = useState<PersonKind>(initialKind), [side, setSide] = useState(initialKind === "customer" ? "dr" : "cr");
   const [amount, setAmount] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<Record<string, string>>({});
@@ -32,8 +35,10 @@ export function PersonDrawer({ person, kind: initialKind = "customer", onClose, 
     guard.current = true; setBusy(true); setError({});
     try {
       if (!name.trim()) throw new EngineError("name", "Enter a name");
-      if (person) await writes.write("save_person", { id: person.id, name: name.trim(), phone: phone.trim(), note });
-      else {
+      if (opened) {
+        const held = await writes.saveDetails("save_person", opened.id, opened, { name: name.trim(), phone: phone.trim(), note: note.trim() });
+        if (held) { setReview(held); return; }
+      } else {
         const parsed = amount.trim() ? parseAmount(amount) : { ok: true as const, paisa: 0 };
         if (!parsed.ok) throw new EngineError("opening", "Enter an opening amount");
         const role = kind === "lender" ? "loan" : kind === "customer" ? side === "dr" ? "receivable" : "customer_advance" : side === "dr" ? "supplier_advance" : "payable";
@@ -45,6 +50,8 @@ export function PersonDrawer({ person, kind: initialKind = "customer", onClose, 
     } catch (e) { setError({ [e instanceof EngineError ? e.field ?? e.code : "form"]: e instanceof Error ? e.message : "Could not save. Try again." }); }
     finally { guard.current = false; setBusy(false); }
   }
+  const refused = review ? store?.getSnapshot().outbox.find(i => i.op_id === review) : undefined;
+  if (refused) return <ReviewChange rejected={refused} onClose={onClose} />;
   return <Drawer title={person ? "Edit person" : "Add person"} open onOpenChange={v => { if (!v && !busy) onClose(); }} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void save()}>{person ? "Save" : "Add person"}</Button></>}>
     <form className="stack" onSubmit={e => { e.preventDefault(); void save(); }}>
       {error.form && <p className="error" role="alert">{error.form}</p>}

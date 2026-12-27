@@ -169,3 +169,8 @@ a.summary-row:hover > span:first-child { color: var(--accent); }
   .tx-toolbar > .filter-chips { flex-wrap: wrap; height: auto; }
   .tx-toolbar:not(.open) > :not(.phone-filters, .search-input) { display: none; }
 }
+
+/* Two versions of the same record side by side: what is saved now and what was typed here. */
+.sides { width: 100%; border-collapse: collapse; }
+.sides th, .sides td { padding: var(--space-2) var(--space-3) var(--space-2) 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; border-bottom: 1px solid var(--surface-3); }
+.sides th { color: var(--ink-2); font-weight: inherit; }

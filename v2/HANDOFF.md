@@ -6,7 +6,7 @@ Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 
 ## 1. Who and what
 
-- **Owner:** Jamal, Yaqoob Enterprises, Karachi. A beginner, not a developer. He is the only one who merges to `main`.
+- **Owner:** Jamal, Yaqoob Enterprises, Karachi. A beginner, not a developer. He decides every release.
 - **Product:** Shop Pro v2 is offline-first double-entry bookkeeping for small Pakistani shops. Quick entries (sale, expense, payment and so on) post real journal lines.
 - **Status:** live and in real use since 21 Dec 2026. Public sign-up is open, so anyone with the link can create an account. It is free for now, and Jamal will pay for plans when users grow.
 - **Testers:** Jamal is giving the app to developer friends and users. Expect many small screenshots, voice notes and nitpicks. Treat each one seriously, fix it properly, and do no useless work.
@@ -21,8 +21,8 @@ Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 - The backup folder `C:\Users\jamal\ShopPro-backup-2026-12-20` holds customer data. Never share it.
 - The **old Supabase project `xarbzazjzcaezcpstiga` is an archive. Never change it.**
 - Use the **publishable** Supabase key only, never the secret key.
-- Merges to `main` need a human approving review. **Never try to self-approve or bypass it.** An attempt was blocked as "Undermining Oversight". Jamal merges release PRs himself: tick "bypass rules", then Squash and merge.
-  - The repo was private for about an hour on 27 December. GitHub's free plan has no branch rules on a private repo, and after it went public again `main` had none left. Until Jamal sets them again (approving review, required checks), nothing stops a wrong merge. Keep to this rule anyway. #261 was merged by Claude on Jamal's "live kar do", without the review from the second account; do not repeat that.
+- **Who merges** (his rule of 27 Dec 2026: "Okay, rule change. You are senior, you merge."): Claude merges to `main`, after Jamal's yes in chat to that release and with every check green. If GitHub refuses a merge or asks for an approval, stop and tell him. Never approve as him and never bypass a branch rule.
+  - The repo was private for about an hour on 27 December. GitHub's free plan has no branch rules on a private repo, and after it went public again `main` had none left. Until Jamal sets required checks again, nothing stops a merge with failing checks, so read them first.
 - No more new features for now (his decision on 21 Dec). The focus is fixing and improving what exists from real use and tester feedback.
 
 ## 3. Where everything is
@@ -30,7 +30,7 @@ Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 | Thing | Value |
 | --- | --- |
 | Repo | `yaqoobenterprises/shop-pro-launch`. v2 lives in `v2/`. The old v1 app at the repo root is frozen (delete it about a week after go-live, once v2 is trusted) |
-| Branches | Work on `v2/NN-name` from `v2-foundation`, with a PR into `v2-foundation`. Release from a `release/v2-YYYY-MM-DDx` branch with a PR into `main` (squash only, needs Jamal) |
+| Branches | Work on `v2/NN-name` from `v2-foundation`, with a PR into `v2-foundation`. Release from a `release/v2-YYYY-MM-DDx` branch with a PR into `main` (squash only, after his yes) |
 | Live site | https://shop-pro-launch.vercel.app (`/` shows the landing page `/welcome` when signed out, and the app when signed in) |
 | Supabase (prod) | project `iqbkrcgntlaphsjxwtnn`, eu-west-2, Free plan |
 | Vercel | project `shop-pro-launch`, root `v2`, `npm ci`, `npm run build`, output `dist`. Env `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (publishable) |
@@ -143,7 +143,7 @@ Jamal agreed to these, in this order. Database changes still need his yes each t
 
 1. **Released 26 Dec (#258):** the open app moves to the new day by itself; phone layout; close books suggests the end of last month; a readable conflict screen; a warning when work waits unsent for two hours, and a request to the browser to keep local data.
 2. **Released 27 Dec (#260)** (task 53, migration `20261227090000_return_bill_guards`)**:** returns (same item on two rows, counter return then linked return, return price above the sale), one entry per bill per month, purchase by row total. Also a weekly automatic restore test of the backup (`restore-test.yml`).
-   - **Then the full review of 27 Dec and its plan of 11 releases.** Release 1 (#261, app only) is merged: entries that are refused stay in view, "Synced" is only said when it is true, old forms and old balances no longer overwrite newer work, waiting work is marked on statements, reports and prints, and amounts are no longer cut on a phone. Release 2 is refund and stock rules and needs his yes for the database.
+   - **Then the full review of 27 Dec and its plan of 11 releases.** Release 1 (#261, app only; live since #262) is out: entries that are refused stay in view, "Synced" is only said when it is true, old forms and old balances no longer overwrite newer work, waiting work is marked on statements, reports and prints, and amounts are no longer cut on a phone. Release 2 is refund and stock rules (task 55, migration `20261228090000_refund_stock_rules`): built, and it needs his yes for the database and then for going live.
 3. **Screens:** every income category as a button in Quick entry with its usual notes; a shorter Overview that shows Drawings and real cash; an A4 print design for statements and reports; accounting pages grouped in the menu; a switch that hides stock.
 4. **Speed and cleanup:** the local store writes only changed rows; tag and then remove the v1 code.
 5. **New:** daily cash count, part payment on a sale, WhatsApp reminder and app icon.
@@ -156,5 +156,5 @@ Jamal agreed to these, in this order. Database changes still need his yes each t
    - `git merge -s ours origin/main` (safe because `main` always equals the previous release branch; check with `git diff origin/main origin/release/<previous>` = empty);
    - push it, and also fast-forward `v2-foundation` to it;
    - open the PR into `main` with the REST API.
-4. Wait for CI to be green, then ask Jamal to merge (bypass rules, then Squash and merge).
+4. Wait for CI to be green, get Jamal's yes to this release, then Squash and merge.
 5. Check that Vercel shows "Deployment has completed" on `main`, then smoke-test the live site.

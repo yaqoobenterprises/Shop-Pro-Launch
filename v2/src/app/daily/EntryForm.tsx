@@ -3,7 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { Plus, X } from "lucide-react";
 import { useBook, useWorkspace } from "../../data/hooks";
 import type { Book } from "../../engine/book";
-import { biggestSale, itemDefaultCost, itemRowTotals, paymentDue, peopleSummary, popularAccounts, previewDraft } from "../../engine/daily-reports";
+import { biggestSale, itemDefaultCost, itemRowTotals, lowestCash, paymentDue, peopleSummary, popularAccounts, previewDraft } from "../../engine/daily-reports";
 import { accountBalances, stockOnHand } from "../../engine/reports";
 import { lastBillAmount } from "../../engine/bills";
 import { object } from "../../engine/validation";
@@ -144,6 +144,10 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
   const biggest = useMemo(() => q.kind === "sale_return" && q.category ? biggestSale(book, q.category, q.date) : 0, [book, q.kind, q.category, q.date]);
   const bigRefund = !!refund?.ok && refund.paisa > biggest;
 
+  // Cash paid out that is not there shows while typing; saving asks once more.
+  const cashOut = q.method === "cash" && (outKinds.includes(q.kind) || q.kind === "sale_return"), low = useMemo(() => cashOut ? lowestCash(book, q.date, editing ? q.id : undefined).low : 0, [book, cashOut, q.date, q.id, editing]);
+  const paidOut = itemMode ? totals?.total ?? 0 : cashOut ? (p => p.ok ? p.paisa : 0)(parseAmount(q.amount)) : 0, cashLeft = cashOut && paidOut > 0 ? low - paidOut : 0;
+
   // A return of a known sale stays with that sale's customer; a cash sale has none, so it is paid back in money.
   const sale = q.kind === "sale_return" && q.sale ? book.entries.get(q.sale) : undefined, soldTo = sale ? object(sale.input).person_id : null;
   /* Cash, then up to two banks as their own buttons; a third bank or more sits behind "Other bank". */
@@ -183,7 +187,7 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
     <input className="ctl" maxLength={200} autoComplete="off" placeholder={q.kind === "expense" || q.kind === "purchase" ? "Optional, like a bill number" : "Optional, like who or what it was for"} value={q.memo} onChange={e => patch({ memo: e.target.value })} />
   </F>;
   const methodLabel = returning ? q.kind === "sale_return" ? "Refund from" : "Refund into" : outKinds.includes(q.kind) ? "Paid from" : "Received in";
-  const methodField = <F label={methodLabel} error={errors.account} group><Choice large={!itemMode} options={method} /></F>;
+  const methodField = <F label={methodLabel} error={errors.account} group side={cashLeft < 0 ? <span className="tone-warn" role="status">Cash would be {money(cashLeft)}</span> : undefined}><Choice large={!itemMode} options={method} /></F>;
 
   const parts: ReactNode[] = [];
   if (!ordinary) parts.push(<p key="journal-note" className="meta full">Change the date or note here. <a href={`/journal?entry=${q.id}`}>Open journal</a> for the full entry.</p>, <div key="d">{dateField}</div>, <div key="n">{noteField(false)}</div>);

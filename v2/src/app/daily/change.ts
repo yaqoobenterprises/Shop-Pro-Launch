@@ -28,6 +28,14 @@ export function changeTitle(book: Book, item: OutboxItem): string {
   const entry = book.entries.get(String(p.id ?? item.args.p_id)), kind = kindLabels[(p.kind ?? entry?.kind) as EntryKind] ?? "Entry", no = entry?.no ? ` #${entry.no}` : "";
   return item.fn === "delete_entry" ? `Delete ${kind}${no}` : item.fn === "restore_entry" ? `Restore ${kind}${no}` : item.fn === "update_entry" ? `Edit to ${kind}${no}` : kind;
 }
+/** A change that met a newer one on the same person or item: each field as it is saved now and as it was typed here. */
+export function changeSides(book: Book, item: OutboxItem): { label: string; now: string; mine: string }[] {
+  const record = changedRecord(book, item) as unknown as Record<string, unknown> | undefined, p = object(item.args.p);
+  if (item.error?.code !== "conflict" || !item.was || !record) return [];
+  const labels: Record<string, string> = { name: "Name", phone: "Phone", unit: "Unit", sale_price: "Sale price", note: "Note", income_account_id: "Income account" };
+  const text = (key: string, v: unknown) => key === "sale_price" ? money(Number(v)) : key === "income_account_id" ? book.accounts.get(String(v))?.name ?? "" : String(v ?? "").trim() || "Empty";
+  return Object.keys(item.was).filter(k => labels[k]).map(k => ({ label: labels[k]!, now: text(k, record[k]), mine: text(k, p[k]) }));
+}
 /** The values a refused change carried, one line per fact, so nothing typed is lost. */
 export function changeFacts(item: OutboxItem): [string, string][] {
   const p = object(item.args.p), facts: [string, string][] = [];

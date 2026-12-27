@@ -185,7 +185,8 @@ Payables has a **Monthly bills** card: each active bill's months still to record
 - **Pending offline entries:** a clock icon and no number. Reports show "Includes 3 pending entries".
 - **Honest state:** "Synced" only when the server answered and nothing waits. A message says Archived, Closed or Restored only after the server confirms it.
 - **Paper and files:** a statement for a customer or supplier holds confirmed entries only and counts what it leaves out. Every other print or CSV marks what still waits.
-- **Money above what is due:** ask, show the split, then keep the extra as an advance.
+- **Questions before saving** come one at a time, show the figures, focus the way back and never block: money above what is due (kept as an advance), goods taken back without their sale (the refund, the estimated cost, the profit), and cash in hand going below zero.
+- **Two versions of one record** stand side by side, "Saved now" and "Yours", with Keep what is saved and Save mine. Nothing is overwritten unseen.
 
 ## 5. Accessibility
 

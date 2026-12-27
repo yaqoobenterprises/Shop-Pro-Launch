@@ -15,7 +15,7 @@ import { EntryReceipt } from "./EntryReceipt";
 import { KeptDraft } from "./KeptDraft";
 import { ReviewChange } from "./ReviewChange";
 import { isEntryDraft } from "./change";
-import { useAdvanceCheck } from "./AdvanceCheck";
+import { useSaveChecks } from "./SaveChecks";
 import { contentOf } from "../../data/book-store";
 import type { EditBase } from "../../data/types";
 const BookEntryEditor = lazy(() => import("../books/BookEntryEditor"));
@@ -30,7 +30,7 @@ export function EntryDrawer({ entry, rejected, onClose }: { entry?: Entry; rejec
   const p = object(rejected?.args.p), conflict = rejected?.error?.code === "conflict";
   const source = conflict && entry ? entry : rejected ? { id: String(p.id), kind: p.kind as Entry["kind"] ?? entry?.kind ?? "sale", date: String(p.date ?? entry?.date ?? book.today), memo: String(p.memo ?? ""), input: inputFromSql(p.input ?? entry?.input) } : entry!;
   const [q, setQ] = useState(() => formFromEntry(book, source));
-  const advance = useAdvanceCheck();
+  const checks = useSaveChecks();
   // The entry and the untouched form as they were when this opened, so saving never undoes another device's change.
   const [opened] = useState(() => entry && !rejected ? { entry: contentOf(entry), form: untouched(q) ?? contentOf(entry) } : null);
   const [errors, setErrors] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false);
@@ -43,7 +43,7 @@ export function EntryDrawer({ entry, rejected, onClose }: { entry?: Entry; rejec
     guard.current = true; setErrors({});
     try {
       const { created_at: _createdAt, ...draft } = toDraft(q), now = writes.getSnapshot()!;
-      if (!await advance.check(now, draft, now.entries.has(draft.id))) return;
+      if (!await checks.check(now, draft, now.entries.has(draft.id))) return;
       setBusy(true);
       if (rejected) await writes.retryRejected(rejected.op_id, draft);
       else {
@@ -73,7 +73,7 @@ export function EntryDrawer({ entry, rejected, onClose }: { entry?: Entry; rejec
     <EntryForm value={q} onChange={setQ} onSubmit={() => void save()} errors={errors} onErrors={setErrors} busy={busy} editing={!!entry && (!rejected || rejected.fn === "update_entry")} id="edit-entry-form" />
     {conflict && rejected.fn === "update_entry" && <KeptDraft book={book} rejected={rejected} busy={busy} onUse={() => { setErrors({}); setQ(formFromEntry(book, { id: q.id, kind: q.kind, date: String(p.date ?? q.date), memo: String(p.memo ?? ""), input: inputFromSql(p.input) })); toast("Your changes are in the form"); }} />}
     {confirm && <Dialog open title={confirm === "discard" ? "Discard this rejected entry?" : `Delete entry ${entry?.no ? `#${entry.no}` : "waiting to sync"}?`} description={confirm === "discard" ? "Only this rejected request will be removed." : undefined} onOpenChange={v => { if (!v) setConfirm(null); }} footer={<><Button onClick={() => setConfirm(null)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => void confirmed()}>{confirm === "discard" ? "Discard" : "Delete"}</Button></>}>{null}</Dialog>}
-    {advance.dialog}
+    {checks.dialog}
   </Drawer>;
 }
 export function DailyOverlays() {

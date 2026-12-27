@@ -59,12 +59,19 @@ export async function createShellRuntime() {
         { ...made, op_id: "91910000-0000-4000-8000-0000000000b2", fn: "post_entry", status: "queued", created_at: "2026-12-20T00:00:01Z", args: { p_org: org.id, p: { id: "91910000-0000-4000-8000-0000000000b2", kind: "sale", date: "2026-12-20", memo: "", input: { person_id: id, income_account_id: income, amount: 98000 } } } }];
       return;
     }
+    // An item whose price and note were changed on two devices.
+    if (screen === "crossed-item") {
+      const it = page.items[0]!;
+      s.outbox = [{ op_id: "91910000-0000-4000-8000-0000000000c1", fn: "save_item", status: "rejected", attempts: 1, created_at: "2026-12-20T00:00:00Z", was: { sale_price: 1, note: "" },
+        args: { p_org: org.id, p: { id: it.id, sale_price: it.sale_price + 2500, note: "New packing, ask the supplier for the old one" } }, error: { code: "conflict", message: `${it.name} was changed on another device`, retryable: false } }];
+      return;
+    }
     s.outbox = screen === "rejected" ? [0, 1].map(n => ({ op_id: `91910000-0000-4000-8000-00000000000${n}`, fn: "post_entry", status: "rejected", attempts: 1, created_at: `2026-12-20T00:00:0${n}Z`, args: { p: { id: `91910000-0000-4000-8000-00000000000${n}`, kind: n ? "expense" : "sale", date: "2026-09-30", input: { amount: n ? 45000 : 125000, money_account_id: page.accounts.find(a => a.role === "cash")!.id, [n ? "expense_account_id" : "income_account_id"]: page.accounts.find(a => a.code === (n ? 5020 : 4010))!.id } } }, error: { code: "date_locked", message: "Books are closed through 30 Sep 2026", retryable: false } })) : [];
   }); store.close();
   const auth = new Auth(client, current);
   const storage = { getItem: () => hasBusiness && screen !== "offline-first-open" ? org.id : null, setItem: () => {} };
   const runtime = new DataRuntime(auth, storage);
-  const path = ["rejected", "refused-person", "first-sync", "offline-first-open", "first-run"].includes(screen) ? "overview" : screen;
+  const path = ["rejected", "refused-person", "crossed-item", "first-sync", "offline-first-open", "first-run"].includes(screen) ? "overview" : screen;
   requested.delete("screen"); requested.delete("daily"); requested.delete("volume"); requested.delete("books");
   history.replaceState(null, "", `/${path}${requested.size ? `?${requested}` : ""}`);
   return runtime;

@@ -1,5 +1,5 @@
 import { Book } from "./book";
-import type { Draft, Entry, Person } from "./types";
+import type { Draft, Entry, Line, Person } from "./types";
 import { accountBalances, ageing, ledger, personBalances, profitAndLoss } from "./reports";
 import { averageValue, round, safe, valueAt } from "./math";
 import { compare } from "./indexes";
@@ -152,6 +152,36 @@ export function paymentDue(book: Book, kind: string, person: string, date: strin
   if (own && !own.deleted_at) { try { from = book.fork(); from.remove(own.id); } catch { from = book; } }
   const account = book.roleAccount(role).id, at = { date, no: own?.no ?? null, created_at: own?.created_at ?? "9999-12-31T23:59:59Z", id: own?.id ?? "\uffff" } as Entry;
   return Math.max(0, Math.min(sign * from.balance(account, person, at), sign * from.balance(account, person)));
+}
+/** The lowest cash in hand at the end of any day from `date` on, and that day. `except` leaves an edited entry out. */
+export function lowestCash(book: Book, date: string, except?: string): { low: number; on: string } {
+  let balance = 0, day = date, low = Infinity, on = date;
+  const close = () => { if (balance < low) { low = balance; on = day; } };
+  for (const l of book.indexes.rows(`a:${book.roleAccount("cash").id}`)) {
+    if (l.entry_id === except) continue;
+    if (l.date > day) { close(); day = l.date; }
+    balance += l.debit - l.credit;
+  }
+  close();
+  return { low, on };
+}
+/** Set when an entry takes cash in hand from zero or more to below zero: the cash before it, what it takes, and what is left. */
+export function cashShort(book: Book, draft: Draft, editing = false): { before: number; out: number; after: number; on: string } | null {
+  const cash = book.roleAccount("cash").id, taken = (lines: Line[] = []) => lines.reduce((n, l) => n + (l.account_id === cash ? l.credit - l.debit : 0), 0);
+  const out = taken(previewDraft(book, draft, editing).lines);
+  if (out <= 0) return null;
+  const { low, on } = lowestCash(book, draft.date, editing ? draft.id : undefined), saved = editing ? Math.max(0, taken(book.lines.get(draft.id))) : 0;
+  return low - out < 0 && low - saved >= 0 ? { before: low, out, after: low - out, on } : null;
+}
+/** Goods taken back without their sale: the refund, and the cost they go back into stock at, which is an estimate.
+ *  Null for a return of a known sale, a refund by amount, and an edit that leaves the goods as they were. */
+export function returnEstimate(book: Book, draft: Draft, editing = false): { refund: number; cost: number; rows: { item: string; qtyMilli: number; cost: number }[] } | null {
+  const i = object(draft.input);
+  if (draft.kind !== "sale_return" || i.sale_id || !Array.isArray(i.items) || !i.items.length) return null;
+  if (editing && JSON.stringify(object(book.entries.get(draft.id)?.input).items) === JSON.stringify(i.items)) return null;
+  const { entry, lines } = previewDraft(book, draft, editing);
+  const rows = lines.flatMap(l => l.item_id && l.qtyMilli ? [{ item: l.item_id, qtyMilli: l.qtyMilli, cost: l.debit }] : []);
+  return { refund: entry.amount, cost: sum(rows.map(r => r.cost)), rows };
 }
 export function itemDefaultCost(book: Book, item: string, date: string) {
   const before = { date, no: null, created_at: "9999-12-31T23:59:59Z", id: "\uffff" } as Entry;
