@@ -15,7 +15,8 @@ import { Shuffle } from "lucide-react";
 import { useAccountPhotoPath } from "../../data/photos";
 import { presetSrc, randomPreset } from "../../lib/avatars.art";
 import { pickNewPreset, useUsedPresets } from "../PersonAvatar";
-export const personLabels = { customer: "Customer", supplier: "Supplier", lender: "Lender" };
+import { personLabels } from "../describe";
+export { personLabels };
 export function PersonDrawer({ person, kind: initialKind = "customer", onClose, onSaved }: {
   person?: Person; kind?: PersonKind; onClose: () => void; onSaved?: (id: string) => void;
 }) {

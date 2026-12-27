@@ -51,10 +51,13 @@ it("Receive on To collect posts one Payment in for the person: cash and their ba
   fireEvent.click(screen.getAllByRole("button", { name: "Receive" })[0]!);
   const dialog = await screen.findByRole("dialog", { name: "Receive payment" });
   const amount = within(dialog).getByLabelText("Amount", { exact: true });
-  // More than they owe is refused before anything is queued.
+  // More than they owe asks first; changing the amount queues nothing.
   fireEvent.change(amount, { target: { value: formatMoney(owed + 100) } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Receive payment" }));
-  expect(await within(dialog).findByRole("alert")).toHaveProperty("textContent", `That is more than the ${rs(owed)} they owe`);
+  const ask = await screen.findByRole("dialog", { name: "Keep Rs 1 as an advance?" });
+  expect(ask.textContent).toContain(rs(owed));
+  fireEvent.click(within(ask).getByRole("button", { name: "Change amount" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Keep Rs 1 as an advance?" })).toBeNull());
   expect(s.local.getSnapshot().outbox).toHaveLength(0);
   fireEvent.change(amount, { target: { value: "1,000" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Receive payment" }));

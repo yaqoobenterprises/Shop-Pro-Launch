@@ -52,12 +52,19 @@ export async function createShellRuntime() {
   if (screen !== "offline-first-open") await store.update(s => {
     s.organizations = [org]; s.accounts = page.accounts; s.people = page.people; s.items = page.items; s.entries = page.entries.map(server => ({ id: server.id, server }));
     if (screen !== "first-sync") s.meta.synced_at = "2026-12-20T00:00:00Z"; else { delete s.meta.synced_at; s.meta.cursor = 999; }
+    // A new customer refused because the name is taken, with a sale on credit that waits for them.
+    if (screen === "refused-person") {
+      const id = "91910000-0000-4000-8000-0000000000a1", income = page.accounts.find(a => a.code === 4010)!.id, made = { attempts: 1, created_at: "2026-12-20T00:00:00Z" };
+      s.outbox = [{ ...made, op_id: "91910000-0000-4000-8000-0000000000b1", fn: "save_person", status: "rejected", args: { p_org: org.id, p: { id, name: "Ahmed Khan", kind: "customer", phone: "0300 7654321" } }, error: { code: "name_taken", message: "A customer with this name already exists", retryable: false } },
+        { ...made, op_id: "91910000-0000-4000-8000-0000000000b2", fn: "post_entry", status: "queued", created_at: "2026-12-20T00:00:01Z", args: { p_org: org.id, p: { id: "91910000-0000-4000-8000-0000000000b2", kind: "sale", date: "2026-12-20", memo: "", input: { person_id: id, income_account_id: income, amount: 98000 } } } }];
+      return;
+    }
     s.outbox = screen === "rejected" ? [0, 1].map(n => ({ op_id: `91910000-0000-4000-8000-00000000000${n}`, fn: "post_entry", status: "rejected", attempts: 1, created_at: `2026-12-20T00:00:0${n}Z`, args: { p: { id: `91910000-0000-4000-8000-00000000000${n}`, kind: n ? "expense" : "sale", date: "2026-09-30", input: { amount: n ? 45000 : 125000, money_account_id: page.accounts.find(a => a.role === "cash")!.id, [n ? "expense_account_id" : "income_account_id"]: page.accounts.find(a => a.code === (n ? 5020 : 4010))!.id } } }, error: { code: "date_locked", message: "Books are closed through 30 Sep 2026", retryable: false } })) : [];
   }); store.close();
   const auth = new Auth(client, current);
   const storage = { getItem: () => hasBusiness && screen !== "offline-first-open" ? org.id : null, setItem: () => {} };
   const runtime = new DataRuntime(auth, storage);
-  const path = ["rejected", "first-sync", "offline-first-open", "first-run"].includes(screen) ? "overview" : screen;
+  const path = ["rejected", "refused-person", "first-sync", "offline-first-open", "first-run"].includes(screen) ? "overview" : screen;
   requested.delete("screen"); requested.delete("daily"); requested.delete("volume"); requested.delete("books");
   history.replaceState(null, "", `/${path}${requested.size ? `?${requested}` : ""}`);
   return runtime;

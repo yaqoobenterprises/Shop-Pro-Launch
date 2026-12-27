@@ -137,11 +137,13 @@ h1[tabindex="-1"]:focus { outline: none; }
 .first-open { margin-top: var(--space-8); color: var(--ink-2); max-width: 480px; }
 .mobile-topbar, .mobile-new { display: none; }
 .rejected-popover { width: min(400px, calc(100vw - var(--space-8))); max-height: 70dvh; overflow: auto; background: var(--surface); color: var(--ink); padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); z-index: 50; animation: pop-in var(--popover-ms) var(--ease); }
+.sync-review.calm, .sidebar .sync-review.calm { color: inherit; }
+.rejected-popover > p { margin: var(--space-2) 0 var(--space-4); font-size: var(--text-sm); line-height: var(--line-sm); }
 .rejected-popover ul { list-style: none; padding: 0; margin: var(--space-4) 0; }
 .rejected-popover li { padding: var(--space-4) 0; border-bottom: 1px solid var(--line); }
 .rejected-popover li:first-child { padding-top: 0; }
 .rejected-meta { display: flex; justify-content: space-between; gap: var(--space-4); font-size: var(--text-xs); line-height: var(--line-xs); color: var(--ink-2); margin-bottom: var(--space-2); }
-.rejected-meta > span:first-child { text-transform: capitalize; }
+.review-choice { display: grid; justify-items: start; gap: var(--space-2); margin: var(--space-4) 0; }
 .rejected-popover li > p { color: var(--neg); font-size: var(--text-sm); line-height: var(--line-sm); }
 .shortcut-list { margin: 0; }
 .shortcut-list > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--row); border-bottom: 1px solid var(--line); }

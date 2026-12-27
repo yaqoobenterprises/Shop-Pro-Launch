@@ -1,5 +1,5 @@
 import { refs, object } from "../engine/validation";
-import type { OutboxItem } from "./types";
+import type { LocalState, OutboxItem } from "./types";
 export function ordered(items: OutboxItem[]): OutboxItem[] {
   return [...items].sort(
     (a, b) =>
@@ -15,40 +15,46 @@ export function target(item: OutboxItem): string | undefined {
       ? item.args.p_id
       : undefined;
 }
-function affected(item: OutboxItem): string[] {
-  const id = target(item),
-    prefix =
-      item.fn === "save_person"
-        ? "person"
-        : item.fn === "save_account"
-          ? "account"
-          : item.fn === "save_item"
-            ? "item"
-            : item.fn === "save_bill"
-              ? "bill"
-              : "entry";
+const masters: Partial<Record<OutboxItem["fn"], "people" | "accounts" | "items" | "bills">> = {
+  save_person: "people",
+  save_account: "accounts",
+  save_item: "items",
+  save_bill: "bills",
+};
+const entryChanges = new Set<string>(["update_entry", "delete_entry", "restore_entry"]);
+/** Every record a request needs to exist before it can be saved. */
+function needs(item: OutboxItem): string[] {
+  const of = (key: string, table: string) => refs(item.args, key).map((id) => `${table}:${id}`);
   return [
-    ...(id ? [`${prefix}:${id}`] : []),
-    ...refs(object(item.args.p).input, "person_id").map((id) => `person:${id}`),
+    ...of("person_id", "people"),
+    ...of("item_id", "items"),
+    ...of("bill_id", "bills"),
+    ...of("sale_id", "entries"),
+    // Also money, income, expense, from and to accounts: refs matches by suffix.
+    ...of("account_id", "accounts"),
   ];
 }
-function references(item: OutboxItem): string[] {
-  return [
-    ...affected(item),
-    ...refs(item.args, "person_id").map((id) => `person:${id}`),
-    ...refs(item.args, "item_id").map((id) => `item:${id}`),
-    ...refs(item.args, "account_id").map((id) => `account:${id}`),
-  ];
-}
-export function heldItems(items: OutboxItem[]): Set<string> {
-  const blocked = new Set<string>(),
+export type KnownRows = Partial<Pick<LocalState, "people" | "accounts" | "items" | "bills">>;
+/** Queued work that cannot go out until refused work is reviewed. Only real dependencies wait: a record
+ *  whose creation was refused, and later changes to an entry whose own change was refused. One refused
+ *  entry never holds back another entry of the same customer: the server checks each on its own. */
+export function heldItems(items: OutboxItem[], known: KnownRows = {}): Set<string> {
+  const missing = new Set<string>(),
+    stuck = new Set<string>(),
     held = new Set<string>();
   for (const item of ordered(items)) {
-    if (item.status === "rejected")
-      for (const key of affected(item)) blocked.add(key);
-    else if (references(item).some((key) => blocked.has(key))) {
-      held.add(item.op_id);
-      for (const key of affected(item)) blocked.add(key);
+    const id = target(item),
+      table = masters[item.fn];
+    const waits = needs(item).some((key) => missing.has(key)) || (!!id && (entryChanges.has(item.fn) ? stuck.has(id) : !!table && missing.has(`${table}:${id}`)));
+    if (item.status !== "rejected" && !waits) continue;
+    if (item.status !== "rejected") held.add(item.op_id);
+    if (!id) continue;
+    if (table) {
+      // Refusing a change to a saved person or item leaves that record as it was; only a refused new one is missing.
+      if (!(known[table] ?? []).some((row) => row.id === id)) missing.add(`${table}:${id}`);
+    } else {
+      stuck.add(id);
+      if (item.fn === "post_entry") missing.add(`entries:${id}`);
     }
   }
   return held;

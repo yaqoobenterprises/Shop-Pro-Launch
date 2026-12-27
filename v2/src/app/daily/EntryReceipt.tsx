@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { contentOf } from "../../data/book-store";
+import type { EditBase } from "../../data/types";
 import { CircleCheck, Clock, Printer, Pencil, Trash2, Undo2 } from "lucide-react";
 import { useBook, useRuntime, useWorkspace } from "../../data/hooks";
 import type { Entry } from "../../engine/types";
@@ -10,8 +12,9 @@ import { Drawer } from "../../ui/Drawer";
 import { Dialog } from "../../ui/Dialog";
 import { Button } from "../../ui/Button";
 import { toast } from "../../ui/Toast";
-import { describeEntry, kindLabels } from "../describe";
-import { escapeHtml } from "../books/common";
+import { describeEntry, kindLabels, personLabels } from "../describe";
+import { leftToReturn, personKinds } from "./draft";
+import { escapeHtml, openPrint } from "./print";
 import { EntryNumber, dateLabel, entryTime, money } from "./shared";
 import { useRouter } from "../navigation";
 import type { Book } from "../../engine/book";
@@ -68,46 +71,48 @@ export function receiptOf(book: Book, entry: Entry) {
   const moneyAccount = book.accounts.get(String(i.money_account_id ?? i.from_account_id ?? ""));
   const via = entry.kind === "transfer" ? `${moneyAccount?.name ?? ""} → ${book.accounts.get(String(i.to_account_id ?? ""))?.name ?? ""}`
     : moneyAccount?.name ?? (d.who ? "On account" : "");
+  const who = book.people.get(entry.person_ids[0] ?? "")?.kind ?? personKinds[entry.kind];
   return {
     business: book.organization.name, phone: book.organization.phone ?? "", address: book.organization.address ?? "",
     kind: kindLabels[entry.kind], no: entry.no, date: dateLabel(entry.date), time: entryTime(entry),
-    person: d.who, via, memo: entry.memo && entry.memo !== d.title && entry.memo !== kindLabels[entry.kind] ? entry.memo : "",
+    person: d.who, personLabel: who ? personLabels[who] : "", via, memo: entry.memo && entry.memo !== d.title && entry.memo !== kindLabels[entry.kind] ? entry.memo : "",
     lines, total: entry.amount, pending: !!entry.pending,
   };
 }
-/** Prints the receipt on its own page; the browser's print dialog can also save it as a PDF. */
-export function printReceipt(r: ReturnType<typeof receiptOf>) {
-  const page = window.open("", "_blank"); if (!page) return false;
-  page.opener = null;
+/** The receipt as its own page. While the entry, or a change to it, is only on this device, the paper says so. */
+export function receiptHtml(r: ReturnType<typeof receiptOf>) {
   const row = (l: ReceiptLine) => `<tr><td>${escapeHtml(l.label)}${l.detail ? `<small>${escapeHtml(l.detail)}</small>` : ""}</td><td class="n">${escapeHtml(formatMoney(l.amount))}</td></tr>`;
-  page.document.write(`<!doctype html><html lang="en"><meta charset="utf-8"><title>${escapeHtml(`${r.kind} ${r.no ? `#${r.no}` : ""}`)}</title>
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${escapeHtml(`${r.kind} ${r.no ? `#${r.no}` : ""}`)}</title>
 <style>body{font:14px/20px system-ui,sans-serif;color:black;max-width:360px;margin:24px auto;padding:0 16px}h1{font-size:20px;line-height:28px;margin:0}p{margin:0}.m{color:dimgray;font-size:12px;line-height:16px}
 hr{border:0;border-top:1px dashed darkgray;margin:12px 0}table{width:100%;border-collapse:collapse}td{padding:4px 0;vertical-align:top}td small{display:block;color:dimgray;font-size:12px}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .t td{font-weight:600;font-size:15px;border-top:1px solid black;padding-top:8px}dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0}dt{color:dimgray}dd{margin:0;text-align:right}</style>
 <body><h1>${escapeHtml(r.business)}</h1>${r.address ? `<p class="m">${escapeHtml(r.address)}</p>` : ""}${r.phone ? `<p class="m">${escapeHtml(r.phone)}</p>` : ""}<hr>
-<dl><dt>${escapeHtml(r.kind)}</dt><dd>${r.no ? `#${r.no}` : "Waiting to sync"}</dd><dt>Date</dt><dd>${escapeHtml(r.date)}${r.time ? `, ${escapeHtml(r.time)}` : ""}</dd>${r.person ? `<dt>Customer</dt><dd>${escapeHtml(r.person)}</dd>` : ""}${r.via ? `<dt>Paid by</dt><dd>${escapeHtml(r.via)}</dd>` : ""}</dl><hr>
-<table>${r.lines.map(row).join("")}<tr class="t"><td>Total</td><td class="n">Rs ${escapeHtml(formatMoney(r.total))}</td></tr></table>${r.memo ? `<hr><p class="m">${escapeHtml(r.memo)}</p>` : ""}<hr><p class="m">Thank you</p></body></html>`);
-  page.document.close(); page.focus(); page.print(); return true;
+<dl><dt>${escapeHtml(r.kind)}</dt><dd>${r.no ? `#${r.no}` : "Waiting to sync"}</dd><dt>Date</dt><dd>${escapeHtml(r.date)}${r.time ? `, ${escapeHtml(r.time)}` : ""}</dd>${r.person ? `<dt>${escapeHtml(r.personLabel)}</dt><dd>${escapeHtml(r.person)}</dd>` : ""}${r.via ? `<dt>Paid by</dt><dd>${escapeHtml(r.via)}</dd>` : ""}</dl><hr>
+<table>${r.lines.map(row).join("")}<tr class="t"><td>Total</td><td class="n">Rs ${escapeHtml(formatMoney(r.total))}</td></tr></table>${r.memo ? `<hr><p class="m">${escapeHtml(r.memo)}</p>` : ""}<hr><p class="m">${r.pending ? "Waiting to sync. Not confirmed yet." : "Thank you"}</p></body></html>`;
 }
+/** Prints the receipt; the browser's print dialog can also save it as a PDF. */
+export const printReceipt = (r: ReturnType<typeof receiptOf>) => openPrint(receiptHtml(r));
 
 /** Opens from any entry row: the entry as a receipt, with Print, Edit and Delete. */
 export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit: () => void; onClose: () => void }) {
   const book = useBook(b => b)!, { book: writes } = useWorkspace();
   const [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false), router = useRouter();
-  const returnable = entry.kind === "sale" && !entry.deleted_at && Array.isArray(object(entry.input).items);
+  const asked = useRef<EditBase | undefined>(undefined); // The entry as it was when Delete was pressed.
+  const returnable = entry.kind === "sale" && !entry.deleted_at && leftToReturn(book, entry).some(q => q > 0);
   const r = receiptOf(book, entry), lines = book.lines.get(entry.id) ?? [], changes = useEntryHistory(book.organization.id, entry.id);
+  const gone = entry.person_ids.map(id => book.people.get(id)).find(p => p?.archived_at);
   async function remove() {
     if (!writes || busy) return;
     setBusy(true);
     try {
-      await writes.remove(entry.id);
+      await writes.remove(entry.id, asked.current);
       toast("Entry deleted", { label: "Undo", onClick: () => { void writes.restore(entry.id).then(() => toast("Undone")).catch(e => toast(e.message)); } });
       onClose();
     } catch (e) { toast(e instanceof Error ? e.message : "Could not delete. Try again."); }
     finally { setBusy(false); setConfirm(false); }
   }
   return <Drawer title={`${r.kind}${entry.no ? ` #${entry.no}` : ""}`} open onOpenChange={open => { if (!open && !busy) onClose(); }} footer={<>
-    <Button variant="danger" disabled={busy || !!entry.deleted_at} onClick={() => setConfirm(true)}><Trash2 />Delete</Button>
+    <Button variant="danger" disabled={busy || !!entry.deleted_at} onClick={() => { asked.current = contentOf(entry); setConfirm(true); }}><Trash2 />Delete</Button>
     {returnable && <Button onClick={() => { onClose(); router.navigate(`/entry?kind=sale_return&sale=${entry.id}`); }}><Undo2 />Return items</Button>}
     <Button onClick={() => { if (!printReceipt(r)) toast("Allow pop-ups to print"); }}><Printer />Print or PDF</Button>
     <Button variant="primary" disabled={!!entry.deleted_at} onClick={onEdit}><Pencil />Edit</Button>
@@ -124,7 +129,7 @@ export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit:
       <dl className="kv">
         {r.lines.length === 1 && !r.lines[0]!.detail && <div><dt>For</dt><dd>{r.lines[0]!.label}</dd></div>}
         {r.via && <div><dt>{entry.kind === "transfer" ? "Moved" : "Paid by"}</dt><dd>{r.via}</dd></div>}
-        <div><dt>{entry.kind === "purchase" || entry.kind === "pay" || entry.kind === "purchase_return" ? "Supplier" : "Customer"}</dt><dd>{r.person || "—"}</dd></div>
+        {r.personLabel && <div><dt>{r.personLabel}</dt><dd>{r.person || "—"}</dd></div>}
         <div><dt>Note</dt><dd>{r.memo || "—"}</dd></div>
       </dl>
       <p className={`r-foot${r.pending ? " pending" : ""}`}>{r.pending ? <><Clock aria-hidden="true" />Waiting to sync. It gets its number when it reaches the server.</> : <><CircleCheck aria-hidden="true" />Posted and synced</>}</p>
@@ -139,6 +144,6 @@ export function EntryReceipt({ entry, onEdit, onClose }: { entry: Entry; onEdit:
           {historyChanges(h.before, h.after).map(c => <span key={c} className="meta">{c}</span>)}
         </li>)}</ol> : <p className="meta">No changes recorded. Changes are kept from 22 Dec 2026, and show when you are online.</p>}
       </details>
-    {confirm && <Dialog open title={`Delete entry ${entry.no ? `#${entry.no}` : "waiting to sync"}?`} onOpenChange={v => { if (!v) setConfirm(false); }} footer={<><Button onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => void remove()}>Delete</Button></>}>{null}</Dialog>}
+    {confirm && <Dialog open title={`Delete entry ${entry.no ? `#${entry.no}` : "waiting to sync"}?`} onOpenChange={v => { if (!v) setConfirm(false); }} footer={<><Button onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" loading={busy} onClick={() => void remove()}>Delete</Button></>}>{gone && <p>{gone.name} is archived. If this leaves a balance, they show in People again.</p>}</Dialog>}
   </Drawer>;
 }

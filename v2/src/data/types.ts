@@ -36,6 +36,12 @@ export interface Failure {
   message: string;
   retryable: boolean;
 }
+/** An entry as a form showed it when it opened: what a later save is compared with. */
+export interface EditBase {
+  date: string;
+  memo: string;
+  input: unknown;
+}
 export interface OutboxItem {
   op_id: string;
   fn: WriteFunction;
@@ -47,6 +53,8 @@ export interface OutboxItem {
   prepared?: boolean;
   attempts: number;
   retry_at?: number;
+  /** Edits only: what the form showed when it opened, so a conflict keeps just the fields the person changed. */
+  base?: EditBase;
 }
 export interface LocalState {
   meta: {

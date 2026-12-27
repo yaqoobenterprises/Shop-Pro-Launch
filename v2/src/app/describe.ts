@@ -2,6 +2,7 @@ import type { Book } from "../engine/book";
 import type { Entry, EntryKind } from "../engine/types";
 import { entryFlow } from "../engine/daily-reports";
 import { object } from "../engine/validation";
+export const personLabels = { customer: "Customer", supplier: "Supplier", lender: "Lender" };
 export const kindLabels: Record<EntryKind, string> = { sale: "Sale", purchase: "Purchase", expense: "Expense", receive: "Payment in", pay: "Payment out",
   transfer: "Transfer", owner_in: "Capital in", owner_out: "Drawings", loan_in: "Loan in", loan_out: "Loan repaid", stock_adjust: "Stock adjustment",
   opening: "Opening balance", journal: "Journal entry", close: "Closing entry", sale_return: "Sale return", purchase_return: "Purchase return" };

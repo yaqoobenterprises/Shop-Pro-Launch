@@ -4,7 +4,7 @@ import { useBook, useWorkspace } from "../../data/hooks";
 import type { Book } from "../../engine/book";
 import type { Entry, EntryKind } from "../../engine/types";
 import { object } from "../../engine/validation";
-import { pendingCount, profitSummary, itemDefaultCost } from "../../engine/daily-reports";
+import { pendingCount, profitSummary, itemDefaultCost, paymentDue } from "../../engine/daily-reports";
 import { formatMoney } from "../../lib/money";
 import { billAmount, billEntry, monthName } from "../../engine/bills";
 import { compare } from "../../engine/indexes";
@@ -17,7 +17,8 @@ import { Link } from "../navigation";
 import { describeEntry, kindLabels } from "../describe";
 import { EntryForm, JournalStrip } from "../daily/EntryForm";
 import { entryError } from "../daily/EntryDrawer";
-import { followToday, freshDraft, newRow, moreKinds, primaryKinds, quickKinds, returnOf, toDraft } from "../daily/draft";
+import { followToday, freshDraft, newRow, moreKinds, personKinds, primaryKinds, quickKinds, returnOf, toDraft, type FormDraft } from "../daily/draft";
+import { useAdvanceCheck } from "../daily/AdvanceCheck";
 import { EntryNumber, HeaderActions, PendingNote, entryTime, money, useChanged, useFollowToday, useQuery } from "../daily/shared";
 
 /** Quick entry fits one laptop screen: the form on the left, today on the right. Only the Today
@@ -25,7 +26,10 @@ import { EntryNumber, HeaderActions, PendingNote, entryTime, money, useChanged, 
 export default function EntryPage() {
   const book = useBook(b => b)!, { book: writes } = useWorkspace(), { params, set } = useQuery();
   const selected = params.get("kind") as EntryKind, kind = quickKinds.includes(selected) ? selected : "sale";
-  const person = params.get("person") ?? "", method = params.get("method"), itemId = params.get("item"), mode = params.get("mode"), amount = params.get("amount");
+  // A link names only the person. "due" asks for what they owe on the entry's own date, worked out here and never carried in the link.
+  const linked = book.people.get(params.get("person") ?? ""), person = linked && linked.kind === personKinds[kind] ? linked.id : "", fillDue = !!person && params.get("due") === "1";
+  const method = params.get("method"), itemId = params.get("item"), mode = params.get("mode");
+  const dueText = (date: string, from = book) => { const due = fillDue ? paymentDue(from, kind, person, date) : 0; return due ? formatMoney(due) : ""; };
   const returnSale = params.get("sale") ? book.entries.get(params.get("sale")!) : undefined;
   const bill = params.get("bill") ? book.bills.get(params.get("bill")!) : undefined, billMonth = params.get("month") ?? "";
   const prefill = (date = book.today) => {
@@ -33,7 +37,7 @@ export default function EntryPage() {
     const fresh = { ...freshDraft(book, kind, date), person, ...(method === "credit" ? { method: "credit" as const, account: "" } : {}) }, item = itemId ? book.items.get(itemId) : null;
     if (["sale", "purchase", "sale_return", "purchase_return"].includes(kind) && (mode === "items" || item)) { fresh.mode = "items"; if (!fresh.rows.length) fresh.rows = [newRow()]; }
     if (item) fresh.rows = [{ key: crypto.randomUUID(), item: item.id, qty: "1", price: formatMoney(kind === "purchase" || kind === "purchase_return" ? itemDefaultCost(book, item.id, date) : item.sale_price) }];
-    if (amount) fresh.amount = amount;
+    if (fillDue) fresh.amount = dueText(date);
     // Recording a monthly bill: its account, who it is owed to, its amount and month, all filled in.
     if (kind === "expense" && bill && /^\d{4}-\d{2}$/.test(billMonth) && !billEntry(book, bill.id, billMonth)) {
       const due = billAmount(bill, billMonth);
@@ -45,11 +49,15 @@ export default function EntryPage() {
   const [q, setQ] = useState(() => prefill());
   const [busy, setBusy] = useState(false), [errors, setErrors] = useState<Record<string, string>>({}), guard = useRef(false);
   const [posted, setPosted] = useState<string | null>(null), [shake, setShake] = useState(0);
-  const card = useRef<HTMLElement>(null);
+  const card = useRef<HTMLElement>(null), advance = useAdvanceCheck(), keep = useRef(false);
+  // While the amount is still the one filled in for them, it follows the date.
+  const change = (next: FormDraft) => setQ(old => fillDue && next.date !== old.date && next.person === person && next.amount === dueText(old.date) ? { ...next, amount: dueText(next.date) } : next);
   useFollowToday(book.today, q.date, date => setQ(old => ({ ...old, date })));
   useEffect(() => {
-    setQ(old => ({ ...prefill(old.date), amount: amount ?? old.amount, memo: old.memo })); setErrors({});
-  }, [kind, person, method, itemId, mode, amount, returnSale?.id, bill?.id, billMonth]);
+    // The link was only cleared after posting: the fresh form stays as it is.
+    if (keep.current) { keep.current = false; return; }
+    setQ(old => { const fresh = prefill(old.date); return { ...fresh, amount: fresh.amount || old.amount, memo: fresh.memo || old.memo }; }); setErrors({});
+  }, [kind, person, fillDue, method, itemId, mode, returnSale?.id, bill?.id, billMonth]);
   // Alt+1 to Alt+4 switch between the four main types.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -65,15 +73,19 @@ export default function EntryPage() {
   const focusFirst = () => requestAnimationFrame(() => card.current?.querySelector<HTMLElement>(".amt input, .it-row .pick")?.focus());
   async function post() {
     if (guard.current || !writes) return;
-    guard.current = true; setBusy(true); setErrors({});
+    guard.current = true; setErrors({});
     try {
       // Midnight may have passed since the form last drew (a computer waking from sleep): "Today" means the day it is now.
       const sent = followToday(q, book.today, writes.today()), draft = toDraft(sent);
+      if (!await advance.check(writes.getSnapshot()!, draft)) { focusFirst(); return; }
+      setBusy(true);
       await writes.post(draft);
       const entry = writes.getSnapshot()!.entries.get(draft.id)!;
       toast(`${kindLabels[q.kind]} · ${money(entry.amount)}`, { label: "Undo", onClick: () => { void writes.remove(draft.id).then(() => toast("Undone")).catch(e => toast(e.message)); } });
       setPosted(entry.no ? `Posted #${entry.no}` : "Posted");
-      if (q.bill) set({ bill: null, month: null }, true);
+      // The link did its job. Kept, it would fill the same person or return again on the next visit.
+      const used = ["person", "due", "method", "item", "mode", "sale", "bill", "month"].filter(k => params.has(k));
+      if (used.length) { keep.current = !!(person || method || itemId || mode || returnSale || bill || billMonth); set(Object.fromEntries(used.map(k => [k, null])), true); }
       // A fresh form of the same type, paid the same way, on the same date.
       const next = freshDraft(writes.getSnapshot()!, q.kind, sent.date);
       setQ(q.method === "credit" ? next : { ...next, method: q.method, account: q.account, category: q.category });
@@ -90,7 +102,7 @@ export default function EntryPage() {
           <Segmented label="Entry kind" value={kind} disabled={busy} onValueChange={kind => set({ kind })} options={shown.map(value => ({ value, label: kindLabels[value] }))} />
           <Menu trigger={<button type="button" className="more-btn" disabled={busy}>More types<ChevronDown aria-hidden="true" /></button>} items={moreKinds.map(k => ({ label: kindLabels[k], onSelect: () => set({ kind: k }) }))} />
         </div>
-        <div className="entry-body"><EntryForm value={q} onChange={setQ} onSubmit={() => void post()} busy={busy} errors={errors} onErrors={setErrors} journal={false} /></div>
+        <div className="entry-body"><EntryForm value={q} onChange={change} onSubmit={() => void post()} busy={busy} errors={errors} onErrors={setErrors} journal={false} /></div>
         <div className="postbar">
           <div className="post-l">
             <Button variant="primary" className={`post-btn${posted ? " done" : ""}`} loading={busy} onClick={() => void post()}>{posted ? <><Check aria-hidden="true" />{posted}</> : "Post entry"}</Button>
@@ -100,6 +112,7 @@ export default function EntryPage() {
         </div>
       </section>
       <TodayCard book={book} entries={today} totals={totals} onOpen={view => set({ view })} />
+      {advance.dialog}
     </div>
   </>;
 }

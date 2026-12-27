@@ -142,6 +142,17 @@ export function itemRowTotals(rows: { qtyMilli: number; price: number; amount?: 
   const amounts = rows.map(r => r.amount ?? valueAt(r.qtyMilli, r.price));
   return { amounts, total: sum(amounts) };
 }
+const settles = { receive: ["receivable", 1], pay: ["payable", -1], loan_out: ["loan", -1] } as const;
+/** What a payment of this kind can clear for a person on a date, in paisa. Later entries count too: a sale
+ *  that was paid on the 10th is not still due for a payment dated the 5th. An edited payment leaves itself out. */
+export function paymentDue(book: Book, kind: string, person: string, date: string, editing?: string): number {
+  if (!(kind in settles) || !book.people.has(person)) return 0;
+  const [role, sign] = settles[kind as keyof typeof settles], own = editing ? book.entries.get(editing) : undefined;
+  let from = book;
+  if (own && !own.deleted_at) { try { from = book.fork(); from.remove(own.id); } catch { from = book; } }
+  const account = book.roleAccount(role).id, at = { date, no: own?.no ?? null, created_at: own?.created_at ?? "9999-12-31T23:59:59Z", id: own?.id ?? "\uffff" } as Entry;
+  return Math.max(0, Math.min(sign * from.balance(account, person, at), sign * from.balance(account, person)));
+}
 export function itemDefaultCost(book: Book, item: string, date: string) {
   const before = { date, no: null, created_at: "9999-12-31T23:59:59Z", id: "\uffff" } as Entry;
   return averageValue(book.stock(item, before), 1000);

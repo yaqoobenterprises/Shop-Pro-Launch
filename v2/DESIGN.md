@@ -183,6 +183,9 @@ Payables has a **Monthly bills** card: each active bill's months still to record
   - Errors come from the database `message` as written.
   - Confirmations name the thing: "Delete entry #482?"
 - **Pending offline entries:** a clock icon and no number. Reports show "Includes 3 pending entries".
+- **Honest state:** "Synced" only when the server answered and nothing waits. A message says Archived, Closed or Restored only after the server confirms it.
+- **Paper and files:** a statement for a customer or supplier holds confirmed entries only and counts what it leaves out. Every other print or CSV marks what still waits.
+- **Money above what is due:** ask, show the split, then keep the extra as an advance.
 
 ## 5. Accessibility
 

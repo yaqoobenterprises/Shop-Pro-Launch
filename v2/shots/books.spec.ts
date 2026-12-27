@@ -62,7 +62,7 @@ test("journal balance, duplicate guard, edit, delete and Undo work offline", asy
 test("receivable action prefills a full settlement and books are disabled offline", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { configurable: true, value: false }));
   await page.goto("/dev/shell?books=1&screen=receivables"); await page.getByRole("link", { name: "Receive", exact: true }).first().click();
-  await expect(page.getByLabel("Amount", { exact: true })).toHaveValue("8500.00"); expect(new URL(page.url()).searchParams.get("person")).toBeTruthy();
+  await expect(page.getByLabel("Amount", { exact: true })).toHaveValue("8,500"); expect(new URL(page.url()).searchParams.get("person")).toBeTruthy();
   await page.getByRole("button", { name: "Account menu" }).click(); await page.getByRole("menuitem", { name: "Settings" }).click();
   await page.getByRole("tab", { name: "Books", exact: true }).click();
   await expect(page.getByText("Connect to the internet to close or reopen the books")).toBeVisible(); await expect(page.getByRole("button", { name: "Close books", exact: true })).toBeDisabled();

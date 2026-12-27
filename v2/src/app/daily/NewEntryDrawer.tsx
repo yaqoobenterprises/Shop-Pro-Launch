@@ -10,6 +10,7 @@ import { toast } from "../../ui/Toast";
 import { kindLabels } from "../describe";
 import { EntryForm } from "./EntryForm";
 import { entryError } from "./EntryDrawer";
+import { useAdvanceCheck } from "./AdvanceCheck";
 import { followToday, freshDraft, moreKinds, primaryKinds, quickKinds, toDraft, type FormDraft } from "./draft";
 import { money, useFollowToday } from "./shared";
 import { closeNewEntry, useNewEntryOpen, type NewEntryRequest } from "./new-entry";
@@ -28,14 +29,16 @@ function NewEntryDrawer({ request, onClose }: { request: NewEntryRequest; onClos
     const kind = request.kind && quickKinds.includes(request.kind) ? request.kind : "sale", fresh = freshDraft(book, kind);
     return { ...fresh, ...(request.from ? { account: request.from } : {}), ...(request.to ? { to: request.to } : {}), ...(request.person ? { person: request.person } : {}), ...(request.amount ? { amount: request.amount } : {}) };
   });
-  const [busy, setBusy] = useState(false), [errors, setErrors] = useState<Record<string, string>>({}), guard = useRef(false);
+  const [busy, setBusy] = useState(false), [errors, setErrors] = useState<Record<string, string>>({}), guard = useRef(false), advance = useAdvanceCheck();
   useFollowToday(book.today, q.date, date => setQ(old => ({ ...old, date })));
   const setKind = (kind: EntryKind) => { setQ(old => ({ ...freshDraft(book, kind, old.date), amount: old.amount, memo: old.memo })); setErrors({}); };
   async function post() {
     if (guard.current || !writes) return;
-    guard.current = true; setBusy(true); setErrors({});
+    guard.current = true; setErrors({});
     try {
       const draft = toDraft(followToday(q, book.today, writes.today()));
+      if (!await advance.check(writes.getSnapshot()!, draft)) return;
+      setBusy(true);
       await writes.post(draft);
       const entry = writes.getSnapshot()!.entries.get(draft.id)!;
       toast(`${kindLabels[q.kind]} · ${money(entry.amount)}`, { label: "Undo", onClick: () => { void writes.remove(draft.id).then(() => toast("Undone")).catch(e => toast(e.message)); } });
@@ -52,5 +55,6 @@ function NewEntryDrawer({ request, onClose }: { request: NewEntryRequest; onClos
     <div className="entry-top in-drawer"><Segmented label="Entry kind" value={q.kind} disabled={busy} onValueChange={setKind} options={shown.map(value => ({ value, label: kindLabels[value] }))} />
       <Menu trigger={<button type="button" className="more-btn" disabled={busy}>More types<ChevronDown aria-hidden="true" /></button>} items={moreKinds.map(k => ({ label: kindLabels[k], onSelect: () => setKind(k) }))} /></div>
     <EntryForm value={q} onChange={setQ} onSubmit={() => void post()} busy={busy} errors={errors} onErrors={setErrors} id="new-entry-form" />
+    {advance.dialog}
   </Drawer>;
 }
