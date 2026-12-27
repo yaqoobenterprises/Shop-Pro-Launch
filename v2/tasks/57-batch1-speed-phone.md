@@ -1,6 +1,6 @@
 # Task 57: batch 1, speed, unfinished forms and phone (Release 4 and 5 of the 27 Dec 2026 plan)
 
-App only, no migration.
+App only, no migration. The first half goes live as release 27g.
 
 - **Unfinished forms** (`src/app/daily/saved-draft.ts`): Quick entry and the New entry window keep a half-filled form per person,
   business and entry type in `localStorage` (`v2-drafts:<user>:<business>`) for a week. It comes back with a request id of its own and is

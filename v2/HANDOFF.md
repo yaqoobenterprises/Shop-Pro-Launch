@@ -2,6 +2,17 @@
 
 Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Claude chat first. It contains no passwords, tokens or keys, and must never contain any.
 
+## Next step (start here)
+
+**Finish batch 1: the rest of the small fixes on the present screens.** The list is under "Where the review plan stands" in section 9, and in `v2/tasks/57-batch1-speed-phone.md`. Work on a new branch from `v2-foundation`. When all checks are green, show Jamal before and after pictures and ask one question: may this go live?
+
+Four rules that never change:
+
+1. Each release goes live only after Jamal's own yes to that release. After it, Claude merges.
+2. Each migration on the live database needs its own yes, and is tried on a copy first.
+3. Never change the data in the live shop, and never touch the old Supabase project.
+4. The redesign (Release 6) stays on hold until Jamal asks for it.
+
 ---
 
 ## 1. Who and what
@@ -55,10 +66,10 @@ Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 
 ```
 npx tsc -p .                 # typecheck
-npx vitest run               # 425 unit + PGlite database tests
+npx vitest run               # 602 unit + PGlite database tests
 npm run check:tokens         # design tokens
-npm run check:size           # initial JS must stay under 250 KB gzip (now about 219)
-npx playwright test          # about 150 screen, axe, phone and production-build tests
+npm run check:size           # initial JS must stay under 250 KB gzip (now about 240)
+npx playwright test          # about 190 screen, axe, phone, scroll bar and production-build tests; about 6 minutes on GitHub
 ```
 
 - **CI** (`.github/workflows/v2.yml`) also runs `live`, which uses Docker Supabase (Auth, Storage and RLS).
@@ -149,6 +160,34 @@ Jamal agreed to these, in this order. Database changes still need his yes each t
 3. **Screens:** every income category as a button in Quick entry with its usual notes; a shorter Overview that shows Drawings and real cash; an A4 print design for statements and reports; accounting pages grouped in the menu; a switch that hides stock.
 4. **Speed and cleanup:** the local store writes only changed rows (done in release 27f, task 56); tag and then remove the v1 code.
 5. **New:** daily cash count, part payment on a sale, WhatsApp reminder and app icon.
+
+### Where the review plan stands (27 Dec 2026, night)
+
+The full review has a plan of 11 releases. Jamal can open it himself: [Shop Pro: review ki jaanch aur plan](https://claude.ai/artifact/PW38eRDJrGpRyhxnsoQRFc). He chose option A for all six open questions in it. After Release 3 he asked for the rest to go faster, so they are now three batches, each with one full test run and one go-live yes.
+
+| Part | What | State |
+| --- | --- | --- |
+| Releases 1, 2, 3 | reliability, refund and stock rules, light saving (tasks 54, 55, 56) | live, 27 Dec |
+| Release 27g, the first half of batch 1 | screens load beforehand, unfinished forms are kept, one scroll bar style, long lists scroll with the page, named purchase boxes on a phone, keyboard in rows, messages above the New entry bar (task 57) | this release |
+| Rest of batch 1 | see the list below | **next** |
+| Release 6: new Overview and Quick Entry | pictures are made, nothing is built. Jamal, 27 Dec: "Flhal page redesign se ht kr baki chzin kro" (leave the page redesign for now, do the other things) | **on hold** until he asks |
+| Batch 2: Releases 7 and 8 | motion (rolling digits in 0.3 s), then statements and print | after batch 1, on the present screens |
+| Batch 3: Releases 9, 10 and 11 | database, sign-in and backup, code health. It has migrations: compare every account, person and item balance on a restored copy before and after. New accounts stay open, with email confirmation, a bot check and a limit on shops | after batch 2, its own branch |
+
+What is left of batch 1:
+
+1. Ledger, statement and stock card show the entry's own amount first, the balance under it, on a phone.
+2. Transactions on a phone: number, payment method, credit and "waiting" on the second line.
+3. Links from Profit, Balance and Overview carry their dates into Ledger, with a way back.
+4. Items: a Stock value label, the sale price beside it, Stock in and Stock out.
+5. Settings on a phone as a list of sections, with a steady height.
+6. Bills: planned beside recorded, and a list of paused and future bills.
+7. The same default payment account in every form.
+8. Any other small fault seen on the way (cut text, uneven gaps, slow feedback, a button that moves). List anything bigger instead of doing it.
+
+Moved to later: deleting the v1 code, folding groups in the chart of accounts, drawing only visible rows in the Journal, keeping the previous version's offline files.
+
+Only Jamal can do these: set the branch rule on `main` again (Settings > Rules > Rulesets, require "v2 app" and "v2 database"), and open a backup file with his own key on his PC.
 
 ## 10. Release checklist (every time)
 
