@@ -53,3 +53,17 @@
 .journal-table tbody tr.subtotal td { height: var(--row); padding-top: var(--space-3); border-top: 1px solid var(--surface-3); }
 .journal-table tbody tr:not(.subtotal) td { border-bottom: 0; }
 .journal-table td small { display: inline; margin-left: var(--space-2); }
+/* Phones: each entry is its heading and date, then one line per account with its amount marked Dr or Cr. */
+@media (max-width: 719px) {
+  .journal-table, .journal-table tbody { display: block; }
+  .journal-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .journal-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: baseline; padding: var(--space-1) 0; }
+  .journal-table tbody tr.subtotal { padding: var(--space-3) 0 var(--space-1); border-top: 1px solid var(--surface-3); }
+  .journal-table tbody tr:first-child { border-top: 0; }
+  .journal-table tbody td, .journal-table tbody tr.subtotal td { display: block; height: auto; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .journal-table tbody td:empty, .journal-table tbody td.journal-code { display: none; }
+  .journal-table tbody tr.subtotal td[data-label="Date"] { order: 1; color: var(--ink-2); font-size: var(--text-xs); font-weight: var(--weight-body); white-space: nowrap; }
+  .journal-table tbody td.journal-credit { padding-left: var(--space-4); }
+  .journal-table tbody td.numeric { white-space: nowrap; }
+  .journal-table tbody td[data-side]::before { content: attr(data-side) " "; color: var(--ink-2); font-size: var(--text-xs); }
+}

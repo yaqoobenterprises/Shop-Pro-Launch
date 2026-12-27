@@ -197,3 +197,32 @@ it("work that is only on this device is counted, explained and never called Sync
   expect(details.textContent).toMatch(/Last synced 20 Dec/);
   expect(screen.queryByText("Synced")).toBeNull();
 });
+it("closing the books warns about unsent work and never says closed before the server does", async () => {
+  const s = await mount(), cash = s.writes.getSnapshot()!.roleAccount("cash").id, workspace = s.runtime.workspace$.getSnapshot();
+  vi.spyOn(workspace.sync!, "run").mockResolvedValue(undefined);
+  await act(async () => { await s.writes.post({ id: crypto.randomUUID(), kind: "owner_in", date: "2026-11-20", memo: "", input: { money_account_id: cash, amount: 100 } }); });
+  await s.go("/settings?tab=books");
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+  act(() => { workspace.sync!.status.set({ state: "waiting", pending: 1, rejected: 0 }); });
+  const queued = vi.spyOn(s.writes, "write").mockResolvedValue("op-1"), outcome = vi.spyOn(s.writes, "outcome").mockResolvedValue("waiting");
+  fireEvent.click(await screen.findByRole("button", { name: "Close books" }));
+  let confirm = await screen.findByRole("dialog", { name: /^Close the books through/ });
+  expect(confirm.textContent).toContain("1 change on this device has not reached the server.");
+  fireEvent.click(within(confirm).getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(toast).toHaveBeenCalledWith("Not closed yet. The server has not confirmed it"));
+  expect(queued).toHaveBeenCalledTimes(1);
+  outcome.mockResolvedValue("done");
+  fireEvent.click(await screen.findByRole("button", { name: "Close books" }));
+  confirm = await screen.findByRole("dialog", { name: /^Close the books through/ });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Books closed through /)));
+});
+it("journal rows leave no empty cell on a phone and mark each amount Dr or Cr", async () => {
+  const s = await mount();
+  await s.go("/journal");
+  const table = await screen.findByRole("table", { name: "Journal" });
+  const line = table.querySelector("tbody tr:not(.subtotal)")!, sides = [...line.querySelectorAll("td[data-side]")];
+  expect(sides).toHaveLength(2);
+  expect(sides.filter(td => td.matches(":empty"))).toHaveLength(1);
+  expect(line.querySelector("td")!.matches(":empty")).toBe(true);
+});

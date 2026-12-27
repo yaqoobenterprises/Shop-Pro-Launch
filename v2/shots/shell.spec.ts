@@ -17,7 +17,7 @@ for (const [width, height] of [[1366, 768], [1920, 1080]] as const)
         await expect(page.getByRole("button", { name: "Switch business" })).toHaveText("Raza General Store");
         await expect(page.getByRole("link", { name: "Record a sale", exact: true })).toBeVisible();
       }
-      if (screen === "rejected") { await page.getByRole("button", { name: "2 not saved" }).click(); await expect(page.getByRole("dialog", { name: "Entries not saved" })).toBeVisible(); }
+      if (screen === "rejected") { await page.getByRole("button", { name: "2 not saved" }).click(); await expect(page.getByRole("dialog", { name: "Not saved" })).toBeVisible(); }
       await page.addScriptTag({ content: axe.source });
       const violations = await page.evaluate(async () => (await (window as unknown as { axe: typeof axe }).axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] })).violations.filter(v => v.impact === "serious" || v.impact === "critical"));
       expect(violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);

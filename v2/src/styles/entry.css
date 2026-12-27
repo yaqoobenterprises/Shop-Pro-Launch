@@ -173,10 +173,11 @@
 /* Today */
 .today-head { display: flex; align-items: center; justify-content: space-between; padding: clamp(16px, 2.4vh, 24px) 24px 0; }
 .today-head h2 { font-size: var(--text-md); line-height: var(--line-md); font-weight: var(--weight-title); letter-spacing: -0.01em; margin: 0; }
-.today-tot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); padding: var(--g) 24px 0; }
-.tt { padding: 12px 14px; border-radius: var(--r-lg); background: var(--surface-2); min-width: 0; }
+/* Three equal boxes while every figure fits; a bigger figure moves to the next line. No digit is ever cut off. */
+.today-tot { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--g) 24px 0; }
+.tt { flex: 1 1 0; min-width: max-content; padding: 12px 14px; border-radius: var(--r-lg); background: var(--surface-2); }
 .tt > span { display: block; font-size: var(--text-xs); line-height: var(--line-xs); color: var(--ink-2); }
-.tt > strong { display: block; font-size: var(--text-md); line-height: var(--line-md); font-weight: var(--weight-strong); letter-spacing: -0.02em; margin-top: 2px; white-space: nowrap; overflow: hidden; }
+.tt > strong { display: block; font-size: var(--text-md); line-height: var(--line-md); font-weight: var(--weight-strong); letter-spacing: -0.02em; margin-top: 2px; white-space: nowrap; }
 .tt .cur { font-size: var(--text-2xs); }
 .tt.net { background: var(--accent-soft); }
 .tt.net > span, .tt.net > strong { color: var(--accent); }

@@ -185,3 +185,23 @@ it("a failed list of businesses at start does not stop the open books from synci
     await vi.waitFor(async () => { await vi.advanceTimersByTimeAsync(3000); expect(lists).toBeGreaterThanOrEqual(3); });
   } finally { runtime.dispose(); vi.useRealTimers(); vi.unstubAllGlobals(); }
 });
+
+it("a message can wait for the real answer: done, refused or still waiting", async () => {
+  const s = await shop(), a = await s.device(), ali = uid(), money = () => ({ money_account_id: s.cash });
+  await a.book.addPerson({ id: ali, name: "Ali", kind: "customer", phone: "" });
+  await a.sync.run();
+  const archive = await a.book.write("save_person", { id: ali, archived: true }), asked = a.book.outcome(archive);
+  await a.sync.run();
+  expect(await asked).toBe("done");
+  const back = await a.book.write("save_person", { id: ali, archived: false }); await a.sync.run();
+  expect(await a.book.outcome(back)).toBe("done");
+  await a.book.post({ id: uid(), kind: "receive", date: "2020-06-15", memo: "", input: { ...money(), person_id: ali, amount: 500 } }); await a.sync.run();
+  const refused = await a.book.write("save_person", { id: ali, archived: true }); await a.sync.run();
+  expect(await a.book.outcome(refused)).toBe("refused");
+  expect(a.refused()[0]!.error!.message).toMatch(/balance/i);
+  a.offline();
+  const later = await a.book.write("save_person", { id: uid(), name: "Bilal", kind: "customer" });
+  expect(await a.book.outcome(later)).toBe("waiting");
+  a.online();
+  expect(await a.book.outcome(later, 20)).toBe("waiting");
+});
