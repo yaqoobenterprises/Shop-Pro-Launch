@@ -52,6 +52,8 @@ it.each(["click-click", "enter-enter", "click-enter"])("%s posts once with one d
   expect([...s.writes.getSnapshot()!.entries.values()][0]?.amount).toBe(155000);
   expect(screen.getByRole("img", { name: "Waiting to sync" })).toBeTruthy();
   expect(screen.getByText("Includes 1 pending entry")).toBeTruthy();
+  // The message comes a moment after the entry. Left open, it would show in the next test.
+  await screen.findByRole("button", { name: "Undo" });
 });
 it("lost local reply retries the original draft id and input before resetting", async () => {
   const s = await mount(), input = await screen.findByLabelText("Amount", { exact: true }), original = s.writes.post.bind(s.writes);
@@ -62,6 +64,7 @@ it("lost local reply retries the original draft id and input before resetting", 
   fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
   await waitFor(() => expect(spy).toHaveBeenCalledTimes(2)); expect(spy.mock.calls[0]?.[0].id).toBe(spy.mock.calls[1]?.[0].id);
   expect(s.local.getSnapshot().outbox).toHaveLength(1);
+  await screen.findByRole("button", { name: "Undo" });
 });
 it("engine field error keeps input and queues nothing", async () => {
   const s = await mount(), input = await screen.findByLabelText("Amount", { exact: true });

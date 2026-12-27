@@ -137,6 +137,12 @@ function rows(root: Node | undefined, result: Line[]): Line[] {
 export class LineIndexes {
   private roots = new Map<string, Node | undefined>();
   private undo?: Map<string, Node | undefined>;
+  /** The trees are never changed in place, so a copy only needs its own list of roots. */
+  fork(): LineIndexes {
+    const copy = new LineIndexes();
+    copy.roots = new Map(this.roots);
+    return copy;
+  }
   begin() {
     this.undo = new Map();
   }

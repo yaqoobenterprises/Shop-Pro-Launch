@@ -8,6 +8,8 @@ import type { LocalState, OutboxItem, PullPage, ServerEntry, Transport } from ".
 
 const tails = new Map<string, Promise<void>>();
 const backoff = [1000, 2000, 5000, 10000, 30000];
+/** After this many saves in a row the app reads back what else they changed. At the end of the queue it always does. */
+const READ_BACK = 25;
 async function exclusive(name: string, action: () => Promise<void>) {
   if (typeof navigator !== "undefined" && navigator.locks)
     return navigator.locks.request(name, action);
@@ -175,13 +177,24 @@ export class Sync {
         this.reached = true;
         this.readFailures = 0;
         this.resumeAt = 0;
+        // Saves the server has answered since the last read of its changes.
+        let unread = 0;
+        const readBack = async () => {
+          await this.pull(alive);
+          unread = 0;
+        };
         while (alive() && this.online()) {
           const state = this.store.getSnapshot(),
             held = heldItems(state.outbox, state);
           const item = ordered(state.outbox).find(
             (i) => i.status !== "rejected" && !held.has(i.op_id),
           );
-          if (!item) break;
+          if (!item) {
+            if (!unread) break;
+            // Work added while this reads goes out too.
+            await readBack();
+            continue;
+          }
           if ((item.retry_at ?? 0) > this.now()) {
             this.schedule(item.retry_at! - this.now());
             this.unavailable = true;
@@ -254,7 +267,7 @@ export class Sync {
             }
             if (e.code === "conflict" && sending.was) {
               // A person or an item: read the newer change, then put this one on top of it or stop for review.
-              await this.pull(alive);
+              await readBack();
               if (!alive()) return;
               await this.store.update((current) => {
                 const i = current.outbox.find((i) => i.op_id === item.op_id);
@@ -281,11 +294,12 @@ export class Sync {
                   current.entries = current.entries.filter((e) => e.id !== id);
                 persistProjection(current);
               });
-            }
-            await this.pull(alive);
+              await readBack();
+            } else unread++;
             continue;
           }
           if (!alive()) return;
+          let kept = true;
           await this.store.update((current) => {
             current.outbox = current.outbox.filter(
               (i) => i.op_id !== item.op_id,
@@ -315,13 +329,14 @@ export class Sync {
               const at = current[table].findIndex((v) => v.id === row.id);
               if (at < 0) (current[table] as unknown[]).push(result);
               else (current[table] as unknown[])[at] = result;
-            }
+            } else kept = false;
             const needed = new Set(current.outbox.map((i) => i.after_op_id));
             for (const key of Object.keys(current.meta.acknowledgements))
               if (!needed.has(key)) delete current.meta.acknowledgements[key];
             persistProjection(current);
           });
-          await this.pull(alive);
+          // Business details and closing the books come back only by reading them.
+          if (++unread >= READ_BACK || !kept) await readBack();
         }
       } catch (error) {
         if (alive()) {
