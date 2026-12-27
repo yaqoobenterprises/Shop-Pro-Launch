@@ -3,6 +3,7 @@ import { Atom } from "./observable";
 import { carry } from "./projection";
 import type { LocalState } from "./types";
 import { AppError } from "./supabase";
+import { deleteDrafts } from "./drafts-key";
 const connections = new Map<string, Set<() => void>>();
 export interface LocalStore {
   readonly name: string;
@@ -223,4 +224,5 @@ export async function deleteLocalStores(userId: string) {
     await deleteDB(name, { blocked() { /* Other open tabs receive versionchange and close. */ } });
     connections.delete(name);
   }
+  deleteDrafts(userId);
 }

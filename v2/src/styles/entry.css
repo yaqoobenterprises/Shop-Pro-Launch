@@ -250,3 +250,6 @@
 /* In the New entry drawer: the type row sits on the drawer's own padding. */
 .entry-top.in-drawer { padding: 0 0 var(--space-5); }
 .entry-top.in-drawer .segmented { min-width: 0; }
+/* The form was left before posting and is back. */
+.unfinished { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-3); }
+.in-drawer + .unfinished { margin-top: var(--space-3); }
