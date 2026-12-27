@@ -81,6 +81,16 @@ describe("a return form opened from its sale", () => {
     book.remove(e.id);
     expect(() => book.post({ ...draft, id: uid(), input: { ...(draft.input as object), person_id: null } })).toThrow(/must go to the customer on sale #2/);
   });
+  it("one item sold at two prices: what is left keeps its own price, whichever came back first", () => {
+    const { book, sale, rice, cash } = withSale(false), both = book.post({ id: uid(), kind: "sale", date: "2026-12-03", input: { money_account_id: cash, items: [90000, 60000].map(unit_price => ({ item_id: rice.id, qtyMilli: 1000, unit_price })) } });
+    const first = returnOf(book, both); first.rows = [first.rows[1]!];
+    expect(book.post(toDraft(first)).amount).toBe(60000);
+    const second = returnOf(book, both);
+    expect(second.rows.map(r => [r.qty, r.price])).toEqual([["1", "900"]]);
+    expect(book.post(toDraft(second)).amount).toBe(90000);
+    expect(leftToReturn(book, both)).toEqual([0, 0]);
+    expect(sale.id).not.toBe(both.id);
+  });
   it("a cash sale's return carries no customer", () => {
     const { book, sale } = withSale(false);
     expect(toDraft(returnOf(book, sale)).input).not.toHaveProperty("person_id");
