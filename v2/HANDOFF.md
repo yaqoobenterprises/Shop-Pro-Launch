@@ -4,6 +4,8 @@ Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 
 ## Next step (start here)
 
+**First: is pull request #265 (release 27g) merged?** Jamal said yes to this release on 27 Dec, 23:16 PKT, but its browser checks were not finished that night. If it is still open, read the "v2 app" check, fix what `shots/scroll.spec.ts` or any other check reports, wait until all are green, then squash merge and do section 10. Only one session should do this.
+
 **Finish batch 1: the rest of the small fixes on the present screens.** The list is under "Where the review plan stands" in section 9, and in `v2/tasks/57-batch1-speed-phone.md`. Work on a new branch from `v2-foundation`. When all checks are green, show Jamal before and after pictures and ask one question: may this go live?
 
 Four rules that never change:
@@ -66,7 +68,7 @@ Four rules that never change:
 
 ```
 npx tsc -p .                 # typecheck
-npx vitest run               # 602 unit + PGlite database tests
+npx vitest run               # 600 unit + PGlite database tests
 npm run check:tokens         # design tokens
 npm run check:size           # initial JS must stay under 250 KB gzip (now about 240)
 npx playwright test          # about 190 screen, axe, phone, scroll bar and production-build tests; about 6 minutes on GitHub
