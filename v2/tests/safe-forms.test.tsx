@@ -226,3 +226,18 @@ it("journal rows leave no empty cell on a phone and mark each amount Dr or Cr", 
   expect(sides.filter(td => td.matches(":empty"))).toHaveLength(1);
   expect(line.querySelector("td")!.matches(":empty")).toBe(true);
 });
+it.each(["journal", "stock_adjust"] as const)("a %s form left open keeps the newer date from another device and saves only the note", async kind => {
+  const s = await mount(), b = s.writes.getSnapshot()!, id = crypto.randomUUID(), cash = b.roleAccount("cash").id, own = b.roleAccount("drawings").id, item = [...b.items.values()][0]!.id;
+  const saved = b.fork();
+  saved.post({ id, kind, date: "2026-12-18", memo: "First note", input: kind === "journal" ? { lines: [{ account_id: own, debit: 5000, credit: 0 }, { account_id: cash, debit: 0, credit: 5000 }] } : { item_id: item, qtyMilli: 2000, unit_cost: 20000 } }, { no: 900, created_at: "2026-12-18T09:00:00Z" });
+  const pull = (bump: number) => act(async () => { const page = bookPage(saved), row = page.entries.find(e => e.id === id)!; await s.local.update(state => applyPage(state, { ...page, entries: [{ ...row, version: Number(row.version) + bump, edit_version: Number(row.edit_version ?? row.version) + bump }] })); });
+  await pull(0);
+  await s.go(`/journal?edit=${id}`);
+  const form = await screen.findByRole("dialog", { name: kind === "journal" ? /journal/i : /stock/i });
+  saved.update(id, { date: "2026-12-19" }); await pull(1);
+  expect(s.writes.getSnapshot()!.entries.get(id)!.date).toBe("2026-12-19");
+  fireEvent.change(within(form).getByLabelText(/^(Note|Reason)/), { target: { value: "Counted twice" } });
+  fireEvent.click(within(form).getByRole("button", { name: /^(Save|Post)/ }));
+  await waitFor(() => expect(toast).toHaveBeenCalledWith("Saved. Newer changes from another device were kept"));
+  expect(s.writes.getSnapshot()!.entries.get(id)).toMatchObject({ date: "2026-12-19", memo: "Counted twice" });
+});

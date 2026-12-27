@@ -5,7 +5,7 @@ import type { Book } from "../../engine/book";
 import { includesWaiting, openPrint, pageHtml, periodText } from "../daily/print";
 import { pendingCount } from "../../engine/daily-reports";
 import { formatMoney } from "../../lib/money";
-import { PendingNote, dateLabel, useQuery, queryPeriod, periodQuery } from "../daily/shared";
+import { PendingNote, useQuery, queryPeriod, periodQuery } from "../daily/shared";
 import { PeriodPicker } from "../../ui/PeriodPicker";
 export { money, dateLabel, HeaderActions, EntryNumber, PendingNote, useQuery, useFollowToday } from "../daily/shared";
 export function ReportPeriod() {
