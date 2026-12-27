@@ -21,7 +21,7 @@ import { Link, useRouter } from "../navigation";
 import { describeEntry } from "../describe";
 import { PersonDrawer, personLabels } from "../daily/PersonDrawer";
 import { EntryNumber, HeaderActions, PendingNote, dateLabel, money, useQuery } from "../daily/shared";
-import { download, statementCsv, printStatement, reminderText } from "../daily/export";
+import { download, fileName, statementCsv, statementOf, printStatement, reminderText } from "../daily/export";
 export default function PeoplePage() {
   const book = useBook(b => b)!, router = useRouter(), { params, set } = useQuery(), save = useSavePerson();
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -39,6 +39,8 @@ export default function PeoplePage() {
   const rows = listed.filter(r => (kind === "all" || r.person.kind === kind) && `${r.person.name} ${r.person.phone ?? ""}`.toLowerCase().includes(q.toLowerCase())).map(r => ({ ...r, id: r.person.id, name: r.person.name, type: personLabels[r.person.kind], phone: r.person.phone ?? "" }));
   const stmt = person ? personStatement(book, person, { from: "2000-01-01", to: book.today }) : null;
   const notSaved = person ? refused.filter(i => refs(i.args, "person_id").includes(person.id) || (i.args.p as { id?: string } | undefined)?.id === person.id) : [];
+  const own = person ? [...book.entries.values()].filter(e => e.pending && e.person_ids.includes(person.id)).length : 0;
+  const statement = () => { const confirmed = writes?.confirmed(); return person && confirmed ? statementOf(book, confirmed, person) : null; };
   async function archive(value: boolean) {
     if (!person || !writes) return;
     if (value && balance && (balance.balance || balance.advance)) { toast(`Settle ${person.name}'s balance before archiving`); return; }
@@ -73,10 +75,10 @@ export default function PeoplePage() {
         else await save({ id: person.id, photo_path: null });
         void removePhoto(previous); toast(typeof photo === "string" ? "Avatar saved" : photo ? "Photo saved" : "Photo removed");
       }} />
-      <div><KpiStrip cells={[{ label: balance.balance >= 0 ? "Owes you" : "You owe", paisa: Math.abs(balance.balance), meta: personLabels[person.kind] }, { label: "Credit volume this FY", paisa: stmt.volume, meta: "Financial year to date" }]} /><PendingNote count={pending} /></div>
+      <div><KpiStrip cells={[{ label: balance.balance >= 0 ? "Owes you" : "You owe", paisa: Math.abs(balance.balance), meta: personLabels[person.kind] }, { label: "Credit volume this FY", paisa: stmt.volume, meta: "Financial year to date" }]} /><PendingNote count={own} /></div>
       {/* The split only helps when a person has more than one kind of balance; one part just repeats the figure above. */}
       {parts.length > 1 && <div className="person-parts">{parts.map(([label, value]) => <div key={label}><span className="meta">{label}</span><strong className="number">{money(Number(value))}</strong></div>)}</div>}
-      <Card title="Statement" action={<div className="row"><Button size="sm" variant="ghost" onClick={() => download("statement.csv", statementCsv(book, person))}>CSV</Button><Button size="sm" variant="ghost" onClick={() => { if (!printStatement(book, person)) toast("Allow pop-ups to print the statement"); }}>Print</Button></div>}>
+      <Card title="Statement" action={<div className="row"><Button size="sm" variant="ghost" onClick={() => { const s = statement(); if (s) download(`statement-${fileName(person.name)}-${book.today}.csv`, statementCsv(s)); }}>CSV</Button><Button size="sm" variant="ghost" onClick={() => { const s = statement(); if (s && !printStatement(book, person, s)) toast("Allow pop-ups to print the statement"); }}>Print</Button></div>}>
         <Table label="Person statement" data={stmt.rows.map((r, i) => ({ ...r, id: String(i) })).filter(r => r.entry_id || r.debit || r.credit || r.balance).reverse()} onRowClick={r => { if (r.entry_id) set({ view: r.entry_id }); }} columns={[
           { key: "date", label: "Date", mobile: "meta", render: r => r.entry_id || r.date > "2000-01-01" ? dateLabel(r.date) : "" },
           { key: "entry_no", label: "No", render: r => r.entry_id ? <EntryNumber entry={book.entries.get(r.entry_id)!} /> : null },
@@ -85,7 +87,7 @@ export default function PeoplePage() {
           { key: "debit", label: "Debit (Rs)", numeric: true, render: r => r.debit ? formatMoney(r.debit) : "" },
           { key: "credit", label: "Credit (Rs)", numeric: true, render: r => r.credit ? formatMoney(r.credit) : "" },
           { key: "balance", label: "Balance (Rs)", numeric: true, render: r => formatMoney(r.balance) },
-        ]} /><p className="statement-closing">Closing balance <strong className="number">{money(stmt.closing)}</strong></p><PendingNote count={pending} />
+        ]} /><p className="statement-closing">Closing balance <strong className="number">{money(stmt.closing)}</strong></p>{own > 0 && <p className="meta pending-note">Includes {own} {own === 1 ? "change" : "changes"} waiting to sync. CSV and Print leave {own === 1 ? "it" : "them"} out</p>}
       </Card>
     </> : <>
       <div><KpiStrip cells={[{ label: "Receivable", paisa: report.receivable, meta: "Customers" }, { label: "Payable", paisa: report.payable, meta: "Suppliers & lenders" }, { label: "Net", paisa: report.net, meta: "After advances" }]} /><PendingNote count={pending} /></div>

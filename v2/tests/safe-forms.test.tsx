@@ -153,6 +153,20 @@ it("an archive offline says it is only on this device, and Show archived brings 
   fireEvent.click(screen.getByRole("checkbox", { name: "Show archived" }));
   expect(await within(await screen.findByRole("table", { name: "People" })).findByText("Old customer")).toBeTruthy();
 });
+it("a printed statement holds only confirmed entries, and says how many are left out", async () => {
+  const s = await mount(), income = [...s.writes.getSnapshot()!.accounts.values()].find(a => a.code === 4010)!.id;
+  await act(async () => { await s.writes.post({ id: crypto.randomUUID(), kind: "sale", date: "2026-12-20", memo: "", input: { person_id: s.ahmed.id, income_account_id: income, amount: 123400 } }); });
+  await s.go(`/people?id=${s.ahmed.id}`);
+  expect(await screen.findByText("Includes 1 change waiting to sync. CSV and Print leave it out")).toBeTruthy();
+  const write = vi.fn(); vi.spyOn(window, "open").mockReturnValue({ document: { write, close() {} }, focus() {}, print() {} } as unknown as Window);
+  fireEvent.click(screen.getByRole("button", { name: "Print" }));
+  const html = String(write.mock.calls[0]![0]);
+  expect(html).toContain("Ahmed Khan owes Rs 4,500</p>");
+  expect(html).toContain("1 entry waiting to sync, not in this statement.");
+  expect(html).not.toContain("1234.00");
+  expect(html).toMatch(/1 Nov 2026 to \d+ \w+ \d+ · Printed \d+ \w+ \d+,? /);
+  expect(s.owes().balance).toBe(573400);
+});
 it("a refused archive opens its own review: what, why and what to do, never an entry form", async () => {
   const s = await mount("/people");
   await s.refuse({ fn: "save_person", args: { p: { id: s.ahmed.id, archived: true } } }, "has_balance", "Ahmed Khan still has a balance of Rs 4,500");

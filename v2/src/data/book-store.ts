@@ -361,6 +361,11 @@ export class BookStore extends Atom<Book | null> {
     this.signature = signature;
     this.set(next);
   }
+  /** The same books with nothing in them that the server has not confirmed. For paper and files other people get. */
+  confirmed(): Book | null {
+    const state = this.store.getSnapshot();
+    return state.outbox.length ? project({ ...state, outbox: [] }).book : this.getSnapshot();
+  }
   dispose() {
     this.unsubscribe();
     clearInterval(this.day);
