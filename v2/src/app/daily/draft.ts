@@ -78,16 +78,32 @@ export function toDraft(q: FormDraft): Draft {
   }
   if ((q.kind === "sale" || q.kind === "sale_return") && !itemsMode(q)) input.income_account_id = q.category;
   if (q.kind === "expense") input.expense_account_id = q.category;
-  if (needsPerson(q)) input.person_id = q.person;
+  // A cash refund of a sale on credit still belongs to that sale's customer.
+  if (needsPerson(q) || (q.kind === "sale_return" && q.sale && itemsMode(q) && q.person)) input.person_id = q.person;
   if (q.kind === "transfer") { input.from_account_id = q.account; input.to_account_id = q.to; }
   else input.money_account_id = q.method === "credit" && canCredit(q.kind) ? null : q.account;
   if (q.kind === "sale_return" && q.sale && itemsMode(q)) input.sale_id = q.sale;
   if (q.kind === "expense" && q.bill) { input.bill_id = q.bill.id; input.bill_month = q.bill.month; }
   return { id: q.id, created_at: q.created_at, kind: q.kind, date: q.date, memo: q.memo, input };
 }
-/** A return form filled from a sale with items: same items, prices, customer and payment, linked to the sale. */
+/** What is still with the customer from each row of a sale, in milli units, after the returns already made of it. */
+export function leftToReturn(book: Book, sale: Entry): number[] {
+  const back = new Map<string, number>();
+  for (const e of book.entries.values()) {
+    if (e.kind !== "sale_return" || e.deleted_at || object(e.input).sale_id !== sale.id) continue;
+    for (const r of (object(e.input).items as unknown[] ?? []).map(object)) back.set(String(r.item_id), (back.get(String(r.item_id)) ?? 0) + Number(r.qtyMilli));
+  }
+  const items = object(sale.input).items;
+  return (Array.isArray(items) ? items : []).map(object).map(r => {
+    const id = String(r.item_id), sold = Number(r.qtyMilli), gone = Math.min(sold, back.get(id) ?? 0);
+    back.set(id, (back.get(id) ?? 0) - gone);
+    return sold - gone;
+  });
+}
+/** A return form filled from a sale with items: what is still out of it, its prices, customer and payment, linked to the sale. */
 export function returnOf(book: Book, sale: Entry): FormDraft {
-  const original = formFromEntry(book, sale);
-  return { ...original, id: crypto.randomUUID(), created_at: new Date().toISOString(), kind: "sale_return", date: book.today,
+  const original = formFromEntry(book, sale), left = leftToReturn(book, sale);
+  const rows = original.rows.map((r, i) => ({ ...r, qty: formatQty(left[i]!) })).filter((_, i) => left[i]! > 0);
+  return { ...original, rows: rows.length ? rows : [newRow()], id: crypto.randomUUID(), created_at: new Date().toISOString(), kind: "sale_return", date: book.today,
     memo: `Return of sale #${sale.no ?? ""}`.trim(), original: undefined, sale: sale.id };
 }

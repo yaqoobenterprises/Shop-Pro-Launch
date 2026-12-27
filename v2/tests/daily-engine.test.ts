@@ -8,7 +8,7 @@ import { cashMovement, dailySeries, duesList, openDays, seriesUnit, settledIn, f
 import { dailyRows, sampleBook } from "../src/dev/daily-fixture";
 import { describeEntry, kindLabels } from "../src/app/describe";
 import { freshDraft, formFromEntry, toDraft } from "../src/app/daily/draft";
-import { csvCell, decimalMoney, reminderText, statementCsv, statementPrintHtml, transactionsCsv } from "../src/app/daily/export";
+import { csvCell, decimalMoney, reminderText, statementCsv, statementOf, statementPrintHtml, transactionsCsv } from "../src/app/daily/export";
 import { filterTransactions, groupedTransactions, transactionIndex } from "../src/app/daily/transactions";
 function setup() {
   const b = sampleBook(true), cash = b.roleAccount("cash").id, bank = [...b.accounts.values()].find(a => a.role === "bank")!.id;
@@ -143,9 +143,9 @@ describe("daily reports, descriptions and exports", () => {
     expect(report.closing).toBe(450000); expect(report.volume).toBe(1100000);
     expect(peopleSummary(b, b.today).rows.find(r => r.person.id === customer.id)?.receivable).toBe(450000);
     expect(reminderText(customer.name, b.organization.name, 450000)).toBe("Assalam o Alaikum Ahmed Khan. Balance with Raza General Store: Rs 4,500 due.");
-    expect(statementCsv(b, customer)).toContain("4500.00");
-    const html = statementPrintHtml(b, { ...customer, name: '<img onerror="oops">' });
-    expect(html).toContain("&lt;img"); expect(html).not.toContain('<img onerror='); expect(html).toContain("Closing balance: Rs 4,500");
+    const statement = statementOf(b, b, customer); expect(statementCsv(statement)).toContain("4500.00");
+    const html = statementPrintHtml(b, { ...customer, name: '<img onerror="oops">' }, statement);
+    expect(html).toContain("&lt;img"); expect(html).not.toContain('<img onerror='); expect(html).toContain("owes Rs 4,500");
     const lender = [...b.people.values()].find(p => p.kind === "lender")!;
     b.post({ id: crypto.randomUUID(), kind: "loan_in", date: b.today, input: { amount: 500000, person_id: lender.id, money_account_id: b.roleAccount("cash").id } });
     expect(personStatement(b, lender, p).volume).toBe(500000);

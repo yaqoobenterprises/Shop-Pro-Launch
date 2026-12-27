@@ -1,5 +1,5 @@
-import { object } from "../engine/validation";
-import { applyPage, persistProjection, saveServerEntry } from "./book-store";
+import { inputFromSql, inputToSql, object } from "../engine/validation";
+import { applyPage, contentOf, persistProjection, rebaseEdit, saveServerEntry, serverEntry } from "./book-store";
 import { heldItems, ordered, target } from "./outbox";
 import { appError, AppError } from "./supabase";
 import { Status } from "./status";
@@ -34,6 +34,24 @@ function transient(e: AppError): AppError {
   if (e.retryable || !(authCodes.has(e.code) || /jwt|token (is )?expired|not authenticated/i.test(e.message))) return e;
   return new AppError("auth", "Your sign-in is being renewed. Entries will sync after it.", true);
 }
+/** Puts a waiting edit on top of the entry as the server has it now. Fields only another device changed are
+ *  taken from the server. If both changed the same field the edit stops for review and nothing is overwritten. */
+function mergeEdit(item: OutboxItem | undefined, row: ServerEntry | null | undefined): boolean {
+  if (!item?.base || item.fn !== "update_entry" || !row || row.deleted_at) return false;
+  const p = object(item.args.p), now = contentOf(serverEntry(row));
+  const { draft, clash } = rebaseEdit(item.base, item.base, contentOf({ date: String(p.date), memo: String(p.memo ?? ""), input: inputFromSql(p.input) }), now);
+  item.args.p = { ...p, date: draft.date, memo: draft.memo, input: inputToSql(draft.input), version: row.edit_version };
+  item.base = now;
+  delete item.retry_at;
+  if (clash) {
+    item.status = "rejected";
+    item.error = { code: "conflict", message: "Changed on another device", retryable: false };
+  } else {
+    item.status = "queued";
+    delete item.error;
+  }
+  return clash;
+}
 export class Sync {
   readonly status = new Status();
   private online: () => boolean;
@@ -46,6 +64,8 @@ export class Sync {
   private again = false;
   private busy = false;
   private unavailable = false;
+  /** The server has answered at least once since the books opened. */
+  private reached = false;
   private retry?: ReturnType<typeof setTimeout>;
   private readFailures = 0;
   private resumeAt = 0;
@@ -74,6 +94,7 @@ export class Sync {
       this.store.getSnapshot(),
       this.online() && !this.unavailable,
       this.busy,
+      this.reached,
     );
   }
   private trigger = () => {
@@ -93,6 +114,14 @@ export class Sync {
       if (this.visible()) this.trigger();
     }, 30000);
     this.trigger();
+  }
+  /** Try now, whatever the waiting time after earlier failures. */
+  async retryNow(): Promise<void> {
+    this.resumeAt = 0;
+    await this.store.update((state) => {
+      for (const i of state.outbox) delete i.retry_at;
+    });
+    await this.run();
   }
   stop() {
     this.active = false;
@@ -141,11 +170,12 @@ export class Sync {
             if (i.status === "sending") i.status = "queued";
         });
         await this.pull(alive);
+        this.reached = true;
         this.readFailures = 0;
         this.resumeAt = 0;
         while (alive() && this.online()) {
           const state = this.store.getSnapshot(),
-            held = heldItems(state.outbox);
+            held = heldItems(state.outbox, state);
           const item = ordered(state.outbox).find(
             (i) => i.status !== "rejected" && !held.has(i.op_id),
           );
@@ -155,7 +185,8 @@ export class Sync {
             this.unavailable = true;
             break;
           }
-          let sending: OutboxItem | undefined;
+          let sending: OutboxItem | undefined,
+            refused = false;
           await this.store.update((current) => {
             const i = current.outbox.find((i) => i.op_id === item.op_id);
             if (!i || i.status === "rejected") return;
@@ -170,12 +201,18 @@ export class Sync {
                 i.args.p = { ...object(i.args.p), version };
               else i.args.p_version = version;
             }
+            if (!i.prepared && mergeEdit(i, current.entries.find((r) => r.id === target(i))?.server)) {
+              persistProjection(current);
+              refused = true;
+              return;
+            }
             i.prepared = true;
             i.status = "sending";
             i.attempts++;
             delete i.retry_at;
             sending = structuredClone(i);
           });
+          if (refused && alive()) continue;
           if (!sending || !alive()) break;
           let result: unknown;
           try {
@@ -224,8 +261,10 @@ export class Sync {
                   : null;
               if (!alive()) return;
               await this.store.update((current) => {
-                if (row) saveServerEntry(current, row);
-                else
+                if (row) {
+                  saveServerEntry(current, row);
+                  mergeEdit(current.outbox.find((i) => i.op_id === item.op_id), row);
+                } else
                   current.entries = current.entries.filter((e) => e.id !== id);
                 persistProjection(current);
               });

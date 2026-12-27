@@ -16,6 +16,7 @@ import { toast } from "../../ui/Toast";
 import { pricePaisa } from "../daily/draft";
 import { money, useFollowToday } from "./common";
 import { KeptDraft } from "../daily/KeptDraft";
+import { contentOf } from "../../data/book-store";
 type Row = { id: string; account: string; person: string; debit: string; credit: string };
 const blank = (): Row => ({ id: crypto.randomUUID(), account: "", person: "", debit: "", credit: "" });
 const rowsFrom = (input: unknown): Row[] => Array.isArray(object(input).lines) ? (object(input).lines as unknown[]).map(raw => { const r = object(raw); return { id: crypto.randomUUID(), account: String(r.account_id ?? ""), person: String(r.person_id ?? ""), debit: r.debit ? formatMoney(Number(r.debit)) : "", credit: r.credit ? formatMoney(Number(r.credit)) : "" }; }) : [blank(), blank()];
@@ -26,21 +27,28 @@ export function JournalDrawer({ entry, rejected, onClose }: { entry?: Entry; rej
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(source?.input));
   const [date, setDate] = useState(source?.date ?? book.today), [memo, setMemo] = useState(source?.memo ?? ""), [error, setError] = useState(""), [busy, setBusy] = useState(false), [deleting, setDeleting] = useState(false);
   useFollowToday(book.today, date, setDate, !entry && !rejected);
+  const [opened] = useState(() => entry && contentOf(entry));
   const id = useRef(entry?.id ?? crypto.randomUUID()), created = useRef(new Date().toISOString()), guard = useRef(false);
   const serverVersion = useRef(entry?.version);
   useEffect(() => { if (conflict && entry && serverVersion.current !== entry.version) { setRows(rowsFrom(entry.input)); setDate(entry.date); setMemo(entry.memo); serverVersion.current = entry.version; } }, [entry, conflict]);
   const lines = () => rows.map(r => ({ account_id: r.account, person_id: book.accounts.get(r.account)?.control ? r.person || null : null, debit: pricePaisa(r.debit || "0"), credit: pricePaisa(r.credit || "0") }));
+  const untouched = useRef<ReturnType<typeof lines> | null>(null);
+  if (!untouched.current) { try { untouched.current = lines(); } catch { untouched.current = []; } }
   const totals = useMemo(() => { try { return journalTotals(lines()); } catch { return null; } }, [rows]);
   const setRow = (id: string, patch: Partial<Row>) => setRows(rows.map(r => r.id === id ? { ...r, ...patch } : r));
   async function save(remove = false) {
     if (!writes || guard.current) return; guard.current = true; setBusy(true); setError("");
     try {
       if (remove && rejected) { await writes.discardRejected(rejected.op_id); toast("Discarded"); }
-      else if (remove && entry) { await writes.remove(entry.id); toast("Entry deleted", { label: "Undo", onClick: () => { void writes.restore(entry.id).then(() => toast("Undone")).catch(e => toast(e.message)); } }); }
+      else if (remove && entry) { await writes.remove(entry.id, opened); toast("Entry deleted", { label: "Undo", onClick: () => { void writes.restore(entry.id).then(() => toast("Undone")).catch(e => toast(e.message)); } }); }
       else {
         const d: Draft = { id: id.current, kind: "journal", date, memo, input: { lines: lines() } };
         if (rejected) { await writes.retryRejected(rejected.op_id, d); toast("Posted again"); }
-        else if (entry) { await writes.update(d.id, d); toast("Saved"); }
+        else if (entry) {
+          const outcome = await writes.saveEdit(d.id, d, opened!, { ...opened!, input: { lines: untouched.current } });
+          if (outcome === "conflict") return; // Its review opens by itself, with both versions.
+          toast(outcome === "merged" ? "Saved. Newer changes from another device were kept" : "Saved");
+        }
         else { await writes.post({ ...d, created_at: created.current }); toast(`Journal entry · ${money(totals?.debit ?? 0)}`, { label: "Undo", onClick: () => { void writes.remove(d.id).then(() => toast("Undone")).catch(e => toast(e.message)); } }); }
       }
       onClose();

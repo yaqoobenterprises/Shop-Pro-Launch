@@ -57,6 +57,7 @@
 .entry-form .ctl { padding: 0 14px; }
 .entry-form .ctl::placeholder { color: var(--ink-3); }
 .entry-form .ctl:hover, .entry-form .pick:not(:disabled):hover { background: color-mix(in srgb, var(--surface-2) 60%, var(--surface-3)); border-color: transparent; }
+.entry-form .ctl[readonly], .entry-form .ctl[readonly]:hover { background: transparent; border-color: var(--surface-3); color: var(--ink-2); }
 .entry-form .ctl:focus-visible, .entry-form .pick:focus-visible, .entry-form .pick[data-state="open"], .entry-form .amt:focus-within {
   outline: none; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 4px var(--focus-ring);
 }
@@ -172,10 +173,11 @@
 /* Today */
 .today-head { display: flex; align-items: center; justify-content: space-between; padding: clamp(16px, 2.4vh, 24px) 24px 0; }
 .today-head h2 { font-size: var(--text-md); line-height: var(--line-md); font-weight: var(--weight-title); letter-spacing: -0.01em; margin: 0; }
-.today-tot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); padding: var(--g) 24px 0; }
-.tt { padding: 12px 14px; border-radius: var(--r-lg); background: var(--surface-2); min-width: 0; }
+/* Three equal boxes while every figure fits; a bigger figure moves to the next line. No digit is ever cut off. */
+.today-tot { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--g) 24px 0; }
+.tt { flex: 1 1 0; min-width: max-content; padding: 12px 14px; border-radius: var(--r-lg); background: var(--surface-2); }
 .tt > span { display: block; font-size: var(--text-xs); line-height: var(--line-xs); color: var(--ink-2); }
-.tt > strong { display: block; font-size: var(--text-md); line-height: var(--line-md); font-weight: var(--weight-strong); letter-spacing: -0.02em; margin-top: 2px; white-space: nowrap; overflow: hidden; }
+.tt > strong { display: block; font-size: var(--text-md); line-height: var(--line-md); font-weight: var(--weight-strong); letter-spacing: -0.02em; margin-top: 2px; white-space: nowrap; }
 .tt .cur { font-size: var(--text-2xs); }
 .tt.net { background: var(--accent-soft); }
 .tt.net > span, .tt.net > strong { color: var(--accent); }
@@ -186,6 +188,8 @@
   -webkit-mask-image: linear-gradient(black calc(100% - 24px), transparent); mask-image: linear-gradient(black calc(100% - 24px), transparent); }
 .trow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: 9px 12px; border: 0; border-radius: var(--r-lg); width: 100%; text-align: left; background: transparent; color: inherit; font: inherit; transition: background-color var(--hover-ms) var(--ease); }
 .trow:hover { background: var(--surface-2); }
+/* The quiet text goes one step darker on a tinted row, so it stays readable (4.5:1) under the pointer and right after posting. */
+.trow:hover .t-sub, .trow:hover .t-amt small, .trow.fresh .t-sub, .trow.fresh .t-amt small { color: var(--ink-2); }
 .trow:hover .glyph { background: var(--surface); }
 .trow .glyph { width: 34px; height: 34px; }
 .trow.fresh { animation: trow-in 500ms var(--ease), trow-fresh 1.8s var(--ease); }

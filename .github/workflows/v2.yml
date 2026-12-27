@@ -23,6 +23,14 @@ jobs:
       - run: npm run check:size
       - run: npx playwright install --with-deps chromium
       - run: npm run shots
+      # Pictures of the release on phone and desktop sizes, with made-up data, so a person can look before going live.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v2-release-pictures
+          path: v2/review/54
+          if-no-files-found: ignore
+          retention-days: 14
   live:
     name: v2 database
     runs-on: ubuntu-latest

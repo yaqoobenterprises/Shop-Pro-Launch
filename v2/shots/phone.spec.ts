@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 const screens = [
   ["overview", "daily=1&screen=overview"], ["entry", "daily=1&screen=entry"], ["transactions", "daily=1&screen=transactions"],
   ["people", "daily=1&screen=people"], ["receivables", "books=1&screen=receivables"], ["balance", "books=1&screen=balance"],
-  ["items", "books=1&screen=items"], ["ledger", "books=1&screen=ledger"], ["accounts", "books=1&screen=accounts"],
+  ["items", "books=1&screen=items"], ["ledger", "books=1&screen=ledger"], ["accounts", "books=1&screen=accounts"], ["journal", "books=1&screen=journal"],
 ] as const;
 for (const [name, query] of screens) {
   test(`phone ${name} fits 390 px and shows its rows`, async ({ page }) => {
@@ -21,6 +21,18 @@ for (const [name, query] of screens) {
       // List rows carry a title and a value on one line, never "label: value" stacks.
       expect(await page.locator('table[data-mobile="list"] td[data-m="title"]').count()).toBeGreaterThan(0);
     }
+    if (name === "journal") {
+      // Every account name and amount has its own room: no two cells of a row overlap.
+      const rows = page.locator(".journal-table tbody tr");
+      await expect(rows.nth(3)).toBeVisible();
+      for (const row of (await rows.all()).slice(0, 12)) {
+        const boxes = (await Promise.all((await row.locator("td").all()).map(td => td.boundingBox()))).filter(b => b && b.width > 0) as { x: number; width: number }[];
+        boxes.sort((a, b) => a.x - b.x);
+        boxes.forEach((b, i) => { if (i) expect(b.x).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width - 1); });
+      }
+    }
+    if (name === "entry") for (const figure of await page.locator(".tt > strong").all())
+      expect(await figure.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     for (const seg of await page.locator(".segmented").all()) {
       const h = await seg.evaluate(el => el.getBoundingClientRect().height);
       expect(h).toBeLessThan(60); // one line, never wrapped
