@@ -188,6 +188,8 @@
   -webkit-mask-image: linear-gradient(black calc(100% - 24px), transparent); mask-image: linear-gradient(black calc(100% - 24px), transparent); }
 .trow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: 9px 12px; border: 0; border-radius: var(--r-lg); width: 100%; text-align: left; background: transparent; color: inherit; font: inherit; transition: background-color var(--hover-ms) var(--ease); }
 .trow:hover { background: var(--surface-2); }
+/* The quiet text goes one step darker on a tinted row, so it stays readable (4.5:1) under the pointer and right after posting. */
+.trow:hover .t-sub, .trow:hover .t-amt small, .trow.fresh .t-sub, .trow.fresh .t-amt small { color: var(--ink-2); }
 .trow:hover .glyph { background: var(--surface); }
 .trow .glyph { width: 34px; height: 34px; }
 .trow.fresh { animation: trow-in 500ms var(--ease), trow-fresh 1.8s var(--ease); }
