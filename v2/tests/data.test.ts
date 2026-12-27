@@ -177,7 +177,7 @@ describe("durable offline data and ordered sync", () => {
   it("uses today's business date despite old organization metadata and makes duplicate posts idempotent", async () => {
     const s = await sandbox();
     await s.store.update((state) => {
-      state.organizations[0]!.updated_at = "2020-01-01T00:00:00Z";
+      state.organizations = [{ ...state.organizations[0]!, updated_at: "2020-01-01T00:00:00Z" }];
     });
     const date = new Intl.DateTimeFormat("en-CA", {
         timeZone: s.rows.organization.timezone,

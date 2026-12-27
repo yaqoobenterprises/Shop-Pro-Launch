@@ -1,46 +1,25 @@
 import { Book } from "../engine/book";
-import {
-  EngineError,
-  type Account,
-  type Bill,
-  type Draft,
-  type Entry,
-  type Item,
-  type Organization,
-  type Person,
-} from "../engine/types";
+import { EngineError, type Draft, type Person } from "../engine/types";
 import { safe } from "../engine/math";
-import { inputFromSql, inputToSql, object } from "../engine/validation";
+import { inputToSql, object } from "../engine/validation";
 import { parseQty } from "../lib/qty";
 import { Atom } from "./observable";
-import { heldItems, nextCreatedAt, ordered, target } from "./outbox";
+import { businessDay, carry, persistProjection, project, serverEntry, upsert } from "./projection";
+import { nextCreatedAt, ordered, target } from "./outbox";
 import { AppError } from "./supabase";
 import type { LocalStore } from "./store";
 import type {
   EditBase,
   LocalState,
   OutboxItem,
-  PendingEntry,
   PullPage,
   ServerEntry,
   WriteFunction,
 } from "./types";
 
-export function serverEntry(row: ServerEntry): Entry {
-  safe(row.amount);
-  if (row.no === null || !Number.isSafeInteger(row.no) || row.no <= 0)
-    throw new AppError(
-      "sync_data",
-      "The server returned an invalid entry number",
-    );
-  return { ...row, pending: false, input: inputFromSql(row.input) };
-}
-const upsert = <T extends { id: string }>(rows: T[], row: T) => {
-  const at = rows.findIndex((r) => r.id === row.id);
-  if (at < 0) rows.push(row);
-  else rows[at] = row;
-};
-export function saveServerEntry(state: LocalState, row: ServerEntry) {
+/** Where each saved entry stands in the list, so a page of 500 does not search it 500 times. */
+const places = (state: LocalState) => new Map(state.entries.map((r, at) => [r.id, at]));
+export function saveServerEntry(state: LocalState, row: ServerEntry, at = places(state)) {
   if (
     row.org_id !== state.meta.orgId ||
     row.lines.some(
@@ -57,9 +36,10 @@ export function saveServerEntry(state: LocalState, row: ServerEntry) {
     safe(l.credit);
     if (l.qty !== null) parseQty(String(l.qty));
   }
-  const old = state.entries.find((r) => r.id === row.id);
+  const place = at.get(row.id) ?? state.entries.length, old = state.entries[place];
   if (old?.server && old.server.version > row.version) return;
-  upsert(state.entries, { ...old, id: row.id, server: row });
+  state.entries[place] = { ...old, id: row.id, server: row };
+  at.set(row.id, place);
 }
 export function applyPage(state: LocalState, page: PullPage) {
   if (
@@ -90,201 +70,13 @@ export function applyPage(state: LocalState, page: PullPage) {
     if (b.next_amount !== null) safe(b.next_amount);
     upsert(state.bills, b);
   }
-  for (const e of page.entries) saveServerEntry(state, e);
+  const at = places(state);
+  for (const e of page.entries) saveServerEntry(state, e, at);
   // The store commits the page and cursor in the same transaction.
   state.meta.cursor = page.cursor;
   persistProjection(state);
 }
 
-function pendingMaster(state: LocalState, item: OutboxItem) {
-  const p = object(item.args.p),
-    id = p.id as string;
-  const metadata = {
-    id,
-    org_id: state.meta.orgId,
-    created_at: item.created_at,
-    updated_at: item.created_at,
-    version: 0,
-  };
-  const archived = (old: { archived_at: string | null } | undefined) =>
-    p.archived === true
-      ? item.created_at
-      : p.archived === false
-        ? null
-        : (old?.archived_at ?? null);
-  if (item.fn === "save_person") {
-    const old = state.people.find((r) => r.id === id);
-    upsert(state.people, {
-      phone: null,
-      note: null,
-      photo_path: null,
-      ...old,
-      ...p,
-      ...metadata,
-      name: String(p.name ?? old?.name ?? "").trim(),
-      kind: p.kind ?? old?.kind,
-      archived_at: archived(old),
-    } as Person);
-  } else if (item.fn === "save_account") {
-    const old = state.accounts.find((r) => r.id === id),
-      type = p.bank ? "asset" : (p.type ?? old?.type);
-    upsert(state.accounts, {
-      code: 0,
-      control: null,
-      role: p.bank ? "bank" : null,
-      is_system: false,
-      ...old,
-      ...p,
-      ...metadata,
-      type,
-      normal:
-        old?.role === "drawings" || type === "asset" || type === "expense"
-          ? "dr"
-          : "cr",
-      name: String(p.name ?? old?.name ?? "").trim(),
-      archived_at: archived(old),
-    } as Account);
-  } else if (item.fn === "save_item") {
-    const old = state.items.find((r) => r.id === id);
-    const sale_price = safe((p.sale_price ?? old?.sale_price ?? 0) as number);
-    upsert(state.items, {
-      sku: null,
-      unit: "pcs",
-      ...old,
-      ...p,
-      ...metadata,
-      name: String(p.name ?? old?.name ?? "").trim(),
-      sale_price,
-      archived_at: archived(old),
-    } as Item);
-  } else if (item.fn === "save_bill") {
-    state.bills ??= [];
-    const old = state.bills.find((r) => r.id === id);
-    upsert(state.bills, {
-      person_id: null,
-      amount: null,
-      next_amount: null,
-      next_from: null,
-      note: null,
-      ...old,
-      ...p,
-      ...metadata,
-      name: String(p.name ?? old?.name ?? "").trim(),
-      archived_at: archived(old),
-    } as Bill);
-  } else if (item.fn === "save_organization" && state.organizations[0]) {
-    state.organizations[0] = {
-      ...state.organizations[0],
-      ...p,
-      id: state.meta.orgId,
-    } as Organization;
-  }
-}
-/** Today's date where the business is, whatever this device's own time zone. */
-const businessDay = (timeZone: string) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-export function project(source: LocalState): {
-  book: Book | null;
-  held: Set<string>;
-  unapplied: Set<string>;
-} {
-  const held = heldItems(source.outbox, source),
-    unapplied = new Set<string>(),
-    organization = source.organizations[0];
-  if (!organization) return { book: null, held, unapplied };
-  const state = structuredClone(source);
-  // Master records are replayed in queue order; they remain separate from server rows.
-  for (const item of ordered(state.outbox))
-    if (item.status !== "rejected" && !held.has(item.op_id))
-      pendingMaster(state, item);
-  const entries = state.entries.flatMap((r) =>
-    r.server ? [serverEntry(r.server)] : [],
-  );
-  const lines = state.entries.flatMap(
-    (r) =>
-      r.server?.lines.map((l) => ({
-        ...l,
-        qtyMilli: l.qty === null ? null : parseQty(String(l.qty)),
-      })) ?? [],
-  );
-  let now = organization.updated_at;
-  const today = businessDay(organization.timezone);
-  const book = new Book(
-    {
-      organization: state.organizations[0]!,
-      accounts: state.accounts,
-      people: state.people,
-      items: state.items,
-      bills: state.bills ?? [],
-      entries,
-      lines,
-    },
-    { now: () => now, today },
-  );
-  for (const item of ordered(state.outbox)) {
-    if (item.status === "rejected" || held.has(item.op_id)) continue;
-    now = item.created_at;
-    const p = object(item.args.p),
-      id = target(item)!;
-    try {
-      if (item.fn === "post_entry") {
-        // A lost-response post may already have arrived through pull. Keep its key
-        // queued for authoritative replay, but do not post a second local copy.
-        if (!book.entries.has(id))
-          book.post({
-            ...p,
-            input: inputFromSql(p.input),
-            created_at: typeof p.created_at === "string" ? p.created_at : item.created_at,
-          } as unknown as Draft);
-      } else if (item.fn === "update_entry")
-        book.update(id, {
-          date: p.date as string,
-          memo: p.memo as string,
-          input: inputFromSql(p.input),
-        });
-      else if (item.fn === "delete_entry") book.remove(id);
-      else if (item.fn === "restore_entry") book.restore(id);
-    } catch {
-      unapplied.add(item.op_id);
-    } // Keep the complete draft for the server/review.
-  }
-  return { book, held, unapplied };
-}
-export function persistProjection(state: LocalState) {
-  for (const row of state.entries) delete row.pending;
-  const { book } = project(state);
-  for (const e of book?.entries.values() ?? [])
-    if (e.pending) {
-      const pending: PendingEntry = {
-          ...e,
-          lines: book!.lines.get(e.id) ?? [],
-        },
-        row = state.entries.find((r) => r.id === e.id);
-      if (row) row.pending = pending;
-      else state.entries.push({ id: e.id, pending });
-    }
-  state.entries = state.entries.filter((r) => r.server || r.pending);
-}
-function financialKey(book: Book | null) {
-  return book
-    ? JSON.stringify([
-        // The day is part of the books: at midnight every "today" figure and form changes.
-        book.today,
-        book.organization,
-        [...book.accounts],
-        [...book.people],
-        [...book.items],
-        [...book.bills],
-        [...book.entries],
-        [...book.lines],
-      ])
-    : "null";
-}
 const requestKey = (value: unknown): string =>
   JSON.stringify(value, (_k, v: unknown) =>
     v && typeof v === "object" && !Array.isArray(v)
@@ -294,6 +86,7 @@ const requestKey = (value: unknown): string =>
       : v,
   );
 const same = (a: unknown, b: unknown) => requestKey(a) === requestKey(b);
+export { persistProjection, project, serverEntry } from "./projection";
 export const contentOf = (e: { date: string; memo?: string | null; input: unknown }): EditBase => ({ date: e.date, memo: e.memo ?? "", input: e.input });
 /** Puts the fields a person changed on top of the entry as it is now, leaving everything else as another
  *  device saved it. `form` is what the untouched form would have sent. `clash`: both changed the same field. */
@@ -333,27 +126,33 @@ export function mergeDetails(item: OutboxItem | undefined, record: { version: nu
   }
   return stop;
 }
-/** The pending row a write just made. Missing means the write depends on something that was refused. */
-function pendingRow(state: LocalState, id: string) {
-  const row = state.entries.find((r) => r.id === id);
-  if (!row) throw new AppError("review", "Something this entry needs was not saved. Open “not saved” and review it first");
-  return row;
+/** Notes the exact request on the pending row a write just made, so the same request sent twice is one entry.
+ *  Missing means the write depends on something that was refused. */
+function noteRequest(state: LocalState, id: string, post_request: string | undefined) {
+  const at = state.entries.findIndex((r) => r.id === id);
+  if (at < 0) throw new AppError("review", "Something this entry needs was not saved. Open “not saved” and review it first");
+  if (post_request) state.entries[at] = { ...state.entries[at]!, post_request };
 }
-function reuseRows(previous: Book, next: Book) {
-  const reuse = <T>(old: Map<string, T>, fresh: Map<string, T>) => {
-    for (const [id, row] of fresh)
-      if (JSON.stringify(row) === JSON.stringify(old.get(id)))
-        fresh.set(id, old.get(id)!);
-  };
-  reuse(previous.accounts, next.accounts);
-  reuse(previous.people, next.people);
-  reuse(previous.items, next.items);
-  reuse(previous.bills, next.bills);
-  reuse(previous.entries, next.entries);
-  reuse(previous.lines, next.lines);
+const recordMaps = ["accounts", "people", "items", "bills", "entries", "lines"] as const;
+/** Gives the new books the old row objects wherever nothing changed, so only what changed is drawn again.
+ *  True when nothing changed at all. */
+function reuseRows(previous: Book, next: Book): boolean {
+  let same = previous.today === next.today && JSON.stringify(previous.organization) === JSON.stringify(next.organization);
+  for (const name of recordMaps) {
+    const old = previous[name] as Map<string, unknown>, fresh = next[name] as Map<string, unknown>;
+    if (old.size !== fresh.size) same = false;
+    const order = name === "lines" ? undefined : old.keys();
+    for (const [id, row] of fresh) {
+      const before = old.get(id);
+      if (order && order.next().value !== id) same = false;
+      if (row === before) continue;
+      if (JSON.stringify(row) === JSON.stringify(before)) fresh.set(id, before);
+      else same = false;
+    }
+  }
+  return same;
 }
 export class BookStore extends Atom<Book | null> {
-  private signature = "";
   private unsubscribe: () => void;
   private day: ReturnType<typeof setInterval>;
   constructor(
@@ -379,18 +178,14 @@ export class BookStore extends Atom<Book | null> {
     return this.getSnapshot()?.today ?? "";
   }
   private refresh() {
-    const next = project(this.store.getSnapshot()).book,
-      signature = financialKey(next),
-      old = this.getSnapshot();
-    if (signature === this.signature) return;
-    if (old && next) reuseRows(old, next);
-    this.signature = signature;
+    const next = project(this.store.getSnapshot()).book, old = this.getSnapshot();
+    if (next === old || (old && next && reuseRows(old, next))) return;
     this.set(next);
   }
   /** The same books with nothing in them that the server has not confirmed. For paper and files other people get. */
   confirmed(): Book | null {
     const state = this.store.getSnapshot();
-    return state.outbox.length ? project({ ...state, outbox: [] }).book : this.getSnapshot();
+    return state.outbox.length ? project(carry(state, { ...state, outbox: [] })).book : this.getSnapshot();
   }
   dispose() {
     this.unsubscribe();
@@ -439,7 +234,7 @@ export class BookStore extends Atom<Book | null> {
       const old = state.outbox[at];
       if (!old || !["post_entry", "update_entry"].includes(old.fn)) throw new AppError("review", "This entry no longer needs review");
       const oldId = target(old)!, id = old.fn === "post_entry" ? request : oldId;
-      const book = project(state).book;
+      const book = project(state).book?.fork();
       if (!book) throw new AppError("business", "Choose a business first");
       if (old.fn === "post_entry") book.post({ ...draft, id }); else book.update(id, draft);
       const version = state.entries.find(r => r.id === id)?.server?.edit_version;
@@ -450,7 +245,7 @@ export class BookStore extends Atom<Book | null> {
         if (id !== oldId) { if (object(item.args.p).id === oldId) object(item.args.p).id = id; if (item.args.p_id === oldId) item.args.p_id = id; }
       }
       persistProjection(state);
-      if (old.fn === "post_entry") pendingRow(state, id).post_request = requestKey(p);
+      if (old.fn === "post_entry") noteRequest(state, id, requestKey(p));
     });
     this.kick();
     return request;
@@ -514,14 +309,14 @@ export class BookStore extends Atom<Book | null> {
       state.outbox.push({ op_id: p.id, fn, args: { p_org: state.meta.orgId, p: { ...p, op_id: p.id } },
         created_at: nextCreatedAt(state.outbox), status: "queued", attempts: 0 });
       if (opening) {
-        const book = project(state).book;
+        const book = project(state).book?.fork();
         if (!book) throw new AppError("business", "Choose a business first");
         book.post(opening);
         const args = { p_org: state.meta.orgId, p: { ...opening, device_id: state.meta.deviceId, input: inputToSql(opening.input) } };
         state.outbox.push({ op_id: opening.id, fn: "post_entry", args, created_at: nextCreatedAt(state.outbox), status: "queued", attempts: 0 });
       }
       persistProjection(state);
-      if (opening) pendingRow(state, opening.id).post_request = requestKey(state.outbox.find(i => i.op_id === opening.id)!.args.p);
+      if (opening) noteRequest(state, opening.id, requestKey(state.outbox.find(i => i.op_id === opening.id)!.args.p));
     });
     this.kick();
   }
@@ -591,7 +386,7 @@ export class BookStore extends Atom<Book | null> {
           return;
         }
       }
-      const book = project(state).book;
+      const book = project(state).book?.fork();
       if (!book) throw new AppError("business", "Choose a business first");
       if (fn !== "post_entry" && state.outbox.some((i) => i.status === "rejected" && target(i) === id))
         throw new AppError("review", "A change to this entry was not saved. Open “not saved” and review it first");
@@ -652,8 +447,7 @@ export class BookStore extends Atom<Book | null> {
         ...(edit ? { base: contentOf(before ?? edit.opened) } : {}),
       });
       persistProjection(state);
-      if (postRequest)
-        pendingRow(state, id).post_request = postRequest;
+      if (postRequest) noteRequest(state, id, postRequest);
     });
     this.kick();
     return op_id;

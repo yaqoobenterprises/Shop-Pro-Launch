@@ -52,6 +52,8 @@ it.each(["click-click", "enter-enter", "click-enter"])("%s posts once with one d
   expect([...s.writes.getSnapshot()!.entries.values()][0]?.amount).toBe(155000);
   expect(screen.getByRole("img", { name: "Waiting to sync" })).toBeTruthy();
   expect(screen.getByText("Includes 1 pending entry")).toBeTruthy();
+  // The message comes a moment after the entry. Left open, it would show in the next test.
+  await screen.findByRole("button", { name: "Undo" });
 });
 it("lost local reply retries the original draft id and input before resetting", async () => {
   const s = await mount(), input = await screen.findByLabelText("Amount", { exact: true }), original = s.writes.post.bind(s.writes);

@@ -33,7 +33,7 @@ it("moves to the new day while the app stays open and nothing else changes", asy
 });
 it("an ordinary sync after midnight also moves the day", async () => {
   const { local, store } = await evening();
-  vi.setSystemTime(new Date("2026-12-21T04:00:00Z")); await local.update(() => {});
+  vi.setSystemTime(new Date("2026-12-21T04:00:00Z")); await local.update(state => { state.meta.synced_at = new Date().toISOString(); });
   expect(store.getSnapshot()!.today).toBe("2026-12-21");
 });
 it("a computer waking from sleep knows the day at the moment of posting", async () => {

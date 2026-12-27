@@ -90,7 +90,7 @@ it("goods taken back without their sale show the refund, the estimated cost and 
 it("an item form left open shows both prices when another device changed it, and nothing is overwritten", async () => {
   const s = await open(), item = [...s.book().items.values()][0]!, closed = vi.fn();
   render(<DataProvider runtime={s.runtime}><ItemDrawer item={item} onClose={closed} /></DataProvider>);
-  await act(async () => { await s.store.update(state => { const row = state.items.find(i => i.id === item.id)!; row.sale_price = 12300; row.version += 1; }); });
+  await act(async () => { await s.store.update(state => { state.items = state.items.map(i => i.id === item.id ? { ...i, sale_price: 12300, version: i.version + 1 } : i); }); });
   fireEvent.change(screen.getByLabelText("Sale price"), { target: { value: "150" } });
   fireEvent.click(screen.getByRole("button", { name: "Save item" }));
   const review = await screen.findByRole("dialog", { name: "Not saved" });
@@ -105,7 +105,7 @@ it("an item form left open shows both prices when another device changed it, and
 it("a customer form left open keeps a newer phone number and saves only the note", async () => {
   const s = await open(), person = [...s.book().people.values()].find(p => p.kind === "customer")!, closed = vi.fn();
   render(<DataProvider runtime={s.runtime}><PersonDrawer person={person} onClose={closed} /></DataProvider>);
-  await act(async () => { await s.store.update(state => { const row = state.people.find(p => p.id === person.id)!; row.phone = "0300 1234567"; row.version += 1; }); });
+  await act(async () => { await s.store.update(state => { state.people = state.people.map(p => p.id === person.id ? { ...p, phone: "0300 1234567", version: p.version + 1 } : p); }); });
   fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Pays on Fridays" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(closed).toHaveBeenCalled());

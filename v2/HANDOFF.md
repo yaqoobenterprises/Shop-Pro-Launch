@@ -145,7 +145,7 @@ Jamal agreed to these, in this order. Database changes still need his yes each t
 2. **Released 27 Dec (#260)** (task 53, migration `20261227090000_return_bill_guards`)**:** returns (same item on two rows, counter return then linked return, return price above the sale), one entry per bill per month, purchase by row total. Also a weekly automatic restore test of the backup (`restore-test.yml`).
    - **Then the full review of 27 Dec and its plan of 11 releases.** Release 1 (#261, app only; live since #262) is out: entries that are refused stay in view, "Synced" is only said when it is true, old forms and old balances no longer overwrite newer work, waiting work is marked on statements, reports and prints, and amounts are no longer cut on a phone. Release 2 is refund and stock rules (task 55, migration `20261228090000_refund_stock_rules`): built, and it needs his yes for the database and then for going live.
 3. **Screens:** every income category as a button in Quick entry with its usual notes; a shorter Overview that shows Drawings and real cash; an A4 print design for statements and reports; accounting pages grouped in the menu; a switch that hides stock.
-4. **Speed and cleanup:** the local store writes only changed rows; tag and then remove the v1 code.
+4. **Speed and cleanup:** the local store writes only changed rows (built 27 Dec as Release 3, task 56, branch `v2/56-release-3`, stacked on `v2/55-release-2`, not live); tag and then remove the v1 code.
 5. **New:** daily cash count, part payment on a sale, WhatsApp reminder and app icon.
 
 ## 10. Release checklist (every time)
