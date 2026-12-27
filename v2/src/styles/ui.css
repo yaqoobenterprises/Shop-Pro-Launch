@@ -449,6 +449,7 @@ a:hover {
 @media (max-width: 1199px) {
   .page-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .page-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-grid.cols-3 > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (max-width: 719px) {
   .page-grid.cols-4, .page-grid.cols-3, .page-grid.cols-2 { grid-template-columns: minmax(0, 1fr); }
@@ -952,6 +953,10 @@ tr.final {
   }
   .kpi-strip {
     grid-template-columns: 1fr 1fr;
+  }
+  /* Three cells fill two rows: the last one takes the whole width instead of leaving a hole. */
+  .kpi-strip > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .kpi-cell {
     border-bottom: 1px solid var(--line);

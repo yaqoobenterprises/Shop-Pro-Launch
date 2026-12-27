@@ -126,6 +126,8 @@ export function Table<
                   tabIndex={onRowClick ? 0 : undefined}
                   onClick={() => onRowClick?.(row.original)}
                   onKeyDown={(e) => {
+                    // A button inside the row does its own work; the row answers only when it has the focus itself.
+                    if (e.target !== e.currentTarget) return;
                     if (onRowClick && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
                       onRowClick(row.original);
