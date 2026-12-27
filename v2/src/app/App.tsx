@@ -37,7 +37,7 @@ export function guard(path: string, search: string, phase: string, signedIn: boo
   if (publicPages.has(path) || path === "/mfa") return publicPages.has(next.split("?")[0]!) || next.startsWith("/mfa") ? "/overview" : next;
   return null;
 }
-function ContentSkeleton() { return <div className="first-sync" aria-label="Opening your books"><Skeleton label="Loading your books" height={20} width="40%" /><Skeleton height={44} /><Skeleton height={44} /><Skeleton height={44} /></div>; }
+function ContentSkeleton() { return <div className="first-sync"><Skeleton label="Loading your books" height={20} width="40%" /><Skeleton height={44} /><Skeleton height={44} /><Skeleton height={44} /></div>; }
 function Application() {
   const runtime = useRuntime(), router = useRouter(), route = useRoute();
   const background = useRef(route.path === "/settings" ? { ...route, path: "/overview", search: "" } : route);

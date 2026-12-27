@@ -10,6 +10,9 @@ App only, no migration.
   screen shows an outline after 150 ms.
 - **Keyboard:** Enter and Space on a button inside a row do that button's work.
 - **Phone:** purchase boxes are named, a message stands above the New entry bar, strips of three cells leave no hole.
+- **Scroll bars:** one thin style in the theme's ink (Chrome drew Windows' old bar on four boxes that also had
+  `scrollbar-width: thin`), touch screens keep their own, the page keeps the bar's place, and long tables scroll with the page
+  (`useWindowVirtualizer`) with the header under the page header. `shots/scroll.spec.ts` looks at every page at four widths.
 
 Still to do in Release 5: own amount first in Ledger, statement and stock card; the second line in Transactions; dates carried by
 links from Profit, Balance and Overview; Items labels; Settings on a phone; paused and future bills; one default payment account.

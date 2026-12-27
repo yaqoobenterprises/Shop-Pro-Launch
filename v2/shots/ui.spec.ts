@@ -156,9 +156,11 @@ for (const [width, height] of [
           .locator("tbody tr")
           .count(),
       ).toBeLessThan(60);
-      await page.locator(".table-scroll").evaluate((el) => {
-        el.scrollTop = el.scrollHeight;
-      });
+      // The list scrolls with the page, so its last rows are at the page's end.
+      await expect(async () => {
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        await expect(page.locator('tr[aria-rowindex="241"]')).toBeVisible({ timeout: 500 });
+      }).toPass({ timeout: 10000 });
       await expect(page.locator('tr[aria-rowindex="241"]')).toBeVisible();
     });
   }
