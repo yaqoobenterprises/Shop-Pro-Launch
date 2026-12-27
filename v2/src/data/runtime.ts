@@ -25,6 +25,7 @@ export class DataRuntime {
   private stopStore?: () => void;
   private opening?: { key: string; promise: Promise<void> };
   private timer?: ReturnType<typeof setTimeout>;
+  private listFailures = 0;
   private refreshing?: { userId: string | null; promise: Promise<void> };
   private frame?: number;
   constructor(readonly auth: Auth = getAuth(), private storage: Pick<Storage, "getItem" | "setItem"> | undefined = typeof localStorage === "undefined" ? undefined : localStorage) {
@@ -95,16 +96,30 @@ export class DataRuntime {
       this.updatePhase();
       // Sync owns retry deadlines even when authentication is temporarily unavailable.
       void this.workspace$.getSnapshot().sync?.run();
+      if (this.auth.state$?.getSnapshot().offline) this.retryList();
       return;
     }
     if (this.userId !== orgs.userId || this.disposed) return;
-    await orgs.list();
+    try { await orgs.list(); }
+    catch (error) {
+      // The list of businesses can wait. The books that are open keep syncing with their own retries.
+      if (this.userId === orgs.userId && !this.disposed) {
+        this.workspace$.getSnapshot().sync?.start();
+        this.retryList();
+      }
+      throw error;
+    }
     if (this.userId !== orgs.userId || this.disposed) return;
-    this.listed = true;
+    this.listed = true; this.listFailures = 0;
     await this.attach(orgs);
     this.updatePhase();
     const sync = this.workspace$.getSnapshot().sync;
     sync?.start(); await sync?.run();
+  }
+  private retryList() {
+    clearTimeout(this.timer);
+    const delay = [2000, 5000, 10000, 30000][Math.min(this.listFailures++, 3)]!;
+    this.timer = setTimeout(() => { void this.refresh(); }, delay);
   }
   private attach(orgs: Organizations): Promise<void> {
     const id = orgs.selected$.getSnapshot(), key = `${orgs.userId}:${id}`;
