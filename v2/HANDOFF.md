@@ -79,6 +79,8 @@ npx playwright test          # about 150 screen, axe, phone and production-build
 - `20261221090000_returns` (`sale_return` and `purchase_return` kinds).
 - `20261222161332_close_rls_auto_enable_execute`.
 - `20261223190000_money_guards` (23 Dec, audit batch 1: stock and return guards, owner-only delete, restore, close and reopen; task 52).
+- `20261227090000_return_bill_guards` (27 Dec, batch 2; task 53).
+- `20261228090000_refund_stock_rules` (27 Dec 22:13 PKT on Jamal's yes, Release 2 of the review plan; task 55). No entry changed: fingerprints of `entries` and `entry_lines` were the same before and after.
 
 **Known advisor items that are fine to leave:**
 - authenticated users can execute the public RPCs (by design);
@@ -143,7 +145,7 @@ Jamal agreed to these, in this order. Database changes still need his yes each t
 
 1. **Released 26 Dec (#258):** the open app moves to the new day by itself; phone layout; close books suggests the end of last month; a readable conflict screen; a warning when work waits unsent for two hours, and a request to the browser to keep local data.
 2. **Released 27 Dec (#260)** (task 53, migration `20261227090000_return_bill_guards`)**:** returns (same item on two rows, counter return then linked return, return price above the sale), one entry per bill per month, purchase by row total. Also a weekly automatic restore test of the backup (`restore-test.yml`).
-   - **Then the full review of 27 Dec and its plan of 11 releases.** Release 1 (#261, app only; live since #262) is out: entries that are refused stay in view, "Synced" is only said when it is true, old forms and old balances no longer overwrite newer work, waiting work is marked on statements, reports and prints, and amounts are no longer cut on a phone. Release 2 is refund and stock rules (task 55, migration `20261228090000_refund_stock_rules`): built, and it needs his yes for the database and then for going live.
+   - **Then the full review of 27 Dec and its plan of 11 releases.** Release 1 (#261, app only; live since #262) is out: entries that are refused stay in view, "Synced" is only said when it is true, old forms and old balances no longer overwrite newer work, waiting work is marked on statements, reports and prints, and amounts are no longer cut on a phone. Release 2 is refund and stock rules (task 55, migration `20261228090000_refund_stock_rules`): he said yes to the database and to going live on 27 Dec, 22:11 PKT; the database part is applied and the app part is release 27e.
 3. **Screens:** every income category as a button in Quick entry with its usual notes; a shorter Overview that shows Drawings and real cash; an A4 print design for statements and reports; accounting pages grouped in the menu; a switch that hides stock.
 4. **Speed and cleanup:** the local store writes only changed rows (built 27 Dec as Release 3, task 56, branch `v2/56-release-3`, stacked on `v2/55-release-2`, not live); tag and then remove the v1 code.
 5. **New:** daily cash count, part payment on a sale, WhatsApp reminder and app icon.
