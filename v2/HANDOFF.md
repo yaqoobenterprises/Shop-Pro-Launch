@@ -22,7 +22,7 @@ Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 - The **old Supabase project `xarbzazjzcaezcpstiga` is an archive. Never change it.**
 - Use the **publishable** Supabase key only, never the secret key.
 - Merges to `main` need a human approving review. **Never try to self-approve or bypass it.** An attempt was blocked as "Undermining Oversight". Jamal merges release PRs himself: tick "bypass rules", then Squash and merge.
-  - While the repo is private on GitHub's free plan, GitHub does not enforce this rule, so nothing stops a wrong merge. Keep to it anyway. #261 was merged by Claude on Jamal's "live kar do", without the review from the second account; do not repeat that.
+  - The repo was private for about an hour on 27 December. GitHub's free plan has no branch rules on a private repo, and after it went public again `main` had none left. Until Jamal sets them again (approving review, required checks), nothing stops a wrong merge. Keep to this rule anyway. #261 was merged by Claude on Jamal's "live kar do", without the review from the second account; do not repeat that.
 - No more new features for now (his decision on 21 Dec). The focus is fixing and improving what exists from real use and tester feedback.
 
 ## 3. Where everything is
