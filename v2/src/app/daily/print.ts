@@ -12,10 +12,10 @@ const printedAt = (timeZone: string) => new Intl.DateTimeFormat("en-GB", { timeZ
 export function pageHtml(book: Book, page: { title: string; about?: string; period: string; headings: string[]; numeric: number; rows: unknown[][]; closing?: string; waiting?: string }) {
   const o = book.organization, cell = (tag: "td" | "th") => (v: unknown, i: number) => `<${tag}${i >= page.numeric ? ' class="n"' : ""}>${escapeHtml(v)}</${tag}>`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${escapeHtml(page.title)}</title>
-<style>body{font:13px/20px system-ui,sans-serif;color:black;margin:24px}h1{font-size:20px;line-height:28px;margin:0}h2{font-size:15px;line-height:24px;margin:16px 0 0}p{margin:0}.m{color:dimgray}.w{margin:8px 0 0;padding:8px 12px;border:1px solid black}
+<style>body{font:13px/20px system-ui,sans-serif;color:black;margin:24px}h1{font-size:20px;line-height:28px;margin:0}h2{font-size:15px;line-height:24px;margin:16px 0 0}p{margin:0}.m{color:dimgray}.w{margin:12px 0 0;padding:8px 12px;border:1px solid black}
 table{width:100%;border-collapse:collapse;margin:16px 0}thead{display:table-header-group}tr{break-inside:avoid}th,td{padding:4px 8px 4px 0;text-align:left;vertical-align:top;border-bottom:1px solid lightgray}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.c{font-weight:600;font-size:15px}</style>
-<body><h1>${escapeHtml(o.name)}</h1>${[o.address, o.phone].filter(Boolean).map(v => `<p class="m">${escapeHtml(v)}</p>`).join("")}<h2>${escapeHtml(page.title)}</h2>${page.about ? `<p>${escapeHtml(page.about)}</p>` : ""}<p class="m">${escapeHtml(page.period)} · Printed ${escapeHtml(printedAt(o.timezone))}</p>${page.waiting ? `<p class="w">${escapeHtml(page.waiting)}</p>` : ""}
-<table><thead><tr>${page.headings.map(cell("th")).join("")}</tr></thead><tbody>${page.rows.map(r => `<tr>${r.map(cell("td")).join("")}</tr>`).join("")}</tbody></table>${page.closing ? `<p class="c">${escapeHtml(page.closing)}</p>` : ""}</body></html>`;
+<body><h1>${escapeHtml(o.name)}</h1>${[o.address, o.phone].filter(Boolean).map(v => `<p class="m">${escapeHtml(v)}</p>`).join("")}<h2>${escapeHtml(page.title)}</h2>${page.about ? `<p>${escapeHtml(page.about)}</p>` : ""}<p class="m">${escapeHtml(page.period)} · Printed ${escapeHtml(printedAt(o.timezone))}</p>
+<table><thead><tr>${page.headings.map(cell("th")).join("")}</tr></thead><tbody>${page.rows.map(r => `<tr>${r.map(cell("td")).join("")}</tr>`).join("")}</tbody></table>${page.closing ? `<p class="c">${escapeHtml(page.closing)}</p>` : ""}${page.waiting ? `<p class="w">${escapeHtml(page.waiting)}</p>` : ""}</body></html>`;
 }
 export function openPrint(html: string) {
   const page = window.open("", "_blank"); if (!page) return false;

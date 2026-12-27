@@ -25,7 +25,8 @@ describe("statement for a customer", () => {
     const lines = statementCsv(s).split("\r\n");
     expect(lines.at(-1)).toBe('"","","3 entries waiting to sync, not in this statement"');
     expect(lines.at(-2)).toContain('"Closing balance"'); expect(lines.at(-2)).toMatch(/,4500\.00$/);
-    expect(statementPrintHtml(book, ahmed, s)).toContain("3 entries waiting to sync, not in this statement.");
+    // The count sits at the bottom, under the closing balance.
+    expect(statementPrintHtml(book, ahmed, s)).toMatch(/owes Rs 4,500<\/p><p class="w">3 entries waiting to sync, not in this statement\.<\/p><\/body>/);
   });
   it("has no waiting line when everything is confirmed, and does not count someone else's waiting work", () => {
     const { confirmed, book, ahmed, income, cash } = shop();
