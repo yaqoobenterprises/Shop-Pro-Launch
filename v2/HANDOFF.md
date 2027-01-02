@@ -8,8 +8,8 @@ Last updated: 2 January 2027 (Asia/Karachi). Give this whole file to a new Claud
 This replaces his "no new features" of 21 December. The app stays English only until after the trial. The work goes in this order, one
 step at a time:
 
-1. Green base: every check passes on any date, project memory, known problems written down (tasks 58 and 59, done).
-2. Clean repo, with the code health part of batch 3 (Release 11). Removing v1 must keep what the live shop uses at the root:
+1. **Done and live.** Green base: every check passes on any date, project memory, known problems written down (tasks 58 and 59).
+2. **Next.** Clean repo, with the code health part of batch 3 (Release 11). Removing v1 must keep what the live shop uses at the root:
    `scripts/recovery/`, `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the root `package.json` and lockfile that
    `daily-backup.yml` and `restore-test.yml` install from.
 3. Database speed and limits, with the rest of batch 3 (Releases 9 and 10): database, sign-in, backup, email confirmation, a bot check and
@@ -26,8 +26,11 @@ After the trial: the daily cash count.
 Steps 2, 3 and 5 start from [the review of 2 January](docs/review-2027-01-02.md): what is slow, what has no limit, and what a staff
 member can do today. Findings 6 and 8 are fixed; the others are not.
 
-**Release 27g never went live.** Its pull request #265 is replaced by the release `release/v2-2027-01-02a`, which holds 27g and tasks 58 and
-59. It has no database change. It goes live only after Jamal's yes to it; his yes of 27 December was for 27g.
+**Live now: release 2027-01-02a** (#269, `c3bd755`, 2 January 2027, 12:38 PKT, on Jamal's yes). It holds release 27g, which never went live by
+itself (#265 is closed), and tasks 58 and 59. It changed nothing in the database. After it, the landing page and sign-in opened on phone
+and desktop sizes with no console error; the signed-in screens were not opened on the live shop. To undo it, revert `c3bd755` on `main`.
+
+Step 2 starts only with Jamal's own new prompt.
 
 Four rules that never change:
 
@@ -130,7 +133,7 @@ npx playwright test          # about 190 screen, axe, phone, scroll bar and prod
 - `profiles.member_read` calls `auth.uid()` per row (tiny table, fix later);
 - the "unindexed FK" on `entry_lines` is covered by `lines_entry_idx`.
 
-## 7. What is built and live (main = `fb8ffe7`, release 27f, 27 Dec)
+## 7. What is built and live (main = `c3bd755`, release 2027-01-02a, 2 Jan 2027)
 
 The list below was written on 21 Dec. Later that day and up to 24 Dec these also went live: entry history, a return at its own cost and
 the audit fixes (#238), Overview v3 (#241), avatars, focus style, new colours and landing page (#243), loans on the Payables page (#249),
@@ -203,7 +206,7 @@ The full review has a plan of 11 releases. Jamal can open it himself: [Shop Pro:
 | Part | What | State |
 | --- | --- | --- |
 | Releases 1, 2, 3 | reliability, refund and stock rules, light saving (tasks 54, 55, 56) | live, 27 Dec |
-| Release 27g, the first half of batch 1 | screens load beforehand, unfinished forms are kept, one scroll bar style, long lists scroll with the page, named purchase boxes on a phone, keyboard in rows, messages above the New entry bar (task 57) | in the release `release/v2-2027-01-02a`, see "Next step" |
+| Release 27g, the first half of batch 1 | screens load beforehand, unfinished forms are kept, one scroll bar style, long lists scroll with the page, named purchase boxes on a phone, keyboard in rows, messages above the New entry bar (task 57) | live, 2 Jan 2027, in release 2027-01-02a |
 | Rest of batch 1 | see the list below | step 8 |
 | Release 6: new Overview and Quick Entry | pictures are made, nothing is built. Jamal, 27 Dec: "Flhal page redesign se ht kr baki chzin kro" (leave the page redesign for now, do the other things) | with step 8, UI/UX of every screen |
 | Batch 2: Releases 7 and 8 | motion (rolling digits in 0.3 s), then statements and print | step 8 |
