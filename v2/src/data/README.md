@@ -19,7 +19,7 @@ quantities; pending rows carry engine integer thousandths. Only the complete
 server page advances the cursor. A local mutation validates through Book and
 commits the pending projection and its outbox operation together. A rejected
 or currently underivable draft remains in the outbox for review, never as a
-committed financial posting. A dependent held behind a rejected master also
+committed financial posting. A dependent held behind a refused master also
 remains queued while excluded from valid Book projections.
 
 Operations use stable UUIDs and increasing local creation timestamps. Sending
@@ -34,7 +34,9 @@ tabs sharing a database (with in-process serialization as a fallback). A
 crashed sending item is recovered. Permanent rejections keep code, message and
 the user's request; related entries/people are held and unrelated work proceeds.
 A request the server itself cannot finish (`server` from `appError`) is counted
-in `failures`; after `TRIES` it is set aside for review in the same way.
+in `failures`; after `TRIES` it is set aside (`aside` in `outbox.ts`): listed for
+review, but still in the projection with what depends on it, and sent again every
+`LATER` behind other work. `refused` is a real refusal, which leaves the books.
 `unsure` marks a request that may have been saved without this device knowing:
 a later try keeps its identity, and `tried` keeps what was sent, for `baseFor`. Conflicts explicitly load the server row, including when it is behind the
 current change cursor. Close/reopen can only be initiated while connected;

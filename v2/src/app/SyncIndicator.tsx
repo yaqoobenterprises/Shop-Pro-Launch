@@ -1,6 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
 import { useBook, useRejected, useSync, useWorkspace } from "../data/hooks";
+import { aside } from "../data/outbox";
 import type { SyncStatus } from "../data/status";
 import { Button } from "../ui/Button";
 import { formatMoney } from "../lib/money";
@@ -78,10 +79,12 @@ export function SyncIndicator({ onReview }: { onReview?: (opId: string) => void 
   const status = useSync(),
     rejected = useRejected(),
     book = useBook(b => b);
-  const label = syncLabel(status);
+  // Set aside by the server's own trouble: it counts here and the app keeps trying, so it is not a refusal.
+  const trying = rejected.length > 0 && rejected.every(aside),
+    label = trying ? `${syncLabel(status)} yet` : syncLabel(status);
   return (
     <div
-      className={`sync-indicator ${status.rejected ? "tone-neg" : status.state === "offline" ? "tone-warn" : ""}`}
+      className={`sync-indicator ${status.rejected && !trying ? "tone-neg" : status.rejected ? "tone-warn" : status.state === "offline" ? "tone-warn" : ""}`}
       aria-live="polite"
     >
       {status.rejected ? (
@@ -98,9 +101,9 @@ export function SyncIndicator({ onReview }: { onReview?: (opId: string) => void 
               align="start"
               sideOffset={8}
               role="dialog"
-              aria-label="Not saved"
+              aria-label={trying ? "Not saved yet" : "Not saved"}
             >
-              <h2>Not saved</h2>
+              <h2>{trying ? "Not saved yet" : "Not saved"}</h2>
               <ul>
                 {rejected.map(item => {
                   const p = item.args.p as

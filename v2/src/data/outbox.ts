@@ -9,6 +9,13 @@ export function target(item: OutboxItem): string | undefined {
   const p = object(item.args.p);
   return typeof p.id === "string" ? p.id : typeof item.args.p_id === "string" ? item.args.p_id : undefined;
 }
+/** Set aside because the server could not finish it. The books never refused it, so it still counts on this device,
+ *  marked as not saved yet, and the app keeps trying it behind other work. */
+export const aside = (item: OutboxItem) => item.error?.code === "server";
+/** Refused for a reason the person has to look at. It does not count in the books. */
+export const refused = (item: OutboxItem) => item.status === "rejected" && !aside(item);
+/** Listed under "not saved". */
+export const inReview = (item: OutboxItem) => item.status === "rejected" || aside(item);
 const masters: Partial<Record<OutboxItem["fn"], "people" | "accounts" | "items" | "bills">> = {
   save_person: "people",
   save_account: "accounts",
@@ -29,10 +36,11 @@ function needs(item: OutboxItem): string[] {
   ];
 }
 export type KnownRows = Partial<Pick<LocalState, "people" | "accounts" | "items" | "bills">>;
-/** Queued work that cannot go out until refused work is reviewed. Only real dependencies wait: a record
+/** Queued work that cannot go out until the work it needs has. By default everything under "not saved" holds back what
+ *  needs it. With `stops = refused` the answer is what the books leave out: work set aside still counts. Only real dependencies wait: a record
  *  whose creation was refused, and later changes to an entry whose own change was refused. One refused
  *  entry never holds back another entry of the same customer: the server checks each on its own. */
-export function heldItems(items: OutboxItem[], known: KnownRows = {}): Set<string> {
+export function heldItems(items: OutboxItem[], known: KnownRows = {}, stops = inReview): Set<string> {
   const missing = new Set<string>(),
     stuck = new Set<string>(),
     held = new Set<string>();
@@ -42,8 +50,8 @@ export function heldItems(items: OutboxItem[], known: KnownRows = {}): Set<strin
     const waits =
       needs(item).some(key => missing.has(key)) ||
       (!!id && (entryChanges.has(item.fn) ? stuck.has(id) : !!table && missing.has(`${table}:${id}`)));
-    if (item.status !== "rejected" && !waits) continue;
-    if (item.status !== "rejected") held.add(item.op_id);
+    if (!stops(item) && !waits) continue;
+    if (!stops(item)) held.add(item.op_id);
     if (!id) continue;
     if (table) {
       // Refusing a change to a saved person or item leaves that record as it was; only a refused new one is missing.

@@ -5,7 +5,7 @@ import { inputFromSql, inputToSql, object } from "../engine/validation";
 import { parseQty } from "../lib/qty";
 import { Atom } from "./observable";
 import { businessDay, carry, persistProjection, project, serverEntry, upsert } from "./projection";
-import { nextCreatedAt, ordered, target } from "./outbox";
+import { aside, inReview, nextCreatedAt, ordered, refused, target } from "./outbox";
 import { AppError } from "./supabase";
 import type { LocalStore } from "./store";
 import type { EditBase, LocalState, OutboxItem, PullPage, ServerEntry, WriteFunction } from "./types";
@@ -153,6 +153,14 @@ function noteRequest(state: LocalState, id: string, post_request: string | undef
     );
   if (post_request) state.entries[at] = { ...state.entries[at]!, post_request };
 }
+/** Where the item under "not saved" is that the person decides about. Not while it is on its way to the server: the
+ *  answer that comes back must be about what is in the list. */
+function underReview(state: LocalState, op_id: string): number {
+  const at = state.outbox.findIndex(i => i.op_id === op_id && inReview(i));
+  if (at >= 0 && state.outbox[at]!.status === "sending")
+    throw new AppError("busy", "This is being sent again right now. Wait a moment, then try again");
+  return at;
+}
 /** Puts a save the server could not finish back in the queue exactly as it was sent. If an earlier try was saved
  *  after all, the server knows the request and gives its first answer again. */
 function sendAgain(item: OutboxItem): string {
@@ -261,9 +269,7 @@ export class BookStore extends Atom<Book | null> {
   }
   async discardRejected(op_id: string): Promise<void> {
     await this.store.update(state => {
-      const item = state.outbox.find(i => i.op_id === op_id);
-      if (!item || item.status !== "rejected")
-        throw new AppError("review", "This entry no longer needs review");
+      if (underReview(state, op_id) < 0) throw new AppError("review", "This entry no longer needs review");
       state.outbox = state.outbox.filter(i => i.op_id !== op_id);
       // No server row or other operation is removed, including dependent drafts.
       for (const dependent of state.outbox) if (dependent.after_op_id === op_id) delete dependent.after_op_id;
@@ -274,7 +280,7 @@ export class BookStore extends Atom<Book | null> {
   async retryRejected(op_id: string, draft: Draft): Promise<string> {
     let request: string = crypto.randomUUID();
     await this.store.update(state => {
-      const at = state.outbox.findIndex(i => i.op_id === op_id && i.status === "rejected");
+      const at = underReview(state, op_id);
       const old = state.outbox[at];
       if (!old || !["post_entry", "update_entry"].includes(old.fn))
         throw new AppError("review", "This entry no longer needs review");
@@ -297,7 +303,11 @@ export class BookStore extends Atom<Book | null> {
         old.fn === "post_entry" && mayBeSaved(old) && !server && old.error?.code !== "duplicate_id";
       if (keepsId) request = oldId;
       const id = old.fn === "post_entry" ? request : oldId;
-      const book = project(state).book?.fork();
+      // Checked against the books without this item and what waits for it, which still count when it was only set aside.
+      const without = state.outbox.map(i =>
+        i === old ? { ...old, status: "rejected" as const, error: undefined } : i,
+      );
+      const book = project(carry(state, { ...state, outbox: without })).book?.fork();
       if (!book) throw new AppError("business", "Choose a business first");
       if (old.fn === "post_entry") book.post({ ...draft, id });
       else book.update(id, draft);
@@ -404,7 +414,7 @@ export class BookStore extends Atom<Book | null> {
   async retryChange(op_id: string, fix: Record<string, unknown> = {}): Promise<string> {
     let request: string = crypto.randomUUID();
     await this.store.update(state => {
-      const at = state.outbox.findIndex(i => i.op_id === op_id && i.status === "rejected"),
+      const at = underReview(state, op_id),
         old = state.outbox[at];
       if (!old || ["post_entry", "update_entry"].includes(old.fn))
         throw new AppError("review", "This change no longer needs review");
@@ -592,7 +602,13 @@ export class BookStore extends Atom<Book | null> {
   outcome(op_id: string, wait = 6000): Promise<"done" | "refused" | "waiting"> {
     const now = () => {
       const item = this.store.getSnapshot().outbox.find(i => i.op_id === op_id);
-      return !item ? ("done" as const) : item.status === "rejected" ? ("refused" as const) : null;
+      return !item
+        ? ("done" as const)
+        : aside(item)
+          ? ("waiting" as const)
+          : refused(item)
+            ? ("refused" as const)
+            : null;
     };
     const first = now();
     if (first || !this.online()) return Promise.resolve(first ?? "waiting");
@@ -636,7 +652,7 @@ export class BookStore extends Atom<Book | null> {
       }
       const book = project(state).book?.fork();
       if (!book) throw new AppError("business", "Choose a business first");
-      if (fn !== "post_entry" && state.outbox.some(i => i.status === "rejected" && target(i) === id))
+      if (fn !== "post_entry" && state.outbox.some(i => inReview(i) && target(i) === id))
         throw new AppError(
           "review",
           "A change to this entry was not saved. Open “not saved” and review it first",

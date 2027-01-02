@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Clock, HandCoins, Receipt } from "lucide-react";
+import { useNotSavedYet } from "../../data/hooks";
 import type { Book } from "../../engine/book";
 import { compare } from "../../engine/indexes";
 import type { Entry } from "../../engine/types";
@@ -31,6 +32,7 @@ export function RecentCard({ book, onOpen }: { book: Book; onOpen: (id: string) 
     [book],
   );
   const yesterday = new Date(Date.parse(`${book.today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+  const notSaved = useNotSavedYet();
   const people = entries.some(e => e.person_ids.length > 0);
   return (
     <section
@@ -90,7 +92,7 @@ export function RecentCard({ book, onOpen }: { book: Book; onOpen: (id: string) 
                       ) : (
                         <>
                           <Clock aria-hidden="true" />
-                          Pending
+                          {notSaved.has(e.id) ? <span className="not-saved">Not saved yet</span> : "Pending"}
                         </>
                       )}
                     </span>

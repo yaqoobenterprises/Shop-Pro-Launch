@@ -3,7 +3,7 @@ import type { Account, Bill, Draft, Entry, Item, Line, Organization, Person } fr
 import { safe } from "../engine/math";
 import { inputFromSql, object } from "../engine/validation";
 import { parseQty } from "../lib/qty";
-import { heldItems, ordered, target } from "./outbox";
+import { heldItems, ordered, refused, target } from "./outbox";
 import { AppError } from "./supabase";
 import type { LocalState, OutboxItem, PendingEntry, ServerEntry } from "./types";
 
@@ -182,14 +182,14 @@ const sameRecords = (a: Records, b: Records) =>
 /** The books as this device shows them: what the server has, with the waiting work on top in its order. The book
  *  that comes back is shared, so work on a `fork()` of it. */
 export function project(source: LocalState): Projection {
-  const held = heldItems(source.outbox, source),
+  const held = heldItems(source.outbox, source, refused),
     organization = source.organizations[0];
   if (!organization) return { book: null, held, unapplied: new Set() };
   const memo = memos.get(source),
     today = businessDay(organization.timezone);
   let now = organization.updated_at;
   const options = { now: () => now, today };
-  const queue = ordered(source.outbox).filter(i => i.status !== "rejected" && !held.has(i.op_id));
+  const queue = ordered(source.outbox).filter(i => !refused(i) && !held.has(i.op_id));
   const steps = queue.map(i => JSON.stringify([i.op_id, i.fn, i.args, i.created_at]));
   const saved: Records = {
     organizations: source.organizations,

@@ -8,7 +8,7 @@ import { BookStore, contentOf } from "../src/data/book-store";
 import { heldItems, ordered } from "../src/data/outbox";
 import { openLocalStore, type LocalStore } from "../src/data/store";
 import { appError, SupabaseTransport } from "../src/data/supabase";
-import { Sync, TRIES } from "../src/data/sync";
+import { LATER, Sync, TRIES } from "../src/data/sync";
 import type { ServerEntry } from "../src/data/types";
 import type { Draft } from "../src/engine/types";
 import { object } from "../src/engine/validation";
@@ -197,7 +197,7 @@ describe("a save that always times out", () => {
       error: {
         code: "server",
         message:
-          "The server could not finish saving this after several tries. It is safe on this device. Try again in a few minutes",
+          "The server could not save this yet. It is safe on this device and counted here. The app keeps trying by itself",
       },
     });
     expect(heldItems(d.outbox(), d.store.getSnapshot())).toEqual(new Set([credit.id]));
@@ -286,6 +286,254 @@ describe("a save that always times out", () => {
   });
 });
 
+describe("a save the server could not finish stays in the books and comes back by itself", () => {
+  /** What the cash account shows on this device. */
+  const inCash = (d: { book: BookStore }, cash: string) =>
+    [...d.book.getSnapshot()!.lines.values()]
+      .flat()
+      .filter(l => l.account_id === cash)
+      .reduce((n, l) => n + l.debit - l.credit, 0);
+  const rounds = LATER / 30_000;
+
+  it("the trial: only saves time out for 10 minutes while 12 cash sales are made", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      sales: Draft[] = [];
+    // As on the live server: a save runs for 8 seconds and is then stopped.
+    s.road = fn => {
+      if (fn === "pull_changes") return undefined;
+      s.clock += 8_000;
+      return Promise.resolve(timeout());
+    };
+    const end = s.clock + 10 * 60_000;
+    let total = 0;
+    for (let sold = 0; s.clock < end;) {
+      // A sale about every 45 seconds. The app tries again when a pause ends, not on a fixed beat.
+      if (sales.length < 12 && s.clock >= sold) {
+        sold = s.clock + 40_000;
+        const x = s.sale(1000 + sales.length);
+        sales.push(x);
+        total += 1000 + sales.length - 1;
+        await d.book.post(x);
+      }
+      s.clock += 5_000;
+      await d.sync.run();
+      // Nothing ever leaves the day's totals, and nothing is lost.
+      expect(inCash(d, s.cash)).toBe(total);
+      expect(d.outbox()).toHaveLength(sales.length);
+    }
+    const aside = d.outbox().filter(i => i.status === "rejected");
+    expect(aside.length).toBeGreaterThanOrEqual(4);
+    expect(d.sync.status.getSnapshot()).toMatchObject({
+      rejected: aside.length,
+      pending: 12 - aside.length,
+    });
+    expect(await s.saved()).toEqual([]);
+    // The server is well again. Nobody touches anything.
+    s.road = () => undefined;
+    await d.later(rounds + 1);
+    expect(d.outbox()).toEqual([]);
+    const saved = await s.saved();
+    expect(saved.map(e => [e.id, e.amount]).sort()).toEqual(
+      sales.map(x => [x.id, object(x.input).amount]).sort(),
+    );
+    expect(inCash(d, s.cash)).toBe(total);
+    expect([...d.book.getSnapshot()!.entries.values()].filter(e => e.pending)).toEqual([]);
+  });
+
+  it("is tried again after a long pause, behind other work, with the same request", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      bad = s.sale(100);
+    await d.book.post(bad);
+    s.road = (_fn, args) => (op(args) === bad.id ? Promise.resolve(timeout()) : undefined);
+    await d.later(TRIES + 1);
+    expect(d.item(bad.id)?.status).toBe("rejected");
+    const first = s.sent[0]!.args;
+    s.sent.length = 0;
+    await d.later(rounds - 4);
+    // Not before its time, also when the person presses "Sync now".
+    await d.sync.retryNow();
+    expect(s.sent).toEqual([]);
+    const next = [s.sale(200), s.sale(300)];
+    s.clock += LATER;
+    for (const x of next) await d.book.post(x);
+    await d.sync.run();
+    expect(s.sent.map(c => op(c.args))).toEqual([...next.map(x => x.id), bad.id]);
+    expect(s.sent[2]!.args).toEqual(first);
+    // One more failure is one more long pause, not five quick tries.
+    await d.later(rounds - 4);
+    expect(s.sent).toHaveLength(3);
+    s.road = () => undefined;
+    await d.later(5);
+    expect(d.outbox()).toEqual([]);
+    expect((await s.saved()).map(e => e.amount)).toEqual([200, 300, 100]);
+  });
+
+  it("is tried again when the app opens", async () => {
+    const s = await shop(),
+      bad = s.sale(100);
+    let d = await s.device();
+    await d.book.post(bad);
+    s.road = fn => (fn === "post_entry" ? Promise.resolve(timeout()) : undefined);
+    await d.later(TRIES + 1);
+    expect(d.item(bad.id)?.status).toBe("rejected");
+    d.close();
+    s.road = () => undefined;
+    d = await s.device(d.name);
+    expect(d.entry(bad.id)).toMatchObject({ amount: 100, pending: true });
+    await d.sync.run();
+    expect(d.outbox()).toEqual([]);
+    expect((await s.saved()).map(e => e.id)).toEqual([bad.id]);
+  });
+
+  it("what needs it counts too, is not sent before it, and follows it by itself", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      ali = uid(),
+      credit = s.sale(20000, { input: { amount: 20000, income_account_id: s.income, person_id: ali } });
+    s.road = fn => (fn === "save_person" ? Promise.resolve(timeout()) : undefined);
+    await d.book.addPerson({ id: ali, name: "Ali", kind: "customer", phone: "" });
+    await d.book.post(credit);
+    await d.later(TRIES + 1);
+    expect(d.item(ali)?.status).toBe("rejected");
+    expect(d.book.getSnapshot()!.people.get(ali)?.name).toBe("Ali");
+    expect(d.entry(credit.id)).toMatchObject({ amount: 20000, pending: true });
+    // New work for the same customer is taken as well.
+    const more = s.sale(500, { input: { amount: 500, income_account_id: s.income, person_id: ali } });
+    await d.book.post(more);
+    await d.later(2);
+    expect(s.sent.some(c => c.fn === "post_entry")).toBe(false);
+    s.road = () => undefined;
+    await d.later(rounds + 1);
+    expect(d.outbox()).toEqual([]);
+    expect((await s.saved()).map(e => e.id)).toEqual([credit.id, more.id]);
+  });
+
+  it("a later refusal by the books is a refusal: it leaves the totals and is not tried again", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      x = s.sale(100);
+    await d.book.post(x);
+    s.road = fn => (fn === "post_entry" ? Promise.resolve(timeout()) : undefined);
+    await d.later(TRIES + 1);
+    expect(inCash(d, s.cash)).toBe(100);
+    await rpc(f.db, "close_books", s.org, "2020-06-30", uid());
+    s.road = () => undefined;
+    s.sent.length = 0;
+    await d.later(rounds + 1);
+    expect(d.item(x.id)).toMatchObject({ status: "rejected", error: { code: "date_locked" } });
+    expect(inCash(d, s.cash)).toBe(0);
+    await d.later(rounds * 3);
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it("an outage during the later try changes nothing, and it is tried again when the internet is back", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      x = s.sale(100);
+    await d.book.post(x);
+    s.road = fn => (fn === "post_entry" ? Promise.resolve(timeout()) : undefined);
+    await d.later(TRIES + 1);
+    for (const outage of [outages["bad gateway"]!, () => fails(400, { code: "55P03", message: "lock" })]) {
+      s.road = fn => (fn === "post_entry" ? Promise.resolve(outage()) : undefined);
+      await d.later(rounds + 1);
+      expect(d.item(x.id)).toMatchObject({ status: "rejected", error: { code: "server" } });
+      expect(inCash(d, s.cash)).toBe(100);
+    }
+    s.road = () => undefined;
+    await d.later(2);
+    expect((await s.saved()).map(e => e.id)).toEqual([x.id]);
+  });
+
+  it("an edit that was set aside shows the new amount and never undoes another device's change", async () => {
+    const s = await shop(),
+      a = await s.device(),
+      b = await s.device(),
+      old = s.sale(10000),
+      amount = (n: number) => ({ ...(old.input as object), amount: n });
+    await a.book.post(old);
+    await a.sync.run();
+    await b.sync.run();
+    s.road = fn => (fn === "update_entry" ? Promise.resolve(timeout()) : undefined);
+    await a.book.saveEdit(old.id, { ...old, input: amount(12500) }, contentOf(a.entry(old.id)!));
+    await a.later(TRIES + 1);
+    expect(a.entry(old.id)).toMatchObject({ amount: 12500, pending: true });
+    s.road = () => undefined;
+    await b.book.saveEdit(old.id, { ...old, date: "2020-06-14" }, contentOf(b.entry(old.id)!));
+    await b.sync.run();
+    await a.later(rounds + 1);
+    expect(a.outbox()).toEqual([]);
+    expect(a.entry(old.id)).toMatchObject({ amount: 12500, date: "2020-06-14", pending: false });
+  });
+
+  it("the person can still change it or throw it away, but not while it is on its way", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      [x, y] = [s.sale(100), s.sale(200)];
+    await d.book.post(x);
+    await d.book.post(y);
+    s.road = fn => (fn === "post_entry" ? Promise.resolve(timeout()) : undefined);
+    await d.later(TRIES * 3);
+    expect(d.outbox().map(i => i.status)).toEqual(["rejected", "rejected"]);
+    let free!: () => void, out!: () => void;
+    const open = new Promise<void>(r => (free = r)),
+      sent = new Promise<void>(r => (out = r));
+    // The server saves the first and is slow to say so.
+    s.road = (fn, args, real) =>
+      op(args) === x.id ? real().then(a => (out(), open.then(() => a))) : undefined;
+    const hands = d.sync.keepStill(y.id);
+    s.clock += LATER;
+    const run = d.sync.run();
+    await sent;
+    const changed = { ...x, input: { ...(x.input as object), amount: 150 } };
+    await expect(d.book.retryRejected(x.id, changed)).rejects.toThrow("being sent again right now");
+    await expect(d.book.discardRejected(x.id)).rejects.toThrow("being sent again right now");
+    // It stays in the list meanwhile, and in the totals.
+    expect(d.sync.status.getSnapshot()).toMatchObject({ pending: 0, rejected: 2 });
+    expect(inCash(d, s.cash)).toBe(300);
+    free();
+    await run;
+    // The one the person has open is left alone.
+    expect(d.outbox().map(i => i.op_id)).toEqual([y.id]);
+    await d.book.retryRejected(y.id, { ...y, input: { ...(y.input as object), amount: 250 } });
+    hands();
+    expect(inCash(d, s.cash)).toBe(350);
+    await d.sync.run();
+    expect((await s.saved()).map(e => [e.id, e.amount])).toEqual([
+      [x.id, 100],
+      [y.id, 250],
+    ]);
+    expect(inCash(d, s.cash)).toBe(350);
+  });
+
+  it("closing the app during the later try, then opening it offline, leaves it in the list and the totals", async () => {
+    const s = await shop(),
+      x = s.sale(100);
+    let d = await s.device();
+    await d.book.post(x);
+    s.road = fn => (fn === "post_entry" ? Promise.resolve(timeout()) : undefined);
+    await d.later(TRIES + 1);
+    let out!: () => void;
+    const sent = new Promise<void>(r => (out = r));
+    let drop!: () => void;
+    const gone = new Promise<void>(r => (drop = r));
+    s.road = fn => (fn === "post_entry" ? (out(), gone.then(() => timeout())) : undefined);
+    s.clock += LATER;
+    void d.sync.run();
+    await sent;
+    d.close();
+    drop();
+    d = await s.device(d.name);
+    d.net(false);
+    await d.sync.run();
+    expect(d.item(x.id)).toMatchObject({ status: "rejected", error: { code: "server" } });
+    expect(inCash(d, s.cash)).toBe(100);
+    await d.book.discardRejected(x.id);
+    expect(inCash(d, s.cash)).toBe(0);
+  });
+});
+
 describe("a real outage", () => {
   it.each(Object.entries(outages))("%s: nothing is refused and the order stays", async (_, outage) => {
     const s = await shop(),
@@ -371,7 +619,8 @@ describe("closing the app in the middle", () => {
       d = await s.device(d.name);
     }
     await d.later(2);
-    expect(s.sent.filter(c => op(c.args) === bad.id)).toHaveLength(TRIES);
+    // Opening the app once more, after it was set aside, is one more try.
+    expect(s.sent.filter(c => op(c.args) === bad.id)).toHaveLength(TRIES + 1);
     expect(d.item(bad.id)).toMatchObject({ status: "rejected", error: { code: "server" } });
     expect((await s.saved()).map(e => e.id)).toEqual([good.id]);
   });

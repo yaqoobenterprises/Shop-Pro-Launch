@@ -10,6 +10,7 @@ import {
 import type { Book } from "../engine/book";
 import { Atom } from "./observable";
 import type { BookStore } from "./book-store";
+import { aside, inReview, target } from "./outbox";
 import type { DataRuntime } from "./runtime";
 import type { SyncStatus } from "./status";
 import { AppError } from "./supabase";
@@ -126,7 +127,18 @@ export function useRejected() {
   const source = store ?? emptyState;
   return useSelected(
     source as Source<import("./types").LocalState | import("./types").OutboxItem[]>,
-    s => (Array.isArray(s) ? noRejected : s.outbox.filter(i => i.status === "rejected")),
+    s => (Array.isArray(s) ? noRejected : s.outbox.filter(inReview)),
     (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
+  );
+}
+const sameIds = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every(id => b.has(id));
+const noIds = new Set<string>();
+/** Entries that count on this device but that the server could not save yet. */
+export function useNotSavedYet(): Set<string> {
+  const { store } = useWorkspace();
+  return useSelected(
+    (store ?? emptyState) as Source<import("./types").LocalState | import("./types").OutboxItem[]>,
+    s => (Array.isArray(s) ? noIds : new Set(s.outbox.filter(aside).map(i => target(i) ?? i.op_id))),
+    sameIds,
   );
 }

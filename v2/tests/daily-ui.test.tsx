@@ -74,7 +74,7 @@ async function mount(path = "entry", search = "") {
     name:
       path === "entry"
         ? "Quick entry"
-        : path === "rejected"
+        : path === "rejected" || path === "set-aside"
           ? "Overview"
           : path === "people"
             ? "People"
@@ -217,6 +217,30 @@ it("rejected review exposes message and Post again creates a fresh request", asy
     expect(s.local.getSnapshot().outbox.filter(i => i.status === "queued")).toHaveLength(1),
   );
   expect(s.local.getSnapshot().outbox.find(i => i.status === "queued")!.op_id).not.toMatch(/^91910000/);
+});
+it("a sale the server could not finish counts, says so on its row, and can be tried again", async () => {
+  const s = await mount("set-aside");
+  await waitFor(() => expect(s.writes.getSnapshot()!.entries.size).toBeGreaterThan(0));
+  // It counts like any other waiting entry and nothing opens by itself.
+  const id = s.local.getSnapshot().outbox[0]!.op_id;
+  expect(s.writes.getSnapshot()!.entries.get(id)).toMatchObject({ amount: 125000, pending: true });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await screen.findAllByRole("button", { name: "1 not saved yet" });
+  await act(async () => s.router.navigate("/transactions"));
+  const row = (await screen.findByText("Not saved yet")).closest("tr")!;
+  await userEvent.click(row);
+  const receipt = await screen.findByRole("dialog");
+  expect(receipt.textContent).toContain("Not saved yet. It counts here and the app keeps trying.");
+  // Changing it goes through its review, so it stays one request.
+  fireEvent.click(within(receipt).getByRole("button", { name: "Edit" }));
+  const drawer = await screen.findByRole("dialog", { name: "Review entry" });
+  expect(within(drawer).getByRole("alert").textContent).toContain("The server could not save this yet");
+  fireEvent.click(within(drawer).getByRole("button", { name: "Try again" }));
+  await waitFor(() =>
+    expect(s.local.getSnapshot().outbox).toMatchObject([{ op_id: id, status: "queued", attempts: 0 }]),
+  );
+  expect(s.writes.getSnapshot()!.entries.get(id)).toMatchObject({ amount: 125000, pending: true });
+  await waitFor(() => expect(screen.queryByText("Not saved yet")).toBeNull());
 });
 it("conflict opens server version, shows the user's draft in plain words and puts it back on request", async () => {
   const s = await mount("overview"),

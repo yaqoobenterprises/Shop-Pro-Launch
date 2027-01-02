@@ -3,6 +3,7 @@ import type { Session, SupabaseClient, AuthChangeEvent } from "@supabase/supabas
 import { Auth } from "../data/auth";
 import { DataRuntime } from "../data/runtime";
 import { openLocalStore } from "../data/store";
+import { persistProjection } from "../data/projection";
 import type { PullPage } from "../data/types";
 import fixture from "./shell-fixture.json";
 import { booksSampleBook } from "./books-fixture";
@@ -231,6 +232,43 @@ export async function createShellRuntime() {
         ];
         return;
       }
+      // A cash sale the server could not finish: it counts here, marked as not saved yet.
+      if (screen === "set-aside") {
+        const id = "91910000-0000-4000-8000-0000000000d1";
+        s.outbox = [
+          {
+            op_id: id,
+            fn: "post_entry",
+            status: "rejected",
+            attempts: 5,
+            failures: 5,
+            unsure: true,
+            created_at: "2026-12-20T00:00:00Z",
+            args: {
+              p_org: org.id,
+              p: {
+                id,
+                kind: "sale",
+                date: "2026-12-20",
+                memo: "",
+                input: {
+                  amount: 125000,
+                  money_account_id: page.accounts.find(a => a.role === "cash")!.id,
+                  income_account_id: page.accounts.find(a => a.code === 4010)!.id,
+                },
+              },
+            },
+            error: {
+              code: "server",
+              message:
+                "The server could not save this yet. It is safe on this device and counted here. The app keeps trying by itself",
+              retryable: false,
+            },
+          },
+        ];
+        persistProjection(s);
+        return;
+      }
       s.outbox =
         screen === "rejected"
           ? [0, 1].map(n => ({
@@ -270,6 +308,7 @@ export async function createShellRuntime() {
   const runtime = new DataRuntime(auth, storage);
   const path = [
     "rejected",
+    "set-aside",
     "refused-person",
     "crossed-item",
     "first-sync",

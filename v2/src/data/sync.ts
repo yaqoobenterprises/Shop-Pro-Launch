@@ -11,16 +11,18 @@ import {
   sentContent,
   serverEntry,
 } from "./book-store";
-import { heldItems, ordered, target } from "./outbox";
+import { aside, heldItems, inReview, ordered, refused, target } from "./outbox";
 import { appError, AppError } from "./supabase";
 import { Status } from "./status";
 import type { LocalStore } from "./store";
 import type { EditBase, LocalState, OutboxItem, PullPage, ServerEntry, Transport } from "./types";
 
 const tails = new Map<string, Promise<void>>();
-/** After this many answers that the server could not finish a save, it makes way for the rest and waits for review.
- *  With the pauses between them that is about a minute, longer than a slow moment or another device's long save. */
+/** After this many answers that the server could not finish a save, it makes way for the rest: it is set aside. With the pauses between them that is about a minute, longer than a slow moment or another device's long save. */
 export const TRIES = 5;
+/** A save that was set aside is tried again after this long, behind all other work, and whenever the app opens. Each
+ *  try can hold the shop's other saves for as long as the server tries, so it is not done more often. */
+export const LATER = 10 * 60_000;
 const backoff = [1000, 2000, 5000, 10000, 30000];
 /** After this many saves in a row the app reads back what else they changed. At the end of the queue it always does. */
 const READ_BACK = 25;
@@ -84,9 +86,10 @@ function mergeEdit(item: OutboxItem | undefined, row: ServerEntry | null | undef
   }
   return clash;
 }
-/** Moves a save the server cannot finish out of the way, with everything in it kept for review. A new entry that
+/** Moves a save the server cannot finish out of the way, with everything in it kept. It stays in the books, marked as
+ *  not saved yet, until a later try works or the person decides about it. A new entry that
  *  turns out to be on the server already is simply done, unless the person changed it after that try. */
-function setAside(state: LocalState, op_id: string) {
+function setAside(state: LocalState, op_id: string, now: number) {
   const item = state.outbox.find(i => i.op_id === op_id);
   if (!item) return;
   const row = item.fn === "post_entry" && state.entries.find(r => r.id === target(item))?.server;
@@ -99,10 +102,10 @@ function setAside(state: LocalState, op_id: string) {
     item.error = {
       code: "server",
       message:
-        "The server could not finish saving this after several tries. It is safe on this device. Try again in a few minutes",
+        "The server could not save this yet. It is safe on this device and counted here. The app keeps trying by itself",
       retryable: false,
     };
-    delete item.retry_at;
+    item.retry_at = now + LATER;
   }
   persistProjection(state);
 }
@@ -132,6 +135,10 @@ export class Sync {
   private interval?: ReturnType<typeof setInterval>;
   private events?: EventTarget;
   private unsubscribe: () => void;
+  /** Set until the first run after opening has looked at what was set aside before. */
+  private opening = true;
+  /** What the person is looking at under "not saved". */
+  private open = new Set<string>();
   constructor(
     readonly store: LocalStore,
     private transport: Transport,
@@ -163,6 +170,11 @@ export class Sync {
     }, 30000);
     this.trigger();
   }
+  /** Keeps a save that was set aside from going out while the person is looking at it. Call the answer when done. */
+  keepStill(op_id: string): () => void {
+    this.open.add(op_id);
+    return () => this.open.delete(op_id);
+  }
   /** Try now, whatever the waiting time after earlier failures. */
   async retryNow(): Promise<void> {
     this.resumeAt = 0;
@@ -191,6 +203,8 @@ export class Sync {
     const generation = this.generation;
     const alive = () => this.active && this.generation === generation;
     const work = async () => {
+      // Only the holder of the lock sends, so what is still "sending" here was cut off when the app closed.
+      if (alive() && this.store.getSnapshot().outbox.some(i => i.status === "sending")) await this.cutOff();
       if (!alive() || !this.online()) {
         this.refreshStatus();
         return;
@@ -214,17 +228,16 @@ export class Sync {
         }
         await this.store.reload();
         if (!alive()) return;
-        await this.store.update(state => {
-          for (const i of state.outbox)
-            if (i.status === "sending") {
-              i.status = "queued";
-              i.unsure = true;
-            }
-        });
+        await this.cutOff();
         await this.pull(alive);
         this.reached = true;
         this.readFailures = 0;
         this.resumeAt = 0;
+        if (this.opening)
+          await this.store.update(state => {
+            for (const i of state.outbox) if (aside(i)) delete i.retry_at;
+          });
+        this.opening = false;
         // Saves the server has answered since the last read of its changes.
         let unread = 0;
         const readBack = async () => {
@@ -234,25 +247,40 @@ export class Sync {
         while (alive() && this.online()) {
           const state = this.store.getSnapshot(),
             held = heldItems(state.outbox, state);
-          const item = ordered(state.outbox).find(i => i.status !== "rejected" && !held.has(i.op_id));
+          // A longer pause than any we set means that the clock of this device was put back.
+          const wait = (i: OutboxItem, longest: number) => {
+            const ms = (i.retry_at ?? 0) - this.now();
+            return ms > 0 && ms <= longest ? ms : 0;
+          };
+          const missing = heldItems(state.outbox, state, refused),
+            later = ordered(state.outbox).filter(
+              i => aside(i) && !missing.has(i.op_id) && !this.open.has(i.op_id),
+            );
+          const item =
+            ordered(state.outbox).find(i => !inReview(i) && !held.has(i.op_id)) ??
+            later.find(i => !wait(i, LATER));
           if (!item) {
-            if (!unread) break;
+            if (!unread) {
+              if (later.length) this.schedule(Math.min(...later.map(i => wait(i, LATER))));
+              break;
+            }
             // Work added while this reads goes out too.
             await readBack();
             continue;
           }
-          const pause = (item.retry_at ?? 0) - this.now();
-          // A longer pause than any we set means that the clock of this device was put back.
-          if (pause > 0 && pause <= backoff.at(-1)!) {
+          const again = aside(item),
+            pause = again ? 0 : wait(item, backoff.at(-1)!);
+          if (pause) {
             this.schedule(pause);
             this.unavailable = !item.failures;
             break;
           }
           let sending: OutboxItem | undefined,
-            refused = false;
+            stopped = false;
           await this.store.update(current => {
             const i = current.outbox.find(i => i.op_id === item.op_id);
-            if (!i || i.status === "rejected") return;
+            // The person decided about it meanwhile.
+            if (!i || inReview(i) !== again || refused(i)) return;
             if (!i.prepared && i.after_op_id && (i.fn === "update_entry" || i.fn === "delete_entry")) {
               const version = current.meta.acknowledgements[i.after_op_id];
               if (version === undefined) return;
@@ -265,7 +293,7 @@ export class Sync {
                 mergeDetails(i, detailRow(current, i)))
             ) {
               persistProjection(current);
-              refused = true;
+              stopped = true;
               return;
             }
             i.prepared = true;
@@ -276,7 +304,7 @@ export class Sync {
             delete i.retry_at;
             sending = structuredClone(i);
           });
-          if (refused && alive()) continue;
+          if (stopped && alive()) continue;
           if (!sending || !alive()) break;
           let result: unknown;
           try {
@@ -289,10 +317,12 @@ export class Sync {
               const i = current.outbox.find(i => i.op_id === item.op_id);
               if (!i) return;
               if (e.retryable) {
-                i.status = "queued";
+                i.status = again ? "rejected" : "queued";
                 i.unsure = true;
                 if (failed) i.failures = (i.failures ?? 0) + 1;
-                i.retry_at = this.now() + backoff[Math.min((failed ? i.failures! : i.attempts) - 1, 4)]!;
+                i.retry_at =
+                  this.now() +
+                  (failed && again ? LATER : backoff[Math.min((failed ? i.failures! : i.attempts) - 1, 4)]!);
               } else {
                 i.status = "rejected";
                 // A refusal without a code did not come from the books, so they may have saved it.
@@ -309,7 +339,7 @@ export class Sync {
               // An earlier try whose answer was lost may have been saved, so look first.
               await readBack();
               if (!alive()) return;
-              await this.store.update(current => setAside(current, item.op_id));
+              await this.store.update(current => setAside(current, item.op_id, this.now()));
               continue;
             }
             if (e.retryable) {
@@ -406,6 +436,16 @@ export class Sync {
       this.running = undefined;
     });
     return this.running;
+  }
+  private async cutOff() {
+    await this.store.update(state => {
+      for (const i of state.outbox) {
+        if (i.status === "sending") {
+          i.status = aside(i) ? "rejected" : "queued";
+          i.unsure = true;
+        }
+      }
+    });
   }
   private schedule(ms: number) {
     clearTimeout(this.retry);
