@@ -16,6 +16,8 @@ The private key is in the owner-selected private Google Drive folder, outside Gi
 
 `restore-test.yml` runs `scripts/recovery/weekly-restore.mjs` every Sunday on `main`. It takes a fresh read-only snapshot with the same code as the nightly backup, encrypts it with a key made for that run, decrypts it, restores it into a new loopback database and compares every table, sequence and accounting check. It uploads nothing and does not use the owner's private key, so it does not prove that the owner's key opens a published file.
 
+On a pull request the same test runs on made-up books. There, the files named in `SHOP_PRO_REHEARSE` then run one after the other on the restored copy, and after each every public table must still be the same and the accounting checks must pass. Now these are the undo file and the migration of `20270102090000_fast_books.sql`. The live run never does this.
+
 ## Boundaries that remain
 
 - This is a verified **application/Auth database** recovery point, not a complete managed Supabase recovery/cutover. External Auth/provider/SMTP settings, JWT/MFA/Vault encryption roots, platform role passwords/memberships, service configuration and credentials require separately verified private custody. A managed target must prove password/MFA sign-in and shop/role isolation before use. Follow the current [Supabase recovery guidance](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).

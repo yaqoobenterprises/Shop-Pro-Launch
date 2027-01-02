@@ -33,6 +33,36 @@ jobs:
           path: v2/review/54
           if-no-files-found: ignore
           retention-days: 14
+  # A busy shop on the same PostgreSQL version as the live server: the same figures as before, and how long a save takes.
+  postgres:
+    name: v2 PostgreSQL 17 (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [200 oracle runs, speed and migration, one slow core]
+    defaults: { run: { working-directory: v2 } }
+    services:
+      postgres:
+        image: postgres:17.12
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: --shm-size 256m --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: v2/package-lock.json }
+      - run: npm ci
+      - if: matrix.part == '200 oracle runs'
+        run: npm run test:pg -- oracle.pg
+      - if: matrix.part == 'speed and migration'
+        run: npm run test:pg -- migration.pg speed.pg
+      # The server gets a quarter of one processor: the refusal must still be our own, before the 8 seconds of the live server.
+      - if: matrix.part == 'one slow core'
+        run: |
+          docker update --cpuset-cpus 0 --cpus 0.25 ${{ job.services.postgres.id }}
+          SLOW=1 npm run test:pg -- speed.pg
   live:
     name: v2 database
     runs-on: ubuntu-latest

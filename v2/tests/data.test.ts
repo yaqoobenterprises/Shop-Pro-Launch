@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { fixture, rpc, uid, type Fixture } from "./fixture";
+import { signIn } from "./setup";
 import { engineRows } from "./engine-fixture";
 import { BookStore, applyPage } from "../src/data/book-store";
 import { openLocalStore } from "../src/data/store";
@@ -29,6 +30,8 @@ describe("durable offline data and ordered sync", () => {
     for (const fn of cleanup.splice(0).reverse()) fn();
   });
   async function sandbox() {
+    // One person can have up to 5 businesses.
+    await signIn(f.db, uid());
     const org = await rpc<string>(f.db, "create_organization", `Data ${uid()}`, "Owner");
     const rows = await engineRows({ ...f, org });
     let online = false,

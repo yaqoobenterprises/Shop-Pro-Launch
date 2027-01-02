@@ -5,6 +5,7 @@ import { inputFromSql, inputToSql, object } from "../engine/validation";
 import { parseQty } from "../lib/qty";
 import { Atom } from "./observable";
 import { businessDay, carry, persistProjection, project, serverEntry, upsert } from "./projection";
+import { checkSize } from "./limits";
 import { aside, inReview, nextCreatedAt, ordered, refused, target } from "./outbox";
 import { AppError } from "./supabase";
 import type { LocalStore } from "./store";
@@ -109,6 +110,8 @@ export const sentContent = (item: OutboxItem): EditBase => {
   const p = object(item.args.p);
   return contentOf({ date: String(p.date), memo: p.memo as string, input: inputFromSql(p.input) });
 };
+/** What the server has now for this entry. */
+const savedInput = (state: LocalState, id: string) => state.entries.find(r => r.id === id)?.server?.input;
 /** The server may have saved an earlier try of this. Rows from before this was noted have only their count. */
 const mayBeSaved = (item: OutboxItem) => !!item.unsure || item.attempts > 1;
 type Details = Record<string, unknown>;
@@ -317,6 +320,7 @@ export class BookStore extends Atom<Book | null> {
       );
       const book = project(carry(state, { ...state, outbox: without })).book?.fork();
       if (!book) throw new AppError("business", "Choose a business first");
+      checkSize(inputToSql(draft.input), savedInput(state, id));
       if (old.fn === "post_entry") book.post({ ...draft, id });
       else book.update(id, draft);
       if (old.error?.code === "server" && unchanged && (keepsId || old.fn === "update_entry")) {
@@ -675,6 +679,7 @@ export class BookStore extends Atom<Book | null> {
         draft = { ...draft!, ...rebased.draft };
         edit.outcome = clash ? "conflict" : same(now, edit.opened) ? "saved" : "merged";
       }
+      if (draft) checkSize(inputToSql(draft.input), savedInput(state, id));
       if (fn === "post_entry")
         book.post({ ...(draft as Draft), created_at: draft?.created_at ?? created_at });
       else if (fn === "update_entry") {

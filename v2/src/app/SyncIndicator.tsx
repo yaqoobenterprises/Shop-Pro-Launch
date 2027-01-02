@@ -1,5 +1,5 @@
 import * as Popover from "@radix-ui/react-popover";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useBook, useRejected, useSync, useWorkspace } from "../data/hooks";
 import { aside } from "../data/outbox";
 import type { SyncStatus } from "../data/status";
@@ -20,6 +20,17 @@ const syncedAt = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
   hour12: true,
 });
+/** A save that takes longer than this is being worked out, not just sent. */
+const LONG = 3000;
+function useLongSave(op_id: string | undefined) {
+  const [long, setLong] = useState<string>();
+  useEffect(() => {
+    if (!op_id) return;
+    const timer = setTimeout(() => setLong(op_id), LONG);
+    return () => clearTimeout(timer);
+  }, [op_id]);
+  return !!op_id && long === op_id;
+}
 /** Work that is only on this device: how much, when it last synced, and a way to try now. */
 function WaitingDetails({ label, offline, pending }: { label: string; offline: boolean; pending: number }) {
   const { store, sync } = useWorkspace(),
@@ -81,7 +92,12 @@ export function SyncIndicator({ onReview }: { onReview?: (opId: string) => void 
     book = useBook(b => b);
   // Set aside by the server's own trouble: it counts here and the app keeps trying, so it is not a refusal.
   const trying = rejected.length > 0 && rejected.every(aside),
-    label = trying ? `${syncLabel(status)} yet` : syncLabel(status);
+    long = useLongSave(status.reworking),
+    label = trying
+      ? `${syncLabel(status)} yet`
+      : long && !status.rejected
+        ? "Working out later entries…"
+        : syncLabel(status);
   return (
     <div
       className={`sync-indicator ${status.rejected && !trying ? "tone-neg" : status.rejected ? "tone-warn" : status.state === "offline" ? "tone-warn" : ""}`}

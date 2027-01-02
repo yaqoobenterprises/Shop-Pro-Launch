@@ -29,7 +29,8 @@ async function unusedPort() {
   await new Promise(resolve => socket.close(resolve));
   return port;
 }
-export async function rehearseLocalRestore(directory) {
+/** `afterwards` gets the connection of the verified copy, before its server stops. */
+export async function rehearseLocalRestore(directory, afterwards) {
   const parent = backupDirectory(`backups/restore-${randomBytes(8).toString('hex')}`);
   await mkdir(parent, { mode: 0o700 });
   const cluster = join(parent, 'cluster'), port = await unusedPort();
@@ -45,7 +46,10 @@ export async function rehearseLocalRestore(directory) {
     const admin = await connect(databaseConfig(adminUrl, { isolated: true }));
     try { await admin.query(`CREATE DATABASE "${database}" TEMPLATE template0`); }
     finally { await admin.end(); }
-    return { ...await verifyRestore({ connection: adminUrl.replace('/postgres', `/${database}`), directory: resolve(directory) }), privateClusterDirectory: parent };
+    const connection = adminUrl.replace('/postgres', `/${database}`);
+    const result = await verifyRestore({ connection, directory: resolve(directory) });
+    if (afterwards) await afterwards(connection);
+    return { ...result, privateClusterDirectory: parent };
   } finally {
     if (started) await executeSilent('pg_ctl', ['-D', cluster, '-w', '-m', 'fast', 'stop']);
     // Kept private for a failed-drill investigation. The caller removes only this

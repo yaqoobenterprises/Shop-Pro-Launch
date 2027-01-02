@@ -3,6 +3,7 @@
 import "fake-indexeddb/auto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { fixture, rpc, uid, type Fixture } from "./fixture";
+import { signIn } from "./setup";
 import { engineRows } from "./engine-fixture";
 import { BookStore, contentOf } from "../src/data/book-store";
 import { heldItems, ordered } from "../src/data/outbox";
@@ -60,6 +61,8 @@ afterEach(() => {
 
 /** One shop on the real SQL. `road` can be changed at any time to break the way to the server. */
 async function shop() {
+  // One person can have up to 5 businesses.
+  await signIn(f.db, uid());
   const org = await rpc<string>(f.db, "create_organization", `Stuck ${uid()}`, "Owner"),
     rows = await engineRows({ ...f, org });
   const cash = rows.accounts.find(a => a.role === "cash")!.id,

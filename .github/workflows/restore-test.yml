@@ -65,6 +65,8 @@ jobs:
       - name: Post made-up books, then restore them into an empty database
         env:
           SHOP_PRO_AUDIT_SQL: v2/scripts/audit_v2_readonly.sql
+          # Then the newest big migration is taken back and made again on the restored copy, with the same books after each.
+          SHOP_PRO_REHEARSE: v2/supabase/undo/20270102090000_fast_books.sql v2/supabase/migrations/20270102090000_fast_books.sql
         run: |
           supabase status --workdir v2 -o json > "$RUNNER_TEMP/status.json"
           psql "$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).DB_URL' "$RUNNER_TEMP/status.json")" -q -f scripts/recovery/drill-seed.sql

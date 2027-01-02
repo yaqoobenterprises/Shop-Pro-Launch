@@ -3,6 +3,7 @@ import "fake-indexeddb/auto";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import type { Session } from "@supabase/supabase-js";
 import { fixture, rpc, uid, type Fixture } from "./fixture";
+import { signIn } from "./setup";
 import { engineRows } from "./engine-fixture";
 import { BookStore, contentOf } from "../src/data/book-store";
 import { openLocalStore } from "../src/data/store";
@@ -27,6 +28,8 @@ afterEach(() => {
 
 /** One shop on the real SQL, opened on two devices. */
 async function shop() {
+  // One person can have up to 5 businesses.
+  await signIn(f.db, uid());
   const org = await rpc<string>(f.db, "create_organization", `Safety ${uid()}`, "Owner"),
     rows = await engineRows({ ...f, org });
   const cash = rows.accounts.find(a => a.role === "cash")!.id,
