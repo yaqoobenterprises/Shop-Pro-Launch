@@ -19,11 +19,12 @@ const go = (page: Page, path: string) => page.evaluate(to => { history.pushState
 for (const [width, height] of [[320, 640], [430, 932], [768, 1024], [1366, 768]] as const) test(`every page has one scroll bar at most at ${width}`, async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width, height });
-  await page.goto("/dev/shell?daily=1&screen=overview&volume=600&period=all");
+  await page.goto("/dev/shell?daily=1&screen=overview&volume=600");
   await expect(page.locator(".page-header h1")).toBeVisible();
   const found: string[] = [], lefts = new Set<number>();
   for (const name of pages) {
-    await go(page, `/${name}?period=all`);
+    // Overview has no "All dates" in its period menu, and its chart never ends on one (docs/review-2027-01-02.md, finding 6).
+    await go(page, name === "overview" ? "/overview" : `/${name}?period=all`);
     await expect(page.locator(".first-sync")).toHaveCount(0); await page.waitForTimeout(150);
     if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) found.push(`${name}: the page scrolls sideways`);
     found.push(...(await inner(page)).map(x => `${name}: ${x}`));
