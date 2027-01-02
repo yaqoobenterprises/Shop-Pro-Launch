@@ -103,6 +103,20 @@ describe("daily reports, descriptions and exports", () => {
     const sale = [...b.entries.values()].find(e => e.kind === "sale" && e.date === p.to)!;
     b.remove(sale.id); expect(overviewReport(b, p).pending).toBe(r.pending);
   });
+  it("the chart stops at the last real day, whatever end it is asked for", () => {
+    const b = sampleBook(), dates = (book: Book, from: string, to: string) => dailySeries(book, { from, to }).map(r => r.date);
+    expect(b.today).toBe("2026-12-20");
+    // An end near by comes first: without the limit this fails at once, and the 9999 below would run for minutes.
+    expect(dates(b, "2026-12-15", "2026-12-31")).toEqual(["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"]);
+    expect(dates(b, "2027-01-01", "2027-01-31")).toEqual([]);
+    const all = { from: "2000-01-01", to: "9999-12-31" }, series = dailySeries(b, all), r = overviewReport(b, all);
+    expect(series).toHaveLength(324); expect(series.at(-1)!.date).toBe("2026-12");
+    expect(series.reduce((n, x) => n + x.income, 0)).toBe(r.income); expect(series.reduce((n, x) => n + x.expense, 0)).toBe(r.expenses);
+    // A device whose clock is behind still draws the entries that are already in the books.
+    const behind = b.fork({}, { today: "2026-12-10" });
+    expect(behind.today).toBe("2026-12-10"); expect(dates(behind, "2026-12-15", "9999-12-31")).toEqual(["2026-12"]);
+    expect(dates(behind, "2026-12-18", "2026-12-31")).toEqual(["2026-12-18", "2026-12-19", "2026-12-20"]);
+  });
   it("overview age buckets split what customers owe and add up to the receivable total", () => {
     const b = sampleBook(), p = { from: "2026-12-01", to: "2026-12-20" }, r = overviewReport(b, p);
     const aged = ageing(b, "receivable", p.to);

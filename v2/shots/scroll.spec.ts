@@ -23,8 +23,7 @@ for (const [width, height] of [[320, 640], [430, 932], [768, 1024], [1366, 768]]
   await expect(page.locator(".page-header h1")).toBeVisible();
   const found: string[] = [], lefts = new Set<number>();
   for (const name of pages) {
-    // Overview has no "All dates" in its period menu, and freezes on one (docs/review-2027-01-02.md, finding 6).
-    await go(page, name === "overview" ? "/overview" : `/${name}?period=all`);
+    await go(page, `/${name}?period=all`);
     await expect(page.locator(".first-sync")).toHaveCount(0); await page.waitForTimeout(150);
     if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) found.push(`${name}: the page scrolls sideways`);
     found.push(...(await inner(page)).map(x => `${name}: ${x}`));

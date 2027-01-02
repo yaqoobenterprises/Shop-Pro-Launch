@@ -8,29 +8,26 @@ Last updated: 2 January 2027 (Asia/Karachi). Give this whole file to a new Claud
 This replaces his "no new features" of 21 December. The app stays English only until after the trial. The work goes in this order, one
 step at a time:
 
-1. Green base: every check passes on any date, project memory, known problems written down (task 58, branch `v2/58-green-base`).
-2. Clean repo. Removing v1 must keep what the live shop uses at the root: `scripts/recovery/`, `scripts/operations/v2-health.mjs`,
-   `docs/recovery.md`, and the root `package.json` and lockfile that `daily-backup.yml` and `restore-test.yml` install from.
-3. Database speed and limits.
+1. Green base: every check passes on any date, project memory, known problems written down (tasks 58 and 59, done).
+2. Clean repo, with the code health part of batch 3 (Release 11). Removing v1 must keep what the live shop uses at the root:
+   `scripts/recovery/`, `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the root `package.json` and lockfile that
+   `daily-backup.yml` and `restore-test.yml` install from.
+3. Database speed and limits, with the rest of batch 3 (Releases 9 and 10): database, sign-in, backup, email confirmation, a bot check and
+   a limit on shops. **First of all: the save that blocks all sync behind it** (finding 2 of the review).
 4. Discount and part payment on a sale.
 5. Staff login.
 6. WhatsApp bill and reminder.
 7. Barcode.
-8. UI/UX of every screen.
+8. UI/UX of every screen, with the rest of batch 1, batch 2 and Release 6.
 9. Final security and speed test.
 
+After the trial: the daily cash count.
+
 Steps 2, 3 and 5 start from [the review of 2 January](docs/review-2027-01-02.md): what is slow, what has no limit, and what a staff
-member can do today. Nothing in it is fixed yet.
+member can do today. Findings 6 and 8 are fixed; the others are not.
 
-**Release 27g is not live.** Pull request #265 is still open and its "v2 app" check is red, so do not merge it as it is. Five tests in
-`shots/scroll.spec.ts` failed: the test shop ignored the size they asked for, and Overview never finishes drawing for "all dates"
-(finding 6 of the review; a shop cannot choose that there). Task 58 starts from 27g, contains all of it, and passes those tests. After
-it is merged into `v2-foundation`, make the next release from there and close #265. Jamal said yes to 27g on 27 December; a new release
-needs a new yes.
-
-**"Verify application" is red on every pull request since the new year.** It checks the old root app, and its `npm audit` step now stops on a
-new warning about the `ws` package (finding 8 of the review). v2 itself is not affected. Jamal decides: update that one package in the
-frozen root lockfile, or leave it until step 2 removes v1.
+**Release 27g never went live.** Its pull request #265 is replaced by the release `release/v2-2027-01-02a`, which holds 27g and tasks 58 and
+59. It has no database change. It goes live only after Jamal's yes to it; his yes of 27 December was for 27g.
 
 Four rules that never change:
 
@@ -95,7 +92,7 @@ Four rules that never change:
 ```
 npx tsc -p .                 # typecheck
 npm run lint
-npx vitest run               # 602 unit, screen and PGlite database tests
+npx vitest run               # 603 unit, screen and PGlite database tests
 npm run check:tokens         # design tokens
 npm run check:size           # initial JS must stay under 250 KB gzip (now about 240)
 npx playwright test          # about 190 screen, axe, phone, scroll bar and production-build tests; about 6 minutes on GitHub
@@ -195,22 +192,23 @@ Jamal agreed to these then. Since 2 January 2027 the order is the one under "Nex
    - **Then the full review of 27 Dec and its plan of 11 releases.** Release 1 (#261, app only; live since #262) is out: entries that are refused stay in view, "Synced" is only said when it is true, old forms and old balances no longer overwrite newer work, waiting work is marked on statements, reports and prints, and amounts are no longer cut on a phone. Release 2 is refund and stock rules (task 55, migration `20261228090000_refund_stock_rules`): he said yes to the database and to going live on 27 Dec, 22:11 PKT; the database part is applied and the app part is release 27e (#263, live 22:24 PKT). Release 3 is lighter saves (task 56, app only): he said yes to going live on 27 Dec, 22:26 PKT; it is release 27f.
 3. **Screens:** every income category as a button in Quick entry with its usual notes; a shorter Overview that shows Drawings and real cash; an A4 print design for statements and reports; accounting pages grouped in the menu; a switch that hides stock.
 4. **Speed and cleanup:** the local store writes only changed rows (done in release 27f, task 56); tag and then remove the v1 code.
-5. **New:** daily cash count, part payment on a sale, WhatsApp reminder and app icon.
+5. **New:** part payment on a sale (step 4), WhatsApp reminder (step 6), app icon, and the daily cash count (after the trial).
 
 ### Where the review plan stands (27 Dec 2026, night)
 
-The order under "Next step" comes first. Jamal has not said yet where the rest of batch 1 and batches 2 and 3 fit into it, so ask him before starting one.
+The order under "Next step" comes first. On 2 January 2027 Jamal placed what was left of this plan in it; the table shows where.
 
 The full review has a plan of 11 releases. Jamal can open it himself: [Shop Pro: review ki jaanch aur plan](https://claude.ai/artifact/PW38eRDJrGpRyhxnsoQRFc). He chose option A for all six open questions in it. After Release 3 he asked for the rest to go faster, so they are now three batches, each with one full test run and one go-live yes.
 
 | Part | What | State |
 | --- | --- | --- |
 | Releases 1, 2, 3 | reliability, refund and stock rules, light saving (tasks 54, 55, 56) | live, 27 Dec |
-| Release 27g, the first half of batch 1 | screens load beforehand, unfinished forms are kept, one scroll bar style, long lists scroll with the page, named purchase boxes on a phone, keyboard in rows, messages above the New entry bar (task 57) | not live, see "Next step" |
-| Rest of batch 1 | see the list below | not placed in the new order |
+| Release 27g, the first half of batch 1 | screens load beforehand, unfinished forms are kept, one scroll bar style, long lists scroll with the page, named purchase boxes on a phone, keyboard in rows, messages above the New entry bar (task 57) | in the release `release/v2-2027-01-02a`, see "Next step" |
+| Rest of batch 1 | see the list below | step 8 |
 | Release 6: new Overview and Quick Entry | pictures are made, nothing is built. Jamal, 27 Dec: "Flhal page redesign se ht kr baki chzin kro" (leave the page redesign for now, do the other things) | with step 8, UI/UX of every screen |
-| Batch 2: Releases 7 and 8 | motion (rolling digits in 0.3 s), then statements and print | after batch 1, on the present screens |
-| Batch 3: Releases 9, 10 and 11 | database, sign-in and backup, code health. It has migrations: compare every account, person and item balance on a restored copy before and after. New accounts stay open, with email confirmation, a bot check and a limit on shops | after batch 2, its own branch |
+| Batch 2: Releases 7 and 8 | motion (rolling digits in 0.3 s), then statements and print | step 8 |
+| Batch 3: Releases 9 and 10 | database, sign-in and backup. It has migrations: compare every account, person and item balance on a restored copy before and after. New accounts stay open, with email confirmation, a bot check and a limit on shops | step 3 |
+| Batch 3: Release 11 | code health | step 2 |
 
 What is left of batch 1:
 
@@ -223,7 +221,7 @@ What is left of batch 1:
 7. The same default payment account in every form.
 8. Any other small fault seen on the way (cut text, uneven gaps, slow feedback, a button that moves). List anything bigger instead of doing it.
 
-Moved to later: deleting the v1 code, folding groups in the chart of accounts, drawing only visible rows in the Journal, keeping the previous version's offline files.
+Moved to later: deleting the v1 code (now step 2), folding groups in the chart of accounts, drawing only visible rows in the Journal, keeping the previous version's offline files.
 
 Only Jamal can do these: set the branch rule on `main` again (Settings > Rules > Rulesets, require "v2 app" and "v2 database"), and open a backup file with his own key on his PC.
 
