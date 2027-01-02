@@ -1,6 +1,7 @@
 import { PersonAvatar, usePersonPhotoPath, useUsedPresets } from "../PersonAvatar";
 import { useMemo, useState } from "react";
 import { useBook, useRejected, useSavePerson, useWorkspace } from "../../data/hooks";
+import { refused } from "../../data/outbox";
 import { refs } from "../../engine/validation";
 import { Badge } from "../../ui/Badge";
 import { changeTitle } from "../daily/change";
@@ -20,7 +21,15 @@ import { toast } from "../../ui/Toast";
 import { Link, useRouter } from "../navigation";
 import { describeEntry } from "../describe";
 import { PersonDrawer, personLabels } from "../daily/PersonDrawer";
-import { EntryNumber, HeaderActions, PendingNote, dateLabel, money, useQuery } from "../daily/shared";
+import {
+  EntryNumber,
+  HeaderActions,
+  NotSavedTag,
+  PendingNote,
+  dateLabel,
+  money,
+  useQuery,
+} from "../daily/shared";
 import { download, fileName, statementCsv, statementOf, printStatement, reminderText } from "../daily/export";
 export default function PeoplePage() {
   const book = useBook(b => b)!,
@@ -31,7 +40,7 @@ export default function PeoplePage() {
   const [adding, setAdding] = useState(false),
     [editing, setEditing] = useState<Person | null>(null);
   const { book: writes } = useWorkspace(),
-    refused = useRejected();
+    notSavedItems = useRejected();
   const id = params.get("id"),
     kind = params.get("kind") ?? "all",
     q = params.get("q") ?? "",
@@ -61,10 +70,12 @@ export default function PeoplePage() {
     }));
   const stmt = person ? personStatement(book, person, { from: "2000-01-01", to: book.today }) : null;
   const notSaved = person
-    ? refused.filter(
+    ? notSavedItems.filter(
         i =>
-          refs(i.args, "person_id").includes(person.id) ||
-          (i.args.p as { id?: string } | undefined)?.id === person.id,
+          // What was only set aside is in this balance already.
+          refused(i) &&
+          (refs(i.args, "person_id").includes(person.id) ||
+            (i.args.p as { id?: string } | undefined)?.id === person.id),
       )
     : [];
   const own = person
@@ -301,7 +312,14 @@ export default function PeoplePage() {
                   label: "Details",
                   mobile: "title",
                   render: r =>
-                    r.entry_id ? describeEntry(book, book.entries.get(r.entry_id)!).title : r.memo,
+                    r.entry_id ? (
+                      <>
+                        {describeEntry(book, book.entries.get(r.entry_id)!).title}{" "}
+                        <NotSavedTag id={r.entry_id} />
+                      </>
+                    ) : (
+                      r.memo
+                    ),
                 },
                 {
                   key: "account_id",

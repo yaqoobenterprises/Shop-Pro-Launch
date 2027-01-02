@@ -7,6 +7,7 @@ import {
   useProfilePhotoPath,
   userPhotoPath,
 } from "../../../data/photos";
+import { refused } from "../../../data/outbox";
 import { Button } from "../../../ui/Button";
 import { Field } from "../../../ui/Field";
 import { Input } from "../../../ui/Input";
@@ -29,7 +30,7 @@ export function Profile() {
   const [name, setName] = useState(() => {
     const pending = store
       ?.getSnapshot()
-      .outbox.filter(i => i.fn === "save_profile" && i.status !== "rejected")
+      .outbox.filter(i => i.fn === "save_profile" && !refused(i))
       .at(-1)?.args.p as { name?: string } | undefined;
     return pending?.name ?? String(session?.user.user_metadata.name ?? "");
   });

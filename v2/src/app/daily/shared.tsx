@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Clock3 } from "lucide-react";
+import { useNotSavedYet } from "../../data/hooks";
 import type { Entry } from "../../engine/types";
 import { displayDate, validDate } from "../../engine/validation";
 import type { Period } from "../../engine/daily-reports";
@@ -56,9 +57,19 @@ export function PendingNote({ count }: { count: number }) {
     </p>
   ) : null;
 }
+/** Says on a row that the entry counts here but the server could not save it yet. Nothing for any other entry. */
+export function NotSavedTag({ id }: { id?: string | null }) {
+  const notSaved = useNotSavedYet();
+  return id && notSaved.has(id) ? <span className="not-saved">Not saved yet</span> : null;
+}
 export function EntryNumber({ entry }: { entry: Entry }) {
+  const notSaved = useNotSavedYet().has(entry.id);
   return entry.pending ? (
-    <span className="pending-number" role="img" aria-label="Waiting to sync">
+    <span
+      className={`pending-number${notSaved ? " tone-neg" : ""}`}
+      role="img"
+      aria-label={notSaved ? "Not saved yet" : "Waiting to sync"}
+    >
       <Clock3 aria-hidden="true" />
     </span>
   ) : (

@@ -49,10 +49,15 @@ form -> draft -> engine (provisional) -> IndexedDB + outbox -> sync -> post_entr
   tried again after 1, 2, 5, 10 and then every 30 seconds, for as long as it takes. So does a save that met another one (a lock timeout, a
   deadlock). `appError` in `src/data/supabase.ts` tells these apart from the next case.
 - **The server cannot finish this one save**, for example in time: it is tried 5 times (`TRIES` in `src/data/sync.ts`), about a minute, and
-  the count survives closing the app. Then it waits for review with everything in it, and the rest goes on. What depends on it stays
-  behind. Posting it again sends the same request or at least the same id, because an earlier try may have been saved.
+  the count survives closing the app. Then it is set aside and the rest goes on. The books never refused it, so it still counts on this
+  device, marked "Not saved yet", and so does what depends on it, which waits behind it. The app sends the same request again by itself
+  every 10 minutes (`LATER`), after all other work, and when it opens. It is also listed under "not saved", where the person can try now,
+  change it or discard it; while they look at it the app leaves it alone (`keepStill`). Nothing newer overtakes it wrongly: a later
+  change to the same record waits behind it, and an entry the books refuse for want of it (goods whose purchase is set aside) keeps
+  counting and goes out after it (`waits_for`). Closing and reopening the books are never tried again by themselves. Posting it again sends the same request or at least the same id, because an earlier try may have been saved.
   What earlier tries sent is remembered (`tried`), so this device's own unseen save is never taken for another device's change (`baseFor`).
-- **The server says no:** the request is kept as rejected with the server's words, and the shop owner reviews it. Other work goes on.
+- **The server says no:** the request is kept as rejected with the server's words, leaves the totals, and the shop owner reviews it. Other
+  work goes on.
 - **Two devices edit the same entry:** the date, the note and the rest of the entry (amount, person, items, account) are compared as
   three parts. Changes to different parts are put together. If both changed the same part differently, nothing is overwritten and the
   edit waits for review (`rebaseEdit` in `src/data/book-store.ts`).

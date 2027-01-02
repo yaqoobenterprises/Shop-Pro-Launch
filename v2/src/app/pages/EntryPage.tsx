@@ -44,6 +44,7 @@ import { draftsOf, useSavedDraft } from "../daily/saved-draft";
 import {
   EntryNumber,
   HeaderActions,
+  NotSavedTag,
   PendingNote,
   entryTime,
   money,
@@ -398,6 +399,7 @@ function TodayCard({
                   <span className="t-main">
                     <span className="t-title">{d.title}</span>
                     <span className="t-sub">
+                      <NotSavedTag id={e.id} />{" "}
                       {[entryTime(e), d.who || via, note].filter(Boolean).join("  ·  ")}
                     </span>
                   </span>

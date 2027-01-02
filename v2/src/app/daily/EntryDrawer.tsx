@@ -14,6 +14,7 @@ import { useQuery } from "./shared";
 import { EntryReceipt } from "./EntryReceipt";
 import { KeptDraft } from "./KeptDraft";
 import { ReviewChange } from "./ReviewChange";
+import { aside, refused, target } from "../../data/outbox";
 import { isEntryDraft } from "./change";
 import { useSaveChecks } from "./SaveChecks";
 import { contentOf } from "../../data/book-store";
@@ -95,7 +96,7 @@ export function EntryDrawer({
           return;
         }
       }
-      toast(rejected ? "Posted again" : "Saved");
+      toast(!rejected ? "Saved" : aside(rejected) ? "Sent again" : "Posted again");
       onClose();
     } catch (e) {
       setErrors(entryError(e, q.kind));
@@ -154,7 +155,7 @@ export function EntryDrawer({
             Cancel
           </Button>
           <Button variant="primary" loading={busy} onClick={() => void save()}>
-            {rejected ? "Post again" : "Save"}
+            {!rejected ? "Save" : aside(rejected) ? "Try again" : "Post again"}
           </Button>
         </>
       }
@@ -173,7 +174,7 @@ export function EntryDrawer({
         errors={errors}
         onErrors={setErrors}
         busy={busy}
-        editing={!!entry && (!rejected || rejected.fn === "update_entry")}
+        editing={!!entry}
         id="edit-entry-form"
       />
       {conflict && rejected.fn === "update_entry" && (
@@ -228,24 +229,31 @@ export function DailyOverlays() {
   const { params, set } = useQuery(),
     rejected = useRejected(),
     book = useBook(b => b),
-    { store } = useWorkspace();
+    { store, sync } = useWorkspace();
   const seen = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!store) {
       seen.current = null;
       return;
     }
+    // A refusal opens by itself. What was only set aside is tried again without the person, so it does not interrupt.
+    const stopped = rejected.filter(refused);
     if (!seen.current) {
-      seen.current = new Set(rejected.map(i => i.op_id));
+      seen.current = new Set(stopped.map(i => i.op_id));
       return;
     }
-    const incoming = rejected.find(i => !seen.current!.has(i.op_id));
-    seen.current = new Set(rejected.map(i => i.op_id));
+    const incoming = stopped.find(i => !seen.current!.has(i.op_id));
+    seen.current = new Set(stopped.map(i => i.op_id));
     if (incoming) set({ review: incoming.op_id, edit: null });
   }, [rejected, store, set]);
-  const review = rejected.find(i => i.op_id === params.get("review")),
-    editId = params.get("edit"),
+  const editId = params.get("edit"),
+    // An entry that is not saved yet is changed in its review: the change belongs to the same request.
+    review =
+      rejected.find(i => i.op_id === params.get("review")) ??
+      (editId ? rejected.find(i => aside(i) && target(i) === editId) : undefined),
     id = review ? String(object(review.args.p).id ?? review.args.p_id ?? "") : editId;
+  const reviewing = review?.op_id;
+  useEffect(() => (reviewing ? sync?.keepStill(reviewing) : undefined), [reviewing, sync]);
   const entry = id ? book?.entries.get(id) : undefined;
   const viewed = !id && params.get("view") ? book?.entries.get(params.get("view")!) : undefined;
   if (book && review && !isEntryDraft(review))

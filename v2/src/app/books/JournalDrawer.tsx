@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBook, useWorkspace } from "../../data/hooks";
+import { aside } from "../../data/outbox";
 import type { Draft, Entry } from "../../engine/types";
 import { journalTotals } from "../../engine/books-reports";
 import { object, inputFromSql } from "../../engine/validation";
@@ -122,7 +123,7 @@ export function JournalDrawer({
         const d: Draft = { id: id.current, kind: "journal", date, memo, input: { lines: lines() } };
         if (rejected) {
           await writes.retryRejected(rejected.op_id, d);
-          toast("Posted again");
+          toast(aside(rejected) ? "Sent again" : "Posted again");
         } else if (entry) {
           const outcome = await writes.saveEdit(d.id, d, opened!, {
             ...opened!,
@@ -170,7 +171,7 @@ export function JournalDrawer({
             Cancel
           </Button>
           <Button variant="primary" loading={busy} disabled={!totals?.balanced} onClick={() => void save()}>
-            {rejected ? "Post again" : entry ? "Save" : "Post"}
+            {rejected ? (aside(rejected) ? "Try again" : "Post again") : entry ? "Save" : "Post"}
           </Button>
         </>
       }

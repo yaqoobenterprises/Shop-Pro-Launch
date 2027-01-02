@@ -16,6 +16,7 @@ import { download, transactionsCsv } from "../daily/export";
 import {
   EntryNumber,
   HeaderActions,
+  NotSavedTag,
   PendingNote,
   dateLabel,
   entryTime,
@@ -144,7 +145,7 @@ export default function TransactionsPage() {
               <span
                 className={`${r.entry?.deleted_at ? "deleted-entry" : ""} ${changed.has(r.id) ? "entry-arrived" : ""}`}
               >
-                <strong>{r.description}</strong>
+                <strong>{r.description}</strong> <NotSavedTag id={r.entry?.id} />
                 {r.note && <small className="meta tx-note">{r.note}</small>}
               </span>
             ),

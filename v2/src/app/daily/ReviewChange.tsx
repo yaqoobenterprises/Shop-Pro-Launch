@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useBook, useWorkspace } from "../../data/hooks";
 import type { OutboxItem } from "../../data/types";
-import { heldItems } from "../../data/outbox";
+import { aside, heldItems } from "../../data/outbox";
 import { object } from "../../engine/validation";
 import { Button } from "../../ui/Button";
 import { Drawer } from "../../ui/Drawer";
@@ -70,7 +70,7 @@ export function ReviewChange({ rejected, onClose }: { rejected: OutboxItem; onCl
     );
   return (
     <Drawer
-      title="Not saved"
+      title={aside(rejected) ? "Not saved yet" : "Not saved"}
       open
       onOpenChange={open => {
         if (!open && !busy) onClose();

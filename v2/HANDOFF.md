@@ -13,18 +13,33 @@ step at a time:
    format, a true README, no dead code, no import cycles, and the four large screens split. It is in `v2-foundation` and not live yet; it
    changes nothing a shop owner sees or does.
 3. **Started.** Database speed and limits, with the rest of batch 3 (Releases 9 and 10). It goes in parts, each from Jamal's own prompt:
-   - **Done, not live yet:** the save that blocked all sync behind it (finding 2 of the review). App only, in `v2-foundation`.
-   - **Waits for Jamal:** the design for speed (finding 1) and limits (finding 4). It is `docs/step-3-design.md` on the branch
-     `v2/60-step-3-design`. No migration is written.
+   - **Done, not live yet:** the save that blocked all sync behind it (finding 2 of the review). App only, in `v2-foundation`. A save the
+     server could not finish stays in the totals, marked "Not saved yet", and the app tries it again by itself.
+   - **Being built, on Jamal's yes of 2 January 2027:** speed (finding 1) and limits (finding 4), from `docs/step-3-design.md`, in one pull
+     request. His senior reviewer checks it first: Claude does not merge it. Beyond the time limit a change is refused with a clear message.
+     The limits are 5 businesses per owner, 64 KB and 200 item rows per entry. The live database needs his own second yes.
    - **For a later prompt, still step 3:** email confirmation, a bot check, sign-in and backup.
 4. Discount and part payment on a sale.
-5. Staff login.
-6. WhatsApp bill and reminder.
-7. Barcode.
-8. UI/UX of every screen, with the rest of batch 1, batch 2 and Release 6.
-9. Final security and speed test.
+5. Staff login (what staff may do is below).
+6. A "Today" summary in simple words.
+7. First-day setup: old dues, stock and cash.
+8. WhatsApp bill and reminder.
+9. Final security and speed check.
+10. The trial.
 
-After the trial: the daily cash count.
+After the trial: barcode, the redesign of the other screens (with the rest of batch 1, batch 2 and Release 6), and the daily cash count.
+
+**One standard app for every shop** (Jamal, 2 January 2027). No copies per customer. A special request goes on the list below, and enters
+the app when three shops ask for it.
+
+| Request | Shops that asked |
+| --- | --- |
+| none yet | |
+
+**What staff may do** (Jamal, 2 January 2027). The database enforces this, not only the screens.
+
+- Staff may: add sales, payments and daily expenses; see item prices and stock; see their own entries of today.
+- Staff may not: see profit or cost; change or delete old entries; take owner money; change prices; open settings or reports.
 
 Steps 2, 3 and 5 start from [the review of 2 January](docs/review-2027-01-02.md): what is slow, what has no limit, and what a staff
 member can do today. Findings 2, 5, 6 and 8 are fixed; the others are not.
@@ -48,7 +63,7 @@ Four rules that never change:
 1. Each release goes live only after Jamal's own yes to that release. After it, Claude merges.
 2. Each migration on the live database needs its own yes, and is tried on a copy first.
 3. Never change the data in the live shop, and never touch the old Supabase project.
-4. Keep to the order above. The redesign (Release 6) waits for step 8, UI/UX of every screen.
+4. Keep to the order above. The redesign (Release 6) waits until after the trial.
 
 ---
 
@@ -109,10 +124,10 @@ Four rules that never change:
 npm run format:check         # npm run format puts it right
 npx tsc -p .                 # typecheck
 npm run lint                 # no warnings allowed; a wanted one is turned off on its line with the reason
-npx vitest run               # 657 unit, screen and PGlite database tests
+npx vitest run               # 681 unit, screen and PGlite database tests
 npm run check:tokens         # design tokens
 npm run check:cycles         # no two files import each other when the app runs
-npm run check:size           # initial JS must stay under 250 KB gzip (now about 241)
+npm run check:size           # initial JS must stay under 250 KB gzip (now about 242)
 npx playwright test          # about 190 screen, axe, phone, scroll bar and production-build tests; about 6 minutes on GitHub
 ```
 
@@ -210,7 +225,7 @@ Jamal agreed to these then. Since 2 January 2027 the order is the one under "Nex
    - **Then the full review of 27 Dec and its plan of 11 releases.** Release 1 (#261, app only; live since #262) is out: entries that are refused stay in view, "Synced" is only said when it is true, old forms and old balances no longer overwrite newer work, waiting work is marked on statements, reports and prints, and amounts are no longer cut on a phone. Release 2 is refund and stock rules (task 55, migration `20261228090000_refund_stock_rules`): he said yes to the database and to going live on 27 Dec, 22:11 PKT; the database part is applied and the app part is release 27e (#263, live 22:24 PKT). Release 3 is lighter saves (task 56, app only): he said yes to going live on 27 Dec, 22:26 PKT; it is release 27f.
 3. **Screens:** every income category as a button in Quick entry with its usual notes; a shorter Overview that shows Drawings and real cash; an A4 print design for statements and reports; accounting pages grouped in the menu; a switch that hides stock.
 4. **Speed and cleanup:** the local store writes only changed rows (done in release 27f, task 56); tag and then remove the v1 code.
-5. **New:** part payment on a sale (step 4), WhatsApp reminder (step 6), app icon, and the daily cash count (after the trial).
+5. **New:** part payment on a sale (step 4), WhatsApp reminder (step 8), app icon, and the daily cash count (after the trial).
 
 ### Where the review plan stands (27 Dec 2026, night)
 
@@ -222,9 +237,9 @@ The full review has a plan of 11 releases. Jamal can open it himself: [Shop Pro:
 | --- | --- | --- |
 | Releases 1, 2, 3 | reliability, refund and stock rules, light saving (tasks 54, 55, 56) | live, 27 Dec |
 | Release 27g, the first half of batch 1 | screens load beforehand, unfinished forms are kept, one scroll bar style, long lists scroll with the page, named purchase boxes on a phone, keyboard in rows, messages above the New entry bar (task 57) | live, 2 Jan 2027, in release 2027-01-02a |
-| Rest of batch 1 | see the list below | step 8 |
-| Release 6: new Overview and Quick Entry | pictures are made, nothing is built. Jamal, 27 Dec: "Flhal page redesign se ht kr baki chzin kro" (leave the page redesign for now, do the other things) | with step 8, UI/UX of every screen |
-| Batch 2: Releases 7 and 8 | motion (rolling digits in 0.3 s), then statements and print | step 8 |
+| Rest of batch 1 | see the list below | after the trial |
+| Release 6: new Overview and Quick Entry | pictures are made, nothing is built. Jamal, 27 Dec: "Flhal page redesign se ht kr baki chzin kro" (leave the page redesign for now, do the other things) | after the trial |
+| Batch 2: Releases 7 and 8 | motion (rolling digits in 0.3 s), then statements and print | after the trial |
 | Batch 3: Releases 9 and 10 | database, sign-in and backup. It has migrations: compare every account, person and item balance on a restored copy before and after. New accounts stay open, with email confirmation, a bot check and a limit on shops | step 3 |
 | Batch 3: Release 11 | code health | done in step 2, in `v2-foundation`, not live yet |
 

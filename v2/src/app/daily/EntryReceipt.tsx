@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { contentOf } from "../../data/book-store";
 import type { EditBase } from "../../data/types";
 import { CircleCheck, Clock, Printer, Pencil, Trash2, Undo2 } from "lucide-react";
-import { useBook, useRuntime, useWorkspace } from "../../data/hooks";
+import { useBook, useNotSavedYet, useRuntime, useWorkspace } from "../../data/hooks";
 import type { Entry } from "../../engine/types";
 import { object } from "../../engine/validation";
 import { formatMoney } from "../../lib/money";
@@ -176,6 +176,7 @@ export function EntryReceipt({
     router = useRouter();
   const asked = useRef<EditBase | undefined>(undefined); // The entry as it was when Delete was pressed.
   const returnable = entry.kind === "sale" && !entry.deleted_at && leftToReturn(book, entry).some(q => q > 0);
+  const notSaved = useNotSavedYet().has(entry.id);
   const r = receiptOf(book, entry),
     lines = book.lines.get(entry.id) ?? [],
     changes = useEntryHistory(book.organization.id, entry.id);
@@ -320,7 +321,9 @@ export function EntryReceipt({
             {r.pending ? (
               <>
                 <Clock aria-hidden="true" />
-                Waiting to sync. It gets its number when it reaches the server.
+                {notSaved
+                  ? "Not saved yet. It counts here and the app keeps trying. Other devices cannot see it."
+                  : "Waiting to sync. It gets its number when it reaches the server."}
               </>
             ) : (
               <>
