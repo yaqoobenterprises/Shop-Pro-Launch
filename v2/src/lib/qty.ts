@@ -3,8 +3,7 @@ export function parseQty(text: string): number {
   const match = /^([+-]?)(\d+)(?:\.(\d{1,3}))?$/.exec(text.trim());
   if (!match) throw new RangeError("Enter a quantity");
   const value =
-    (match[1] === "-" ? -1n : 1n) *
-    (BigInt(match[2]!) * 1000n + BigInt((match[3] ?? "").padEnd(3, "0")));
+    (match[1] === "-" ? -1n : 1n) * (BigInt(match[2]!) * 1000n + BigInt((match[3] ?? "").padEnd(3, "0")));
   const result = Number(value);
   if (!Number.isSafeInteger(result)) throw new RangeError("Enter a quantity");
   return result;

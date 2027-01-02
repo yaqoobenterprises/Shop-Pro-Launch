@@ -50,7 +50,7 @@ describe("integer paisa parsing", () => {
     "x150",
     "3x",
     "3xx150",
-  ])("rejects %s", (input) => {
+  ])("rejects %s", input => {
     expect(parseAmount(input)).toEqual({ ok: false });
   });
 });
@@ -63,10 +63,7 @@ describe("money display", () => {
     expect(formatMoney(100, { sign: true, rs: true })).toBe("+Rs 1");
     expect(formatMoney(0, { sign: true })).toBe("0");
   });
-  it.each([1.1, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
-    "rejects unsafe money %s",
-    (value) => {
-      expect(() => formatMoney(value)).toThrow(RangeError);
-    },
-  );
+  it.each([1.1, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])("rejects unsafe money %s", value => {
+    expect(() => formatMoney(value)).toThrow(RangeError);
+  });
 });

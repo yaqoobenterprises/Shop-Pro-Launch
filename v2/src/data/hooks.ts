@@ -15,13 +15,7 @@ import type { DataRuntime } from "./runtime";
 import type { SyncStatus } from "./status";
 import { AppError } from "./supabase";
 const Context = createContext<DataRuntime | null>(null);
-export function DataProvider({
-  runtime,
-  children,
-}: {
-  runtime: DataRuntime;
-  children: ReactNode;
-}) {
+export function DataProvider({ runtime, children }: { runtime: DataRuntime; children: ReactNode }) {
   return createElement(Context.Provider, { value: runtime }, children);
 }
 export function useRuntime() {
@@ -46,8 +40,7 @@ export function useSelected<T, S>(
   const get = useCallback(() => {
     const input = source.getSnapshot(),
       old = selection.current;
-    if (old && Object.is(input, old.input) && selector === old.selector)
-      return old.value;
+    if (old && Object.is(input, old.input) && selector === old.selector) return old.value;
     const next = selector(input),
       value = old && equal(old.value, next) ? old.value : next;
     selection.current = { input, selector, value };
@@ -73,16 +66,12 @@ export function useWorkspace() {
 }
 export function useSession() {
   const { auth } = useRuntime();
-  return useSyncExternalStore(
-    auth.session$.subscribe,
-    auth.session$.getSnapshot,
-    auth.session$.getSnapshot,
-  );
+  return useSyncExternalStore(auth.session$.subscribe, auth.session$.getSnapshot, auth.session$.getSnapshot);
 }
 export function useOrg() {
   const { orgs } = useWorkspace();
-  const businesses = useSelected(orgs?.businesses$ ?? emptyOrgs, (v) => v),
-    selected = useSelected(orgs?.selected$ ?? emptyOrg, (v) => v);
+  const businesses = useSelected(orgs?.businesses$ ?? emptyOrgs, v => v),
+    selected = useSelected(orgs?.selected$ ?? emptyOrg, v => v);
   return {
     businesses,
     selected,
@@ -93,53 +82,38 @@ export function useOrg() {
     },
   };
 }
-export function useBook<T>(
-  selector: (book: Book | null) => T,
-  equal?: (a: T, b: T) => boolean,
-) {
+export function useBook<T>(selector: (book: Book | null) => T, equal?: (a: T, b: T) => boolean) {
   const { book } = useWorkspace();
   return useSelected(book ?? emptyBook, selector, equal);
 }
 export function useSync() {
   const { sync } = useWorkspace();
-  return useSelected(sync?.status ?? emptySync, (v) => v);
+  return useSelected(sync?.status ?? emptySync, v => v);
 }
-function useMutation<A extends unknown[], R>(
-  mutation: (book: BookStore, ...args: A) => Promise<R>,
-) {
+function useMutation<A extends unknown[], R>(mutation: (book: BookStore, ...args: A) => Promise<R>) {
   const { book } = useWorkspace();
   return useCallback(
     (...args: A) => {
-      if (!book)
-        return Promise.reject(
-          new AppError("business", "Choose a business first"),
-        );
+      if (!book) return Promise.reject(new AppError("business", "Choose a business first"));
       return mutation(book, ...args);
     },
     [book, mutation],
   );
 }
 const post = (b: BookStore, d: Draft) => b.post(d),
-  update = (b: BookStore, id: string, d: Omit<Draft, "id" | "kind">) =>
-    b.update(id, d),
+  update = (b: BookStore, id: string, d: Omit<Draft, "id" | "kind">) => b.update(id, d),
   remove = (b: BookStore, id: string) => b.remove(id),
   restore = (b: BookStore, id: string) => b.restore(id);
 export const usePostEntry = () => useMutation(post);
 export const useUpdateEntry = () => useMutation(update);
 export const useDeleteEntry = () => useMutation(remove);
 export const useRestoreEntry = () => useMutation(restore);
-const savePerson = (b: BookStore, p: Record<string, unknown>) =>
-    b.write("save_person", p),
-  saveAccount = (b: BookStore, p: Record<string, unknown>) =>
-    b.write("save_account", p),
-  saveBill = (b: BookStore, p: Record<string, unknown>) =>
-    b.write("save_bill", p),
-  saveOrganization = (b: BookStore, p: Record<string, unknown>) =>
-    b.write("save_organization", p),
-  saveProfile = (b: BookStore, p: Record<string, unknown>) =>
-    b.write("save_profile", p);
-const close = (b: BookStore, through: string) =>
-    b.write("close_books", { through }),
+const savePerson = (b: BookStore, p: Record<string, unknown>) => b.write("save_person", p),
+  saveAccount = (b: BookStore, p: Record<string, unknown>) => b.write("save_account", p),
+  saveBill = (b: BookStore, p: Record<string, unknown>) => b.write("save_bill", p),
+  saveOrganization = (b: BookStore, p: Record<string, unknown>) => b.write("save_organization", p),
+  saveProfile = (b: BookStore, p: Record<string, unknown>) => b.write("save_profile", p);
+const close = (b: BookStore, through: string) => b.write("close_books", { through }),
   reopen = (b: BookStore) => b.write("reopen_books");
 export const useSavePerson = () => useMutation(savePerson);
 export const useSaveAccount = () => useMutation(saveAccount);
@@ -159,7 +133,9 @@ const emptyState = new Atom<import("./types").OutboxItem[]>(noRejected);
 export function useRejected() {
   const { store } = useWorkspace();
   const source = store ?? emptyState;
-  return useSelected(source as Source<import("./types").LocalState | import("./types").OutboxItem[]>, s =>
-    Array.isArray(s) ? noRejected : s.outbox.filter(i => i.status === "rejected"),
-    (a, b) => a.length === b.length && a.every((v, i) => v === b[i]));
+  return useSelected(
+    source as Source<import("./types").LocalState | import("./types").OutboxItem[]>,
+    s => (Array.isArray(s) ? noRejected : s.outbox.filter(i => i.status === "rejected")),
+    (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
+  );
 }

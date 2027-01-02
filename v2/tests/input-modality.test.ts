@@ -30,7 +30,10 @@ it("a click hides the focus ring on buttons; any key brings it back; fields keep
     ),
   );
   // Fields never draw an outline outside their border: the border turns green with a soft ring.
-  const field = css.slice(css.indexOf(".input:focus-visible,"), css.indexOf("}", css.indexOf(".input:focus-visible,")));
+  const field = css.slice(
+    css.indexOf(".input:focus-visible,"),
+    css.indexOf("}", css.indexOf(".input:focus-visible,")),
+  );
   expect(field).toContain("outline: none;");
   expect(field).toContain("box-shadow: 0 0 0 3px var(--focus-ring);");
 });

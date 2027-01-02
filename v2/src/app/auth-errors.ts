@@ -12,10 +12,22 @@ export const authErrors: Record<string, string> = {
 };
 export function authMessage(error: unknown, codeEntry = false): string {
   const e = error as { code?: string; message?: string; retryable?: boolean; status?: number };
-  if (codeEntry && (e?.code === "validation_failed" || e?.status === 422 || e?.code === "otp_expired" || e?.code?.startsWith("mfa_"))) return authErrors.mfa_verification_failed!;
+  if (
+    codeEntry &&
+    (e?.code === "validation_failed" ||
+      e?.status === 422 ||
+      e?.code === "otp_expired" ||
+      e?.code?.startsWith("mfa_"))
+  )
+    return authErrors.mfa_verification_failed!;
   if (authErrors[e?.code ?? ""]) return authErrors[e.code!]!;
-  if (e?.retryable || error instanceof TypeError || /fetch|network|connection/i.test(e?.message ?? "")) return authErrors.network!;
+  if (e?.retryable || error instanceof TypeError || /fetch|network|connection/i.test(e?.message ?? ""))
+    return authErrors.network!;
   const message = e?.message ?? "";
-  return message.length > 0 && message.length <= 120 && /^[A-Za-z][a-zA-Z0-9 ,.'!?−’()-]+$/.test(message) && !/exception|stack|jwt|sql|token|fetch|error:|PGRST|constraint|function/i.test(message)
-    ? message : "Something went wrong. Try again";
+  return message.length > 0 &&
+    message.length <= 120 &&
+    /^[A-Za-z][a-zA-Z0-9 ,.'!?−’()-]+$/.test(message) &&
+    !/exception|stack|jwt|sql|token|fetch|error:|PGRST|constraint|function/i.test(message)
+    ? message
+    : "Something went wrong. Try again";
 }

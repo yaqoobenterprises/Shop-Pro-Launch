@@ -9,6 +9,8 @@ describe("chart axis ticks", () => {
   });
   it("covers negative values (net mode) with zero on a tick", () => {
     const s = niceScale(-120000, 450000);
-    expect(s.ticks).toContain(0); expect(s.min).toBeLessThanOrEqual(-120000); expect(s.max).toBeGreaterThanOrEqual(450000);
+    expect(s.ticks).toContain(0);
+    expect(s.min).toBeLessThanOrEqual(-120000);
+    expect(s.max).toBeGreaterThanOrEqual(450000);
   });
 });

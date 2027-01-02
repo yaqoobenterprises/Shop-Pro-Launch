@@ -14,22 +14,15 @@ it("profile replay returns the first result without overwriting later changes, a
     });
     expect(await rpc(f.db, "save_profile", draft)).toEqual(first);
     expect(
-      (
-        await f.db.query(
-          "select name,photo_path from public.profiles where user_id=$1",
-          [f.userA],
-        )
-      ).rows,
+      (await f.db.query("select name,photo_path from public.profiles where user_id=$1", [f.userA])).rows,
     ).toEqual([{ name: "New profile", photo_path: "new.png" }]);
-    await expect(
-      rpc(f.db, "save_profile", { ...draft, name: "Different" }),
-    ).rejects.toMatchObject({
+    await expect(rpc(f.db, "save_profile", { ...draft, name: "Different" })).rejects.toMatchObject({
       hint: "idempotency",
       message: "This request was already used",
     });
-    await expect(
-      f.db.query("select * from private.profile_requests"),
-    ).rejects.toMatchObject({ code: "42501" });
+    await expect(f.db.query("select * from private.profile_requests")).rejects.toMatchObject({
+      code: "42501",
+    });
     await signIn(f.db, f.userB);
     const other = await rpc(f.db, "save_profile", { ...draft, name: "User B" });
     expect(other.user_id).toBe(f.userB);

@@ -10,7 +10,7 @@ export function Donut({
 }) {
   const id = useId(),
     [hot, setHot] = useState<number | null>(null),
-    positive = items.filter((i) => i.paisa > 0),
+    positive = items.filter(i => i.paisa > 0),
     total = positive.reduce((sum, i) => sum + i.paisa, 0);
   if (!positive.length) return <Empty title="No balance yet" />;
   formatMoney(total); // Reject an unsafe total before rendering financial figures.
@@ -20,25 +20,12 @@ export function Donut({
   return (
     <figure className="donut-layout" style={{ margin: 0 }}>
       <div className="donut-figure">
-        <svg
-          viewBox="0 0 120 120"
-          role="img"
-          aria-labelledby={`${id}-title ${id}-summary`}
-        >
+        <svg viewBox="0 0 120 120" role="img" aria-labelledby={`${id}-title ${id}-summary`}>
           <title id={`${id}-title`}>{label}</title>
           <desc id={`${id}-summary`}>
-            {positive
-              .map((i) => `${i.label}: ${formatMoney(i.paisa, { rs: true })}`)
-              .join("; ")}
+            {positive.map(i => `${i.label}: ${formatMoney(i.paisa, { rs: true })}`).join("; ")}
           </desc>
-          <circle
-            cx="60"
-            cy="60"
-            r="52"
-            stroke="var(--surface-3)"
-            strokeWidth="7"
-            fill="none"
-          />
+          <circle cx="60" cy="60" r="52" stroke="var(--surface-3)" strokeWidth="7" fill="none" />
           {positive.map((item, i) => {
             const length = (item.paisa / total) * circumference,
               rotation = -90 + (offset / circumference) * 360;
@@ -62,9 +49,7 @@ export function Donut({
         </svg>
         <div className="donut-center">
           <span className="meta">{active?.label ?? label}</span>
-          <strong className="number">
-            {formatMoney(active?.paisa ?? total, { rs: true })}
-          </strong>
+          <strong className="number">{formatMoney(active?.paisa ?? total, { rs: true })}</strong>
         </div>
       </div>
       <figcaption className="donut-legend">

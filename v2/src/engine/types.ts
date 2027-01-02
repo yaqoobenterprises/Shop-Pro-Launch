@@ -3,8 +3,7 @@ import { round } from "./math";
 // Zod's optional code-generation probe violates the production script CSP.
 z.config({ jitless: true });
 export { EngineError } from "./math";
-export type AccountType =
-  "asset" | "liability" | "equity" | "income" | "expense";
+export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
 export type PersonKind = "customer" | "supplier" | "lender";
 export type AccountRole =
   | "cash"
@@ -132,33 +131,23 @@ export interface Draft {
 }
 // RPC inputs use decimal JSON quantities; engine inputs use integer qtyMilli.
 // SQL intentionally ignores unknown properties, so schemas preserve them too.
-const id = z
-    .string()
-    .regex(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i),
+const id = z.string().regex(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i),
   money = z.number().int().min(1).max(99_999_999_999),
   price = z.number().int().min(0).max(99_999_999_999);
 const qtyMilli = z.number().int().positive().max(9_999_999_999);
 const person = { person_id: id.nullish(), money_account_id: id.nullish() };
 const sale = z
   .object({
-    items: z
-      .array(
-        z.object({ item_id: id, qtyMilli, unit_price: price }).passthrough(),
-      )
-      .optional(),
+    items: z.array(z.object({ item_id: id, qtyMilli, unit_price: price }).passthrough()).optional(),
     amount: money.optional(),
     income_account_id: id.nullish(),
     ...person,
   })
   .passthrough()
-  .refine((i) => {
+  .refine(i => {
     if (
       !Number.isSafeInteger(i.amount ?? 0) ||
-      !(i.items ?? []).every(
-        (r) =>
-          Number.isSafeInteger(r.qtyMilli) &&
-          Number.isSafeInteger(r.unit_price),
-      )
+      !(i.items ?? []).every(r => Number.isSafeInteger(r.qtyMilli) && Number.isSafeInteger(r.unit_price))
     )
       return false;
     const total = (i.items ?? []).reduce(
@@ -177,35 +166,36 @@ const purchase = z
     items: z
       .array(
         // amount: what the whole row cost; it wins over unit_cost, the rounded cost of one.
-        z.object({ item_id: id, qtyMilli, unit_cost: price.optional(), amount: price.optional() }).passthrough(),
+        z
+          .object({ item_id: id, qtyMilli, unit_cost: price.optional(), amount: price.optional() })
+          .passthrough(),
       )
       .min(1),
     ...person,
   })
   .passthrough()
   .refine(
-    (i) =>
+    i =>
       (!!i.money_account_id || !!i.person_id) &&
-      i.items.every(
-        (r) =>
-          Number.isSafeInteger(r.qtyMilli) && Number.isSafeInteger(r.amount ?? r.unit_cost),
-      ) &&
+      i.items.every(r => Number.isSafeInteger(r.qtyMilli) && Number.isSafeInteger(r.amount ?? r.unit_cost)) &&
       i.items.reduce(
-        (n, r) => n + (r.amount === undefined ? round(BigInt(r.qtyMilli) * BigInt(r.unit_cost!), 1000n) : BigInt(r.amount)),
+        (n, r) =>
+          n +
+          (r.amount === undefined
+            ? round(BigInt(r.qtyMilli) * BigInt(r.unit_cost!), 1000n)
+            : BigInt(r.amount)),
         0n,
       ) <= 99_999_999_999n,
   );
 const expense = z
   .object({ amount: money, expense_account_id: id, ...person })
   .passthrough()
-  .refine((i) => !!i.money_account_id || !!i.person_id);
-const receive = z
-  .object({ amount: money, money_account_id: id, person_id: id })
-  .passthrough();
+  .refine(i => !!i.money_account_id || !!i.person_id);
+const receive = z.object({ amount: money, money_account_id: id, person_id: id }).passthrough();
 const transfer = z
   .object({ amount: money, from_account_id: id, to_account_id: id })
   .passthrough()
-  .refine((i) => i.from_account_id !== i.to_account_id);
+  .refine(i => i.from_account_id !== i.to_account_id);
 const owner = z.object({ amount: money, money_account_id: id }).passthrough();
 const stock_adjust = z
   .object({
@@ -215,7 +205,7 @@ const stock_adjust = z
       .int()
       .min(-9_999_999_999)
       .max(9_999_999_999)
-      .refine((n) => n !== 0),
+      .refine(n => n !== 0),
     unit_cost: price.nullish(),
   })
   .passthrough();
@@ -242,19 +232,16 @@ const journal = z
             credit: price,
           })
           .passthrough()
-          .refine((l) => l.debit > 0 !== l.credit > 0),
+          .refine(l => l.debit > 0 !== l.credit > 0),
       )
       .min(2)
       .max(60),
   })
   .passthrough()
   .refine(
-    (i) =>
-      i.lines.every(
-        (l) => Number.isSafeInteger(l.debit) && Number.isSafeInteger(l.credit),
-      ) &&
-      i.lines.reduce((v, l) => v + BigInt(l.debit) - BigInt(l.credit), 0n) ===
-        0n,
+    i =>
+      i.lines.every(l => Number.isSafeInteger(l.debit) && Number.isSafeInteger(l.credit)) &&
+      i.lines.reduce((v, l) => v + BigInt(l.debit) - BigInt(l.credit), 0n) === 0n,
   );
 export const inputSchemas = {
   sale,

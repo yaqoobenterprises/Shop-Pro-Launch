@@ -11,13 +11,12 @@ export class Status extends Atom<SyncStatus> {
     super({ state: "offline", pending: 0, rejected: 0 });
   }
   update(local: LocalState, online: boolean, busy: boolean, reached: boolean) {
-    const pending = local.outbox.filter((i) => i.status !== "rejected").length;
+    const pending = local.outbox.filter(i => i.status !== "rejected").length;
     const value: SyncStatus = {
       state: !online ? "offline" : busy ? "syncing" : pending || !reached ? "waiting" : "synced",
       pending,
       rejected: local.outbox.length - pending,
     };
-    if (JSON.stringify(value) !== JSON.stringify(this.getSnapshot()))
-      this.set(value);
+    if (JSON.stringify(value) !== JSON.stringify(this.getSnapshot())) this.set(value);
   }
 }

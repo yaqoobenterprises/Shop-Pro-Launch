@@ -29,7 +29,10 @@ export function CommandPalette({
 }) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlled ?? localOpen;
-  const setOpen = (value: boolean) => { setLocalOpen(value); onOpenChange?.(value); };
+  const setOpen = (value: boolean) => {
+    setLocalOpen(value);
+    onOpenChange?.(value);
+  };
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (
@@ -54,9 +57,11 @@ export function CommandPalette({
       onOpenChange={setOpen}
       onCloseAutoFocus={onCloseAutoFocus}
       trigger={
-        trigger ?? <Button disabled={disabled}>
-          Search <kbd>Ctrl K</kbd>
-        </Button>
+        trigger ?? (
+          <Button disabled={disabled}>
+            Search <kbd>Ctrl K</kbd>
+          </Button>
+        )
       }
     >
       <Command loop className="palette">
@@ -66,28 +71,38 @@ export function CommandPalette({
         />
         <Command.List>
           <Command.Empty>No matches</Command.Empty>
-          {(["Actions", "People", "Entries", "Go to", "Pages", "Accounts", "Items"] as const).map(
-            (group) => (
-              <Command.Group key={group} heading={group}>
-                {items
-                  .filter((i) => i.group === group)
-                  .map((i) => (
-                    <Command.Item
-                      key={i.id}
-                      onSelect={() => {
-                        i.onSelect();
-                        setOpen(false);
-                      }}
-                    >
-                      {i.icon}<span>{i.label}</span>
-                      {i.meta && <span className="palette-meta">{i.meta}</span>}
-                    </Command.Item>
-                  ))}
-              </Command.Group>
-            ),
-          )}
+          {(["Actions", "People", "Entries", "Go to", "Pages", "Accounts", "Items"] as const).map(group => (
+            <Command.Group key={group} heading={group}>
+              {items
+                .filter(i => i.group === group)
+                .map(i => (
+                  <Command.Item
+                    key={i.id}
+                    onSelect={() => {
+                      i.onSelect();
+                      setOpen(false);
+                    }}
+                  >
+                    {i.icon}
+                    <span>{i.label}</span>
+                    {i.meta && <span className="palette-meta">{i.meta}</span>}
+                  </Command.Item>
+                ))}
+            </Command.Group>
+          ))}
         </Command.List>
-        <div className="palette-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>Enter</kbd> Open</span><span><kbd>Esc</kbd> Close</span></div>
+        <div className="palette-foot" aria-hidden="true">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> Move
+          </span>
+          <span>
+            <kbd>Enter</kbd> Open
+          </span>
+          <span>
+            <kbd>Esc</kbd> Close
+          </span>
+        </div>
       </Command>
     </Dialog>
   );

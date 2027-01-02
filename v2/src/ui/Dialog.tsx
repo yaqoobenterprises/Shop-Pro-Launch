@@ -35,7 +35,7 @@ export function DialogPanel({
         <Primitive.Content
           className={`dialog-panel ${className}`}
           onCloseAutoFocus={onCloseAutoFocus}
-          onOpenAutoFocus={(event) => {
+          onOpenAutoFocus={event => {
             // Search dialogs start in their field, so typing works at once.
             if (!focusField) return;
             const field = (event.target as HTMLElement | null)?.querySelector<HTMLElement>(
@@ -57,9 +57,7 @@ export function DialogPanel({
               </Button>
             </Primitive.Close>
           </header>
-          <Primitive.Description
-            className={description ? "meta panel-body" : "sr-only"}
-          >
+          <Primitive.Description className={description ? "meta panel-body" : "sr-only"}>
             {description ?? title}
           </Primitive.Description>
           <div className="panel-body">{children}</div>

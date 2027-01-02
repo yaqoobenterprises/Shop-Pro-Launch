@@ -1,12 +1,4 @@
-import type {
-  Account,
-  Bill,
-  Entry,
-  Item,
-  Line,
-  Organization,
-  Person,
-} from "../engine/types";
+import type { Account, Bill, Entry, Item, Line, Organization, Person } from "../engine/types";
 export type SqlLine = Omit<Line, "qtyMilli"> & { qty: string | number | null };
 export type ServerEntry = Omit<Entry, "pending"> & { lines: SqlLine[] };
 export type PendingEntry = Entry & { lines: Line[] };
@@ -89,14 +81,6 @@ export interface PullPage {
   entries: ServerEntry[];
 }
 export interface Transport {
-  rpc<T>(
-    fn: string,
-    args: Record<string, unknown>,
-    signal?: AbortSignal,
-  ): Promise<T>;
-  entry(
-    orgId: string,
-    id: string,
-    signal?: AbortSignal,
-  ): Promise<ServerEntry | null>;
+  rpc<T>(fn: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<T>;
+  entry(orgId: string, id: string, signal?: AbortSignal): Promise<ServerEntry | null>;
 }

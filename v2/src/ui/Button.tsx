@@ -19,10 +19,7 @@ export function Button({
     <button
       type="button"
       {...props}
-      aria-label={
-        props["aria-label"] ??
-        (loading && typeof children === "string" ? children : undefined)
-      }
+      aria-label={props["aria-label"] ?? (loading && typeof children === "string" ? children : undefined)}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={`button ${variant} ${size} ${iconOnly ? "icon-only" : ""} ${loading ? "button-loading" : ""} ${className}`}

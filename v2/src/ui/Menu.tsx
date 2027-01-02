@@ -26,7 +26,7 @@ export function Menu({
               No actions available
             </Dropdown.Item>
           )}
-          {items.map((i) => (
+          {items.map(i => (
             <Dropdown.Item
               key={i.label}
               className={`menu-item ${i.danger ? "tone-neg" : ""}`}

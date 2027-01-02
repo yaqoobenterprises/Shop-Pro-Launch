@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import {
-  act,
-  cleanup,
-  render,
-  renderHook,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AmountInput } from "../src/ui/AmountInput";
 import { Field } from "../src/ui/Field";
@@ -78,9 +71,7 @@ describe("UI keyboard and feedback behavior", () => {
     expect(screen.getByRole("combobox")).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Choose customer" }),
-    );
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Choose customer" }));
   });
   it("Drawer traps focus, closes with Escape, and returns focus to its trigger", async () => {
     const user = userEvent.setup();
@@ -105,9 +96,7 @@ describe("UI keyboard and feedback behavior", () => {
     expect(dialog.contains(document.activeElement)).toBe(true);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByText("Open drawer").closest("button"),
-    );
+    expect(document.activeElement).toBe(screen.getByText("Open drawer").closest("button"));
   });
   it("Toast Undo calls back and dismisses the message", async () => {
     const user = userEvent.setup(),

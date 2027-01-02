@@ -4,17 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import {
-  actor,
-  call,
-  client,
-  container,
-  docker,
-  id,
-  localSettings,
-  totp,
-  type LocalSettings,
-} from "./local";
+import { actor, call, client, container, docker, id, localSettings, totp, type LocalSettings } from "./local";
 import type { Draft } from "../../src/engine/types";
 import type { ServerEntry } from "../../src/data/types";
 import { Auth } from "../../src/data/auth";
@@ -22,11 +12,7 @@ import { BookStore } from "../../src/data/book-store";
 import { openLocalStore } from "../../src/data/store";
 import { SupabaseTransport } from "../../src/data/supabase";
 import { Sync } from "../../src/data/sync";
-import {
-  accountBalances,
-  personBalances,
-  ageing,
-} from "../../src/engine/reports";
+import { accountBalances, personBalances, ageing } from "../../src/engine/reports";
 import { parseQty } from "../../src/lib/qty";
 
 let settings: LocalSettings, admin: SupabaseClient;
@@ -39,13 +25,15 @@ async function organization(c: SupabaseClient) {
     p_name: `Live ${id()}`,
     p_owner_name: "Local owner",
   });
-  const balances = await call<
-    { account_id: string; code: number; role: string | null }[]
-  >(c, "account_balances", { p_org: org, p_to: "2020-12-31" });
+  const balances = await call<{ account_id: string; code: number; role: string | null }[]>(
+    c,
+    "account_balances",
+    { p_org: org, p_to: "2020-12-31" },
+  );
   return {
     org,
-    cash: balances.find((a) => a.role === "cash")!.account_id,
-    income: balances.find((a) => a.code === 4010)!.account_id,
+    cash: balances.find(a => a.role === "cash")!.account_id,
+    income: balances.find(a => a.code === 4010)!.account_id,
   };
 }
 const owner = (cash: string, amount = 100) => ({
@@ -102,24 +90,16 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
       expect(r.error?.code, table).toBeUndefined();
       expect(r.data, table).toEqual([]);
     }
-    const orgs = await b.client
-      .from("organizations")
-      .select("*")
-      .eq("id", aOrg.org);
+    const orgs = await b.client.from("organizations").select("*").eq("id", aOrg.org);
     expect(orgs.data).toEqual([]);
     const foreign = await b.client.rpc("post_entry", {
       p_org: aOrg.org,
       p: owner(aOrg.cash),
     });
     expect(foreign.error?.hint).toBe("forbidden");
-    const direct = await a.client
-      .from("entries")
-      .insert({ ...owner(aOrg.cash), org_id: aOrg.org, no: 9999 });
+    const direct = await a.client.from("entries").insert({ ...owner(aOrg.cash), org_id: aOrg.org, no: 9999 });
     expect(direct.error?.code).toBe("42501");
-    const update = await a.client
-      .from("entries")
-      .update({ memo: "Direct" })
-      .eq("id", entry.id);
+    const update = await a.client.from("entries").update({ memo: "Direct" }).eq("id", entry.id);
     expect(update.error?.code).toBe("42501");
     const master = await a.client
       .from("people")
@@ -143,21 +123,12 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
           },
         },
       ],
-      [
-        "delete_entry",
-        { p_org: org, p_id: entry.id, p_version: entry.edit_version, p_op_id: id() },
-      ],
+      ["delete_entry", { p_org: org, p_id: entry.id, p_version: entry.edit_version, p_op_id: id() }],
       ["restore_entry", { p_org: org, p_id: entry.id, p_op_id: id() }],
       ["close_books", { p_org: org, p_through: "2020-06-15", p_op_id: id() }],
       ["reopen_books", { p_org: org, p_op_id: id() }],
-      [
-        "save_person",
-        { p_org: org, p: { id: id(), name: "No", kind: "customer" } },
-      ],
-      [
-        "save_account",
-        { p_org: org, p: { id: id(), name: "No", type: "asset" } },
-      ],
+      ["save_person", { p_org: org, p: { id: id(), name: "No", kind: "customer" } }],
+      ["save_account", { p_org: org, p: { id: id(), name: "No", type: "asset" } }],
       [
         "save_item",
         {
@@ -169,10 +140,7 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
       ["save_profile", { p: { name: "No" } }],
       ["account_balances", { p_org: org, p_to: "2020-06-15" }],
       ["person_balances", { p_org: org, p_to: "2020-06-15" }],
-      [
-        "profit_and_loss",
-        { p_org: org, p_from: "2020-01-01", p_to: "2020-06-15" },
-      ],
+      ["profit_and_loss", { p_org: org, p_from: "2020-01-01", p_to: "2020-06-15" }],
       [
         "ledger",
         {
@@ -185,10 +153,7 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
       ],
       ["ageing", { p_org: org, p_role: "receivable", p_to: "2020-06-15" }],
       ["stock_on_hand", { p_org: org, p_to: "2020-06-15" }],
-      [
-        "stock_card",
-        { p_org: org, p_item: id(), p_from: "2020-01-01", p_to: "2020-06-15" },
-      ],
+      ["stock_card", { p_org: org, p_item: id(), p_from: "2020-01-01", p_to: "2020-06-15" }],
       ["pull_changes", { p_org: org, p_after: 0, p_limit: 500 }],
     ];
     for (const [fn, args] of cases) {
@@ -230,7 +195,7 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
         }),
       ),
     );
-    expect(results.map((e) => e.no).sort((a, b) => a! - b!)).toEqual(
+    expect(results.map(e => e.no).sort((a, b) => a! - b!)).toEqual(
       Array.from({ length: 50 }, (_, i) => i + 1),
     );
     const draft = owner(cash, 501),
@@ -242,8 +207,8 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
           }),
         ),
       );
-    expect(new Set(retries.map((e) => e.id)).size).toBe(1);
-    expect(retries.every((e) => e.no === 51)).toBe(true);
+    expect(new Set(retries.map(e => e.id)).size).toBe(1);
+    expect(retries.every(e => e.no === 51)).toBe(true);
     const rows = await a.client
       .from("entries")
       .select("id,lines:entry_lines(debit,credit)")
@@ -281,8 +246,8 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
         }),
       ),
     );
-    expect(updates.filter((r) => !r.error)).toHaveLength(1);
-    expect(updates.find((r) => r.error)?.error?.hint).toBe("conflict");
+    expect(updates.filter(r => !r.error)).toHaveLength(1);
+    expect(updates.find(r => r.error)?.error?.hint).toBe("conflict");
   });
   it("orders a concurrent close and backdated post through the business lock", async () => {
     const a = await actor(settings, admin),
@@ -323,19 +288,13 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
     ]);
     expect(closed.error?.code).toBeUndefined();
     if (posted.error) expect(posted.error.hint).toBe("date_locked");
-    else
-      expect((posted.data as ServerEntry).no!).toBeLessThan(
-        (closed.data as ServerEntry).no!,
-      );
-    const balances = await call<{ type: string; balance: number }[]>(
-      a.client,
-      "account_balances",
-      { p_org: org, p_to: "2020-03-31" },
-    );
+    else expect((posted.data as ServerEntry).no!).toBeLessThan((closed.data as ServerEntry).no!);
+    const balances = await call<{ type: string; balance: number }[]>(a.client, "account_balances", {
+      p_org: org,
+      p_to: "2020-03-31",
+    });
     expect(
-      balances
-        .filter((r) => r.type === "income" || r.type === "expense")
-        .every((r) => r.balance === 0),
+      balances.filter(r => r.type === "income" || r.type === "expense").every(r => r.balance === 0),
     ).toBe(true);
   });
   it("converges two devices after offline receipt/edit and another device's backdated receipt, and rehearses a full dump/restore", async () => {
@@ -447,9 +406,10 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
           id: id(),
           kind: n === 0 ? "receive" : "sale",
           date: n === 0 ? "2020-01-31" : "2020-02-15",
-          input: n === 0
-            ? { amount: 2000, money_account_id: cash, person_id: existing }
-            : { amount: 2000 + n, income_account_id: income, person_id: existing },
+          input:
+            n === 0
+              ? { amount: 2000, money_account_id: cash, person_id: existing }
+              : { amount: 2000 + n, income_account_id: income, person_id: existing },
         });
         await syncB.run();
       }
@@ -464,12 +424,8 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
       await syncA.run();
       expect(storeA.getSnapshot().outbox).toEqual([]);
       expect(storeB.getSnapshot().outbox).toEqual([]);
-      const server = await a.client
-        .from("entries")
-        .select("*,lines:entry_lines(*)")
-        .eq("org_id", org);
-      if (server.error)
-        throw new Error(`Server entry read failed: ${server.error.code}`);
+      const server = await a.client.from("entries").select("*,lines:entry_lines(*)").eq("org_id", org);
+      if (server.error) throw new Error(`Server entry read failed: ${server.error.code}`);
       const lineKey = (
         entry: string,
         l: {
@@ -480,19 +436,10 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
           debit: number;
           credit: number;
         },
-      ) =>
-        JSON.stringify([
-          entry,
-          l.account_id,
-          l.person_id,
-          l.item_id,
-          l.qtyMilli,
-          l.debit,
-          l.credit,
-        ]);
+      ) => JSON.stringify([entry, l.account_id, l.person_id, l.item_id, l.qtyMilli, l.debit, l.credit]);
       const serverLines = (server.data as ServerEntry[])
-        .flatMap((e) =>
-          e.lines.map((l) =>
+        .flatMap(e =>
+          e.lines.map(l =>
             lineKey(e.id, {
               ...l,
               qtyMilli: l.qty === null ? null : parseQty(String(l.qty)),
@@ -504,11 +451,9 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
         expect(book.entries.get(sale.id)?.amount).toBe(55000);
         expect(book.entries.get(sale.id)?.memo).toBe("Offline sale edit");
         expect(book.entries.get(sale.id)?.edit_version).toBe(sale.edit_version + 1);
-        expect(
-          [...book.lines]
-            .flatMap(([entry, lines]) => lines.map((l) => lineKey(entry, l)))
-            .sort(),
-        ).toEqual(serverLines);
+        expect([...book.lines].flatMap(([entry, lines]) => lines.map(l => lineKey(entry, l))).sort()).toEqual(
+          serverLines,
+        );
         expect(accountBalances(book, "2020-12-31")).toEqual(
           await call(a.client, "account_balances", {
             p_org: org,
@@ -541,59 +486,25 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
           'stock',(select jsonb_agg(to_jsonb(r)) from public.stock_on_hand('${org}','2020-12-31') r),
           'stock_card',(select jsonb_agg(to_jsonb(r)) from public.stock_card('${org}','${item.id}','2020-01-01','2020-12-31') r));`;
       const reports = (database: string) =>
-        docker(
-          [
-            "psql",
-            "-U",
-            "postgres",
-            "-d",
-            database,
-            "-v",
-            "ON_ERROR_STOP=1",
-            "-Atq",
-          ],
-          sql,
-        ).trim();
+        docker(["psql", "-U", "postgres", "-d", database, "-v", "ON_ERROR_STOP=1", "-Atq"], sql).trim();
       const before = reports("postgres"),
         dumpPath = "/tmp/shop-pro-v2-live.dump",
         restored = `shop_pro_v2_restore_${Date.now()}`;
       const startDump = performance.now();
-      docker([
-        "pg_dump",
-        "-U",
-        "supabase_admin",
-        "-d",
-        "postgres",
-        "-Fc",
-        "-f",
-        dumpPath,
-      ]);
+      docker(["pg_dump", "-U", "supabase_admin", "-d", "postgres", "-Fc", "-f", dumpPath]);
       const dumpMs = performance.now() - startDump;
       docker(["createdb", "-U", "supabase_admin", "-T", "template0", restored]);
       // This is a fresh database: a cleanup pass would DROP POLICY on tables
       // that do not exist. Preserve all owners, grants and RLS from the dump.
       const startRestore = performance.now();
-      docker([
-        "pg_restore",
-        "-U",
-        "supabase_admin",
-        "-d",
-        restored,
-        "--exit-on-error",
-        dumpPath,
-      ]);
+      docker(["pg_restore", "-U", "supabase_admin", "-d", restored, "--exit-on-error", dumpPath]);
       const restoreMs = performance.now() - startRestore;
       expect(reports(restored)).toBe(before);
       mkdirSync(".artifacts", { recursive: true });
-      execFileSync(
-        "docker",
-        [
-          "cp",
-          `${container}:${dumpPath}`,
-          resolve(".artifacts/local-live.dump"),
-        ],
-        { stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
-      );
+      execFileSync("docker", ["cp", `${container}:${dumpPath}`, resolve(".artifacts/local-live.dump")], {
+        stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true,
+      });
       const evidence = {
         dumpMs: Math.round(dumpMs),
         restoreMs: Math.round(restoreMs),
@@ -604,10 +515,7 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
         editSucceeded: true,
         reportsIdentical: true,
       };
-      writeFileSync(
-        ".artifacts/restore-timings.json",
-        JSON.stringify(evidence, null, 2),
-      );
+      writeFileSync(".artifacts/restore-timings.json", JSON.stringify(evidence, null, 2));
       console.info(`Restore rehearsal: ${JSON.stringify(evidence)}`);
     } finally {
       syncA.stop();

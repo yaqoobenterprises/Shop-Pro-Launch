@@ -14,20 +14,15 @@ export function Segmented<T extends string>({
 }) {
   return (
     <Tabs.Root
-      value={String(options.findIndex((o) => o.value === value))}
-      onValueChange={(v) => {
+      value={String(options.findIndex(o => o.value === value))}
+      onValueChange={v => {
         const option = options[Number(v)];
         if (option) onValueChange(option.value);
       }}
     >
       <Tabs.List className="segmented" aria-label={label}>
         {options.map((o, i) => (
-          <Tabs.Trigger
-            key={o.value}
-            value={String(i)}
-            className="segment"
-            disabled={disabled}
-          >
+          <Tabs.Trigger key={o.value} value={String(i)} className="segment" disabled={disabled}>
             {o.label}
           </Tabs.Trigger>
         ))}

@@ -72,7 +72,7 @@ it("matches code AND message for every posting validation branch, and rolls back
         patch: { input: { amount: 1, money_account_id: income } },
       },
       { label: "missing money account", patch: { input: { amount: 1 } } },
-      ...[null, "1", 0, -1, 1.5, 100000000000].map((amount) => ({
+      ...[null, "1", 0, -1, 1.5, 100000000000].map(amount => ({
         label: `invalid money ${amount}`,
         patch: { input: { amount, money_account_id: cash } },
       })),
@@ -174,7 +174,7 @@ it("matches code AND message for every posting validation branch, and rolls back
           },
         },
       },
-      ...[null, "1", 0, -1, 0.0001, 10000000].map((qty) => ({
+      ...[null, "1", 0, -1, 0.0001, 10000000].map(qty => ({
         label: `invalid quantity ${qty}`,
         patch: {
           kind: "purchase",
@@ -209,9 +209,7 @@ it("matches code AND message for every posting validation branch, and rolls back
         patch: {
           kind: "sale",
           input: {
-            items: [
-              { item_id: f.item, qty: 9999999.999, unit_price: 99999999999 },
-            ],
+            items: [{ item_id: f.item, qty: 9999999.999, unit_price: 99999999999 }],
             money_account_id: cash,
           },
         },
@@ -300,7 +298,7 @@ it("matches code AND message for every posting validation branch, and rolls back
           input: { account_id: cash, person_id: customer, amount: 1 },
         },
       },
-      ...[undefined, {}, [], Array(61).fill({})].map((lines) => ({
+      ...[undefined, {}, [], Array(61).fill({})].map(lines => ({
         label: `invalid journal lines ${JSON.stringify(lines)?.slice(0, 25)}`,
         patch: { kind: "journal", input: { lines } },
       })),
@@ -373,12 +371,8 @@ it("matches code AND message for every posting validation branch, and rolls back
         },
       },
     ];
-    const compareError = async (
-      draft: Record<string, unknown>,
-      label: string,
-    ) => {
-      let sql: { hint?: string; message?: string } | undefined,
-        ts: EngineError | undefined;
+    const compareError = async (draft: Record<string, unknown>, label: string) => {
+      let sql: { hint?: string; message?: string } | undefined, ts: EngineError | undefined;
       const before = structuredClone([...book.entries]),
         beforeLines = structuredClone([...book.lines]);
       try {
@@ -403,37 +397,22 @@ it("matches code AND message for every posting validation branch, and rolls back
       expect([...book.entries], label).toEqual(before);
       expect([...book.lines], label).toEqual(beforeLines);
     };
-    for (const c of cases)
-      await compareError({ id: uid(), ...base, ...c.patch }, c.label);
+    for (const c of cases) await compareError({ id: uid(), ...base, ...c.patch }, c.label);
     const draft = { id: uid(), ...base } as Draft;
     const e = await rpc<Entry>(f.db, "post_entry", f.org, draft);
     book.post(draft, { no: e.no!, created_at: e.created_at });
-    await compareError(
-      { ...draft, memo: "Different" },
-      "idempotency changed payload",
-    );
+    await compareError({ ...draft, memo: "Different" }, "idempotency changed payload");
     expect(book.post(draft).amount).toBe(1);
     expect((await rpc<Entry>(f.db, "post_entry", f.org, draft)).amount).toBe(1);
-    const close = await rpc<Entry>(
-      f.db,
-      "close_books",
-      f.org,
-      "2020-03-31",
-      uid(),
-    );
+    const close = await rpc<Entry>(f.db, "close_books", f.org, "2020-03-31", uid());
     book.close(close.date, close.id, {
       no: close.no!,
       created_at: close.created_at,
     });
     await compareError({ ...base, id: close.id }, "existing closing entry id");
-    await compareError(
-      { ...base, id: uid(), date: "2020-03-31" },
-      "closed date",
-    );
+    await compareError({ ...base, id: uid(), date: "2020-03-31" }, "closed date");
     expect(cases.length).toBeGreaterThanOrEqual(25);
-    console.info(
-      `${cases.length + 3} invalid drafts match SQL code and message exactly`,
-    );
+    console.info(`${cases.length + 3} invalid drafts match SQL code and message exactly`);
   } finally {
     await f.db.close();
   }

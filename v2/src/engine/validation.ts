@@ -2,29 +2,19 @@ import { parseQty, formatQty } from "../lib/qty";
 import { fail, LIMIT } from "./math";
 export type Json = Record<string, unknown>;
 export function object(value: unknown): Json {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Json)
-    : {};
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Json) : {};
 }
 export function uuid(j: Json, key: string): string | null {
   const v = j[key];
   if (v === null || v === undefined || v === "") return null;
   const text = typeof v === "string" ? v.replace(/^\{(.*)\}$/, "$1") : "";
-  if (!/^[\da-f]{4}(?:-?[\da-f]{4}){7}$/i.test(text))
-    fail("invalid", "Choose a valid record");
+  if (!/^[\da-f]{4}(?:-?[\da-f]{4}){7}$/i.test(text)) fail("invalid", "Choose a valid record");
   const hex = text.replaceAll("-", "").toLowerCase();
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
-export function integer(
-  j: Json,
-  key: string,
-  min = 1,
-  max = LIMIT,
-  message = "Enter an amount",
-): number {
+export function integer(j: Json, key: string, min = 1, max = LIMIT, message = "Enter an amount"): number {
   const n = j[key];
-  if (typeof n !== "number" || !Number.isSafeInteger(n) || n < min || n > max)
-    fail("amount", message);
+  if (typeof n !== "number" || !Number.isSafeInteger(n) || n < min || n > max) fail("amount", message);
   return n;
 }
 export function quantity(j: Json, signed = false): number {
@@ -62,10 +52,7 @@ export function inputFromSql(value: unknown): unknown {
       Object.entries(value).map(([k, v]) => {
         if (k !== "qty") return [k, inputFromSql(v)];
         try {
-          return [
-            "qtyMilli",
-            typeof v === "number" ? parseQty(String(v)) : NaN,
-          ];
+          return ["qtyMilli", typeof v === "number" ? parseQty(String(v)) : NaN];
         } catch {
           return ["qtyMilli", NaN];
         }
@@ -78,9 +65,7 @@ export function inputToSql(value: unknown): unknown {
   if (value !== null && typeof value === "object")
     return Object.fromEntries(
       Object.entries(value).map(([k, v]) =>
-        k === "qtyMilli"
-          ? ["qty", Number(formatQty(v as number))]
-          : [k, inputToSql(v)],
+        k === "qtyMilli" ? ["qty", Number(formatQty(v as number))] : [k, inputToSql(v)],
       ),
     );
   return value;

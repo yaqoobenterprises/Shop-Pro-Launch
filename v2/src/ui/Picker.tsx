@@ -43,7 +43,8 @@ export function Picker({
   ButtonHTMLAttributes<HTMLButtonElement>,
   "aria-invalid" | "aria-describedby" | "aria-labelledby" | "className"
 >) {
-  const [open, setOpen] = useState(false), selected = options.find((o) => o.value === value);
+  const [open, setOpen] = useState(false),
+    selected = options.find(o => o.value === value);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
@@ -55,23 +56,27 @@ export function Picker({
           disabled={disabled}
           aria-label={display ? `${display}: ${label}` : selected ? `${label}: ${selected.label}` : label}
         >
-          {display ? <span className="pick-val">{display}</span> : selected ? <>
-            {selected.icon}<span className="pick-val">{selected.label}</span>
-            {showMeta && selected.meta && <span className="pick-meta">{selected.meta}</span>}
-          </> : <span className="pick-ph">{placeholder ?? label}</span>}
+          {display ? (
+            <span className="pick-val">{display}</span>
+          ) : selected ? (
+            <>
+              {selected.icon}
+              <span className="pick-val">{selected.label}</span>
+              {showMeta && selected.meta && <span className="pick-meta">{selected.meta}</span>}
+            </>
+          ) : (
+            <span className="pick-ph">{placeholder ?? label}</span>
+          )}
           <ChevronDown aria-hidden="true" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content className="popover picker-popover" align="start" sideOffset={4}>
           <Command loop>
-            <Command.Input
-              aria-label={`Search ${label.toLowerCase()}`}
-              placeholder="Search"
-            />
+            <Command.Input aria-label={`Search ${label.toLowerCase()}`} placeholder="Search" />
             <Command.List>
               <Command.Empty>No matches</Command.Empty>
-              {options.map((o) => (
+              {options.map(o => (
                 <Command.Item
                   key={o.value}
                   value={`${o.label} ${o.meta ?? ""}`}
@@ -81,13 +86,25 @@ export function Picker({
                     setOpen(false);
                   }}
                 >
-                  {o.icon}<span className="pick-option">{o.label}</span>
+                  {o.icon}
+                  <span className="pick-option">{o.label}</span>
                   <span className="meta">{o.meta}</span>
                 </Command.Item>
               ))}
             </Command.List>
           </Command>
-          {onAdd && <button type="button" className="button ghost" onClick={() => { setOpen(false); onAdd(); }}>{addLabel ?? "Add new"}</button>}
+          {onAdd && (
+            <button
+              type="button"
+              className="button ghost"
+              onClick={() => {
+                setOpen(false);
+                onAdd();
+              }}
+            >
+              {addLabel ?? "Add new"}
+            </button>
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

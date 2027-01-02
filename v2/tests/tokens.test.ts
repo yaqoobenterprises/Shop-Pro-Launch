@@ -12,13 +12,11 @@ it.each([
   "text-[16px]",
   "rounded-[10px]",
   "font-[700]",
-])("token gate rejects %s", (source) => {
+])("token gate rejects %s", source => {
   expect(violations(source).length).toBeGreaterThan(0);
 });
 it("token gate accepts design values, tokens and human entry numbers", () => {
-  expect(
-    violations(
-      "font-size:14px;border-radius:8px;font-weight:600;color:var(--ink); Entry #482",
-    ),
-  ).toEqual([]);
+  expect(violations("font-size:14px;border-radius:8px;font-weight:600;color:var(--ink); Entry #482")).toEqual(
+    [],
+  );
 });

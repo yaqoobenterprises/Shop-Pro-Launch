@@ -25,15 +25,7 @@ import { BarChart } from "../ui/BarChart";
 import { LineChart } from "../ui/LineChart";
 import { Donut } from "../ui/Donut";
 import { CommandPalette, type CommandItem } from "../ui/CommandPalette";
-const states = [
-  "Default",
-  "Hover",
-  "Focus",
-  "Disabled",
-  "Loading",
-  "Error",
-  "Empty",
-] as const;
+const states = ["Default", "Hover", "Focus", "Disabled", "Loading", "Error", "Empty"] as const;
 const chartRows = [
   { label: "Mon", income: 5295000, expense: 3200000 },
   { label: "Tue", income: 3600000, expense: 2800000 },
@@ -86,12 +78,7 @@ export default function UiPage() {
     loading = state === "Loading",
     empty = state === "Empty",
     error = state === "Error";
-  const stateClass =
-    state === "Hover"
-      ? "forced-hover"
-      : state === "Focus"
-        ? "forced-focus"
-        : "";
+  const stateClass = state === "Hover" ? "forced-hover" : state === "Focus" ? "forced-focus" : "";
   const content = (children: ReactNode) =>
     loading ? (
       <div className="stack">
@@ -168,9 +155,7 @@ export default function UiPage() {
           <div className="kit-title">
             <div className="meta">DEVELOPMENT / COMPONENTS</div>
             <h1>UI kit</h1>
-            <p className="meta">
-              The building blocks of a quieter business day.
-            </p>
+            <p className="meta">The building blocks of a quieter business day.</p>
           </div>
           <div className="row">
             <CommandPalette items={empty ? [] : commands} disabled={disabled} />
@@ -190,17 +175,13 @@ export default function UiPage() {
           <Segmented
             label="Preview state"
             value={state}
-            options={states.map((value) => ({ value, label: value }))}
+            options={states.map(value => ({ value, label: value }))}
             onValueChange={setState}
           />
           <span className="meta">Onest · 4-point spacing · CSS motion</span>
         </div>
         {error && (
-          <p
-            role="alert"
-            className="error"
-            style={{ marginBottom: "var(--space-4)" }}
-          >
+          <p role="alert" className="error" style={{ marginBottom: "var(--space-4)" }}>
             Books are closed through 30 Sep 2026
           </p>
         )}
@@ -208,22 +189,13 @@ export default function UiPage() {
           <Card title="Type">
             <div className="figure number">Rs 52,950</div>
             <p>Kashif Property Dealer</p>
-            <span className="meta">
-              Figures first. Short labels. Tabular numbers.
-            </span>
+            <span className="meta">Figures first. Short labels. Tabular numbers.</span>
           </Card>
           <Card title="Palette">
             <div className="swatches">
-              {["--ink", "--ink-2", "--accent", "--surface-3", "--neg"].map(
-                (token) => (
-                  <span
-                    key={token}
-                    className="swatch"
-                    style={{ background: `var(${token})` }}
-                    title={token}
-                  />
-                ),
-              )}
+              {["--ink", "--ink-2", "--accent", "--surface-3", "--neg"].map(token => (
+                <span key={token} className="swatch" style={{ background: `var(${token})` }} title={token} />
+              ))}
             </div>
             <p className="meta" style={{ marginTop: "var(--space-3)" }}>
               Neutral surfaces. Purposeful colour.
@@ -277,20 +249,14 @@ export default function UiPage() {
             </Story>
             <Story name="Field / Input / Select">
               <div className="demo-controls">
-                <Field
-                  label="Business name"
-                  error={error ? "Enter a business name" : undefined}
-                >
+                <Field label="Business name" error={error ? "Enter a business name" : undefined}>
                   <Input
                     disabled={disabled}
                     defaultValue={empty ? "" : "Kashif Property Dealer"}
                     className={stateClass}
                   />
                 </Field>
-                <Field
-                  label="Entry type"
-                  error={error ? "Choose an entry type" : undefined}
-                >
+                <Field label="Entry type" error={error ? "Choose an entry type" : undefined}>
                   <Select
                     disabled={disabled}
                     defaultValue="sale"
@@ -309,10 +275,7 @@ export default function UiPage() {
             </Story>
             <Story name="AmountInput">
               <div className="stack">
-                <Field
-                  label="Amount"
-                  error={error ? "Enter an amount" : undefined}
-                >
+                <Field label="Amount" error={error ? "Enter an amount" : undefined}>
                   <AmountInput
                     value={empty ? undefined : amount}
                     disabled={disabled || loading}
@@ -320,18 +283,21 @@ export default function UiPage() {
                     className={stateClass}
                   />
                 </Field>
-                <span className="meta number">
-                  {formatMoney(amount, { rs: true })}
-                </span>
-                <Field label="Calculator expression" error={error ? "Enter an amount" : undefined}><AmountInput textValue={expression} onTextChange={setExpression} onValueChange={() => {}} disabled={disabled || loading} className={stateClass} /></Field>
+                <span className="meta number">{formatMoney(amount, { rs: true })}</span>
+                <Field label="Calculator expression" error={error ? "Enter an amount" : undefined}>
+                  <AmountInput
+                    textValue={expression}
+                    onTextChange={setExpression}
+                    onValueChange={() => {}}
+                    disabled={disabled || loading}
+                    className={stateClass}
+                  />
+                </Field>
               </div>
             </Story>
             <Story name="Picker">
               <div className="stack">
-                <Field
-                  label="Customer"
-                  error={error ? "Choose a customer" : undefined}
-                >
+                <Field label="Customer" error={error ? "Choose a customer" : undefined}>
                   <Picker
                     addLabel="New person"
                     onAdd={() => toast("Add person selected")}
@@ -363,10 +329,7 @@ export default function UiPage() {
                     onValueChange={setPerson}
                   />
                 </Field>
-                <Field
-                  label="Account"
-                  error={error ? "Choose an account" : undefined}
-                >
+                <Field label="Account" error={error ? "Choose an account" : undefined}>
                   <Picker
                     label="Choose account"
                     disabled={disabled}
@@ -394,24 +357,12 @@ export default function UiPage() {
             </Story>
             <Story name="DateInput / PeriodPicker">
               <div className="demo-controls">
-                <Field
-                  label="Entry date"
-                  error={error ? "Choose a date" : undefined}
-                >
-                  <DateInput
-                    value={date}
-                    onValueChange={setDate}
-                    disabled={disabled}
-                  />
+                <Field label="Entry date" error={error ? "Choose a date" : undefined}>
+                  <DateInput value={date} onValueChange={setDate} disabled={disabled} />
                 </Field>
                 <header className="row spread" data-period-header>
                   <h3>Daily book</h3>
-                  <PeriodPicker
-                    allDates
-                    value={period}
-                    onValueChange={setPeriod}
-                    disabled={disabled}
-                  />
+                  <PeriodPicker allDates value={period} onValueChange={setPeriod} disabled={disabled} />
                 </header>
               </div>
             </Story>
@@ -420,9 +371,7 @@ export default function UiPage() {
                 <Segmented
                   label="Entry filter"
                   value={segment}
-                  options={["All entries", "Money in", "Money out"].map(
-                    (value) => ({ value, label: value }),
-                  )}
+                  options={["All entries", "Money in", "Money out"].map(value => ({ value, label: value }))}
                   onValueChange={setSegment}
                   disabled={disabled}
                 />,
@@ -462,10 +411,7 @@ export default function UiPage() {
           </div>
           <div className="kit-grid" style={{ marginTop: "var(--space-4)" }}>
             <div data-component="Card">
-              <Card
-                title="Cash in hand"
-                action={<a href="#data">View ledger</a>}
-              >
+              <Card title="Cash in hand" action={<a href="#data">View ledger</a>}>
                 {content(
                   <>
                     <strong className="figure number">
@@ -479,12 +425,8 @@ export default function UiPage() {
             <Story name="Avatar / Badge">
               <div className="stack">
                 <div className="row">
-                  {([24, 32, 40] as const).map((size) => (
-                    <Avatar
-                      key={size}
-                      name="Kashif Property Dealer"
-                      size={size}
-                    />
+                  {([24, 32, 40] as const).map(size => (
+                    <Avatar key={size} name="Kashif Property Dealer" size={size} />
                   ))}
                   <span>Kashif Property Dealer</span>
                 </div>
@@ -503,10 +445,7 @@ export default function UiPage() {
             <Card
               title="Recent entries"
               action={
-                <button
-                  className="button ghost sm"
-                  onClick={() => setLarge((v) => !v)}
-                >
+                <button className="button ghost sm" onClick={() => setLarge(v => !v)}>
                   {large ? "Show sample" : "Show 240 rows"}
                 </button>
               }
@@ -532,14 +471,10 @@ export default function UiPage() {
                       key: "amount",
                       label: "Amount (Rs)",
                       numeric: true,
-                      render: (r) => formatMoney(r.amount, { sign: true }),
+                      render: r => formatMoney(r.amount, { sign: true }),
                     },
                   ]}
-                  onRowClick={
-                    disabled
-                      ? undefined
-                      : (r) => toast(`Entry #${r.id} selected`)
-                  }
+                  onRowClick={disabled ? undefined : r => toast(`Entry #${r.id} selected`)}
                 />,
               )}
             </Card>
@@ -551,12 +486,8 @@ export default function UiPage() {
             <span className="meta">03 / The shape of the business</span>
           </div>
           <div className="kit-grid">
-            <Story name="BarChart">
-              {content(<BarChart rows={empty ? [] : chartRows} />)}
-            </Story>
-            <Story name="LineChart">
-              {content(<LineChart rows={empty ? [] : chartRows} />)}
-            </Story>
+            <Story name="BarChart">{content(<BarChart rows={empty ? [] : chartRows} />)}</Story>
+            <Story name="LineChart">{content(<LineChart rows={empty ? [] : chartRows} />)}</Story>
             <Story name="Donut">
               {content(
                 <Donut
@@ -565,7 +496,11 @@ export default function UiPage() {
                     empty
                       ? []
                       : [
-                          { label: "Receivable", paisa: 5295000, onSelect: () => toast("Receivable selected") },
+                          {
+                            label: "Receivable",
+                            paisa: 5295000,
+                            onSelect: () => toast("Receivable selected"),
+                          },
                           { label: "Payable", paisa: 2850000, onSelect: () => toast("Payable selected") },
                         ]
                   }
@@ -588,7 +523,7 @@ export default function UiPage() {
               <div className="stack">
                 <p className="meta">Entry #482 · Kashif Property Dealer</p>
                 <div className="row">
-                  {(["md", "lg"] as const).map((size) => (
+                  {(["md", "lg"] as const).map(size => (
                     <Drawer
                       key={size}
                       size={size}
@@ -596,19 +531,13 @@ export default function UiPage() {
                       description="Kashif Property Dealer"
                       trigger={
                         <Button disabled={disabled}>
-                          Open {size === "md" ? "480" : "720"} drawer{" "}
-                          <ArrowUpRight />
+                          Open {size === "md" ? "480" : "720"} drawer <ArrowUpRight />
                         </Button>
                       }
                       footer={
                         <>
-                          <Button onClick={() => toast("Entry kept")}>
-                            Keep entry
-                          </Button>
-                          <Button
-                            variant="primary"
-                            onClick={() => toast("Entry updated")}
-                          >
+                          <Button onClick={() => toast("Entry kept")}>Keep entry</Button>
+                          <Button variant="primary" onClick={() => toast("Entry updated")}>
                             Save entry
                           </Button>
                         </>
@@ -616,10 +545,7 @@ export default function UiPage() {
                     >
                       <div className="stack">
                         <Field label="Amount">
-                          <AmountInput
-                            value={amount}
-                            onValueChange={setAmount}
-                          />
+                          <AmountInput value={amount} onValueChange={setAmount} />
                         </Field>
                         <Field label="Note">
                           <Input defaultValue="Payment received" />
@@ -635,9 +561,7 @@ export default function UiPage() {
                 <Dialog
                   title="Delete entry #482?"
                   description="This removes the entry from your books. You can restore it later."
-                  trigger={
-                    <Button disabled={disabled}>Confirm deletion</Button>
-                  }
+                  trigger={<Button disabled={disabled}>Confirm deletion</Button>}
                   footer={
                     <Button
                       variant="danger"
@@ -668,11 +592,7 @@ export default function UiPage() {
             <Story name="Menu">
               <Menu
                 trigger={
-                  <Button
-                    disabled={disabled}
-                    iconOnly
-                    aria-label="Entry actions"
-                  >
+                  <Button disabled={disabled} iconOnly aria-label="Entry actions">
                     <MoreHorizontal />
                   </Button>
                 }
@@ -700,8 +620,7 @@ export default function UiPage() {
             </Story>
             <Story name="CommandPalette">
               <p className="meta">
-                Use the Search button or Ctrl K. Pages, people, accounts, items
-                and entries share one search.
+                Use the Search button or Ctrl K. Pages, people, accounts, items and entries share one search.
               </p>
             </Story>
           </div>
@@ -739,9 +658,7 @@ export default function UiPage() {
                 action={
                   <Button
                     disabled={disabled}
-                    onClick={() =>
-                      document.getElementById("controls")?.scrollIntoView()
-                    }
+                    onClick={() => document.getElementById("controls")?.scrollIntoView()}
                   >
                     Add entry
                   </Button>
@@ -768,9 +685,7 @@ export default function UiPage() {
         </footer>
       </main>
       <div className="phone-action">
-        <Button
-          onClick={() => document.getElementById("controls")?.scrollIntoView()}
-        >
+        <Button onClick={() => document.getElementById("controls")?.scrollIntoView()}>
           <Plus />
           New entry
         </Button>

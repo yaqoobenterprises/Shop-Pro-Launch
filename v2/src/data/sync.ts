@@ -1,5 +1,13 @@
 import { inputFromSql, inputToSql, object } from "../engine/validation";
-import { applyPage, contentOf, mergeDetails, persistProjection, rebaseEdit, saveServerEntry, serverEntry } from "./book-store";
+import {
+  applyPage,
+  contentOf,
+  mergeDetails,
+  persistProjection,
+  rebaseEdit,
+  saveServerEntry,
+  serverEntry,
+} from "./book-store";
 import { heldItems, ordered, target } from "./outbox";
 import { appError, AppError } from "./supabase";
 import { Status } from "./status";
@@ -11,8 +19,7 @@ const backoff = [1000, 2000, 5000, 10000, 30000];
 /** After this many saves in a row the app reads back what else they changed. At the end of the queue it always does. */
 const READ_BACK = 25;
 async function exclusive(name: string, action: () => Promise<void>) {
-  if (typeof navigator !== "undefined" && navigator.locks)
-    return navigator.locks.request(name, action);
+  if (typeof navigator !== "undefined" && navigator.locks) return navigator.locks.request(name, action);
   const previous = tails.get(name) ?? Promise.resolve(),
     next = previous.catch(() => {}).then(action);
   tails.set(name, next);
@@ -33,16 +40,29 @@ export interface SyncOptions {
  *  session first (options.ready), and pauses if the person has to sign in again. Never mark it "not saved". */
 const authCodes = new Set(["auth", "PGRST301", "PGRST302", "PGRST303"]);
 function transient(e: AppError): AppError {
-  if (e.retryable || !(authCodes.has(e.code) || /jwt|token (is )?expired|not authenticated/i.test(e.message))) return e;
+  if (e.retryable || !(authCodes.has(e.code) || /jwt|token (is )?expired|not authenticated/i.test(e.message)))
+    return e;
   return new AppError("auth", "Your sign-in is being renewed. Entries will sync after it.", true);
 }
 /** Puts a waiting edit on top of the entry as the server has it now. Fields only another device changed are
  *  taken from the server. If both changed the same field the edit stops for review and nothing is overwritten. */
 function mergeEdit(item: OutboxItem | undefined, row: ServerEntry | null | undefined): boolean {
   if (!item?.base || item.fn !== "update_entry" || !row || row.deleted_at) return false;
-  const p = object(item.args.p), now = contentOf(serverEntry(row));
-  const { draft, clash } = rebaseEdit(item.base, item.base, contentOf({ date: String(p.date), memo: String(p.memo ?? ""), input: inputFromSql(p.input) }), now);
-  item.args.p = { ...p, date: draft.date, memo: draft.memo, input: inputToSql(draft.input), version: row.edit_version };
+  const p = object(item.args.p),
+    now = contentOf(serverEntry(row));
+  const { draft, clash } = rebaseEdit(
+    item.base,
+    item.base,
+    contentOf({ date: String(p.date), memo: String(p.memo ?? ""), input: inputFromSql(p.input) }),
+    now,
+  );
+  item.args.p = {
+    ...p,
+    date: draft.date,
+    memo: draft.memo,
+    input: inputToSql(draft.input),
+    version: row.edit_version,
+  };
   item.base = now;
   delete item.retry_at;
   if (clash) {
@@ -55,7 +75,11 @@ function mergeEdit(item: OutboxItem | undefined, row: ServerEntry | null | undef
   return clash;
 }
 const detailRow = (state: LocalState, item: OutboxItem | undefined) =>
-  item?.fn === "save_person" ? state.people.find((r) => r.id === target(item)) : item?.fn === "save_item" ? state.items.find((r) => r.id === target(item)) : undefined;
+  item?.fn === "save_person"
+    ? state.people.find(r => r.id === target(item))
+    : item?.fn === "save_item"
+      ? state.items.find(r => r.id === target(item))
+      : undefined;
 export class Sync {
   readonly status = new Status();
   private online: () => boolean;
@@ -81,25 +105,15 @@ export class Sync {
     private transport: Transport,
     private options: SyncOptions = {},
   ) {
-    this.online =
-      options.online ??
-      (() => typeof navigator === "undefined" || navigator.onLine);
+    this.online = options.online ?? (() => typeof navigator === "undefined" || navigator.onLine);
     this.visible =
-      options.visible ??
-      (() =>
-        typeof document === "undefined" ||
-        document.visibilityState === "visible");
+      options.visible ?? (() => typeof document === "undefined" || document.visibilityState === "visible");
     this.now = options.now ?? Date.now;
     this.unsubscribe = store.subscribe(() => this.refreshStatus());
     this.refreshStatus();
   }
   private refreshStatus() {
-    this.status.update(
-      this.store.getSnapshot(),
-      this.online() && !this.unavailable,
-      this.busy,
-      this.reached,
-    );
+    this.status.update(this.store.getSnapshot(), this.online() && !this.unavailable, this.busy, this.reached);
   }
   private trigger = () => {
     void this.run().catch(() => {
@@ -109,9 +123,7 @@ export class Sync {
   };
   start() {
     if (this.interval) return;
-    this.events =
-      this.options.events ??
-      (typeof window === "undefined" ? undefined : window);
+    this.events = this.options.events ?? (typeof window === "undefined" ? undefined : window);
     this.events?.addEventListener("online", this.trigger);
     this.events?.addEventListener("focus", this.trigger);
     this.interval = setInterval(() => {
@@ -122,7 +134,7 @@ export class Sync {
   /** Try now, whatever the waiting time after earlier failures. */
   async retryNow(): Promise<void> {
     this.resumeAt = 0;
-    await this.store.update((state) => {
+    await this.store.update(state => {
       for (const i of state.outbox) delete i.retry_at;
     });
     await this.run();
@@ -169,9 +181,8 @@ export class Sync {
         }
         await this.store.reload();
         if (!alive()) return;
-        await this.store.update((state) => {
-          for (const i of state.outbox)
-            if (i.status === "sending") i.status = "queued";
+        await this.store.update(state => {
+          for (const i of state.outbox) if (i.status === "sending") i.status = "queued";
         });
         await this.pull(alive);
         this.reached = true;
@@ -186,9 +197,7 @@ export class Sync {
         while (alive() && this.online()) {
           const state = this.store.getSnapshot(),
             held = heldItems(state.outbox, state);
-          const item = ordered(state.outbox).find(
-            (i) => i.status !== "rejected" && !held.has(i.op_id),
-          );
+          const item = ordered(state.outbox).find(i => i.status !== "rejected" && !held.has(i.op_id));
           if (!item) {
             if (!unread) break;
             // Work added while this reads goes out too.
@@ -202,21 +211,20 @@ export class Sync {
           }
           let sending: OutboxItem | undefined,
             refused = false;
-          await this.store.update((current) => {
-            const i = current.outbox.find((i) => i.op_id === item.op_id);
+          await this.store.update(current => {
+            const i = current.outbox.find(i => i.op_id === item.op_id);
             if (!i || i.status === "rejected") return;
-            if (
-              !i.prepared &&
-              i.after_op_id &&
-              (i.fn === "update_entry" || i.fn === "delete_entry")
-            ) {
+            if (!i.prepared && i.after_op_id && (i.fn === "update_entry" || i.fn === "delete_entry")) {
               const version = current.meta.acknowledgements[i.after_op_id];
               if (version === undefined) return;
-              if (i.fn === "update_entry")
-                i.args.p = { ...object(i.args.p), version };
+              if (i.fn === "update_entry") i.args.p = { ...object(i.args.p), version };
               else i.args.p_version = version;
             }
-            if (!i.prepared && (mergeEdit(i, current.entries.find((r) => r.id === target(i))?.server) || mergeDetails(i, detailRow(current, i)))) {
+            if (
+              !i.prepared &&
+              (mergeEdit(i, current.entries.find(r => r.id === target(i))?.server) ||
+                mergeDetails(i, detailRow(current, i)))
+            ) {
               persistProjection(current);
               refused = true;
               return;
@@ -231,16 +239,12 @@ export class Sync {
           if (!sending || !alive()) break;
           let result: unknown;
           try {
-            result = await this.transport.rpc(
-              sending.fn,
-              sending.args,
-              this.controller.signal,
-            );
+            result = await this.transport.rpc(sending.fn, sending.args, this.controller.signal);
           } catch (error) {
             if (!alive()) return;
             const e = transient(appError(error));
-            await this.store.update((current) => {
-              const i = current.outbox.find((i) => i.op_id === item.op_id);
+            await this.store.update(current => {
+              const i = current.outbox.find(i => i.op_id === item.op_id);
               if (!i) return;
               if (e.retryable) {
                 i.status = "queued";
@@ -258,10 +262,7 @@ export class Sync {
             if (e.retryable) {
               this.unavailable = true;
               this.schedule(
-                this.store
-                  .getSnapshot()
-                  .outbox.find((i) => i.op_id === item.op_id)!.retry_at! -
-                  this.now(),
+                this.store.getSnapshot().outbox.find(i => i.op_id === item.op_id)!.retry_at! - this.now(),
               );
               break;
             }
@@ -269,8 +270,8 @@ export class Sync {
               // A person or an item: read the newer change, then put this one on top of it or stop for review.
               await readBack();
               if (!alive()) return;
-              await this.store.update((current) => {
-                const i = current.outbox.find((i) => i.op_id === item.op_id);
+              await this.store.update(current => {
+                const i = current.outbox.find(i => i.op_id === item.op_id);
                 mergeDetails(i, detailRow(current, i));
                 persistProjection(current);
               });
@@ -278,20 +279,16 @@ export class Sync {
             }
             if (e.code === "conflict") {
               const id = target(sending),
-                row = id
-                  ? await this.transport.entry(
-                      state.meta.orgId,
-                      id,
-                      this.controller.signal,
-                    )
-                  : null;
+                row = id ? await this.transport.entry(state.meta.orgId, id, this.controller.signal) : null;
               if (!alive()) return;
-              await this.store.update((current) => {
+              await this.store.update(current => {
                 if (row) {
                   saveServerEntry(current, row);
-                  mergeEdit(current.outbox.find((i) => i.op_id === item.op_id), row);
-                } else
-                  current.entries = current.entries.filter((e) => e.id !== id);
+                  mergeEdit(
+                    current.outbox.find(i => i.op_id === item.op_id),
+                    row,
+                  );
+                } else current.entries = current.entries.filter(e => e.id !== id);
                 persistProjection(current);
               });
               await readBack();
@@ -300,24 +297,15 @@ export class Sync {
           }
           if (!alive()) return;
           let kept = true;
-          await this.store.update((current) => {
-            current.outbox = current.outbox.filter(
-              (i) => i.op_id !== item.op_id,
-            );
+          await this.store.update(current => {
+            current.outbox = current.outbox.filter(i => i.op_id !== item.op_id);
             const row = object(result);
             if (Array.isArray(row.lines) && typeof row.id === "string") {
               saveServerEntry(current, result as ServerEntry);
-              current.meta.acknowledgements[item.op_id] = (
-                result as ServerEntry
-              ).edit_version;
-            } else if (
-              ["save_person", "save_account", "save_item", "save_bill"].includes(item.fn)
-            ) {
+              current.meta.acknowledgements[item.op_id] = (result as ServerEntry).edit_version;
+            } else if (["save_person", "save_account", "save_item", "save_bill"].includes(item.fn)) {
               if (row.org_id !== current.meta.orgId)
-                throw new AppError(
-                  "sync_scope",
-                  "The server returned another business's data",
-                );
+                throw new AppError("sync_scope", "The server returned another business's data");
               const table =
                 item.fn === "save_person"
                   ? "people"
@@ -326,11 +314,11 @@ export class Sync {
                     : item.fn === "save_bill"
                       ? "bills"
                       : "accounts";
-              const at = current[table].findIndex((v) => v.id === row.id);
+              const at = current[table].findIndex(v => v.id === row.id);
               if (at < 0) (current[table] as unknown[]).push(result);
               else (current[table] as unknown[])[at] = result;
             } else kept = false;
-            const needed = new Set(current.outbox.map((i) => i.after_op_id));
+            const needed = new Set(current.outbox.map(i => i.after_op_id));
             for (const key of Object.keys(current.meta.acknowledgements))
               if (!needed.has(key)) delete current.meta.acknowledgements[key];
             persistProjection(current);
@@ -381,7 +369,7 @@ export class Sync {
       if (!alive()) return;
       if (page.more && page.cursor <= cursor)
         throw new AppError("sync_data", "The sync position did not move");
-      await this.store.update((current) => {
+      await this.store.update(current => {
         applyPage(current, page);
         if (!page.more) current.meta.synced_at = new Date(this.now()).toISOString();
       });

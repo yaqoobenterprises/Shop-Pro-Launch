@@ -6,17 +6,25 @@ export type ChartRow = { label: string; income: number; expense: number };
 export function niceScale(low: number, high: number, target = 4) {
   const raw = Math.max(high - low, 100) / target;
   const magnitude = 10 ** Math.floor(Math.log10(raw));
-  const step = Math.max(100, [1, 2, 2.5, 5, 10].map(n => n * magnitude).find(n => n >= raw)!);
-  const min = Math.floor(low / step) * step, max = Math.ceil(high / step) * step;
+  const step = Math.max(
+    100,
+    [1, 2, 2.5, 5, 10].map(n => n * magnitude).find(n => n >= raw)!,
+  );
+  const min = Math.floor(low / step) * step,
+    max = Math.ceil(high / step) * step;
   const ticks: number[] = [];
   for (let v = min; v <= max + step / 2; v += step) ticks.push(Math.round(v));
   return { min, max, step, ticks };
 }
 function smooth(points: [number, number][]) {
-  return points.map(([x, y], i) => {
-    const previous = points[i - 1];
-    return previous ? `C${(previous[0] + x) / 2} ${previous[1]},${(previous[0] + x) / 2} ${y},${x} ${y}` : `M${x} ${y}`;
-  }).join(" ");
+  return points
+    .map(([x, y], i) => {
+      const previous = points[i - 1];
+      return previous
+        ? `C${(previous[0] + x) / 2} ${previous[1]},${(previous[0] + x) / 2} ${y},${x} ${y}`
+        : `M${x} ${y}`;
+    })
+    .join(" ");
 }
 export function Chart({
   rows,
@@ -27,15 +35,13 @@ export function Chart({
   label?: string;
   mode?: "bar" | "line";
 }) {
-  const hasData = rows.some((r) => r.income || r.expense);
+  const hasData = rows.some(r => r.income || r.expense);
   const container = useRef<HTMLElement>(null),
     [width, setWidth] = useState(580);
   useEffect(() => {
     const node = container.current;
     if (!node) return;
-    const observer = new ResizeObserver(() =>
-      setWidth(node.clientWidth || 580),
-    );
+    const observer = new ResizeObserver(() => setWidth(node.clientWidth || 580));
     observer.observe(node);
     return () => observer.disconnect();
   }, [rows.length, hasData]);
@@ -43,9 +49,9 @@ export function Chart({
     [hot, setHot] = useState<number | null>(null);
   if (!hasData) return <Empty title="No entries in this period" />;
   const { min, max, ticks } = niceScale(
-    Math.min(...rows.flatMap((r) => [r.income, r.expense]), 0),
-    Math.max(...rows.flatMap((r) => [r.income, r.expense]), 100),
-  ),
+      Math.min(...rows.flatMap(r => [r.income, r.expense]), 0),
+      Math.max(...rows.flatMap(r => [r.income, r.expense]), 100),
+    ),
     span = max - min || 1;
   const y = (value: number) => 180 - ((value - min) / span) * 152,
     x = (i: number) => 64 + ((i + 0.5) * (width - 100)) / rows.length;
@@ -54,16 +60,12 @@ export function Chart({
   const barWidth = Math.max(1, Math.min(16, (width - 100) / rows.length / 2 - 2));
   return (
     <figure ref={container} className="chart" style={{ margin: 0 }}>
-      <svg
-        viewBox={`0 0 ${width} 216`}
-        role="group"
-        aria-labelledby={`${id}-title ${id}-summary`}
-      >
+      <svg viewBox={`0 0 ${width} 216`} role="group" aria-labelledby={`${id}-title ${id}-summary`}>
         <title id={`${id}-title`}>{label}</title>
         <desc id={`${id}-summary`}>
           {rows
             .map(
-              (r) =>
+              r =>
                 `${r.label}: income ${formatMoney(r.income, { rs: true })}, expenses ${formatMoney(r.expense, { rs: true })}`,
             )
             .join("; ")}
@@ -71,19 +73,8 @@ export function Chart({
         {ticks.map((value, i) => {
           return (
             <g key={i}>
-              <line
-                className="chart-grid"
-                x1="64"
-                x2={width - 28}
-                y1={y(value)}
-                y2={y(value)}
-              />
-              <text
-                className="chart-axis number"
-                x="56"
-                y={y(value) + 4}
-                textAnchor="end"
-              >
+              <line className="chart-grid" x1="64" x2={width - 28} y1={y(value)} y2={y(value)} />
+              <text className="chart-axis number" x="56" y={y(value) + 4} textAnchor="end">
                 {Math.round(value / 100).toLocaleString("en-US")}
               </text>
             </g>
@@ -125,7 +116,10 @@ export function Chart({
                 />
               ))}
             <text x={x(i)} y="206" textAnchor="middle" className="chart-axis">
-              {i === rows.length - 1 || (i % labelEvery === 0 && rows.length - 1 - i >= Math.ceil(labelEvery / 2)) ? r.label : ""}
+              {i === rows.length - 1 ||
+              (i % labelEvery === 0 && rows.length - 1 - i >= Math.ceil(labelEvery / 2))
+                ? r.label
+                : ""}
             </text>
             <rect
               className="chart-hit"
@@ -149,9 +143,7 @@ export function Chart({
           <strong>{active.label}</strong>
           <div>Income · {formatMoney(active.income, { rs: true })}</div>
           <div>Expenses · {formatMoney(active.expense, { rs: true })}</div>
-          <div>
-            Net · {formatMoney(active.income - active.expense, { rs: true })}
-          </div>
+          <div>Net · {formatMoney(active.income - active.expense, { rs: true })}</div>
         </div>
       )}
     </figure>

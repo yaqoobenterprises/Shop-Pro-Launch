@@ -4,12 +4,7 @@ import { engineRows } from "./engine-fixture";
 import { Book, type BookRows } from "../src/engine/book";
 import { derive } from "../src/engine/derive";
 import type { Entry, Item } from "../src/engine/types";
-import {
-  accountBalances,
-  ageing,
-  ledger,
-  stockCard,
-} from "../src/engine/reports";
+import { accountBalances, ageing, ledger, stockCard } from "../src/engine/reports";
 
 describe("provisional book mutations and indexed balances", () => {
   let f: Fixture, rows: BookRows;
@@ -52,21 +47,19 @@ describe("provisional book mutations and indexed balances", () => {
     expect(
       b.lines
         .get(r.id)!
-        .filter((l) => l.person_id)
-        .map((l) => l.credit),
+        .filter(l => l.person_id)
+        .map(l => l.credit),
     ).toEqual([100, 50]);
     b.update(r.id, { date: "2020-06-14" });
     expect(
       b.lines
         .get(s.id)!
-        .filter((l) => l.person_id)
-        .map((l) => [l.account_id, l.debit]),
+        .filter(l => l.person_id)
+        .map(l => [l.account_id, l.debit]),
     ).toEqual([[f.byRole.customer_advance, 100]]);
     expect(b.balance(f.byRole.customer_advance!, f.people.customer!)).toBe(-50);
     b.remove(s.id);
-    expect(b.balance(f.byRole.customer_advance!, f.people.customer!)).toBe(
-      -150,
-    );
+    expect(b.balance(f.byRole.customer_advance!, f.people.customer!)).toBe(-150);
     b.restore(s.id);
     expect(b.balance(f.byRole.customer_advance!, f.people.customer!)).toBe(-50);
     b.update(s.id, {
@@ -76,9 +69,7 @@ describe("provisional book mutations and indexed balances", () => {
         money_account_id: f.byRole.cash,
       },
     });
-    expect(b.balance(f.byRole.customer_advance!, f.people.customer!)).toBe(
-      -150,
-    );
+    expect(b.balance(f.byRole.customer_advance!, f.people.customer!)).toBe(-150);
     expect(b.entries.get(s.id)!.pending).toBe(true);
   });
   it("groups a journal's control lines before the running balance check and rolls back all chains", () => {
@@ -167,13 +158,13 @@ describe("provisional book mutations and indexed balances", () => {
     expect(
       b.lines
         .get(last.id)!
-        .filter((l) => l.person_id)
-        .map((l) => l.credit),
+        .filter(l => l.person_id)
+        .map(l => l.credit),
     ).toEqual([50, 150]);
     expect(
       ledger(b, null, f.people.customer!, first.date, first.date)
         .slice(1)
-        .map((l) => l.entry_id),
+        .map(l => l.entry_id),
     ).toEqual([first.id, middle.id, last.id, last.id]);
   });
   it("loads synced lines with an existing pending entry and adds an offline mutation", () => {
@@ -188,16 +179,12 @@ describe("provisional book mutations and indexed balances", () => {
       { no: 1, created_at: "2020-01-01T00:00:00Z" },
     );
     sale(b, "2020-01-02");
-    const entries = [...b.entries.values()].map((e) =>
-      e.id === seed.id ? { ...e, pending: false } : e,
-    );
+    const entries = [...b.entries.values()].map(e => (e.id === seed.id ? { ...e, pending: false } : e));
     const synced = new Book(
       { ...rows, entries, lines: [...b.lines.values()].flat() },
       { today: "2020-12-31" },
     );
-    expect(accountBalances(synced, "2020-12-31")).toEqual(
-      accountBalances(b, "2020-12-31"),
-    );
+    expect(accountBalances(synced, "2020-12-31")).toEqual(accountBalances(b, "2020-12-31"));
     const received = synced.post({
       id: uid(),
       kind: "receive",
@@ -243,8 +230,8 @@ describe("provisional book mutations and indexed balances", () => {
     expect(
       b.lines
         .get(e.id)!
-        .filter((l) => l.item_id)
-        .map((l) => l.credit),
+        .filter(l => l.item_id)
+        .map(l => l.credit),
     ).toEqual([1, 0]);
     expect(b.stock(f.item)).toMatchObject({ qtyMilli: 0, value: 0 });
     const recalculated = derive(b, e);
@@ -255,38 +242,20 @@ describe("provisional book mutations and indexed balances", () => {
   it("locks all four mutations, rejects conflicts/kind changes, reopens and handles missing entries", () => {
     const b = fresh(),
       s = sale(b);
-    expect(() => b.update(s.id, { version: 999 })).toThrow(
-      expect.objectContaining({ code: "conflict" }),
-    );
-    expect(() => b.update(s.id, { kind: "purchase" })).toThrow(
-      expect.objectContaining({ code: "kind" }),
-    );
+    expect(() => b.update(s.id, { version: 999 })).toThrow(expect.objectContaining({ code: "conflict" }));
+    expect(() => b.update(s.id, { kind: "purchase" })).toThrow(expect.objectContaining({ code: "kind" }));
     const c = b.close(s.date, uid());
-    for (const action of [
-      () => sale(b),
-      () => b.update(s.id, {}),
-      () => b.remove(s.id),
-    ])
+    for (const action of [() => sale(b), () => b.update(s.id, {}), () => b.remove(s.id)])
       expect(action).toThrow(expect.objectContaining({ code: "date_locked" }));
-    expect(() => b.update(c.id, {})).toThrow(
-      expect.objectContaining({ code: "locked" }),
-    );
+    expect(() => b.update(c.id, {})).toThrow(expect.objectContaining({ code: "locked" }));
     b.reopen();
     b.remove(s.id);
     b.close(s.date, uid());
-    expect(() => b.restore(s.id)).toThrow(
-      expect.objectContaining({ code: "date_locked" }),
-    );
+    expect(() => b.restore(s.id)).toThrow(expect.objectContaining({ code: "date_locked" }));
     b.reopen();
     b.restore(s.id);
-    expect(() => b.reopen()).toThrow(
-      expect.objectContaining({ code: "not_closed" }),
-    );
-    for (const action of [
-      () => b.update(uid(), {}),
-      () => b.remove(uid()),
-      () => b.restore(uid()),
-    ])
+    expect(() => b.reopen()).toThrow(expect.objectContaining({ code: "not_closed" }));
+    for (const action of [() => b.update(uid(), {}), () => b.remove(uid()), () => b.restore(uid())])
       expect(action).toThrow(expect.objectContaining({ code: "not_found" }));
   });
   it("rolls back a mutation after rebuilding dependent journals and allows existing archived references", () => {
@@ -320,9 +289,7 @@ describe("provisional book mutations and indexed balances", () => {
     const entries = structuredClone([...b.entries]),
       lines = structuredClone([...b.lines]),
       balances = accountBalances(b, "2020-12-31");
-    expect(() => b.remove(opening.id)).toThrow(
-      expect.objectContaining({ code: "below_zero" }),
-    );
+    expect(() => b.remove(opening.id)).toThrow(expect.objectContaining({ code: "below_zero" }));
     expect([...b.entries]).toEqual(entries);
     expect([...b.lines]).toEqual(lines);
     expect(accountBalances(b, "2020-12-31")).toEqual(balances);
@@ -338,9 +305,7 @@ describe("provisional book mutations and indexed balances", () => {
         },
       }).amount,
     ).toBe(200);
-    expect(() => sale(b)).toThrow(
-      expect.objectContaining({ code: "archived" }),
-    );
+    expect(() => sale(b)).toThrow(expect.objectContaining({ code: "archived" }));
   });
   it("keeps originals and results isolated, detects missing setup, and checks report arguments", () => {
     const b = fresh(),
@@ -349,9 +314,7 @@ describe("provisional book mutations and indexed balances", () => {
     expect(b.entries.get(e.id)!.amount).toBe(100);
     expect(rows.entries).toBeUndefined();
     const empty = new Book({ ...rows, accounts: [] }, { today: "2020-12-31" });
-    expect(() => empty.roleAccount("cash")).toThrow(
-      expect.objectContaining({ code: "setup" }),
-    );
+    expect(() => empty.roleAccount("cash")).toThrow(expect.objectContaining({ code: "setup" }));
     expect(() => ledger(b, uid(), null, "2020-01-01", "2020-12-31")).toThrow(
       expect.objectContaining({ code: "account" }),
     );
@@ -361,9 +324,7 @@ describe("provisional book mutations and indexed balances", () => {
     expect(() => ledger(b, null, uid(), "2020-01-01", "2020-12-31")).toThrow(
       expect.objectContaining({ code: "person" }),
     );
-    expect(() => ageing(b, "cash", "2020-12-31")).toThrow(
-      expect.objectContaining({ code: "account" }),
-    );
+    expect(() => ageing(b, "cash", "2020-12-31")).toThrow(expect.objectContaining({ code: "account" }));
     expect(() => stockCard(b, uid(), "2020-01-01", "2020-12-31")).toThrow(
       expect.objectContaining({ code: "item" }),
     );
@@ -424,7 +385,7 @@ describe("provisional book mutations and indexed balances", () => {
       times.push(performance.now() - start);
     }
     console.info(
-      `20,000 entries, 200 dependent stock entries, backdated edit ms: ${times.map((t) => t.toFixed(2)).join(", ")}`,
+      `20,000 entries, 200 dependent stock entries, backdated edit ms: ${times.map(t => t.toFixed(2)).join(", ")}`,
     );
     expect(Math.max(...times)).toBeLessThanOrEqual(50);
     expect(b.entries.size).toBe(20000);

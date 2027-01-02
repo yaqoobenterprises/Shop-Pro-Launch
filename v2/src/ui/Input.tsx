@@ -12,8 +12,10 @@ export function SearchInput({
   className = "",
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; placeholder: string }) {
-  return <span className={`search-input ${className}`}>
-    <Search aria-hidden="true" />
-    <input type="search" autoComplete="off" spellCheck={false} {...props} className="input" />
-  </span>;
+  return (
+    <span className={`search-input ${className}`}>
+      <Search aria-hidden="true" />
+      <input type="search" autoComplete="off" spellCheck={false} {...props} className="input" />
+    </span>
+  );
 }

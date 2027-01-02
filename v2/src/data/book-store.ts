@@ -8,35 +8,24 @@ import { businessDay, carry, persistProjection, project, serverEntry, upsert } f
 import { nextCreatedAt, ordered, target } from "./outbox";
 import { AppError } from "./supabase";
 import type { LocalStore } from "./store";
-import type {
-  EditBase,
-  LocalState,
-  OutboxItem,
-  PullPage,
-  ServerEntry,
-  WriteFunction,
-} from "./types";
+import type { EditBase, LocalState, OutboxItem, PullPage, ServerEntry, WriteFunction } from "./types";
 
 /** Where each saved entry stands in the list, so a page of 500 does not search it 500 times. */
 const places = (state: LocalState) => new Map(state.entries.map((r, at) => [r.id, at]));
 export function saveServerEntry(state: LocalState, row: ServerEntry, at = places(state)) {
   if (
     row.org_id !== state.meta.orgId ||
-    row.lines.some(
-      (l) => l.org_id !== state.meta.orgId || l.entry_id !== row.id,
-    )
+    row.lines.some(l => l.org_id !== state.meta.orgId || l.entry_id !== row.id)
   )
-    throw new AppError(
-      "sync_scope",
-      "The server returned another business's data",
-    );
+    throw new AppError("sync_scope", "The server returned another business's data");
   serverEntry(row);
   for (const l of row.lines) {
     safe(l.debit);
     safe(l.credit);
     if (l.qty !== null) parseQty(String(l.qty));
   }
-  const place = at.get(row.id) ?? state.entries.length, old = state.entries[place];
+  const place = at.get(row.id) ?? state.entries.length,
+    old = state.entries[place];
   if (old?.server && old.server.version > row.version) return;
   state.entries[place] = { ...old, id: row.id, server: row };
   at.set(row.id, place);
@@ -52,11 +41,8 @@ export function applyPage(state: LocalState, page: PullPage) {
     throw new AppError("sync_data", "The server returned an invalid sync page");
   const bills = page.bills ?? [];
   for (const rows of [page.accounts, page.people, page.items, bills, page.entries])
-    if (!Array.isArray(rows) || rows.some((r) => r.org_id !== state.meta.orgId))
-      throw new AppError(
-        "sync_scope",
-        "The server returned another business's data",
-      );
+    if (!Array.isArray(rows) || rows.some(r => r.org_id !== state.meta.orgId))
+      throw new AppError("sync_scope", "The server returned another business's data");
   state.organizations = [page.organization];
   for (const a of page.accounts) upsert(state.accounts, a);
   for (const p of page.people) upsert(state.people, p);
@@ -80,17 +66,24 @@ export function applyPage(state: LocalState, page: PullPage) {
 const requestKey = (value: unknown): string =>
   JSON.stringify(value, (_k, v: unknown) =>
     v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v).sort(([a], [b]) => a.localeCompare(b)),
-        )
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
       : v,
   );
 const same = (a: unknown, b: unknown) => requestKey(a) === requestKey(b);
 export { persistProjection, project, serverEntry } from "./projection";
-export const contentOf = (e: { date: string; memo?: string | null; input: unknown }): EditBase => ({ date: e.date, memo: e.memo ?? "", input: e.input });
+export const contentOf = (e: { date: string; memo?: string | null; input: unknown }): EditBase => ({
+  date: e.date,
+  memo: e.memo ?? "",
+  input: e.input,
+});
 /** Puts the fields a person changed on top of the entry as it is now, leaving everything else as another
  *  device saved it. `form` is what the untouched form would have sent. `clash`: both changed the same field. */
-export function rebaseEdit(base: EditBase, form: EditBase, mine: EditBase, now: EditBase): { draft: EditBase; clash: boolean } {
+export function rebaseEdit(
+  base: EditBase,
+  form: EditBase,
+  mine: EditBase,
+  now: EditBase,
+): { draft: EditBase; clash: boolean } {
   let clash = false;
   const pick = <K extends keyof EditBase>(key: K): EditBase[K] => {
     if (same(mine[key], form[key])) return now[key];
@@ -101,16 +94,21 @@ export function rebaseEdit(base: EditBase, form: EditBase, mine: EditBase, now: 
   return { draft, clash };
 }
 type Details = Record<string, unknown>;
-const pick = (row: Details, keys: string[]): Details => Object.fromEntries(keys.map((k) => [k, row[k] ?? ""]));
+const pick = (row: Details, keys: string[]): Details => Object.fromEntries(keys.map(k => [k, row[k] ?? ""]));
 /** The fields another device changed after this one read them, to something other than what is being saved. */
 const clashes = (was: Details, mine: Details, now: Details) =>
-  Object.keys(was).some((k) => !same(now[k] ?? "", was[k] ?? "") && !same(now[k] ?? "", mine[k] ?? ""));
-const changedElsewhere = (name: unknown) => ({ code: "conflict", message: `${String(name)} was changed on another device`, retryable: false });
+  Object.keys(was).some(k => !same(now[k] ?? "", was[k] ?? "") && !same(now[k] ?? "", mine[k] ?? ""));
+const changedElsewhere = (name: unknown) => ({
+  code: "conflict",
+  message: `${String(name)} was changed on another device`,
+  retryable: false,
+});
 /** Puts a waiting change to a person or an item on top of the record as the server has it now. If both changed
  *  the same field the change stops for review and nothing is overwritten. True when it stopped. */
 export function mergeDetails(item: OutboxItem | undefined, record: { version: number } | undefined): boolean {
   if (!item?.was || !record) return false;
-  const row = record as unknown as Details & { version: number }, p = object(item.args.p);
+  const row = record as unknown as Details & { version: number },
+    p = object(item.args.p);
   // Refused for a newer version that did not arrive: asking again would go round in circles.
   const stuck = item.error?.code === "conflict" && p.version === row.version;
   const stop = stuck || clashes(item.was, p, row);
@@ -129,17 +127,24 @@ export function mergeDetails(item: OutboxItem | undefined, record: { version: nu
 /** Notes the exact request on the pending row a write just made, so the same request sent twice is one entry.
  *  Missing means the write depends on something that was refused. */
 function noteRequest(state: LocalState, id: string, post_request: string | undefined) {
-  const at = state.entries.findIndex((r) => r.id === id);
-  if (at < 0) throw new AppError("review", "Something this entry needs was not saved. Open “not saved” and review it first");
+  const at = state.entries.findIndex(r => r.id === id);
+  if (at < 0)
+    throw new AppError(
+      "review",
+      "Something this entry needs was not saved. Open “not saved” and review it first",
+    );
   if (post_request) state.entries[at] = { ...state.entries[at]!, post_request };
 }
 const recordMaps = ["accounts", "people", "items", "bills", "entries", "lines"] as const;
 /** Gives the new books the old row objects wherever nothing changed, so only what changed is drawn again.
  *  True when nothing changed at all. */
 function reuseRows(previous: Book, next: Book): boolean {
-  let same = previous.today === next.today && JSON.stringify(previous.organization) === JSON.stringify(next.organization);
+  let same =
+    previous.today === next.today &&
+    JSON.stringify(previous.organization) === JSON.stringify(next.organization);
   for (const name of recordMaps) {
-    const old = previous[name] as Map<string, unknown>, fresh = next[name] as Map<string, unknown>;
+    const old = previous[name] as Map<string, unknown>,
+      fresh = next[name] as Map<string, unknown>;
     if (old.size !== fresh.size) same = false;
     const order = name === "lines" ? undefined : old.keys();
     for (const [id, row] of fresh) {
@@ -178,7 +183,8 @@ export class BookStore extends Atom<Book | null> {
     return this.getSnapshot()?.today ?? "";
   }
   private refresh() {
-    const next = project(this.store.getSnapshot()).book, old = this.getSnapshot();
+    const next = project(this.store.getSnapshot()).book,
+      old = this.getSnapshot();
     if (next === old || (old && next && reuseRows(old, next))) return;
     this.set(next);
   }
@@ -202,7 +208,12 @@ export class BookStore extends Atom<Book | null> {
   /** Saves an edit made in a form that may have been open for a while. `opened` is the entry as the form got it,
    *  `form` what the untouched form would have sent. Only what the person changed is saved, on top of the entry as
    *  it is now. When both sides changed the same thing nothing is overwritten: the edit waits for review. */
-  async saveEdit(id: string, draft: Omit<Draft, "id" | "kind">, opened: EditBase, form: EditBase = opened): Promise<"saved" | "merged" | "conflict"> {
+  async saveEdit(
+    id: string,
+    draft: Omit<Draft, "id" | "kind">,
+    opened: EditBase,
+    form: EditBase = opened,
+  ): Promise<"saved" | "merged" | "conflict"> {
     const edit = { opened, form, outcome: "saved" as "saved" | "merged" | "conflict" };
     await this.entryWrite("update_entry", id, draft, edit);
     return edit.outcome;
@@ -210,7 +221,11 @@ export class BookStore extends Atom<Book | null> {
   /** Deletes an entry the person is looking at, unless it has changed since they opened it. */
   async remove(id: string, opened?: EditBase): Promise<string> {
     const now = this.getSnapshot()?.entries.get(id);
-    if (opened && now && !same(contentOf(now), opened)) throw new AppError("conflict", "This entry was changed on another device. Close it, check it again, then delete it");
+    if (opened && now && !same(contentOf(now), opened))
+      throw new AppError(
+        "conflict",
+        "This entry was changed on another device. Close it, check it again, then delete it",
+      );
     return this.entryWrite("delete_entry", id);
   }
   async restore(id: string): Promise<string> {
@@ -219,7 +234,8 @@ export class BookStore extends Atom<Book | null> {
   async discardRejected(op_id: string): Promise<void> {
     await this.store.update(state => {
       const item = state.outbox.find(i => i.op_id === op_id);
-      if (!item || item.status !== "rejected") throw new AppError("review", "This entry no longer needs review");
+      if (!item || item.status !== "rejected")
+        throw new AppError("review", "This entry no longer needs review");
       state.outbox = state.outbox.filter(i => i.op_id !== op_id);
       // No server row or other operation is removed, including dependent drafts.
       for (const dependent of state.outbox) if (dependent.after_op_id === op_id) delete dependent.after_op_id;
@@ -232,18 +248,38 @@ export class BookStore extends Atom<Book | null> {
     await this.store.update(state => {
       const at = state.outbox.findIndex(i => i.op_id === op_id && i.status === "rejected");
       const old = state.outbox[at];
-      if (!old || !["post_entry", "update_entry"].includes(old.fn)) throw new AppError("review", "This entry no longer needs review");
-      const oldId = target(old)!, id = old.fn === "post_entry" ? request : oldId;
+      if (!old || !["post_entry", "update_entry"].includes(old.fn))
+        throw new AppError("review", "This entry no longer needs review");
+      const oldId = target(old)!,
+        id = old.fn === "post_entry" ? request : oldId;
       const book = project(state).book?.fork();
       if (!book) throw new AppError("business", "Choose a business first");
-      if (old.fn === "post_entry") book.post({ ...draft, id }); else book.update(id, draft);
+      if (old.fn === "post_entry") book.post({ ...draft, id });
+      else book.update(id, draft);
       const version = state.entries.find(r => r.id === id)?.server?.edit_version;
-      const p = { ...draft, id, input: inputToSql(draft.input), ...(old.fn === "post_entry" ? { device_id: state.meta.deviceId } : { op_id: request, version }) };
-      state.outbox[at] = { op_id: request, fn: old.fn, args: { p_org: state.meta.orgId, p }, created_at: old.created_at, status: "queued", attempts: 0 };
-      for (const item of state.outbox) if (item.after_op_id === op_id) {
-        item.after_op_id = request; delete item.prepared;
-        if (id !== oldId) { if (object(item.args.p).id === oldId) object(item.args.p).id = id; if (item.args.p_id === oldId) item.args.p_id = id; }
-      }
+      const p = {
+        ...draft,
+        id,
+        input: inputToSql(draft.input),
+        ...(old.fn === "post_entry" ? { device_id: state.meta.deviceId } : { op_id: request, version }),
+      };
+      state.outbox[at] = {
+        op_id: request,
+        fn: old.fn,
+        args: { p_org: state.meta.orgId, p },
+        created_at: old.created_at,
+        status: "queued",
+        attempts: 0,
+      };
+      for (const item of state.outbox)
+        if (item.after_op_id === op_id) {
+          item.after_op_id = request;
+          delete item.prepared;
+          if (id !== oldId) {
+            if (object(item.args.p).id === oldId) object(item.args.p).id = id;
+            if (item.args.p_id === oldId) item.args.p_id = id;
+          }
+        }
       persistProjection(state);
       if (old.fn === "post_entry") noteRequest(state, id, requestKey(p));
     });
@@ -255,18 +291,35 @@ export class BookStore extends Atom<Book | null> {
   async retryChange(op_id: string, fix: Record<string, unknown> = {}): Promise<string> {
     const request = crypto.randomUUID();
     await this.store.update(state => {
-      const at = state.outbox.findIndex(i => i.op_id === op_id && i.status === "rejected"), old = state.outbox[at];
-      if (!old || ["post_entry", "update_entry"].includes(old.fn)) throw new AppError("review", "This change no longer needs review");
-      if ((old.fn === "close_books" || old.fn === "reopen_books") && !this.online()) throw new AppError("offline", "Connect to close or reopen the books");
+      const at = state.outbox.findIndex(i => i.op_id === op_id && i.status === "rejected"),
+        old = state.outbox[at];
+      if (!old || ["post_entry", "update_entry"].includes(old.fn))
+        throw new AppError("review", "This change no longer needs review");
+      if ((old.fn === "close_books" || old.fn === "reopen_books") && !this.online())
+        throw new AppError("offline", "Connect to close or reopen the books");
       const args = structuredClone(old.args);
       if (args.p) args.p = { ...object(args.p), ...fix, op_id: request };
       if ("p_op_id" in args) args.p_op_id = request;
-      if (old.fn === "delete_entry") args.p_version = state.entries.find(r => r.id === target(old))?.server?.edit_version ?? args.p_version;
+      if (old.fn === "delete_entry")
+        args.p_version =
+          state.entries.find(r => r.id === target(old))?.server?.edit_version ?? args.p_version;
       // Saving mine over a newer change: the newer values have been seen, so only a change after this moment stops it again.
-      const seen = old.was && (old.fn === "save_person" ? state.people : state.items).find(r => r.id === target(old));
-      state.outbox[at] = { op_id: request, fn: old.fn, args, created_at: old.created_at, status: "queued", attempts: 0,
-        ...(old.was ? { was: seen ? pick(seen as unknown as Details, Object.keys(old.was)) : old.was } : {}) };
-      for (const item of state.outbox) if (item.after_op_id === op_id) { item.after_op_id = request; delete item.prepared; }
+      const seen =
+        old.was && (old.fn === "save_person" ? state.people : state.items).find(r => r.id === target(old));
+      state.outbox[at] = {
+        op_id: request,
+        fn: old.fn,
+        args,
+        created_at: old.created_at,
+        status: "queued",
+        attempts: 0,
+        ...(old.was ? { was: seen ? pick(seen as unknown as Details, Object.keys(old.was)) : old.was } : {}),
+      };
+      for (const item of state.outbox)
+        if (item.after_op_id === op_id) {
+          item.after_op_id = request;
+          delete item.prepared;
+        }
       persistProjection(state);
     });
     this.kick();
@@ -276,57 +329,118 @@ export class BookStore extends Atom<Book | null> {
    *  already exists. An opening balance is not added to theirs by itself; it stays for review. */
   async useExisting(op_id: string, existing: string): Promise<void> {
     await this.store.update(state => {
-      const refused = state.outbox.find(i => i.op_id === op_id && i.status === "rejected"), from = refused && target(refused);
-      if (!refused || !from || !["save_person", "save_item"].includes(refused.fn)) throw new AppError("review", "This change no longer needs review");
+      const refused = state.outbox.find(i => i.op_id === op_id && i.status === "rejected"),
+        from = refused && target(refused);
+      if (!refused || !from || !["save_person", "save_item"].includes(refused.fn))
+        throw new AppError("review", "This change no longer needs review");
       const rows: { id: string }[] = refused.fn === "save_person" ? state.people : state.items;
-      if (!rows.some(r => r.id === existing) || existing === from) throw new AppError("review", "Choose one that already exists");
-      const swap = (v: unknown): unknown => Array.isArray(v) ? v.map(swap) : v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : v === from ? existing : v;
+      if (!rows.some(r => r.id === existing) || existing === from)
+        throw new AppError("review", "Choose one that already exists");
+      const swap = (v: unknown): unknown =>
+        Array.isArray(v)
+          ? v.map(swap)
+          : v !== null && typeof v === "object"
+            ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)]))
+            : v === from
+              ? existing
+              : v;
       state.outbox = state.outbox.filter(i => i.op_id !== op_id);
       for (const item of state.outbox) {
         if (JSON.stringify(item.args) === JSON.stringify(swap(item.args))) continue;
         item.args = swap(item.args) as Record<string, unknown>;
-        if (object(item.args.p).kind === "opening") { item.status = "rejected"; item.error = { code: "opening_exists", message: "This name already existed, so its opening balance was not added. Post it again only if it is missing from the books", retryable: false }; }
+        if (object(item.args.p).kind === "opening") {
+          item.status = "rejected";
+          item.error = {
+            code: "opening_exists",
+            message:
+              "This name already existed, so its opening balance was not added. Post it again only if it is missing from the books",
+            retryable: false,
+          };
+        }
       }
       persistProjection(state);
     });
     this.kick();
   }
   /** Person and optional opening are committed together, in queue order. */
-  async addPerson(p: { id: string; name: string; kind: Person["kind"]; phone: string; photo_path?: string | null }, opening?: Draft): Promise<void> {
+  async addPerson(
+    p: { id: string; name: string; kind: Person["kind"]; phone: string; photo_path?: string | null },
+    opening?: Draft,
+  ): Promise<void> {
     if (!p.name.trim()) throw new EngineError("name", "Enter a name");
     await this.addMaster("save_person", p, opening);
   }
   /** Item and optional opening stock (Dr Inventory, Cr Capital) are committed together, in queue order, offline too. */
-  async addItem(p: { id: string; name: string; unit: string; sale_price: number; note?: string; income_account_id?: string }, opening?: Draft): Promise<void> {
+  async addItem(
+    p: {
+      id: string;
+      name: string;
+      unit: string;
+      sale_price: number;
+      note?: string;
+      income_account_id?: string;
+    },
+    opening?: Draft,
+  ): Promise<void> {
     if (!p.name.trim()) throw new EngineError("name", "Enter an item name");
-    if (opening && (opening.kind !== "opening" || object(opening.input).item_id !== p.id)) throw new EngineError("invalid", "Opening stock must be for this item");
+    if (opening && (opening.kind !== "opening" || object(opening.input).item_id !== p.id))
+      throw new EngineError("invalid", "Opening stock must be for this item");
     await this.addMaster("save_item", p, opening);
   }
-  private async addMaster(fn: "save_person" | "save_item", p: { id: string }, opening?: Draft): Promise<void> {
+  private async addMaster(
+    fn: "save_person" | "save_item",
+    p: { id: string },
+    opening?: Draft,
+  ): Promise<void> {
     await this.store.update(state => {
       const rows: { id: string }[] = fn === "save_person" ? state.people : state.items;
       if (rows.some(r => r.id === p.id) || state.outbox.some(i => i.op_id === p.id)) return;
-      state.outbox.push({ op_id: p.id, fn, args: { p_org: state.meta.orgId, p: { ...p, op_id: p.id } },
-        created_at: nextCreatedAt(state.outbox), status: "queued", attempts: 0 });
+      state.outbox.push({
+        op_id: p.id,
+        fn,
+        args: { p_org: state.meta.orgId, p: { ...p, op_id: p.id } },
+        created_at: nextCreatedAt(state.outbox),
+        status: "queued",
+        attempts: 0,
+      });
       if (opening) {
         const book = project(state).book?.fork();
         if (!book) throw new AppError("business", "Choose a business first");
         book.post(opening);
-        const args = { p_org: state.meta.orgId, p: { ...opening, device_id: state.meta.deviceId, input: inputToSql(opening.input) } };
-        state.outbox.push({ op_id: opening.id, fn: "post_entry", args, created_at: nextCreatedAt(state.outbox), status: "queued", attempts: 0 });
+        const args = {
+          p_org: state.meta.orgId,
+          p: { ...opening, device_id: state.meta.deviceId, input: inputToSql(opening.input) },
+        };
+        state.outbox.push({
+          op_id: opening.id,
+          fn: "post_entry",
+          args,
+          created_at: nextCreatedAt(state.outbox),
+          status: "queued",
+          attempts: 0,
+        });
       }
       persistProjection(state);
-      if (opening) noteRequest(state, opening.id, requestKey(state.outbox.find(i => i.op_id === opening.id)!.args.p));
+      if (opening)
+        noteRequest(state, opening.id, requestKey(state.outbox.find(i => i.op_id === opening.id)!.args.p));
     });
     this.kick();
   }
   /** Saves a person or an item from a form that may have been open for a while. `opened` is the record as the form
    *  got it. Only what was changed here is sent. When another device changed the same field meanwhile, nothing is
    *  overwritten: the change waits for review, and its id comes back. */
-  async saveDetails(fn: "save_person" | "save_item", id: string, opened: object, form: Details, archived?: boolean): Promise<string | null> {
-    const before = opened as Details, changed = Object.keys(form).filter(k => !same(form[k] ?? "", before[k] ?? ""));
+  async saveDetails(
+    fn: "save_person" | "save_item",
+    id: string,
+    opened: object,
+    form: Details,
+    archived?: boolean,
+  ): Promise<string | null> {
+    const before = opened as Details,
+      changed = Object.keys(form).filter(k => !same(form[k] ?? "", before[k] ?? ""));
     if (!changed.length && archived === undefined) return null;
-    const op_id = crypto.randomUUID(), mine = pick(form, changed);
+    const op_id = crypto.randomUUID(),
+      mine = pick(form, changed);
     let stopped = false;
     await this.store.update(state => {
       const book = project(state).book;
@@ -334,9 +448,19 @@ export class BookStore extends Atom<Book | null> {
       const now = (fn === "save_person" ? book.people : book.items).get(id) as unknown as Details | undefined;
       if (!now) throw new AppError("review", "This was not saved yet. Open “not saved” and review it first");
       stopped = clashes(pick(before, changed), mine, now);
-      state.outbox.push({ op_id, fn, args: { p_org: state.meta.orgId, p: { id, ...mine, ...(archived === undefined ? {} : { archived }), op_id } },
-        created_at: nextCreatedAt(state.outbox), status: stopped ? "rejected" : "queued", attempts: 0,
-        was: pick(stopped ? before : now, changed), ...(stopped ? { error: changedElsewhere(now.name) } : {}) });
+      state.outbox.push({
+        op_id,
+        fn,
+        args: {
+          p_org: state.meta.orgId,
+          p: { id, ...mine, ...(archived === undefined ? {} : { archived }), op_id },
+        },
+        created_at: nextCreatedAt(state.outbox),
+        status: stopped ? "rejected" : "queued",
+        attempts: 0,
+        was: pick(stopped ? before : now, changed),
+        ...(stopped ? { error: changedElsewhere(now.name) } : {}),
+      });
       persistProjection(state);
     });
     this.kick();
@@ -345,14 +469,22 @@ export class BookStore extends Atom<Book | null> {
   /** How a queued change ended, waiting a moment for the server: so a message never says "Archived" too early. */
   outcome(op_id: string, wait = 6000): Promise<"done" | "refused" | "waiting"> {
     const now = () => {
-      const item = this.store.getSnapshot().outbox.find((i) => i.op_id === op_id);
-      return !item ? "done" as const : item.status === "rejected" ? "refused" as const : null;
+      const item = this.store.getSnapshot().outbox.find(i => i.op_id === op_id);
+      return !item ? ("done" as const) : item.status === "rejected" ? ("refused" as const) : null;
     };
     const first = now();
     if (first || !this.online()) return Promise.resolve(first ?? "waiting");
-    return new Promise((resolve) => {
-      const end = (value: "done" | "refused" | "waiting") => { clearTimeout(timer); stop(); resolve(value); };
-      const timer = setTimeout(() => end("waiting"), wait), stop = this.store.subscribe(() => { const value = now(); if (value) end(value); });
+    return new Promise(resolve => {
+      const end = (value: "done" | "refused" | "waiting") => {
+        clearTimeout(timer);
+        stop();
+        resolve(value);
+      };
+      const timer = setTimeout(() => end("waiting"), wait),
+        stop = this.store.subscribe(() => {
+          const value = now();
+          if (value) end(value);
+        });
     });
   }
   private async entryWrite(
@@ -362,7 +494,7 @@ export class BookStore extends Atom<Book | null> {
     edit?: { opened: EditBase; form: EditBase; outcome: "saved" | "merged" | "conflict" },
   ): Promise<string> {
     const op_id = fn === "post_entry" ? id : crypto.randomUUID();
-    await this.store.update((state) => {
+    await this.store.update(state => {
       const postRequest =
         fn === "post_entry"
           ? requestKey({
@@ -373,42 +505,41 @@ export class BookStore extends Atom<Book | null> {
             })
           : undefined;
       if (postRequest) {
-        const prior = state.outbox.find((i) => i.op_id === op_id);
-        const first = prior
-          ? requestKey(prior.args.p)
-          : state.entries.find((r) => r.id === id)?.post_request;
+        const prior = state.outbox.find(i => i.op_id === op_id);
+        const first = prior ? requestKey(prior.args.p) : state.entries.find(r => r.id === id)?.post_request;
         if (first) {
-          if (first !== postRequest)
-            throw new EngineError(
-              "idempotency",
-              "This request was already used",
-            );
+          if (first !== postRequest) throw new EngineError("idempotency", "This request was already used");
           return;
         }
       }
       const book = project(state).book?.fork();
       if (!book) throw new AppError("business", "Choose a business first");
-      if (fn !== "post_entry" && state.outbox.some((i) => i.status === "rejected" && target(i) === id))
-        throw new AppError("review", "A change to this entry was not saved. Open “not saved” and review it first");
+      if (fn !== "post_entry" && state.outbox.some(i => i.status === "rejected" && target(i) === id))
+        throw new AppError(
+          "review",
+          "A change to this entry was not saved. Open “not saved” and review it first",
+        );
       const created_at = nextCreatedAt(state.outbox),
         before = book.entries.get(id);
       let clash = false;
       if (edit && before && !before.deleted_at) {
-        const now = contentOf(before), rebased = rebaseEdit(edit.opened, edit.form, contentOf(draft!), now);
+        const now = contentOf(before),
+          rebased = rebaseEdit(edit.opened, edit.form, contentOf(draft!), now);
         ({ clash } = rebased);
         draft = { ...draft!, ...rebased.draft };
         edit.outcome = clash ? "conflict" : same(now, edit.opened) ? "saved" : "merged";
       }
-      if (fn === "post_entry") book.post({ ...(draft as Draft), created_at: draft?.created_at ?? created_at });
-      else if (fn === "update_entry") { if (!clash) book.update(id, draft!); }
-      else if (fn === "delete_entry") book.remove(id);
+      if (fn === "post_entry")
+        book.post({ ...(draft as Draft), created_at: draft?.created_at ?? created_at });
+      else if (fn === "update_entry") {
+        if (!clash) book.update(id, draft!);
+      } else if (fn === "delete_entry") book.remove(id);
       else book.restore(id);
-      if (state.outbox.some((i) => i.op_id === op_id)) return;
+      if (state.outbox.some(i => i.op_id === op_id)) return;
       const parent = ordered(state.outbox)
-        .filter((i) => target(i) === id && i.status !== "rejected")
+        .filter(i => target(i) === id && i.status !== "rejected")
         .at(-1);
-      const editVersion = state.entries.find((r) => r.id === id)?.server
-        ?.edit_version;
+      const editVersion = state.entries.find(r => r.id === id)?.server?.edit_version;
       let args: Record<string, unknown>;
       if (fn === "delete_entry")
         args = {
@@ -417,8 +548,7 @@ export class BookStore extends Atom<Book | null> {
           p_version: editVersion ?? before?.edit_version,
           p_op_id: op_id,
         };
-      else if (fn === "restore_entry")
-        args = { p_org: state.meta.orgId, p_id: id, p_op_id: op_id };
+      else if (fn === "restore_entry") args = { p_org: state.meta.orgId, p_id: id, p_op_id: op_id };
       else
         args = {
           p_org: state.meta.orgId,
@@ -443,7 +573,11 @@ export class BookStore extends Atom<Book | null> {
         // Both sides changed the same thing: nothing is overwritten and the edit waits for review.
         status: clash ? "rejected" : "queued",
         attempts: 0,
-        ...(clash ? { error: { code: "conflict", message: "Changed on another device", retryable: false } } : parent ? { after_op_id: parent.op_id } : {}),
+        ...(clash
+          ? { error: { code: "conflict", message: "Changed on another device", retryable: false } }
+          : parent
+            ? { after_op_id: parent.op_id }
+            : {}),
         ...(edit ? { base: contentOf(before ?? edit.opened) } : {}),
       });
       persistProjection(state);
@@ -453,16 +587,13 @@ export class BookStore extends Atom<Book | null> {
     return op_id;
   }
   async write(
-    fn: Exclude<
-      WriteFunction,
-      "post_entry" | "update_entry" | "delete_entry" | "restore_entry"
-    >,
+    fn: Exclude<WriteFunction, "post_entry" | "update_entry" | "delete_entry" | "restore_entry">,
     p: Record<string, unknown> = {},
   ): Promise<string> {
     if ((fn === "close_books" || fn === "reopen_books") && !this.online())
       throw new AppError("offline", "Connect to close or reopen the books");
     const op_id = crypto.randomUUID();
-    await this.store.update((state) => {
+    await this.store.update(state => {
       const args =
         fn === "close_books"
           ? { p_org: state.meta.orgId, p_through: p.through, p_op_id: op_id }

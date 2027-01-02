@@ -2,18 +2,12 @@ import { refs, object } from "../engine/validation";
 import type { LocalState, OutboxItem } from "./types";
 export function ordered(items: OutboxItem[]): OutboxItem[] {
   return [...items].sort(
-    (a, b) =>
-      a.created_at.localeCompare(b.created_at) ||
-      a.op_id.localeCompare(b.op_id),
+    (a, b) => a.created_at.localeCompare(b.created_at) || a.op_id.localeCompare(b.op_id),
   );
 }
 export function target(item: OutboxItem): string | undefined {
   const p = object(item.args.p);
-  return typeof p.id === "string"
-    ? p.id
-    : typeof item.args.p_id === "string"
-      ? item.args.p_id
-      : undefined;
+  return typeof p.id === "string" ? p.id : typeof item.args.p_id === "string" ? item.args.p_id : undefined;
 }
 const masters: Partial<Record<OutboxItem["fn"], "people" | "accounts" | "items" | "bills">> = {
   save_person: "people",
@@ -24,7 +18,7 @@ const masters: Partial<Record<OutboxItem["fn"], "people" | "accounts" | "items" 
 const entryChanges = new Set<string>(["update_entry", "delete_entry", "restore_entry"]);
 /** Every record a request needs to exist before it can be saved. */
 function needs(item: OutboxItem): string[] {
-  const of = (key: string, table: string) => refs(item.args, key).map((id) => `${table}:${id}`);
+  const of = (key: string, table: string) => refs(item.args, key).map(id => `${table}:${id}`);
   return [
     ...of("person_id", "people"),
     ...of("item_id", "items"),
@@ -45,13 +39,15 @@ export function heldItems(items: OutboxItem[], known: KnownRows = {}): Set<strin
   for (const item of ordered(items)) {
     const id = target(item),
       table = masters[item.fn];
-    const waits = needs(item).some((key) => missing.has(key)) || (!!id && (entryChanges.has(item.fn) ? stuck.has(id) : !!table && missing.has(`${table}:${id}`)));
+    const waits =
+      needs(item).some(key => missing.has(key)) ||
+      (!!id && (entryChanges.has(item.fn) ? stuck.has(id) : !!table && missing.has(`${table}:${id}`)));
     if (item.status !== "rejected" && !waits) continue;
     if (item.status !== "rejected") held.add(item.op_id);
     if (!id) continue;
     if (table) {
       // Refusing a change to a saved person or item leaves that record as it was; only a refused new one is missing.
-      if (!(known[table] ?? []).some((row) => row.id === id)) missing.add(`${table}:${id}`);
+      if (!(known[table] ?? []).some(row => row.id === id)) missing.add(`${table}:${id}`);
     } else {
       stuck.add(id);
       if (item.fn === "post_entry") missing.add(`entries:${id}`);
@@ -60,7 +56,5 @@ export function heldItems(items: OutboxItem[], known: KnownRows = {}): Set<strin
   return held;
 }
 export function nextCreatedAt(items: OutboxItem[], now = Date.now()): string {
-  return new Date(
-    Math.max(now, ...items.map((i) => Date.parse(i.created_at) + 1)),
-  ).toISOString();
+  return new Date(Math.max(now, ...items.map(i => Date.parse(i.created_at) + 1))).toISOString();
 }

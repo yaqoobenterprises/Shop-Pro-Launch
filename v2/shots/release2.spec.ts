@@ -4,10 +4,16 @@ import { test, expect } from "@playwright/test";
 import { check } from "./look";
 test.beforeEach(async ({ page }) => {
   page.setDefaultTimeout(10000);
-  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { configurable: true, value: false }));
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false }),
+  );
   await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
 });
-for (const [width, height] of [[320, 640], [390, 844], [1366, 768]] as const) {
+for (const [width, height] of [
+  [320, 640],
+  [390, 844],
+  [1366, 768],
+] as const) {
   test(`cash below zero is said while typing and asked before saving at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/dev/shell?daily=1&screen=entry&kind=expense");
@@ -25,13 +31,21 @@ for (const [width, height] of [[320, 640], [390, 844], [1366, 768]] as const) {
   test(`a return without the sale shows its estimate at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/dev/shell?daily=1&screen=entry&kind=sale&mode=items");
-    const choose = async () => { await page.getByRole("button", { name: /^Item 1/ }).click(); await page.getByRole("option").first().click(); };
-    await choose(); await page.getByRole("button", { name: "Post entry" }).click();
+    const choose = async () => {
+      await page.getByRole("button", { name: /^Item 1/ }).click();
+      await page.getByRole("option").first().click();
+    };
+    await choose();
+    await page.getByRole("button", { name: "Post entry" }).click();
     await expect(page.getByText(/^Sale · Rs/)).toBeVisible();
     // Opening the page again would start with fresh sample books, so the app itself goes to the return form.
-    await page.evaluate(() => { history.pushState(null, "", "/entry?kind=sale_return&mode=items"); dispatchEvent(new PopStateEvent("popstate")); });
+    await page.evaluate(() => {
+      history.pushState(null, "", "/entry?kind=sale_return&mode=items");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
     await expect(page.getByText("Refund from", { exact: true })).toBeVisible();
-    await choose(); await page.getByRole("button", { name: "Post entry" }).click();
+    await choose();
+    await page.getByRole("button", { name: "Post entry" }).click();
     await expect(page.getByRole("dialog", { name: "Take it back without the sale?" })).toBeVisible();
     await check(page, `return-question-${width}`);
   });

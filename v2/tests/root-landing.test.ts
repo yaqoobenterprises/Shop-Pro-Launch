@@ -6,17 +6,22 @@ import config from "../vercel.json" with { type: "json" };
 
 const ref = /https:\/\/([a-z0-9]{20})\.supabase\.co/.exec(JSON.stringify(config))![1]!;
 const script = (name: string) => readFileSync(`public/${name}`, "utf8");
-afterEach(() => { localStorage.clear(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
 function run(name: string, path: string) {
   const replace = vi.fn();
   vi.stubGlobal("location", { pathname: path, search: "", hostname: "shop-pro-launch.vercel.app", replace });
   new Function(script(name))();
   return replace;
 }
-const session = (key: string) => localStorage.setItem(key, JSON.stringify({ refresh_token: "r", user: { id: "u" } }));
+const session = (key: string) =>
+  localStorage.setItem(key, JSON.stringify({ refresh_token: "r", user: { id: "u" } }));
 
 it("both public scripts check exactly this project's sign-in key", () => {
-  for (const name of ["root-route.js", "landing-auth.js"]) expect(script(name)).toContain(`sb-${ref}-auth-token`);
+  for (const name of ["root-route.js", "landing-auth.js"])
+    expect(script(name)).toContain(`sb-${ref}-auth-token`);
 });
 it("a leftover v1 sign-in from another project still sends the root to the landing page", () => {
   session("sb-xarbzazjzcaezcpstiga-auth-token");

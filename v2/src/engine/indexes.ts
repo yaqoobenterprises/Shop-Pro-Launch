@@ -1,9 +1,7 @@
 import type { Entry, Line } from "./types";
 import { safe } from "./math";
 
-export function position(
-  e: Pick<Entry, "date" | "no" | "created_at" | "id">,
-): string {
+export function position(e: Pick<Entry, "date" | "no" | "created_at" | "id">): string {
   return `${e.date}|${e.no === null ? "~" + String(Date.parse(e.created_at)).padStart(16, "0") : String(e.no).padStart(16, "0")}|${e.id}`;
 }
 export function compare(a: Entry, b: Entry): number {
@@ -44,17 +42,10 @@ interface Node {
 }
 function priority(key: string): number {
   let h = 2166136261;
-  for (let i = 0; i < key.length; i++)
-    h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
   return h >>> 0;
 }
-function node(
-  key: string,
-  line: Line,
-  left?: Node,
-  right?: Node,
-  p = priority(key),
-): Node {
+function node(key: string, line: Line, left?: Node, right?: Node, p = priority(key)): Node {
   return {
     key,
     line,
@@ -73,8 +64,7 @@ function merge(a?: Node, b?: Node): Node | undefined {
 }
 function insert(root: Node | undefined, key: string, l: Line): Node {
   if (!root) return node(key, l);
-  if (key === root.key)
-    return node(key, l, root.left, root.right, root.priority);
+  if (key === root.key) return node(key, l, root.left, root.right, root.priority);
   if (key < root.key) {
     const left = insert(root.left, key, l);
     if (left.priority < root.priority)
@@ -102,28 +92,13 @@ function remove(root: Node | undefined, key: string): Node | undefined {
   if (!root) return undefined;
   if (key === root.key) return merge(root.left, root.right);
   return key < root.key
-    ? node(
-        root.key,
-        root.line,
-        remove(root.left, key),
-        root.right,
-        root.priority,
-      )
-    : node(
-        root.key,
-        root.line,
-        root.left,
-        remove(root.right, key),
-        root.priority,
-      );
+    ? node(root.key, root.line, remove(root.left, key), root.right, root.priority)
+    : node(root.key, root.line, root.left, remove(root.right, key), root.priority);
 }
 function prefix(root: Node | undefined, before: string): Sum {
   if (!root) return empty();
   if (root.key >= before) return prefix(root.left, before);
-  return add(
-    add(root.left?.sum ?? empty(), own(root.line)),
-    prefix(root.right, before),
-  );
+  return add(add(root.left?.sum ?? empty(), own(root.line)), prefix(root.right, before));
 }
 function rows(root: Node | undefined, result: Line[]): Line[] {
   if (root) {
@@ -153,12 +128,8 @@ export class LineIndexes {
     for (const [key, root] of this.undo ?? []) this.roots.set(key, root);
     this.undo = undefined;
   }
-  private change(
-    key: string,
-    transform: (root: Node | undefined) => Node | undefined,
-  ) {
-    if (this.undo && !this.undo.has(key))
-      this.undo.set(key, this.roots.get(key));
+  private change(key: string, transform: (root: Node | undefined) => Node | undefined) {
+    if (this.undo && !this.undo.has(key)) this.undo.set(key, this.roots.get(key));
     this.roots.set(key, transform(this.roots.get(key)));
   }
   keys(l: Line) {
@@ -170,12 +141,11 @@ export class LineIndexes {
   }
   put(e: Entry, l: Line) {
     const key = `${position(e)}|${String(l.id).padStart(16, "0")}`;
-    for (const index of this.keys(l))
-      this.change(index, (r) => insert(r, key, l));
+    for (const index of this.keys(l)) this.change(index, r => insert(r, key, l));
   }
   delete(e: Entry, l: Line) {
     const key = `${position(e)}|${String(l.id).padStart(16, "0")}`;
-    for (const index of this.keys(l)) this.change(index, (r) => remove(r, key));
+    for (const index of this.keys(l)) this.change(index, r => remove(r, key));
   }
   sum(key: string, before = "\uffff") {
     const s = prefix(this.roots.get(key), before);

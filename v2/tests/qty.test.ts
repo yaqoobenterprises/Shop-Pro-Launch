@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatQty, parseQty } from "../src/lib/qty";
-import {
-  averageValue,
-  issueCost,
-  numericDivide,
-  round,
-  safe,
-  valueAt,
-} from "../src/engine/math";
+import { averageValue, issueCost, numericDivide, round, safe, valueAt } from "../src/engine/math";
 import { inputSchemas } from "../src/engine/types";
 describe("integer quantities and exact cost maths", () => {
   it.each([
@@ -17,19 +10,11 @@ describe("integer quantities and exact cost maths", () => {
     ["9999999.999", 9999999999],
     [" +2.050 ", 2050],
   ])("parses %s at the edge", (s, n) => expect(parseQty(s)).toBe(n));
-  it.each([
-    "2.0001",
-    "1e3",
-    "NaN",
-    "Infinity",
-    "",
-    "1,000",
-    "0.0000",
-    "9007199254740992",
-  ])("rejects %s", (s) => expect(() => parseQty(s)).toThrow());
-  it.each([0, 1, -1, 2500, 9999999999, Number.MAX_SAFE_INTEGER])(
-    "formats and round trips %s exactly",
-    (q) => expect(parseQty(formatQty(q))).toBe(q),
+  it.each(["2.0001", "1e3", "NaN", "Infinity", "", "1,000", "0.0000", "9007199254740992"])("rejects %s", s =>
+    expect(() => parseQty(s)).toThrow(),
+  );
+  it.each([0, 1, -1, 2500, 9999999999, Number.MAX_SAFE_INTEGER])("formats and round trips %s exactly", q =>
+    expect(parseQty(formatQty(q))).toBe(q),
   );
   it("rejects unsafe and fractional formatting and money", () => {
     for (const q of [NaN, Infinity, 0.1, Number.MAX_SAFE_INTEGER + 1]) {
@@ -57,12 +42,8 @@ describe("integer quantities and exact cost maths", () => {
     expect(issueCost(s, 15000)).toBe(172500);
     expect(issueCost({ ...s, qtyMilli: 5000, value: 57500 }, 5000)).toBe(57500);
     expect(issueCost(s, 25000)).toBe(287500);
-    expect(issueCost({ ...s, qtyMilli: -1000, value: -13000 }, 1500)).toBe(
-      19500,
-    );
-    expect(
-      issueCost({ qtyMilli: 0, value: 0, lastValue: 0, lastQtyMilli: 0 }, 1000),
-    ).toBe(0);
+    expect(issueCost({ ...s, qtyMilli: -1000, value: -13000 }, 1500)).toBe(19500);
+    expect(issueCost({ qtyMilli: 0, value: 0, lastValue: 0, lastQtyMilli: 0 }, 1000)).toBe(0);
     expect(issueCost({ ...s, value: -1 }, 1000)).toBe(0);
   });
   it("preserves the 0 versus 1 paisa average and last-acquisition half-ties", () => {
@@ -85,13 +66,8 @@ describe("integer quantities and exact cost maths", () => {
         money_account_id: id,
       }).success,
     ).toBe(true);
-    expect(
-      inputSchemas.stock_adjust.safeParse({ item_id: id, qtyMilli: -1 })
-        .success,
-    ).toBe(true);
-    expect(
-      inputSchemas.stock_adjust.safeParse({ item_id: id, qtyMilli: 0 }).success,
-    ).toBe(false);
+    expect(inputSchemas.stock_adjust.safeParse({ item_id: id, qtyMilli: -1 }).success).toBe(true);
+    expect(inputSchemas.stock_adjust.safeParse({ item_id: id, qtyMilli: 0 }).success).toBe(false);
     expect(
       inputSchemas.sale.safeParse({
         items: [{ item_id: id, qtyMilli: 0.1, unit_price: 1 }],
@@ -99,9 +75,7 @@ describe("integer quantities and exact cost maths", () => {
     ).toBe(false);
     expect(inputSchemas.journal.safeParse({ lines: [] }).success).toBe(false);
     expect(inputSchemas.sale.safeParse({}).success).toBe(false);
-    expect(
-      inputSchemas.sale.safeParse({ amount: 1, person_id: id }).success,
-    ).toBe(false);
+    expect(inputSchemas.sale.safeParse({ amount: 1, person_id: id }).success).toBe(false);
     expect(
       inputSchemas.purchase.safeParse({
         items: [{ item_id: id, qtyMilli: 1000, unit_cost: 0 }],

@@ -43,13 +43,9 @@ export function Select({
         </Primitive.Icon>
       </Primitive.Trigger>
       <Primitive.Portal>
-        <Primitive.Content
-          position="popper"
-          sideOffset={8}
-          className="popover select-content"
-        >
+        <Primitive.Content position="popper" sideOffset={8} className="popover select-content">
           <Primitive.Viewport>
-            {options.map((option) => (
+            {options.map(option => (
               <Primitive.Item
                 key={option.value}
                 value={option.value}
@@ -62,9 +58,7 @@ export function Select({
                 </Primitive.ItemIndicator>
               </Primitive.Item>
             ))}
-            {!options.length && (
-              <div className="meta select-empty">No options</div>
-            )}
+            {!options.length && <div className="meta select-empty">No options</div>}
           </Primitive.Viewport>
         </Primitive.Content>
       </Primitive.Portal>
