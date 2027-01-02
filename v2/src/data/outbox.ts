@@ -48,8 +48,7 @@ function subjects(state: LocalState, item: OutboxItem): Set<string> {
  *  same item, person or entry, or it gives up the name this one takes. Without it the server has less stock, for
  *  example, than this device counted when the person saved. Only earlier work, so two can never wait for each other. */
 export function blockedBy(state: LocalState, item: OutboxItem, code: string): OutboxItem | undefined {
-  const mine = subjects(state, item),
-    table = masters[item.fn],
+  const table = masters[item.fn],
     name = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : undefined),
     wanted = name(object(item.args.p).name),
     gone = heldItems(state.outbox, state, refused),
@@ -57,12 +56,29 @@ export function blockedBy(state: LocalState, item: OutboxItem, code: string): Ou
   return queue
     .slice(0, queue.indexOf(item))
     .filter(i => !refused(i) && !gone.has(i.op_id))
-    .find(i =>
-      code === "name_taken"
-        ? !!table && i.fn === item.fn && name(state[table].find(r => r.id === target(i))?.name) === wanted
-        : needs(item).some(key => key.endsWith(`:${target(i)}`)) ||
-          [...subjects(state, i)].some(id => mine.has(id)),
-    );
+    .find(i => {
+      if (code !== "name_taken") return about(state, item, i);
+      const p = object(i.args.p);
+      return (
+        !!table &&
+        i.fn === item.fn &&
+        name(state[table].find(r => r.id === target(i))?.name) === wanted &&
+        ((p.name !== undefined && name(p.name) !== wanted) || p.archived === true)
+      );
+    });
+}
+/** Newer work that was set aside too, and may be what this one lacks: the server can answer them in either order. */
+export function mayFollow(state: LocalState, item: OutboxItem): boolean {
+  const queue = ordered(state.outbox);
+  return queue.slice(queue.indexOf(item) + 1).some(i => aside(i) && about(state, item, i));
+}
+/** Whether `other` is about something this one needs or is about. */
+function about(state: LocalState, item: OutboxItem, other: OutboxItem): boolean {
+  const mine = subjects(state, item);
+  return (
+    needs(item).some(key => key.endsWith(`:${target(other)}`)) ||
+    [...subjects(state, other)].some(id => mine.has(id))
+  );
 }
 export type KnownRows = Partial<Pick<LocalState, "people" | "accounts" | "items" | "bills">>;
 /** Queued work that cannot go out until the work it needs has. By default everything under "not saved" holds back what

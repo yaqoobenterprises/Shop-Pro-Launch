@@ -715,6 +715,26 @@ describe("a save the server could not finish stays in the books and comes back b
     expect(d.outbox()).toEqual([]);
     expect(inCash(d, s.cash)).toBe(5000);
   });
+  it("a sale set aside is tried again after the newer purchase that brings its goods", async () => {
+    const { s, d, entry } = await lamps();
+    await d.book.post(entry("purchase", 2));
+    await d.sync.run();
+    const sell = entry("sale", 1),
+      buy = entry("purchase", 5),
+      other = entry("sale", 2);
+    s.road = (_fn, args) =>
+      [sell.id, buy.id].includes((args.p as Args)?.id as string) ? Promise.resolve(timeout()) : undefined;
+    await d.book.post(sell);
+    await d.book.post(buy);
+    await d.later(2 * (TRIES + 3));
+    await d.book.post(other);
+    await d.sync.run();
+    s.road = () => undefined;
+    // The sale is tried first and refused for stock. The purchase that was set aside with it brings that stock.
+    await d.later(2 * (rounds + 1));
+    expect(d.outbox()).toEqual([]);
+    expect(inCash(d, s.cash)).toBe(-20000);
+  });
   it("two changes never wait for each other", async () => {
     const { s, d, lamp } = await lamps(),
       now = () => d.book.getSnapshot()!.items.get(lamp)!;
@@ -751,6 +771,16 @@ describe("a save the server could not finish stays in the books and comes back b
     await d.sync.run();
     expect(d.item(second)).toMatchObject({ status: "rejected", error: { code: "name_taken" } });
     await d.book.discardRejected(second);
+    // Also when what is set aside is another change to the very record that has the name.
+    s.road = (_fn, args) => ((args.p as Args)?.id === ali ? Promise.resolve(timeout()) : undefined);
+    await d.book.saveDetails("save_person", ali, d.book.getSnapshot()!.people.get(ali)!, { phone: "0300" });
+    await d.later(TRIES + 3);
+    await person(second, "Ali");
+    await d.sync.run();
+    expect(d.item(second)).toMatchObject({ status: "rejected", error: { code: "name_taken" } });
+    await d.book.discardRejected(second);
+    s.road = () => undefined;
+    await d.later(rounds + 1);
     // But a name that a change set aside gives up is free as soon as that change is saved.
     s.road = (_fn, args) => ((args.p as Args)?.id === ali ? Promise.resolve(timeout()) : undefined);
     await d.book.saveDetails("save_person", ali, d.book.getSnapshot()!.people.get(ali)!, {

@@ -11,7 +11,7 @@ import {
   sentContent,
   serverEntry,
 } from "./book-store";
-import { aside, blockedBy, heldItems, inReview, ordered, refused, target } from "./outbox";
+import { aside, blockedBy, heldItems, inReview, mayFollow, ordered, refused, target } from "./outbox";
 import { appError, AppError } from "./supabase";
 import { Status } from "./status";
 import type { LocalStore } from "./store";
@@ -341,6 +341,11 @@ export class Sync {
                 i.attempts = 0;
                 delete i.failures;
                 delete i.error;
+                delete i.unsure;
+              } else if (again && !final.has(e.code) && e.code !== "name_taken" && mayFollow(current, i)) {
+                // Still set aside: newer work that is set aside too may bring what it lacks.
+                i.status = "rejected";
+                i.retry_at = this.now() + LATER;
                 delete i.unsure;
               } else {
                 i.status = "rejected";
