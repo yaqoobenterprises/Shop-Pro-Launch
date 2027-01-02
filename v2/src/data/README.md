@@ -33,7 +33,10 @@ idempotent even after updates. Network uncertainty reuses the same request.
 tabs sharing a database (with in-process serialization as a fallback). A
 crashed sending item is recovered. Permanent rejections keep code, message and
 the user's request; related entries/people are held and unrelated work proceeds.
-Conflicts explicitly load the server row, including when it is behind the
+A request the server itself cannot finish (`server` from `appError`) is counted
+in `failures`; after `TRIES` it is set aside for review in the same way.
+`unsure` marks a request that may have been saved without this device knowing:
+a later try keeps its identity, and `tried` keeps what was sent, for `baseFor`. Conflicts explicitly load the server row, including when it is behind the
 current change cursor. Close/reopen can only be initiated while connected;
 their original queued identity survives a lost response and server rows own
 the resulting lock date and closing entry.
@@ -56,7 +59,7 @@ backdated posting may change `version` and lines without invalidating a queued
 edit or delete. Sync row ordering continues to use `version`.
 
 Task 06 adds `discardRejected` (outbox-only), atomic validated `retryRejected`
-with a fresh request identity, and `addPerson` with an optional control-account
+with a fresh request identity (the same one while the first is `unsure`), and `addPerson` with an optional control-account
 opening in the same local transaction. Queue order uses `created_at`, not IDB
 primary-key order. Quick drafts retain a stable `created_at` for preview/replay
 position; queue timestamps remain separately monotonic.

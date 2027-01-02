@@ -12,8 +12,11 @@ step at a time:
 2. **Done, except the deletions, which wait for Jamal** (see below). Clean repo, with the code health part of batch 3 (Release 11): one
    format, a true README, no dead code, no import cycles, and the four large screens split. It is in `v2-foundation` and not live yet; it
    changes nothing a shop owner sees or does.
-3. **Next.** Database speed and limits, with the rest of batch 3 (Releases 9 and 10): database, sign-in, backup, email confirmation, a bot check and
-   a limit on shops. **First of all: the save that blocks all sync behind it** (finding 2 of the review).
+3. **Started.** Database speed and limits, with the rest of batch 3 (Releases 9 and 10). It goes in parts, each from Jamal's own prompt:
+   - **Done, not live yet:** the save that blocked all sync behind it (finding 2 of the review). App only, in `v2-foundation`.
+   - **Waits for Jamal:** the design for speed (finding 1) and limits (finding 4). It is `docs/step-3-design.md` on the branch
+     `v2/60-step-3-design`. No migration is written.
+   - **For a later prompt, still step 3:** email confirmation, a bot check, sign-in and backup.
 4. Discount and part payment on a sale.
 5. Staff login.
 6. WhatsApp bill and reminder.
@@ -24,13 +27,11 @@ step at a time:
 After the trial: the daily cash count.
 
 Steps 2, 3 and 5 start from [the review of 2 January](docs/review-2027-01-02.md): what is slow, what has no limit, and what a staff
-member can do today. Findings 5, 6 and 8 are fixed; the others are not.
+member can do today. Findings 2, 5, 6 and 8 are fixed; the others are not.
 
 **Live now: release 2027-01-02a** (#269, `c3bd755`, 2 January 2027, 12:38 PKT, on Jamal's yes). It holds release 27g, which never went live by
 itself (#265 is closed), and tasks 58 and 59. It changed nothing in the database. After it, the landing page and sign-in opened on phone
 and desktop sizes with no console error; the signed-in screens were not opened on the live shop. To undo it, revert `c3bd755` on `main`.
-
-Step 3 starts only with Jamal's own new prompt.
 
 **Waiting for Jamal: what may be deleted.** Nothing here was touched in step 2. Each needs its own yes:
 
@@ -108,7 +109,7 @@ Four rules that never change:
 npm run format:check         # npm run format puts it right
 npx tsc -p .                 # typecheck
 npm run lint                 # no warnings allowed; a wanted one is turned off on its line with the reason
-npx vitest run               # 605 unit, screen and PGlite database tests
+npx vitest run               # 657 unit, screen and PGlite database tests
 npm run check:tokens         # design tokens
 npm run check:cycles         # no two files import each other when the app runs
 npm run check:size           # initial JS must stay under 250 KB gzip (now about 241)

@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { actor, call, client, container, docker, id, localSettings, totp, type LocalSettings } from "./local";
 import type { Draft } from "../../src/engine/types";
@@ -66,6 +66,30 @@ describe("real Docker GoTrue, PostgREST and Postgres", () => {
       p: { ...request, name: "Changed payload" },
     });
     expect(changed.error?.hint).toBe("idempotency");
+  });
+  it("a save that runs out of time is told apart from a lost connection, and works later with the same id", async () => {
+    const a = await actor(settings, admin),
+      { org, cash } = await organization(a.client),
+      transport = new SupabaseTransport(a.client),
+      p = owner(cash);
+    // Another session holds this business's write lock for longer than the API lets a request run.
+    const lock = `select 'held' from private.counters where org_id = '${org}' for update`;
+    const holder = spawn("docker", [
+      ...["exec", container, "psql", "-U", "postgres", "-d", "postgres", "-Atq"],
+      // One -c for each statement, so that psql prints "held" before it starts to wait.
+      ...["begin", lock, "select pg_sleep(20)", "commit"].flatMap(sql => ["-c", sql]),
+    ]);
+    const ended = new Promise(done => holder.once("close", done));
+    await new Promise<void>((held, failed) => {
+      holder.stdout.once("data", () => held());
+      holder.once("close", () => failed(new Error("The lock was not taken")));
+    });
+    const error = await transport.rpc("post_entry", { p_org: org, p }).catch((e: unknown) => e);
+    // Whichever limit the stack reaches first: both mean that the server answered and nothing was saved.
+    expect(["server", "busy"]).toContain((error as { code: string }).code);
+    await ended;
+    const saved = await transport.rpc<ServerEntry>("post_entry", { p_org: org, p });
+    expect(saved).toMatchObject({ id: p.id, no: 1 });
   });
   it("enforces tenant RLS, direct-write denial, anonymous RPC grants and verified TOTP at aal1", async () => {
     const a = await actor(settings, admin),
