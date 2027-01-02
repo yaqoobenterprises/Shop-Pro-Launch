@@ -1,9 +1,4 @@
-import {
-  cloneElement,
-  useId,
-  type ReactElement,
-  type InputHTMLAttributes,
-} from "react";
+import { cloneElement, useId, type ReactElement, type InputHTMLAttributes } from "react";
 export function Field({
   label,
   error,
@@ -24,9 +19,7 @@ export function Field({
       </label>
       {cloneElement(children, {
         id,
-        "aria-invalid": error
-          ? true
-          : (children.props["aria-invalid"] ?? false),
+        "aria-invalid": error ? true : (children.props["aria-invalid"] ?? false),
         "aria-describedby": error ? `${id}-error` : hint ? `${id}-hint` : undefined,
       })}
       {hint && !error && (

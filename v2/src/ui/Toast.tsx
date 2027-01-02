@@ -7,9 +7,9 @@ type Notice = {
 };
 let notices: Notice[] = [];
 const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((fn) => fn());
+const emit = () => listeners.forEach(fn => fn());
 const dismiss = (id: number) => {
-  notices = notices.filter((n) => n.id !== id);
+  notices = notices.filter(n => n.id !== id);
   emit();
 };
 export function toast(message: string, action?: Notice["action"], options: { persist?: boolean } = {}) {
@@ -23,7 +23,7 @@ export function toast(message: string, action?: Notice["action"], options: { per
 const empty: Notice[] = [];
 export function Toast() {
   const items = useSyncExternalStore(
-    (fn) => {
+    fn => {
       listeners.add(fn);
       return () => {
         listeners.delete(fn);
@@ -33,13 +33,8 @@ export function Toast() {
     () => empty,
   );
   return (
-    <div
-      className="toast-host"
-      role="region"
-      aria-live="polite"
-      aria-label="Notifications"
-    >
-      {items.map((n) => (
+    <div className="toast-host" role="region" aria-live="polite" aria-label="Notifications">
+      {items.map(n => (
         <div className="toast" key={n.id} role="status">
           <span>{n.message}</span>
           {n.action && (

@@ -18,13 +18,11 @@ export function parseAmount(text: string): Amount {
       // "3x150" and "3×150" mean 3 times 150, the way a shopkeeper writes it.
       .replace(/(\d)\s*[x×]\s*(?=\d)/gi, "$1*");
     if (!source || source.length > 512) return { ok: false };
-    const tokens =
-      source.match(/(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?|[+*/-]/g) ?? [];
+    const tokens = source.match(/(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?|[+*/-]/g) ?? [];
     if (tokens.join("") !== source.replace(/\s/g, "")) return { ok: false };
     let at = 0;
     const number = (): bigint => {
-      const sign =
-        tokens[at] === "-" ? (at++, -1n) : tokens[at] === "+" ? (at++, 1n) : 1n;
+      const sign = tokens[at] === "-" ? (at++, -1n) : tokens[at] === "+" ? (at++, 1n) : 1n;
       const token = tokens[at++];
       if (!token || !/^\d/.test(token)) throw new Error("Choose an amount");
       const [whole = "", fraction = ""] = token.replaceAll(",", "").split(".");
@@ -35,10 +33,7 @@ export function parseAmount(text: string): Amount {
       while (tokens[at] === "*" || tokens[at] === "/") {
         const op = tokens[at++],
           right = number();
-        value =
-          op === "*"
-            ? divide(value * right, 100n)
-            : divide(value * 100n, right);
+        value = op === "*" ? divide(value * right, 100n) : divide(value * 100n, right);
       }
       return value;
     };
@@ -60,13 +55,10 @@ export function formatMoney(
   paisa: number,
   { rs = false, sign = false }: { rs?: boolean; sign?: boolean } = {},
 ): string {
-  if (!Number.isSafeInteger(paisa))
-    throw new RangeError("Money must be safe integer paisa");
+  if (!Number.isSafeInteger(paisa)) throw new RangeError("Money must be safe integer paisa");
   const n = BigInt(paisa),
     absolute = n < 0n ? -n : n;
-  const whole = (absolute / 100n)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const whole = (absolute / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const fraction = absolute % 100n;
   return `${n < 0n ? "−" : sign && n > 0n ? "+" : ""}${rs ? "Rs " : ""}${whole}${fraction ? `.${fraction.toString().padStart(2, "0")}` : ""}`;
 }

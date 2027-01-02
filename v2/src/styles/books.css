@@ -1,69 +1,290 @@
-.book-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-5); }
-.book-figures > div { min-width: 0; }
-.book-figures .figure { overflow-wrap: anywhere; }
-.book-picker-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); max-width: 720px; }
-.book-result { padding: var(--space-4); background: var(--surface-2); border-radius: var(--r-md); line-height: var(--line-md); }
-.book-link { color: var(--ink); background: transparent; border: 0; text-align: left; padding: 0; }
-.book-subheading { margin-top: var(--space-6); }
-.book-profit { margin-top: var(--space-4); padding: var(--space-3) 0; }
-.balance-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: stretch; }
+.book-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-5);
+}
+.book-figures > div {
+  min-width: 0;
+}
+.book-figures .figure {
+  overflow-wrap: anywhere;
+}
+.book-picker-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  max-width: 720px;
+}
+.book-result {
+  padding: var(--space-4);
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+  line-height: var(--line-md);
+}
+.book-link {
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  text-align: left;
+  padding: 0;
+}
+.book-subheading {
+  margin-top: var(--space-6);
+}
+.book-profit {
+  margin-top: var(--space-4);
+  padding: var(--space-3) 0;
+}
+.balance-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
 /* Both sides are one height and their totals sit on the same line at the bottom, like a printed balance sheet. */
-.balance-sides > .card { display: flex; flex-direction: column; }
-.balance-sides > .card > .transaction-footer { margin-top: auto; }
-.journal-credit { padding-left: var(--space-8); }
-.journal-input-row { display: grid; grid-template-columns: minmax(150px, 2fr) repeat(2, minmax(80px, 1fr)) auto; align-items: end; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
-.journal-input-row:has(.field:nth-child(4)) { grid-template-columns: minmax(140px, 2fr) minmax(120px, 1.5fr) repeat(2, minmax(72px, 1fr)) auto; }
-.journal-totals { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-6); margin: 0; }
-.journal-totals > div { display: grid; gap: var(--space-1); }
-.journal-totals dt { font-size: var(--text-xs); color: var(--ink-2); }
-.journal-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
-.settings-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-6); min-height: 400px; }
-.settings-tabs { display: flex; flex-direction: column; gap: var(--space-1); }
-.settings-tabs > button { border: 0; border-radius: var(--r-md); text-align: left; background: transparent; min-height: var(--touch); padding: var(--space-2) var(--space-3); }
-.settings-tabs > button[data-state="active"] { background: var(--accent-soft); color: var(--ink); }
-.settings-content { min-width: 0; }
-.settings-content > h3 { margin-bottom: var(--space-5); }
-.settings-content h4 { font-size: var(--text-md); line-height: var(--line-md); font-weight: var(--weight-title); margin: var(--space-2) 0; }
-.settings-content .stack > .button { justify-self: start; }
-.totp-qr { display: block; background: var(--surface); border-radius: var(--r-md); }
-@media (max-width: 1023px) { .balance-sides { grid-template-columns: 1fr; } }
-@media (max-width: 719px) { .settings-layout { grid-template-columns: 1fr; } .settings-tabs { flex-direction: row; flex-wrap: wrap; } .book-picker-row { grid-template-columns: 1fr; } .journal-input-row, .journal-input-row:has(.field:nth-child(4)) { grid-template-columns: 1fr 1fr; } .journal-input-row > .field:first-child { grid-column: 1 / -1; } }
+.balance-sides > .card {
+  display: flex;
+  flex-direction: column;
+}
+.balance-sides > .card > .transaction-footer {
+  margin-top: auto;
+}
+.journal-credit {
+  padding-left: var(--space-8);
+}
+.journal-input-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 2fr) repeat(2, minmax(80px, 1fr)) auto;
+  align-items: end;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.journal-input-row:has(.field:nth-child(4)) {
+  grid-template-columns: minmax(140px, 2fr) minmax(120px, 1.5fr) repeat(2, minmax(72px, 1fr)) auto;
+}
+.journal-totals {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  margin: 0;
+}
+.journal-totals > div {
+  display: grid;
+  gap: var(--space-1);
+}
+.journal-totals dt {
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+.journal-totals dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.settings-layout {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: var(--space-6);
+  min-height: 400px;
+}
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.settings-tabs > button {
+  border: 0;
+  border-radius: var(--r-md);
+  text-align: left;
+  background: transparent;
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-3);
+}
+.settings-tabs > button[data-state="active"] {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.settings-content {
+  min-width: 0;
+}
+.settings-content > h3 {
+  margin-bottom: var(--space-5);
+}
+.settings-content h4 {
+  font-size: var(--text-md);
+  line-height: var(--line-md);
+  font-weight: var(--weight-title);
+  margin: var(--space-2) 0;
+}
+.settings-content .stack > .button {
+  justify-self: start;
+}
+.totp-qr {
+  display: block;
+  background: var(--surface);
+  border-radius: var(--r-md);
+}
+@media (max-width: 1023px) {
+  .balance-sides {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 719px) {
+  .settings-layout {
+    grid-template-columns: 1fr;
+  }
+  .settings-tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .book-picker-row {
+    grid-template-columns: 1fr;
+  }
+  .journal-input-row,
+  .journal-input-row:has(.field:nth-child(4)) {
+    grid-template-columns: 1fr 1fr;
+  }
+  .journal-input-row > .field:first-child {
+    grid-column: 1 / -1;
+  }
+}
 /* Chart of accounts: every group's table uses the same columns so codes, balances and actions line up down the page. */
 @media (min-width: 720px) {
-  .accounts-card table { table-layout: fixed; }
-  .accounts-card th:nth-child(1) { width: 96px; }
-  .accounts-card th:nth-child(3) { width: 160px; }
-  .accounts-card th:nth-child(4) { width: 112px; text-align: right; }
-  .accounts-card td:nth-child(4) { text-align: right; }
+  .accounts-card table {
+    table-layout: fixed;
+  }
+  .accounts-card th:nth-child(1) {
+    width: 96px;
+  }
+  .accounts-card th:nth-child(3) {
+    width: 160px;
+  }
+  .accounts-card th:nth-child(4) {
+    width: 112px;
+    text-align: right;
+  }
+  .accounts-card td:nth-child(4) {
+    text-align: right;
+  }
 }
-.system-mark { display: inline-flex; color: var(--ink-3); }
-.system-mark svg { width: 14px; height: 14px; }
+.system-mark {
+  display: inline-flex;
+  color: var(--ink-3);
+}
+.system-mark svg {
+  width: 14px;
+  height: 14px;
+}
 /* Two short fields side by side (quantity and cost), stacked on phones. */
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
-@media (max-width: 479px) { .field-row { grid-template-columns: 1fr; } }
-.form-section { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
-.form-section > h3 { margin: 0; }
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+@media (max-width: 479px) {
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+}
+.form-section {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.form-section > h3 {
+  margin: 0;
+}
 /* Journal: compact line rows under each entry heading, with fixed columns so amounts line up and
    wide screens don't open big gaps between particulars and the figures. */
-.journal-table { table-layout: fixed; }
-.journal-table th:nth-child(1) { width: 120px; }
-.journal-table th:nth-child(3) { width: 72px; }
-.journal-table th:nth-child(4), .journal-table th:nth-child(5) { width: 140px; }
-.journal-table tbody td { height: 36px; padding-top: var(--space-1); padding-bottom: var(--space-1); }
-.journal-table tbody tr.subtotal td { height: var(--row); padding-top: var(--space-3); border-top: 1px solid var(--surface-3); }
-.journal-table tbody tr:not(.subtotal) td { border-bottom: 0; }
-.journal-table td small { display: inline; margin-left: var(--space-2); }
+.journal-table {
+  table-layout: fixed;
+}
+.journal-table th:nth-child(1) {
+  width: 120px;
+}
+.journal-table th:nth-child(3) {
+  width: 72px;
+}
+.journal-table th:nth-child(4),
+.journal-table th:nth-child(5) {
+  width: 140px;
+}
+.journal-table tbody td {
+  height: 36px;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+.journal-table tbody tr.subtotal td {
+  height: var(--row);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--surface-3);
+}
+.journal-table tbody tr:not(.subtotal) td {
+  border-bottom: 0;
+}
+.journal-table td small {
+  display: inline;
+  margin-left: var(--space-2);
+}
 /* Phones: each entry is its heading and date, then one line per account with its amount marked Dr or Cr. */
 @media (max-width: 719px) {
-  .journal-table, .journal-table tbody { display: block; }
-  .journal-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .journal-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: baseline; padding: var(--space-1) 0; }
-  .journal-table tbody tr.subtotal { padding: var(--space-3) 0 var(--space-1); border-top: 1px solid var(--surface-3); }
-  .journal-table tbody tr:first-child { border-top: 0; }
-  .journal-table tbody td, .journal-table tbody tr.subtotal td { display: block; height: auto; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
-  .journal-table tbody td:empty, .journal-table tbody td.journal-code { display: none; }
-  .journal-table tbody tr.subtotal td[data-label="Date"] { order: 1; color: var(--ink-2); font-size: var(--text-xs); font-weight: var(--weight-body); white-space: nowrap; }
-  .journal-table tbody td.journal-credit { padding-left: var(--space-4); }
-  .journal-table tbody td.numeric { white-space: nowrap; }
-  .journal-table tbody td[data-side]::before { content: attr(data-side) " "; color: var(--ink-2); font-size: var(--text-xs); }
+  .journal-table,
+  .journal-table tbody {
+    display: block;
+  }
+  .journal-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .journal-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    align-items: baseline;
+    padding: var(--space-1) 0;
+  }
+  .journal-table tbody tr.subtotal {
+    padding: var(--space-3) 0 var(--space-1);
+    border-top: 1px solid var(--surface-3);
+  }
+  .journal-table tbody tr:first-child {
+    border-top: 0;
+  }
+  .journal-table tbody td,
+  .journal-table tbody tr.subtotal td {
+    display: block;
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .journal-table tbody td:empty,
+  .journal-table tbody td.journal-code {
+    display: none;
+  }
+  .journal-table tbody tr.subtotal td[data-label="Date"] {
+    order: 1;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-body);
+    white-space: nowrap;
+  }
+  .journal-table tbody td.journal-credit {
+    padding-left: var(--space-4);
+  }
+  .journal-table tbody td.numeric {
+    white-space: nowrap;
+  }
+  .journal-table tbody td[data-side]::before {
+    content: attr(data-side) " ";
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+  }
 }

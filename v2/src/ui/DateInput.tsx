@@ -13,8 +13,7 @@ import {
 } from "date-fns";
 import { TZDate } from "@date-fns/tz";
 import { Button } from "./Button";
-export const businessToday = () =>
-  format(TZDate.tz("Asia/Karachi"), "yyyy-MM-dd");
+export const businessToday = () => format(TZDate.tz("Asia/Karachi"), "yyyy-MM-dd");
 export function DateInput({
   value,
   onValueChange,
@@ -50,7 +49,7 @@ export function DateInput({
   return (
     <Popover.Root
       open={open}
-      onOpenChange={(v) => {
+      onOpenChange={v => {
         setOpen(v);
         if (v) setMonth(startOfMonth(parseISO(value || max)));
       }}
@@ -64,26 +63,43 @@ export function DateInput({
           aria-label={`${label}: ${value ? format(parseISO(value), "dd MMM yyyy") : "Choose date"}`}
           disabled={disabled}
         >
-          {friendly ? <>
-            <CalendarDays aria-hidden="true" /><span className="pick-val">{value ? friendlyDate(value) : "Choose date"}</span><ChevronDown aria-hidden="true" />
-          </> : <>
-            {value ? format(parseISO(value), "dd MMM yyyy") : "Choose date"}
-            <CalendarDays />
-          </>}
+          {friendly ? (
+            <>
+              <CalendarDays aria-hidden="true" />
+              <span className="pick-val">{value ? friendlyDate(value) : "Choose date"}</span>
+              <ChevronDown aria-hidden="true" />
+            </>
+          ) : (
+            <>
+              {value ? format(parseISO(value), "dd MMM yyyy") : "Choose date"}
+              <CalendarDays />
+            </>
+          )}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content
-          className="popover calendar"
-          sideOffset={8}
-          aria-label="Calendar"
-        >
-          {friendly && <div className="calendar-quick">
-            {[["Today", 0], ["Yesterday", -1]].map(([name, offset]) => {
-              const day = format(addDays(parseISO(businessToday()), Number(offset)), "yyyy-MM-dd");
-              return <button key={name} type="button" aria-pressed={day === value} disabled={day < min || day > max} onClick={() => choose(day)}>{name}</button>;
-            })}
-          </div>}
+        <Popover.Content className="popover calendar" sideOffset={8} aria-label="Calendar">
+          {friendly && (
+            <div className="calendar-quick">
+              {[
+                ["Today", 0],
+                ["Yesterday", -1],
+              ].map(([name, offset]) => {
+                const day = format(addDays(parseISO(businessToday()), Number(offset)), "yyyy-MM-dd");
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={day === value}
+                    disabled={day < min || day > max}
+                    onClick={() => choose(day)}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="row spread">
             <Button
               iconOnly
@@ -104,7 +120,7 @@ export function DateInput({
             </Button>
           </div>
           <div className="calendar-grid">
-            {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
+            {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map(d => (
               <span key={d} className="meta">
                 {d}
               </span>
@@ -112,7 +128,7 @@ export function DateInput({
             {Array.from({ length: getISODay(month) - 1 }, (_, i) => (
               <span key={`blank${i}`} />
             ))}
-            {days.map((d) => {
+            {days.map(d => {
               const key = format(d, "yyyy-MM-dd");
               return (
                 <button
@@ -121,7 +137,7 @@ export function DateInput({
                   aria-pressed={key === value}
                   disabled={key < min || key > max}
                   onClick={() => choose(key)}
-                  onKeyDown={(e) => {
+                  onKeyDown={e => {
                     const offset = {
                       ArrowRight: 1,
                       ArrowLeft: -1,
@@ -132,9 +148,7 @@ export function DateInput({
                       e.preventDefault();
                       const target = format(addDays(d, offset), "dd MMM yyyy");
                       e.currentTarget.parentElement
-                        ?.querySelector<HTMLButtonElement>(
-                          `button[aria-label="${target}"]`,
-                        )
+                        ?.querySelector<HTMLButtonElement>(`button[aria-label="${target}"]`)
                         ?.focus();
                     }
                   }}
@@ -144,13 +158,15 @@ export function DateInput({
               );
             })}
           </div>
-          {!friendly && <Button
-            variant="ghost"
-            disabled={businessToday() < min || businessToday() > max}
-            onClick={() => choose(businessToday())}
-          >
-            Today
-          </Button>}
+          {!friendly && (
+            <Button
+              variant="ghost"
+              disabled={businessToday() < min || businessToday() > max}
+              onClick={() => choose(businessToday())}
+            >
+              Today
+            </Button>
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -159,7 +175,8 @@ export function DateInput({
 
 /** "Today, 22 Dec", "Yesterday, 21 Dec", "Mon, 14 Dec", and the year only when it is not this year. */
 export function friendlyDate(value: string) {
-  const today = businessToday(), d = parseISO(value);
+  const today = businessToday(),
+    d = parseISO(value);
   if (value === today) return `Today, ${format(d, "d MMM")}`;
   if (value === format(addDays(parseISO(today), -1), "yyyy-MM-dd")) return `Yesterday, ${format(d, "d MMM")}`;
   return format(d, value.slice(0, 4) === today.slice(0, 4) ? "EEE, d MMM" : "EEE, d MMM yyyy");

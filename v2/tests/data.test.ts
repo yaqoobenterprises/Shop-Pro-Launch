@@ -1,13 +1,5 @@
 import "fake-indexeddb/auto";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { fixture, rpc, uid, type Fixture } from "./fixture";
 import { engineRows } from "./engine-fixture";
 import { BookStore, applyPage } from "../src/data/book-store";
@@ -37,19 +29,14 @@ describe("durable offline data and ordered sync", () => {
     for (const fn of cleanup.splice(0).reverse()) fn();
   });
   async function sandbox() {
-    const org = await rpc<string>(
-      f.db,
-      "create_organization",
-      `Data ${uid()}`,
-      "Owner",
-    );
+    const org = await rpc<string>(f.db, "create_organization", `Data ${uid()}`, "Owner");
     const rows = await engineRows({ ...f, org });
     let online = false,
       clock = Date.now();
     const namespace = `data-test-${uid()}`,
       store = await openLocalStore(f.userA, org, namespace);
     cleanup.push(() => store.close());
-    await store.update((s) => {
+    await store.update(s => {
       s.organizations = [rows.organization];
       s.accounts = rows.accounts;
       s.people = rows.people;
@@ -80,8 +67,8 @@ describe("durable offline data and ordered sync", () => {
     const kick = vi.fn(),
       book = new BookStore(store, kick, () => online);
     cleanup.push(() => book.dispose());
-    const cash = rows.accounts.find((a) => a.role === "cash")!.id,
-      income = rows.accounts.find((a) => a.code === 4010)!.id;
+    const cash = rows.accounts.find(a => a.role === "cash")!.id,
+      income = rows.accounts.find(a => a.code === 4010)!.id;
     const draft = (amount = 100): Draft => ({
       id: uid(),
       kind: "owner_in",
@@ -133,18 +120,14 @@ describe("durable offline data and ordered sync", () => {
     await sync.run();
     expect(reloaded.getSnapshot().outbox).toEqual([]);
     expect(book.getSnapshot()!.entries.get(draft.id)?.no).toBe(1);
-    expect(s.calls.filter((c) => c.fn === "post_entry")).toHaveLength(1);
+    expect(s.calls.filter(c => c.fn === "post_entry")).toHaveLength(1);
     expect(reloaded.getSnapshot().entries[0]?.pending).toBeUndefined();
   });
   it("retries a lost reply with exactly the same request and one server entry", async () => {
     const s = await sandbox(),
       original = s.transport.rpc.bind(s.transport);
     let lost = true;
-    s.transport.rpc = async <T>(
-      fn: string,
-      args: Record<string, unknown>,
-      signal?: AbortSignal,
-    ) => {
+    s.transport.rpc = async <T>(fn: string, args: Record<string, unknown>, signal?: AbortSignal) => {
       const result = await original<T>(fn, args, signal);
       if (fn === "post_entry" && lost) {
         lost = false;
@@ -160,23 +143,19 @@ describe("durable offline data and ordered sync", () => {
     expect(s.sync.status.getSnapshot().state).toBe("offline");
     s.advance(1000);
     await s.sync.run();
-    const posts = s.calls.filter((c) => c.fn === "post_entry");
+    const posts = s.calls.filter(c => c.fn === "post_entry");
     expect(posts).toHaveLength(2);
     expect(posts[1]?.args).toEqual(posts[0]?.args);
     expect(
-      (
-        await f.db.query<{ n: number }>(
-          "select count(*)::int n from public.entries where org_id=$1",
-          [s.org],
-        )
-      ).rows[0]?.n,
+      (await f.db.query<{ n: number }>("select count(*)::int n from public.entries where org_id=$1", [s.org]))
+        .rows[0]?.n,
     ).toBe(1);
     expect(s.store.getSnapshot().outbox).toEqual([]);
     expect(s.book.getSnapshot()!.entries.size).toBe(1);
   });
   it("uses today's business date despite old organization metadata and makes duplicate posts idempotent", async () => {
     const s = await sandbox();
-    await s.store.update((state) => {
+    await s.store.update(state => {
       state.organizations = [{ ...state.organizations[0]!, updated_at: "2020-01-01T00:00:00Z" }];
     });
     const date = new Intl.DateTimeFormat("en-CA", {
@@ -189,9 +168,7 @@ describe("durable offline data and ordered sync", () => {
     await s.book.post(draft);
     await s.book.post(draft);
     expect(s.store.getSnapshot().outbox).toHaveLength(1);
-    await expect(
-      s.book.post({ ...draft, memo: "Changed" }),
-    ).rejects.toMatchObject({ code: "idempotency" });
+    await expect(s.book.post({ ...draft, memo: "Changed" })).rejects.toMatchObject({ code: "idempotency" });
     s.connect();
     await s.sync.run();
     await s.book.post(draft);
@@ -200,7 +177,7 @@ describe("durable offline data and ordered sync", () => {
   });
   it("projects offline bank/item writes in order and preserves drawings' debit normal", async () => {
     const s = await sandbox(),
-      drawings = s.rows.accounts.find((a) => a.role === "drawings")!,
+      drawings = s.rows.accounts.find(a => a.role === "drawings")!,
       bank = uid(),
       item = uid();
     await s.book.write("save_account", {
@@ -246,7 +223,7 @@ describe("durable offline data and ordered sync", () => {
   });
   it.each([false, true])(
     "orders offline person before sale and holds dependencies when rejected=%s",
-    async (rejected) => {
+    async rejected => {
       const s = await sandbox(),
         person = uid();
       await s.book.write("save_person", {
@@ -262,34 +239,22 @@ describe("durable offline data and ordered sync", () => {
       };
       await s.book.post(draft);
       const original = s.transport.rpc.bind(s.transport);
-      s.transport.rpc = async <T>(
-        fn: string,
-        args: Record<string, unknown>,
-        signal?: AbortSignal,
-      ) => {
+      s.transport.rpc = async <T>(fn: string, args: Record<string, unknown>, signal?: AbortSignal) => {
         if (rejected && fn === "save_person") {
           s.calls.push({ fn, args });
-          throw new AppError(
-            "name_taken",
-            "A customer called Offline customer already exists",
-          );
+          throw new AppError("name_taken", "A customer called Offline customer already exists");
         }
         return original<T>(fn, args, signal);
       };
       s.connect();
       await s.sync.run();
-      const writes = s.calls
-        .filter((c) => c.fn !== "pull_changes")
-        .map((c) => c.fn);
+      const writes = s.calls.filter(c => c.fn !== "pull_changes").map(c => c.fn);
       if (rejected) {
         expect(writes).toEqual(["save_person"]);
-        expect(
-          s.store.getSnapshot().outbox.find((i) => i.fn === "save_person")
-            ?.error?.code,
-        ).toBe("name_taken");
-        expect(heldItems(s.store.getSnapshot().outbox).has(draft.id)).toBe(
-          true,
+        expect(s.store.getSnapshot().outbox.find(i => i.fn === "save_person")?.error?.code).toBe(
+          "name_taken",
         );
+        expect(heldItems(s.store.getSnapshot().outbox).has(draft.id)).toBe(true);
         expect(s.book.getSnapshot()!.entries.has(draft.id)).toBe(false);
       } else {
         expect(writes).toEqual(["save_person", "post_entry"]);
@@ -304,16 +269,9 @@ describe("durable offline data and ordered sync", () => {
     await s.book.post(locked);
     await s.book.post(other);
     const original = s.transport.rpc.bind(s.transport);
-    s.transport.rpc = async <T>(
-      fn: string,
-      args: Record<string, unknown>,
-      signal?: AbortSignal,
-    ) => {
+    s.transport.rpc = async <T>(fn: string, args: Record<string, unknown>, signal?: AbortSignal) => {
       if (fn === "post_entry" && (args.p as { id: string }).id === locked.id)
-        throw new AppError(
-          "date_locked",
-          "Books are closed through 30 Sep 2026",
-        );
+        throw new AppError("date_locked", "Books are closed through 30 Sep 2026");
       return original<T>(fn, args, signal);
     };
     s.connect();
@@ -338,9 +296,7 @@ describe("durable offline data and ordered sync", () => {
     await s.book.post(draft);
     s.connect();
     await s.sync.run();
-    const old = s.store
-      .getSnapshot()
-      .entries.find((r) => r.id === draft.id)!.server!;
+    const old = s.store.getSnapshot().entries.find(r => r.id === draft.id)!.server!;
     await s.book.update(draft.id, {
       date: draft.date,
       input: { amount: 200, money_account_id: s.cash },
@@ -357,13 +313,9 @@ describe("durable offline data and ordered sync", () => {
     const item = s.store.getSnapshot().outbox[0]!;
     expect(item.status).toBe("rejected");
     expect(item.error?.code).toBe("conflict");
-    expect((item.args.p as { input: { amount: number } }).input.amount).toBe(
-      200,
-    );
+    expect((item.args.p as { input: { amount: number } }).input.amount).toBe(200);
     expect(s.book.getSnapshot()!.entries.get(draft.id)?.amount).toBe(300);
-    expect(s.book.getSnapshot()!.entries.get(draft.id)?.memo).toBe(
-      "Server wins",
-    );
+    expect(s.book.getSnapshot()!.entries.get(draft.id)?.memo).toBe("Server wins");
   });
   it("uses acknowledged edit versions for queued edits, delete and restore", async () => {
     const s = await sandbox(),
@@ -380,68 +332,94 @@ describe("durable offline data and ordered sync", () => {
     expect(s.store.getSnapshot().outbox).toEqual([]);
     expect(s.book.getSnapshot()!.entries.get(draft.id)?.amount).toBe(250);
     expect(s.book.getSnapshot()!.entries.get(draft.id)?.deleted_at).toBeNull();
-    const calls = s.calls.filter((c) => c.fn !== "pull_changes");
-    expect(calls.map((c) => c.fn)).toEqual([
-      "post_entry",
-      "update_entry",
-      "delete_entry",
-      "restore_entry",
-    ]);
+    const calls = s.calls.filter(c => c.fn !== "pull_changes");
+    expect(calls.map(c => c.fn)).toEqual(["post_entry", "update_entry", "delete_entry", "restore_entry"]);
     expect((calls[1]?.args.p as { version: number }).version).toBe(1);
     expect(calls[2]?.args.p_version).toBe(2);
     expect(s.book.getSnapshot()!.entries.get(draft.id)?.edit_version).toBe(4);
   });
-  it.each(["update", "delete"] as const)("pushes an offline receipt then %s using edit versions and converges with the server", async (action) => {
-    const s = await sandbox(), person = uid();
-    await rpc(f.db, "save_person", s.org, { id: person, name: "Backdated customer", kind: "customer" });
-    const sale = await rpc<ServerEntry>(f.db, "post_entry", s.org, {
-      id: uid(), kind: "sale", date: "2020-02-10",
-      input: { amount: 10000, income_account_id: s.income, person_id: person },
-    });
-    const page = await rpc<PullPage>(f.db, "pull_changes", s.org, 0, 500);
-    await s.store.update(state => applyPage(state, page));
-    await s.book.post({ id: uid(), kind: "receive", date: "2020-02-01",
-      input: { amount: 3000, money_account_id: s.cash, person_id: person } });
-    if (action === "update")
-      await s.book.update(sale.id, { date: sale.date, memo: "Offline edit",
-        input: { ...sale.input as object, amount: 12000 } });
-    else await s.book.remove(sale.id);
-    const queued = s.store.getSnapshot().outbox[1]!;
-    expect(action === "update" ? (queued.args.p as {version: number}).version : queued.args.p_version).toBe(sale.edit_version);
-    // The server also re-derives the sale before A reconnects.
-    await rpc(f.db, "post_entry", s.org, { id: uid(), kind: "receive", date: "2020-02-02",
-      input: { amount: 1000, money_account_id: s.cash, person_id: person } });
-    s.connect();
-    await s.sync.run();
-    expect(s.store.getSnapshot().outbox).toEqual([]);
-    const writes = s.calls.filter(c => c.fn !== "pull_changes");
-    expect(writes.map(c => c.fn)).toEqual(["post_entry", action === "update" ? "update_entry" : "delete_entry"]);
-    const remote = new Book(await engineRows({ ...f, org: s.org }, true, true));
-    const local = s.book.getSnapshot()!;
-    const key = (l: import("../src/engine/types").Line) => JSON.stringify([
-      l.entry_id, l.account_id, l.person_id, l.item_id, l.qtyMilli, l.debit, l.credit,
-    ]);
-    expect([...local.lines.values()].flat().map(key).sort()).toEqual([...remote.lines.values()].flat().map(key).sort());
-    expect(local.entries.get(sale.id)?.edit_version).toBe(sale.edit_version + 1);
-    expect(local.entries.get(sale.id)?.amount).toBe(action === "update" ? 12000 : 10000);
-    expect(Boolean(local.entries.get(sale.id)?.deleted_at)).toBe(action === "delete");
-    expect(accountBalances(local, "2020-12-31")).toEqual(accountBalances(remote, "2020-12-31"));
-    expect(personBalances(local, "2020-12-31")).toEqual(personBalances(remote, "2020-12-31"));
-    expect(ageing(local, "receivable", "2020-12-31")).toEqual(ageing(remote, "receivable", "2020-12-31"));
-  });
+  it.each(["update", "delete"] as const)(
+    "pushes an offline receipt then %s using edit versions and converges with the server",
+    async action => {
+      const s = await sandbox(),
+        person = uid();
+      await rpc(f.db, "save_person", s.org, { id: person, name: "Backdated customer", kind: "customer" });
+      const sale = await rpc<ServerEntry>(f.db, "post_entry", s.org, {
+        id: uid(),
+        kind: "sale",
+        date: "2020-02-10",
+        input: { amount: 10000, income_account_id: s.income, person_id: person },
+      });
+      const page = await rpc<PullPage>(f.db, "pull_changes", s.org, 0, 500);
+      await s.store.update(state => applyPage(state, page));
+      await s.book.post({
+        id: uid(),
+        kind: "receive",
+        date: "2020-02-01",
+        input: { amount: 3000, money_account_id: s.cash, person_id: person },
+      });
+      if (action === "update")
+        await s.book.update(sale.id, {
+          date: sale.date,
+          memo: "Offline edit",
+          input: { ...(sale.input as object), amount: 12000 },
+        });
+      else await s.book.remove(sale.id);
+      const queued = s.store.getSnapshot().outbox[1]!;
+      expect(
+        action === "update" ? (queued.args.p as { version: number }).version : queued.args.p_version,
+      ).toBe(sale.edit_version);
+      // The server also re-derives the sale before A reconnects.
+      await rpc(f.db, "post_entry", s.org, {
+        id: uid(),
+        kind: "receive",
+        date: "2020-02-02",
+        input: { amount: 1000, money_account_id: s.cash, person_id: person },
+      });
+      s.connect();
+      await s.sync.run();
+      expect(s.store.getSnapshot().outbox).toEqual([]);
+      const writes = s.calls.filter(c => c.fn !== "pull_changes");
+      expect(writes.map(c => c.fn)).toEqual([
+        "post_entry",
+        action === "update" ? "update_entry" : "delete_entry",
+      ]);
+      const remote = new Book(await engineRows({ ...f, org: s.org }, true, true));
+      const local = s.book.getSnapshot()!;
+      const key = (l: import("../src/engine/types").Line) =>
+        JSON.stringify([l.entry_id, l.account_id, l.person_id, l.item_id, l.qtyMilli, l.debit, l.credit]);
+      expect([...local.lines.values()].flat().map(key).sort()).toEqual(
+        [...remote.lines.values()].flat().map(key).sort(),
+      );
+      expect(local.entries.get(sale.id)?.edit_version).toBe(sale.edit_version + 1);
+      expect(local.entries.get(sale.id)?.amount).toBe(action === "update" ? 12000 : 10000);
+      expect(Boolean(local.entries.get(sale.id)?.deleted_at)).toBe(action === "delete");
+      expect(accountBalances(local, "2020-12-31")).toEqual(accountBalances(remote, "2020-12-31"));
+      expect(personBalances(local, "2020-12-31")).toEqual(personBalances(remote, "2020-12-31"));
+      expect(ageing(local, "receivable", "2020-12-31")).toEqual(ageing(remote, "receivable", "2020-12-31"));
+    },
+  );
 
   it("auth readiness retains the queue and retries with the existing 1/2/5/10/30-second backoff", async () => {
-    const s = await sandbox(); await s.book.post(s.draft());
-    let now = 0, allowed = false;
+    const s = await sandbox();
+    await s.book.post(s.draft());
+    let now = 0,
+      allowed = false;
     const ready = vi.fn(async () => allowed);
     const sync = new Sync(s.store, s.transport, { online: () => true, now: () => now, ready });
     cleanup.push(() => sync.stop());
     for (const [index, delay] of [1000, 2000, 5000, 10000, 30000].entries()) {
-      await sync.run(); expect(ready).toHaveBeenCalledTimes(index + 1);
-      expect(s.calls).toHaveLength(0); expect(s.store.getSnapshot().outbox).toHaveLength(1);
-      now += delay - 1; await sync.run(); expect(ready).toHaveBeenCalledTimes(index + 1); now++;
+      await sync.run();
+      expect(ready).toHaveBeenCalledTimes(index + 1);
+      expect(s.calls).toHaveLength(0);
+      expect(s.store.getSnapshot().outbox).toHaveLength(1);
+      now += delay - 1;
+      await sync.run();
+      expect(ready).toHaveBeenCalledTimes(index + 1);
+      now++;
     }
-    allowed = true; await sync.run();
+    allowed = true;
+    await sync.run();
     expect(s.store.getSnapshot().outbox).toEqual([]);
     expect(s.calls.filter(c => c.fn === "post_entry")).toHaveLength(1);
     expect(sync.status.getSnapshot().state).toBe("synced");
@@ -451,11 +429,7 @@ describe("durable offline data and ordered sync", () => {
       base = await rpc<PullPage>(f.db, "pull_changes", s.org, 0, 500),
       original = s.transport.rpc.bind(s.transport);
     let pages = 0;
-    s.transport.rpc = async <T>(
-      fn: string,
-      args: Record<string, unknown>,
-      signal?: AbortSignal,
-    ) => {
+    s.transport.rpc = async <T>(fn: string, args: Record<string, unknown>, signal?: AbortSignal) => {
       if (fn !== "pull_changes") return original<T>(fn, args, signal);
       const after = s.store.getSnapshot().meta.cursor;
       if (pages++ === 0)
@@ -467,11 +441,7 @@ describe("durable offline data and ordered sync", () => {
         } as T;
       expect(after).toBe(10);
       expect(s.store.getSnapshot().meta.synced_at).toBeUndefined();
-      expect(
-        s.store
-          .getSnapshot()
-          .accounts.some((a) => a.id === base.accounts[0]?.id),
-      ).toBe(true);
+      expect(s.store.getSnapshot().accounts.some(a => a.id === base.accounts[0]?.id)).toBe(true);
       return { ...base, cursor: 20, more: false } as T;
     };
     s.connect();
@@ -481,7 +451,7 @@ describe("durable offline data and ordered sync", () => {
     expect(s.store.getSnapshot().meta.synced_at).toEqual(expect.any(String));
     const before = structuredClone(s.store.getSnapshot());
     await expect(
-      s.store.update((state) =>
+      s.store.update(state =>
         applyPage(state, {
           ...base,
           cursor: 30,
@@ -504,7 +474,7 @@ describe("durable offline data and ordered sync", () => {
     ).rejects.toMatchObject({ name: "EngineError", code: "amount" });
     expect(s.store.getSnapshot()).toEqual(before);
     await expect(
-      s.store.update((state) => {
+      s.store.update(state => {
         state.meta.cursor = 999;
         state.outbox = [];
         throw new Error("abort");
@@ -512,7 +482,7 @@ describe("durable offline data and ordered sync", () => {
     ).rejects.toThrow("abort");
     expect(s.store.getSnapshot()).toEqual(before);
     await expect(
-      s.store.update((state) => {
+      s.store.update(state => {
         state.meta.cursor = 999;
         state.accounts.push({
           ...state.accounts[0]!,
@@ -525,12 +495,10 @@ describe("durable offline data and ordered sync", () => {
     const other = await openLocalStore(uid(), s.org, s.namespace);
     cleanup.push(() => other.close());
     expect(other.getSnapshot().entries).toEqual([]);
-    expect(other.getSnapshot().meta.deviceId).not.toBe(
-      s.store.getSnapshot().meta.deviceId,
-    );
-    await expect(
-      s.book.write("close_books", { through: "2020-06-15" }),
-    ).rejects.toMatchObject({ code: "offline" });
+    expect(other.getSnapshot().meta.deviceId).not.toBe(s.store.getSnapshot().meta.deviceId);
+    await expect(s.book.write("close_books", { through: "2020-06-15" })).rejects.toMatchObject({
+      code: "offline",
+    });
     await expect(s.book.write("reopen_books")).rejects.toMatchObject({
       code: "offline",
     });
@@ -538,9 +506,7 @@ describe("durable offline data and ordered sync", () => {
   it("reports offline, syncing and synced with accurate counts and serializes simultaneous pushes", async () => {
     const s = await sandbox(),
       states: string[] = [];
-    s.sync.status.subscribe(() =>
-      states.push(s.sync.status.getSnapshot().state),
-    );
+    s.sync.status.subscribe(() => states.push(s.sync.status.getSnapshot().state));
     await s.book.post(s.draft());
     expect(s.sync.status.getSnapshot()).toEqual({
       state: "offline",
@@ -550,11 +516,7 @@ describe("durable offline data and ordered sync", () => {
     let active = 0,
       max = 0;
     const original = s.transport.rpc.bind(s.transport);
-    s.transport.rpc = async <T>(
-      fn: string,
-      args: Record<string, unknown>,
-      signal?: AbortSignal,
-    ) => {
+    s.transport.rpc = async <T>(fn: string, args: Record<string, unknown>, signal?: AbortSignal) => {
       active++;
       max = Math.max(max, active);
       try {
@@ -577,11 +539,7 @@ describe("durable offline data and ordered sync", () => {
     const s = await sandbox(),
       original = s.transport.rpc.bind(s.transport),
       sent: Record<string, unknown>[] = [];
-    s.transport.rpc = async <T>(
-      fn: string,
-      args: Record<string, unknown>,
-      signal?: AbortSignal,
-    ) => {
+    s.transport.rpc = async <T>(fn: string, args: Record<string, unknown>, signal?: AbortSignal) => {
       if (fn === "post_entry") {
         sent.push(structuredClone(args));
         throw new AppError("network", "Unavailable", true);
@@ -601,9 +559,7 @@ describe("durable offline data and ordered sync", () => {
       s.advance(1);
     }
     expect(sent).toHaveLength(5);
-    expect(
-      sent.every((args) => JSON.stringify(args) === JSON.stringify(sent[0])),
-    ).toBe(true);
+    expect(sent.every(args => JSON.stringify(args) === JSON.stringify(sent[0]))).toBe(true);
   });
   it("backs off failed pulls at 1, 2, 5, 10 and 30 seconds, including early focus/run requests", async () => {
     const s = await sandbox();
@@ -633,14 +589,10 @@ describe("durable offline data and ordered sync", () => {
     let resolve!: (page: PullPage) => void,
       signal: AbortSignal | undefined,
       entered = false;
-    s.transport.rpc = <T>(
-      _fn: string,
-      _args: Record<string, unknown>,
-      abort?: AbortSignal,
-    ) => {
+    s.transport.rpc = <T>(_fn: string, _args: Record<string, unknown>, abort?: AbortSignal) => {
       signal = abort;
       entered = true;
-      return new Promise<PullPage>((r) => {
+      return new Promise<PullPage>(r => {
         resolve = r;
       }) as Promise<T>;
     };
@@ -658,7 +610,7 @@ describe("durable offline data and ordered sync", () => {
     const s = await sandbox(),
       cached = await openLocalStore(f.userA, s.org);
     cleanup.push(() => cached.close());
-    await cached.update((state) => {
+    await cached.update(state => {
       state.organizations = [s.rows.organization];
       state.accounts = s.rows.accounts;
     });
@@ -680,22 +632,16 @@ describe("durable offline data and ordered sync", () => {
     });
     cleanup.push(() => runtime.dispose());
     await vi.waitFor(() =>
-      expect(
-        runtime.workspace$.getSnapshot().store?.getSnapshot().outbox,
-      ).toHaveLength(1),
+      expect(runtime.workspace$.getSnapshot().store?.getSnapshot().outbox).toHaveLength(1),
     );
     session$.set(null);
     expect(runtime.workspace$.getSnapshot().book).toBeNull();
     expect(runtime.workspace$.getSnapshot().store).toBeNull();
     session$.set({ user: { id: f.userB } } as Session);
     await vi.waitFor(() =>
-      expect(
-        runtime.workspace$.getSnapshot().store?.getSnapshot().meta.userId,
-      ).toBe(f.userB),
+      expect(runtime.workspace$.getSnapshot().store?.getSnapshot().meta.userId).toBe(f.userB),
     );
-    expect(
-      runtime.workspace$.getSnapshot().store!.getSnapshot().outbox,
-    ).toEqual([]);
+    expect(runtime.workspace$.getSnapshot().store!.getSnapshot().outbox).toEqual([]);
   });
   it("runs on sign-in/start, online, focus and visible intervals, and removes listeners on stop", async () => {
     const s = await sandbox();
@@ -717,7 +663,7 @@ describe("durable offline data and ordered sync", () => {
     connected = true;
     events.dispatchEvent(new Event("online"));
     await sync.run();
-    expect(s.calls.filter((c) => c.fn === "post_entry")).toHaveLength(1);
+    expect(s.calls.filter(c => c.fn === "post_entry")).toHaveLength(1);
     const count = s.calls.length;
     await vi.advanceTimersByTimeAsync(30000);
     expect(s.calls).toHaveLength(count);
@@ -725,11 +671,11 @@ describe("durable offline data and ordered sync", () => {
     visible = true;
     await vi.advanceTimersByTimeAsync(30000);
     await sync.run();
-    expect(s.calls.filter((c) => c.fn === "post_entry")).toHaveLength(2);
+    expect(s.calls.filter(c => c.fn === "post_entry")).toHaveLength(2);
     await s.book.post(s.draft());
     events.dispatchEvent(new Event("focus"));
     await sync.run();
-    expect(s.calls.filter((c) => c.fn === "post_entry")).toHaveLength(3);
+    expect(s.calls.filter(c => c.fn === "post_entry")).toHaveLength(3);
     sync.stop();
     const stopped = s.calls.length;
     events.dispatchEvent(new Event("online"));
@@ -740,14 +686,14 @@ describe("durable offline data and ordered sync", () => {
 });
 
 it("maps private.fail hints, HTTP retryability, network and cancellation errors", () => {
-  expect(
-    appError({ code: "P0001", hint: "date_locked", message: "Closed" }, 400),
-  ).toMatchObject({ code: "date_locked", message: "Closed", retryable: false });
+  expect(appError({ code: "P0001", hint: "date_locked", message: "Closed" }, 400)).toMatchObject({
+    code: "date_locked",
+    message: "Closed",
+    retryable: false,
+  });
   expect(appError({ message: "Server unavailable" }, 503).retryable).toBe(true);
   expect(appError(new TypeError("fetch failed")).retryable).toBe(true);
-  expect(
-    appError({ code: "invalid", message: "Bad input" }, 400).retryable,
-  ).toBe(false);
+  expect(appError({ code: "invalid", message: "Bad input" }, 400).retryable).toBe(false);
   expect(appError({ name: "AbortError" })).toMatchObject({
     code: "cancelled",
     retryable: true,

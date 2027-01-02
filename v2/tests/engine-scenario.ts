@@ -67,14 +67,7 @@ const kinds: EntryKind[] = [
   "purchase_return",
 ];
 const key = (l: Line) =>
-  JSON.stringify([
-    l.account_id,
-    l.person_id,
-    l.item_id,
-    l.qtyMilli,
-    l.debit,
-    l.credit,
-  ]);
+  JSON.stringify([l.account_id, l.person_id, l.item_id, l.qtyMilli, l.debit, l.credit]);
 const known = (e: Entry): KnownPosition => ({
   no: e.no!,
   created_at: e.created_at,
@@ -102,16 +95,15 @@ async function databaseState(f: Fixture): Promise<DatabaseState> {
   ).rows[0]!.state;
 }
 function bookState(book: Book) {
-  const keys = [...book.accounts.keys()].map((id) => `a:${id}`);
+  const keys = [...book.accounts.keys()].map(id => `a:${id}`);
   for (const a of book.accounts.values())
-    if (a.control)
-      for (const p of book.people.keys()) keys.push(`p:${a.id}:${p}`);
+    if (a.control) for (const p of book.people.keys()) keys.push(`p:${a.id}:${p}`);
   for (const id of book.items.keys()) keys.push(`i:${id}`);
   return structuredClone({
     organization: book.organization,
     entries: [...book.entries],
     lines: [...book.lines],
-    indexes: keys.map((k) => [k, book.indexes.rows(k), book.indexes.sum(k)]),
+    indexes: keys.map(k => [k, book.indexes.rows(k), book.indexes.sum(k)]),
   });
 }
 function assertLines(book: Book, state: DatabaseState, label: string) {
@@ -119,23 +111,15 @@ function assertLines(book: Book, state: DatabaseState, label: string) {
   const lines = new Map<string, string[]>();
   for (const l of state.lines) {
     const values = lines.get(l.entry_id) ?? [];
-    values.push(
-      key({ ...l, qtyMilli: l.qty === null ? null : parseQty(String(l.qty)) }),
-    );
+    values.push(key({ ...l, qtyMilli: l.qty === null ? null : parseQty(String(l.qty)) }));
     lines.set(l.entry_id, values);
   }
   for (const entry of state.entries) {
     const local = book.entries.get(entry.id);
     if (entry.kind !== "close")
       expect(local?.edit_version, `${label}: edit version`).toBe(entry.edit_version);
-    expect(
-      local?.amount,
-      `${label}: amount for #${entry.no} ${entry.kind}`,
-    ).toBe(entry.amount);
-    expect(
-      Boolean(local?.deleted_at),
-      `${label}: deletion for #${entry.no}`,
-    ).toBe(Boolean(entry.deleted_at));
+    expect(local?.amount, `${label}: amount for #${entry.no} ${entry.kind}`).toBe(entry.amount);
+    expect(Boolean(local?.deleted_at), `${label}: deletion for #${entry.no}`).toBe(Boolean(entry.deleted_at));
     expect(
       (book.lines.get(entry.id) ?? []).map(key).sort(),
       `${label}: lines for #${entry.no} ${entry.kind}`,
@@ -169,8 +153,7 @@ function apply(book: Book, op: Operation): void {
   }
 }
 async function execute(f: Fixture, state: DatabaseState, op: Operation) {
-  const entry =
-    "id" in op ? state.entries.find((e) => e.id === op.id) : undefined;
+  const entry = "id" in op ? state.entries.find(e => e.id === op.id) : undefined;
   switch (op.type) {
     case "post": {
       const e = await rpc<Entry>(f.db, "post_entry", f.org, {
@@ -254,10 +237,7 @@ export async function runScenario(
   const rows = await engineRows(f),
     book = new Book(rows, { today: "2020-12-31" });
   const operations: Recorded[] = [],
-    checkpoints = new Map<
-      number,
-      { state: DatabaseState; balances: Record<string, unknown>[][] }
-    >();
+    checkpoints = new Map<number, { state: DatabaseState; balances: Record<string, unknown>[][] }>();
   const counts: Counts = {
     seed,
     operations: 0,
@@ -276,11 +256,10 @@ export async function runScenario(
   const changes = new Set<string>(),
     flips = new Set<EntryKind>();
   let state = await databaseState(f);
-  const post = (
-    kind: EntryKind,
-    input: unknown,
-    date = "2020-01-10",
-  ): Operation => ({ type: "post", draft: { id: uid(), kind, input, date } });
+  const post = (kind: EntryKind, input: unknown, date = "2020-01-10"): Operation => ({
+    type: "post",
+    draft: { id: uid(), kind, input, date },
+  });
   const quantity = () => pick([125, 500, 1000, 1125, 2375]);
   const amount = () => 1 + Math.floor(rng() * 9000);
   const journal = () => {
@@ -305,9 +284,7 @@ export async function runScenario(
     };
   };
   const live = (kind?: EntryKind) =>
-    state.entries.filter(
-      (e) => !e.deleted_at && e.kind !== "close" && (!kind || e.kind === kind),
-    );
+    state.entries.filter(e => !e.deleted_at && e.kind !== "close" && (!kind || e.kind === kind));
   const randomPost = (
     kind = pick(kinds),
     date = `2020-${String(1 + Math.floor(rng() * 6)).padStart(2, "0")}-${String(10 + Math.floor(rng() * 15)).padStart(2, "0")}`,
@@ -374,11 +351,7 @@ export async function runScenario(
           date,
         );
       case "transfer":
-        return post(
-          kind,
-          { amount: a, from_account_id: cash, to_account_id: bank },
-          date,
-        );
+        return post(kind, { amount: a, from_account_id: cash, to_account_id: bank }, date);
       case "owner_in":
       case "owner_out":
         return post(kind, { amount: a, money_account_id: cash }, date);
@@ -394,29 +367,44 @@ export async function runScenario(
           kind === "loan_in" ? "2020-01-01" : date,
         );
       case "stock_adjust":
-        return post(
-          kind,
-          { item_id: item, qtyMilli: rng() < 0.5 ? -qtyMilli : qtyMilli },
-          date,
-        );
+        return post(kind, { item_id: item, qtyMilli: rng() < 0.5 ? -qtyMilli : qtyMilli }, date);
       case "opening":
         return post(kind, { item_id: item, qtyMilli, unit_cost: a }, date);
       // Returns cover refunds and both settlement thresholds (dues first, then advance).
       case "sale_return": {
         // A third return a known sale, often with the same item on two rows.
-        const sales = live("sale").filter((e) => Array.isArray(object(e.input).items));
+        const sales = live("sale").filter(e => Array.isArray(object(e.input).items));
         if (sales.length && rng() < 0.34) {
-          const sale = pick(sales), i = object(inputFromSql(sale.input)), row = object((i.items as unknown[])[0]);
-          const back = { item_id: row.item_id, qtyMilli: pick([125, 500, Number(row.qtyMilli)]), unit_price: row.unit_price };
-          return post(kind, { items: rng() < 0.5 ? [back, { ...back }] : [back], sale_id: sale.id, person_id: i.person_id ?? null, money_account_id: i.money_account_id ?? null },
-            sale.date > date ? sale.date : date);
+          const sale = pick(sales),
+            i = object(inputFromSql(sale.input)),
+            row = object((i.items as unknown[])[0]);
+          const back = {
+            item_id: row.item_id,
+            qtyMilli: pick([125, 500, Number(row.qtyMilli)]),
+            unit_price: row.unit_price,
+          };
+          return post(
+            kind,
+            {
+              items: rng() < 0.5 ? [back, { ...back }] : [back],
+              sale_id: sale.id,
+              person_id: i.person_id ?? null,
+              money_account_id: i.money_account_id ?? null,
+            },
+            sale.date > date ? sale.date : date,
+          );
         }
         const settle = rng() < 0.5 ? { money_account_id: cash } : { person_id: pick(people.customer) };
         return post(
           kind,
           rng() < 0.5
             ? { amount: a, income_account_id: income, ...settle }
-            : { items: [{ item_id: item, qtyMilli, unit_price: rng() < 0.7 ? 1 + Math.floor(rng() * 1500) : a * 4 }], ...settle },
+            : {
+                items: [
+                  { item_id: item, qtyMilli, unit_price: rng() < 0.7 ? 1 + Math.floor(rng() * 1500) : a * 4 },
+                ],
+                ...settle,
+              },
           date,
         );
       }
@@ -447,72 +435,38 @@ export async function runScenario(
     ),
   ];
   for (const person_id of people.customer) {
+    bootstrap.push(post("receive", { amount: 20000, money_account_id: cash, person_id }, "2020-01-02"));
+    bootstrap.push(post("sale", { amount: 30000, income_account_id: income, person_id }, "2020-01-03"));
+    bootstrap.push(post("receive", { amount: 5000, money_account_id: cash, person_id }, "2020-01-04"));
+  }
+  for (const person_id of people.supplier) {
+    bootstrap.push(post("pay", { amount: 20000, money_account_id: cash, person_id }, "2020-01-02"));
+    bootstrap.push(
+      post("expense", { amount: 30000, expense_account_id: f.byCode[5020], person_id }, "2020-01-03"),
+    );
+    bootstrap.push(post("pay", { amount: 5000, money_account_id: cash, person_id }, "2020-01-04"));
+  }
+  for (const person_id of people.lender) {
+    bootstrap.push(post("loan_in", { amount: 100000000, money_account_id: cash, person_id }, "2020-01-01"));
+    bootstrap.push(post("loan_out", { amount: 1000, money_account_id: cash, person_id }, "2020-01-10"));
+  }
+  // Batch 1 guards: returns need stock on hand (purchase returns) or earlier sales (counter returns),
+  // so every item is bought and partly sold before the random operations start.
+  for (const item_id of items) {
     bootstrap.push(
       post(
-        "receive",
-        { amount: 20000, money_account_id: cash, person_id },
-        "2020-01-02",
+        "purchase",
+        { items: [{ item_id, qtyMilli: 50000, unit_cost: 1000 }], money_account_id: cash },
+        "2020-01-05",
       ),
     );
     bootstrap.push(
       post(
         "sale",
-        { amount: 30000, income_account_id: income, person_id },
-        "2020-01-03",
+        { items: [{ item_id, qtyMilli: 20000, unit_price: 1500 }], money_account_id: cash },
+        "2020-01-06",
       ),
     );
-    bootstrap.push(
-      post(
-        "receive",
-        { amount: 5000, money_account_id: cash, person_id },
-        "2020-01-04",
-      ),
-    );
-  }
-  for (const person_id of people.supplier) {
-    bootstrap.push(
-      post(
-        "pay",
-        { amount: 20000, money_account_id: cash, person_id },
-        "2020-01-02",
-      ),
-    );
-    bootstrap.push(
-      post(
-        "expense",
-        { amount: 30000, expense_account_id: f.byCode[5020], person_id },
-        "2020-01-03",
-      ),
-    );
-    bootstrap.push(
-      post(
-        "pay",
-        { amount: 5000, money_account_id: cash, person_id },
-        "2020-01-04",
-      ),
-    );
-  }
-  for (const person_id of people.lender) {
-    bootstrap.push(
-      post(
-        "loan_in",
-        { amount: 100000000, money_account_id: cash, person_id },
-        "2020-01-01",
-      ),
-    );
-    bootstrap.push(
-      post(
-        "loan_out",
-        { amount: 1000, money_account_id: cash, person_id },
-        "2020-01-10",
-      ),
-    );
-  }
-  // Batch 1 guards: returns need stock on hand (purchase returns) or earlier sales (counter returns),
-  // so every item is bought and partly sold before the random operations start.
-  for (const item_id of items) {
-    bootstrap.push(post("purchase", { items: [{ item_id, qtyMilli: 50000, unit_cost: 1000 }], money_account_id: cash }, "2020-01-05"));
-    bootstrap.push(post("sale", { items: [{ item_id, qtyMilli: 20000, unit_price: 1500 }], money_account_id: cash }, "2020-01-06"));
   }
   for (const kind of kinds) bootstrap.push(randomPost(kind, "2020-01-10"));
   const itemKinds: EntryKind[] = ["sale", "purchase", "journal"];
@@ -520,7 +474,7 @@ export async function runScenario(
     ...shuffle(kinds),
     ...shuffle(kinds),
     ...shuffle(itemKinds),
-    ...shuffle(kinds.filter((k) => !itemKinds.includes(k))),
+    ...shuffle(kinds.filter(k => !itemKinds.includes(k))),
     pick(kinds),
   ];
   const deleteKinds = [...shuffle(kinds), ...shuffle(kinds).slice(0, 7)];
@@ -533,8 +487,7 @@ export async function runScenario(
   let editIndex = 0,
     deleteIndex = 0;
   const visits = new Map<EntryKind, number>();
-  const deleted = () =>
-    state.entries.filter((e) => e.deleted_at && e.kind !== "close");
+  const deleted = () => state.entries.filter(e => e.deleted_at && e.kind !== "close");
   const threshold = (e: Entry) => {
     const roles = {
       receive: ["receivable", 1],
@@ -550,16 +503,12 @@ export async function runScenario(
       Number(
         state.lines
           .filter(
-            (l) =>
+            l =>
               l.account_id === f.byRole[role] &&
               l.person_id === person &&
               (l.date < e.date || (l.date === e.date && l.entry_no! < e.no!)),
           )
-          .reduce(
-            (sum, l) =>
-              sum + (BigInt(l.debit) - BigInt(l.credit)) * BigInt(sign),
-            0n,
-          ),
+          .reduce((sum, l) => sum + (BigInt(l.debit) - BigInt(l.credit)) * BigInt(sign), 0n),
       ),
     );
   };
@@ -568,24 +517,16 @@ export async function runScenario(
       visit = visits.get(kind) ?? 0;
     visits.set(kind, visit + 1);
     const candidates = live(kind);
-    expect(
-      candidates.length,
-      `seed ${seed}: live ${kind} for update`,
-    ).toBeGreaterThan(0);
+    expect(candidates.length, `seed ${seed}: live ${kind} for update`).toBeGreaterThan(0);
     const settlement = ["receive", "pay", "sale", "expense"].includes(kind);
-    const positive = candidates.filter((e) => threshold(e) > 0);
-    const e = pick(
-      settlement && visit < 2 && positive.length ? positive : candidates,
-    );
+    const positive = candidates.filter(e => threshold(e) > 0);
+    const e = pick(settlement && visit < 2 && positive.length ? positive : candidates);
     let input = structuredClone(object(inputFromSql(e.input))),
       date = e.date;
     if (settlement && visit < 2) {
       const due = threshold(e),
         total = e.amount;
-      input.amount =
-        total > due && due > 0
-          ? Math.max(1, Math.floor(due / 2))
-          : due + amount();
+      input.amount = total > due && due > 0 ? Math.max(1, Math.floor(due / 2)) : due + amount();
       if (kind === "sale")
         input = {
           amount: input.amount,
@@ -598,59 +539,41 @@ export async function runScenario(
       const mode = settlement && kind !== "sale" && visit === 2 ? 1 : visit % 3;
       if (mode === 0) {
         const earlier = editIndex % 2 === 0;
-        date = new Date(Date.parse(e.date) + (earlier ? -20 : 20) * 86400000)
-          .toISOString()
-          .slice(0, 10);
+        date = new Date(Date.parse(e.date) + (earlier ? -20 : 20) * 86400000).toISOString().slice(0, 10);
         changes.add(earlier ? "date-earlier" : "date-later");
       } else if (
         mode === 1 &&
-        [
-          "sale",
-          "purchase",
-          "expense",
-          "receive",
-          "pay",
-          "loan_in",
-          "loan_out",
-        ].includes(kind)
+        ["sale", "purchase", "expense", "receive", "pay", "loan_in", "loan_out"].includes(kind)
       ) {
         const personKind = ["sale", "receive"].includes(kind)
           ? "customer"
           : ["loan_in", "loan_out"].includes(kind)
             ? "lender"
             : "supplier";
-        input.person_id = people[personKind].find(
-          (id) => id !== input.person_id,
-        )!;
+        input.person_id = people[personKind].find(id => id !== input.person_id)!;
         changes.add("person");
       } else if (kind === "sale" || kind === "purchase") {
-        const old = object(
-          Array.isArray(input.items) ? input.items[0] : undefined,
-        );
+        const old = object(Array.isArray(input.items) ? input.items[0] : undefined);
         const personKind = kind === "sale" ? "customer" : "supplier";
         input = {
           items: [
             {
-              item_id: items.find((id) => id !== old.item_id)!,
+              item_id: items.find(id => id !== old.item_id)!,
               qtyMilli: quantity(),
               [kind === "sale" ? "unit_price" : "unit_cost"]: amount(),
             },
           ],
-          person_id: people[personKind].find((id) => id !== input.person_id)!,
+          person_id: people[personKind].find(id => id !== input.person_id)!,
         };
         changes.add("person");
         changes.add("items");
       } else if (kind === "journal") {
         input = journal();
         changes.add("lines");
-      } else if (
-        kind === "stock_adjust" ||
-        (kind === "opening" && "item_id" in input)
-      ) {
+      } else if (kind === "stock_adjust" || (kind === "opening" && "item_id" in input)) {
         input = {
           item_id: pick(items),
-          qtyMilli:
-            kind === "stock_adjust" && rng() < 0.5 ? -quantity() : quantity(),
+          qtyMilli: kind === "stock_adjust" && rng() < 0.5 ? -quantity() : quantity(),
           unit_cost: amount(),
         };
         changes.add("items");
@@ -665,11 +588,10 @@ export async function runScenario(
     for (let n = 0; n < 400; n++) {
       let op: Operation;
       if (n < 40) op = bootstrap[n] ?? randomPost();
-      else if (n === 200 || n === 390)
-        op = { type: "close", date: "2020-03-31" };
+      else if (n === 200 || n === 390) op = { type: "close", date: "2020-03-31" };
       else if (n === 201) op = { type: "reopen" };
       else if (n === 391 || n === 394) {
-        const e = pick(live().filter((e) => e.date <= "2020-03-31"));
+        const e = pick(live().filter(e => e.date <= "2020-03-31"));
         op = {
           type: "update",
           id: e.id,
@@ -680,12 +602,12 @@ export async function runScenario(
       } else if (n === 392)
         op = {
           type: "remove",
-          id: pick(live().filter((e) => e.date <= "2020-03-31")).id,
+          id: pick(live().filter(e => e.date <= "2020-03-31")).id,
         };
       else if (n === 393)
         op = {
           type: "restore",
-          id: pick(deleted().filter((e) => e.date <= "2020-03-31")).id,
+          id: pick(deleted().filter(e => e.date <= "2020-03-31")).id,
         };
       else if (n === 395) op = randomPost("owner_in", "2020-03-31");
       else if (n === 396)
@@ -717,12 +639,10 @@ export async function runScenario(
         else if (action === "remove") {
           const kind = deleteKinds[deleteIndex++]!;
           op = { type: "remove", id: pick(live(kind)).id };
-        } else if (action === "restore")
-          op = { type: "restore", id: pick(deleted()).id };
+        } else if (action === "restore") op = { type: "restore", id: pick(deleted()).id };
         else op = randomPost();
       }
-      const target =
-        "id" in op ? state.entries.find((e) => e.id === op.id) : undefined;
+      const target = "id" in op ? state.entries.find(e => e.id === op.id) : undefined;
       const label = JSON.stringify({
         seed,
         operation: n + 1,
@@ -760,24 +680,18 @@ export async function runScenario(
       state = await databaseState(f);
       if (failure) {
         counts.rejections++;
-        counts.rejectionCodes[failure.code] =
-          (counts.rejectionCodes[failure.code] ?? 0) + 1;
+        counts.rejectionCodes[failure.code] = (counts.rejectionCodes[failure.code] ?? 0) + 1;
         expect(state, `${label}: SQL rejection rollback`).toEqual(beforeSql);
-        expect(() => apply(book, op), label).toThrow(
-          expect.objectContaining(failure),
-        );
-        expect(bookState(book), `${label}: engine rejection rollback`).toEqual(
-          beforeBook,
-        );
+        expect(() => apply(book, op), label).toThrow(expect.objectContaining(failure));
+        expect(bookState(book), `${label}: engine rejection rollback`).toEqual(beforeBook);
       } else {
         try {
           apply(book, op);
         } catch (error) {
           const e = error as EngineError;
-          throw new Error(
-            `${label}: SQL accepted, engine rejected ${e.code}: ${e.message}`,
-            { cause: error },
-          );
+          throw new Error(`${label}: SQL accepted, engine rejected ${e.code}: ${e.message}`, {
+            cause: error,
+          });
         }
       }
       if (op.type === "update" && !failure) counts.acceptedEdits++;
@@ -807,14 +721,7 @@ export async function runScenario(
   expect([...editedKinds].sort()).toEqual([...kinds].sort());
   expect([...deletedKinds].sort()).toEqual([...kinds].sort());
   expect(restoredKinds.size).toBeGreaterThanOrEqual(4);
-  expect([...changes].sort()).toEqual([
-    "amount",
-    "date-earlier",
-    "date-later",
-    "items",
-    "lines",
-    "person",
-  ]);
+  expect([...changes].sort()).toEqual(["amount", "date-earlier", "date-later", "items", "lines", "person"]);
   expect([...flips].sort()).toEqual(["expense", "pay", "receive", "sale"]);
   expect(checkpoints.size).toBe(8);
   await assertBooks(f, book);
@@ -822,27 +729,16 @@ export async function runScenario(
   for (const [n, record] of operations.entries()) {
     if (record.failure) {
       const before = bookState(replay);
-      expect(() => apply(replay, record.operation)).toThrow(
-        expect.objectContaining(record.failure),
-      );
+      expect(() => apply(replay, record.operation)).toThrow(expect.objectContaining(record.failure));
       expect(bookState(replay)).toEqual(before);
     } else apply(replay, record.operation);
     const checkpoint = checkpoints.get(n + 1);
     if (checkpoint) {
-      assertLines(
-        replay,
-        checkpoint.state,
-        `seed ${seed}, replay checkpoint ${n + 1}`,
-      );
-      dates.forEach((to, i) =>
-        expect(personBalances(replay, to)).toEqual(checkpoint.balances[i]),
-      );
+      assertLines(replay, checkpoint.state, `seed ${seed}, replay checkpoint ${n + 1}`);
+      dates.forEach((to, i) => expect(personBalances(replay, to)).toEqual(checkpoint.balances[i]));
     }
   }
   await assertBooks(f, replay);
-  await assertBooks(
-    f,
-    new Book(await engineRows(f, true), { today: "2020-12-31" }),
-  );
+  await assertBooks(f, new Book(await engineRows(f, true), { today: "2020-12-31" }));
   return counts;
 }

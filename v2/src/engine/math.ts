@@ -6,9 +6,20 @@ export class EngineError extends Error {
   ) {
     super(message);
     this.name = "EngineError";
-    this.field = ({ amount: "amount", account: "category", money_account: "account",
-      person: "person", item: "items", qty: "items", memo: "memo", date: "date",
-      date_future: "date", date_locked: "date" } as Record<string, string>)[code];
+    this.field = (
+      {
+        amount: "amount",
+        account: "category",
+        money_account: "account",
+        person: "person",
+        item: "items",
+        qty: "items",
+        memo: "memo",
+        date: "date",
+        date_future: "date",
+        date_locked: "date",
+      } as Record<string, string>
+    )[code];
   }
 }
 export function fail(code: string, message: string): never {
@@ -17,8 +28,7 @@ export function fail(code: string, message: string): never {
 export const LIMIT = 99_999_999_999;
 export function safe(n: bigint | number): number {
   const value = Number(n);
-  if (!Number.isSafeInteger(value))
-    throw new RangeError("Result exceeds safe integer range");
+  if (!Number.isSafeInteger(value)) throw new RangeError("Result exceeds safe integer range");
   return value;
 }
 export function round(n: bigint, d: bigint): bigint {
@@ -52,10 +62,7 @@ export function issueCost(s: StockState, q: number): number {
   return Math.max(
     0,
     s.qtyMilli > 0 && q >= s.qtyMilli
-      ? safe(
-          BigInt(s.value) +
-            round(BigInt(s.value) * BigInt(q - s.qtyMilli), BigInt(s.qtyMilli)),
-        )
+      ? safe(BigInt(s.value) + round(BigInt(s.value) * BigInt(q - s.qtyMilli), BigInt(s.qtyMilli)))
       : averageValue(s, q),
   );
 }
@@ -67,18 +74,10 @@ export function numericDivide(a: string, b: string): string {
     const digits = s.replace(/^-/, "").split(".");
     const w = digits[0]!.replace(/^0+/, "");
     const zeros = /^(0*)/.exec(digits[1] ?? "")![1]!.length;
-    const weight =
-      coefficient === 0n
-        ? 0
-        : w
-          ? Math.floor((w.length - 1) / 4)
-          : -Math.floor(zeros / 4) - 1;
+    const weight = coefficient === 0n ? 0 : w ? Math.floor((w.length - 1) / 4) : -Math.floor(zeros / 4) - 1;
     const abs = coefficient < 0n ? -coefficient : coefficient;
     const exponent = fraction.length + weight * 4;
-    const first =
-      exponent >= 0
-        ? abs / 10n ** BigInt(exponent)
-        : abs * 10n ** BigInt(-exponent);
+    const first = exponent >= 0 ? abs / 10n ** BigInt(exponent) : abs * 10n ** BigInt(-exponent);
     return { coefficient, scale: fraction.length, weight, first };
   };
   const x = parts(a),
@@ -89,8 +88,6 @@ export function numericDivide(a: string, b: string): string {
     x.coefficient * 10n ** BigInt(y.scale + scale),
     y.coefficient * 10n ** BigInt(x.scale),
   );
-  const abs = (result < 0n ? -result : result)
-    .toString()
-    .padStart(scale + 1, "0");
+  const abs = (result < 0n ? -result : result).toString().padStart(scale + 1, "0");
   return `${result < 0n ? "-" : ""}${abs.slice(0, -scale)}.${abs.slice(-scale)}`;
 }

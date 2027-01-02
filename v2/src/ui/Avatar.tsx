@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-export function Avatar({
-  name,
-  src,
-  size = 32,
-}: {
-  name: string;
-  src?: string;
-  size?: 24 | 32 | 40 | 64;
-}) {
+export function Avatar({ name, src, size = 32 }: { name: string; src?: string; size?: 24 | 32 | 40 | 64 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
-  const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase() || "?";
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(s => s[0])
+      .join("")
+      .toUpperCase() || "?";
   return (
     <span
       className={`avatar${size >= 64 ? " lg" : ""}`}

@@ -6,10 +6,7 @@ import { billEntry } from "./bills";
 import { object, uuid, integer, quantity } from "./validation";
 
 /** Derive without changing the book. Local lines participate in later lines' costing. */
-export function derive(
-  book: Book,
-  e: Entry,
-): { lines: Line[]; amount: number } {
+export function derive(book: Book, e: Entry): { lines: Line[]; amount: number } {
   try {
     return deriveLines(book, e);
   } catch (error) {
@@ -18,8 +15,7 @@ export function derive(
   }
 }
 function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
-  if (e.kind === "close")
-    return { lines: book.lines.get(e.id) ?? [], amount: e.amount };
+  if (e.kind === "close") return { lines: book.lines.get(e.id) ?? [], amount: e.amount };
   if (!e.input || typeof e.input !== "object" || Array.isArray(e.input))
     fail("invalid", "Check the entry details");
   const i = object(e.input),
@@ -28,8 +24,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
     money = uuid(i, "money_account_id"),
     total = 0;
   if (money) book.moneyAccount(money);
-  const role = (r: Parameters<Book["roleAccount"]>[0]) =>
-    book.roleAccount(r).id;
+  const role = (r: Parameters<Book["roleAccount"]>[0]) => book.roleAccount(r).id;
   const put = (
     account: string,
     p: string | null,
@@ -39,7 +34,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
     cr: number,
   ) => {
     if (!dr && !cr && (!item || !q)) return;
-    if (![dr, cr].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= LIMIT))
+    if (![dr, cr].every(n => Number.isSafeInteger(n) && n >= 0 && n <= LIMIT))
       fail("amount", "Enter an amount");
     lines.push({
       id: lines.length + 1,
@@ -59,7 +54,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
     safe(
       BigInt(book.balance(role(r), p, e)) +
         lines
-          .filter((l) => l.account_id === role(r) && (!p || l.person_id === p))
+          .filter(l => l.account_id === role(r) && (!p || l.person_id === p))
           .reduce((v, l) => v + BigInt(l.debit) - BigInt(l.credit), 0n),
     );
   const stock = (id: string) => {
@@ -90,9 +85,10 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
           it = book.item(uuid(row, "item_id")),
           q = quantity(row);
         // Goods bought for one price (12 for Rs 1,000) carry that price as the row's amount.
-        let value = !selling && "amount" in row
-          ? integer(row, "amount", 0)
-          : valueAt(q, integer(row, selling ? "unit_price" : "unit_cost", 0));
+        let value =
+          !selling && "amount" in row
+            ? integer(row, "amount", 0)
+            : valueAt(q, integer(row, selling ? "unit_price" : "unit_cost", 0));
         // Prices are checked below, so this only trims the paisa that rounding parts of a unit can add.
         if (sale) {
           value = Math.min(value, Math.max(left, 0));
@@ -129,7 +125,10 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
         } else put(role("inventory"), null, it.id, q, value, 0);
       }
     }
-    if ((e.kind === "purchase" || e.kind === "purchase_return") && (!Array.isArray(i.items) || !i.items.length))
+    if (
+      (e.kind === "purchase" || e.kind === "purchase_return") &&
+      (!Array.isArray(i.items) || !i.items.length)
+    )
       fail("item", "Choose an item");
     if (selling && "amount" in i) {
       const amount = integer(i, "amount"),
@@ -138,36 +137,29 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
       else put(a.id, null, null, null, amount, 0);
       total = safe(BigInt(total) + BigInt(amount));
     }
-    if ((selling && total <= 0) || total > LIMIT)
-      fail("amount", "Enter an amount");
-    if (person)
-      book.person(person, selling ? "customer" : "supplier");
-  } else if (
-    e.kind === "stock_adjust" ||
-    (e.kind === "opening" && "item_id" in i)
-  ) {
+    if ((selling && total <= 0) || total > LIMIT) fail("amount", "Enter an amount");
+    if (person) book.person(person, selling ? "customer" : "supplier");
+  } else if (e.kind === "stock_adjust" || (e.kind === "opening" && "item_id" in i)) {
     const it = book.item(uuid(i, "item_id")),
       q = quantity(i, e.kind === "stock_adjust");
     let value: number;
     if (e.kind === "opening") {
       // Opening stock is there once, even when two offline devices each entered it.
-      const twin = [...book.entries.values()].filter(r => r.kind === "opening" && !r.deleted_at && r.id !== e.id && r.item_ids.includes(it.id)).sort(compare)[0];
-      if (twin) fail("opening", `${it.name} already has opening stock${twin.no ? `, in entry #${twin.no}` : ""}. Use Adjust stock to change the count`);
+      const twin = [...book.entries.values()]
+        .filter(r => r.kind === "opening" && !r.deleted_at && r.id !== e.id && r.item_ids.includes(it.id))
+        .sort(compare)[0];
+      if (twin)
+        fail(
+          "opening",
+          `${it.name} already has opening stock${twin.no ? `, in entry #${twin.no}` : ""}. Use Adjust stock to change the count`,
+        );
     }
     if (q > 0) {
-      if (i.unit_cost !== undefined && i.unit_cost !== null)
-        value = valueAt(q, integer(i, "unit_cost", 0));
+      if (i.unit_cost !== undefined && i.unit_cost !== null) value = valueAt(q, integer(i, "unit_cost", 0));
       else if (e.kind === "opening") fail("amount", "Enter an amount");
       else value = averageValue(stock(it.id), q);
       put(role("inventory"), null, it.id, q, value, 0);
-      put(
-        role(e.kind === "opening" ? "capital" : "cogs"),
-        null,
-        null,
-        null,
-        0,
-        value,
-      );
+      put(role(e.kind === "opening" ? "capital" : "cogs"), null, null, null, 0, value);
     } else {
       // Audit A3: stock cannot be adjusted below zero.
       const onHand = stock(it.id).qtyMilli;
@@ -183,8 +175,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
     for (const source of i.lines) {
       const row = object(source),
         a = book.account(uuid(row, "account_id"));
-      if (a.role === "inventory")
-        fail("account", "Use a stock adjustment for inventory");
+      if (a.role === "inventory") fail("account", "Use a stock adjustment for inventory");
       person = uuid(row, "person_id");
       control(a, person);
       const dr = integer(row, "debit", 0),
@@ -193,10 +184,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
       put(a.id, person, null, null, dr, cr);
       total = safe(BigInt(total) + BigInt(dr));
     }
-    const diff = lines.reduce(
-      (v, l) => v + BigInt(l.debit) - BigInt(l.credit),
-      0n,
-    );
+    const diff = lines.reduce((v, l) => v + BigInt(l.debit) - BigInt(l.credit), 0n);
     if (diff) {
       fail("unbalanced", `Debits and credits differ by ${rs(diff < 0n ? -diff : diff)}`);
     }
@@ -210,9 +198,14 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
         // A monthly bill is recorded once per month, whichever device gets there first.
         const bill = uuid(i, "bill_id");
         if (bill) {
-          if (typeof i.bill_month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(i.bill_month)) fail("month", "Choose a month");
+          if (typeof i.bill_month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(i.bill_month))
+            fail("month", "Choose a month");
           const twin = billEntry(book, bill, i.bill_month, e.id);
-          if (twin) fail("bill", `This bill is already recorded for that month${twin.no ? `, in entry #${twin.no}` : ""}`);
+          if (twin)
+            fail(
+              "bill",
+              `This bill is already recorded for that month${twin.no ? `, in entry #${twin.no}` : ""}`,
+            );
         }
         break;
       }
@@ -237,8 +230,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
       case "transfer": {
         money = book.moneyAccount(uuid(i, "from_account_id")).id;
         const other = book.moneyAccount(uuid(i, "to_account_id")).id;
-        if (money === other)
-          fail("money_account", "Choose two different accounts");
+        if (money === other) fail("money_account", "Choose two different accounts");
         put(other, null, null, null, total, 0);
         put(money, null, null, null, 0, total);
         break;
@@ -272,14 +264,10 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
           a.type === "expense" ||
           ["capital", "profit", "inventory", "cogs"].includes(a.role ?? "")
         )
-          fail(
-            "account",
-            "Opening balances are for assets, liabilities and equity",
-          );
+          fail("account", "Opening balances are for assets, liabilities and equity");
         control(a, person);
         const side = i.side ?? a.normal;
-        if (side !== "dr" && side !== "cr")
-          fail("invalid", "Choose debit or credit");
+        if (side !== "dr" && side !== "cr") fail("invalid", "Choose debit or credit");
         const dr = side === "dr" ? total : 0,
           cr = total - dr;
         put(a.id, person, null, null, dr, cr);
@@ -295,10 +283,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
     else {
       if (!person) fail("person", "Choose a customer for a credit sale");
       book.person(person, "customer");
-      const split = Math.min(
-        total,
-        Math.max(0, -bal("customer_advance", person)),
-      );
+      const split = Math.min(total, Math.max(0, -bal("customer_advance", person)));
       put(role("customer_advance"), person, null, null, split, 0);
       put(role("receivable"), person, null, null, total - split, 0);
     }
@@ -326,10 +311,7 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
     if (money) put(money, null, null, null, 0, total);
     else {
       book.person(person, "supplier");
-      const split = Math.min(
-        total,
-        Math.max(0, bal("supplier_advance", person)),
-      );
+      const split = Math.min(total, Math.max(0, bal("supplier_advance", person)));
       put(role("supplier_advance"), person, null, null, 0, split);
       put(role("payable"), person, null, null, 0, total - split);
     }
@@ -340,7 +322,9 @@ function deriveLines(book: Book, e: Entry): { lines: Line[]; amount: number } {
 type Sold = { qty: number; price: number };
 const rowsOf = (e: Entry, itemId: string): Sold[] => {
   const items = object(e.input).items;
-  return (Array.isArray(items) ? items : []).map(object).filter(r => uuid(r, "item_id") === itemId)
+  return (Array.isArray(items) ? items : [])
+    .map(object)
+    .filter(r => uuid(r, "item_id") === itemId)
     .map(r => ({ qty: Number(r.qtyMilli), price: Number(r.unit_price) }));
 };
 
@@ -353,11 +337,20 @@ function returnedSale(book: Book, e: Entry, saleId: string | null, person: strin
   if (compare(sale, e) > 0) fail("sale", "The return must be on or after the sale date");
   const salePerson = uuid(object(sale.input), "person_id");
   if (salePerson !== person)
-    fail("person", salePerson === null ? `Sale #${sale.no} was a cash sale. Refund it from cash or bank` : `This return must go to the customer on sale #${sale.no}`);
+    fail(
+      "person",
+      salePerson === null
+        ? `Sale #${sale.no} was a cash sale. Refund it from cash or bank`
+        : `This return must go to the customer on sale #${sale.no}`,
+    );
   return sale;
 }
 const returnsOf = (r: Entry, e: Entry, saleId: string) =>
-  r.kind === "sale_return" && !r.deleted_at && r.id !== e.id && compare(r, e) < 0 && uuid(object(r.input), "sale_id") === saleId;
+  r.kind === "sale_return" &&
+  !r.deleted_at &&
+  r.id !== e.id &&
+  compare(r, e) < 0 &&
+  uuid(object(r.input), "sale_id") === saleId;
 /** Paid back already on earlier returns of a sale. */
 function refunded(book: Book, e: Entry, saleId: string): number {
   let sum = 0;
@@ -369,7 +362,8 @@ function refunded(book: Book, e: Entry, saleId: string): number {
 function returnRoom(sold: Sold[], back: Sold[], price: number): number {
   const above = (rows: Sold[], level: number) => rows.reduce((n, r) => n + (r.price >= level ? r.qty : 0), 0);
   let room = above(sold, price) - above(back, price);
-  for (const level of new Set(back.map(r => r.price))) if (level < price) room = Math.min(room, above(sold, level) - above(back, level));
+  for (const level of new Set(back.map(r => r.price)))
+    if (level < price) room = Math.min(room, above(sold, level) - above(back, level));
   return Math.max(room, 0);
 }
 
@@ -377,50 +371,101 @@ function returnRoom(sold: Sold[], back: Sold[], price: number): number {
  *  With the sale: exactly that sale's cost. Without it: the average cost of the units sold and not yet returned,
  *  so profit goes back to where it was. The last unit out carries the rounding remainder. `own` and `back` are
  *  the lines, and this item's rows, of this same return so far. */
-function returnCost(book: Book, e: Entry, sale: Entry | null, item: { id: string; name: string }, q: number, price: number,
-  inventory: string, own: Line[], back: Sold[]): number {
-  const stockLines = (lines: Line[] = []) => lines.filter(l => l.item_id === item.id && l.account_id === inventory);
+function returnCost(
+  book: Book,
+  e: Entry,
+  sale: Entry | null,
+  item: { id: string; name: string },
+  q: number,
+  price: number,
+  inventory: string,
+  own: Line[],
+  back: Sold[],
+): number {
+  const stockLines = (lines: Line[] = []) =>
+    lines.filter(l => l.item_id === item.id && l.account_id === inventory);
   // Everything sold before this return and still with customers, its cost, and the prices it was sold and returned at.
-  let out = 0, outCost = 0, most = 0;
-  const sold: Sold[] = [], gone: Sold[] = [...back];
+  let out = 0,
+    outCost = 0,
+    most = 0;
+  const sold: Sold[] = [],
+    gone: Sold[] = [...back];
   for (const r of book.entries.values()) {
-    if ((r.kind !== "sale" && r.kind !== "sale_return") || r.deleted_at || r.id === e.id || !r.item_ids.includes(item.id) || compare(r, e) >= 0) continue;
-    for (const l of stockLines(book.lines.get(r.id))) { out -= l.qtyMilli ?? 0; outCost += l.credit - l.debit; }
+    if (
+      (r.kind !== "sale" && r.kind !== "sale_return") ||
+      r.deleted_at ||
+      r.id === e.id ||
+      !r.item_ids.includes(item.id) ||
+      compare(r, e) >= 0
+    )
+      continue;
+    for (const l of stockLines(book.lines.get(r.id))) {
+      out -= l.qtyMilli ?? 0;
+      outCost += l.credit - l.debit;
+    }
     if (r.kind === "sale_return") gone.push(...rowsOf(r, item.id));
-    else for (const row of rowsOf(r, item.id)) { sold.push(row); most = Math.max(most, row.price); }
+    else
+      for (const row of rowsOf(r, item.id)) {
+        sold.push(row);
+        most = Math.max(most, row.price);
+      }
   }
-  for (const l of stockLines(own)) { out -= l.qtyMilli ?? 0; outCost -= l.debit; }
-  const checkOut = () => { if (q > out) fail("qty", `Only ${Math.max(out, 0) / 1000} ${item.name} sold and not yet returned`); };
+  for (const l of stockLines(own)) {
+    out -= l.qtyMilli ?? 0;
+    outCost -= l.debit;
+  }
+  const checkOut = () => {
+    if (q > out) fail("qty", `Only ${Math.max(out, 0) / 1000} ${item.name} sold and not yet returned`);
+  };
   const checkPrice = (from: Sold[], returned: Sold[], where = "") => {
     const room = returnRoom(from, returned, price);
-    if (q > room) fail("amount", `Only ${room / 1000} ${item.name} can still be returned at ${rs(price)}${where}`);
+    if (q > room)
+      fail("amount", `Only ${room / 1000} ${item.name} can still be returned at ${rs(price)}${where}`);
   };
   let cost: number;
   if (!sale) {
     checkOut();
     // Without the sale, the most it was ever sold for is the most that can be paid back.
-    if (price > most) fail("amount", `The return price cannot be more than ${rs(most)}, the highest price ${item.name} was sold for`);
+    if (price > most)
+      fail(
+        "amount",
+        `The return price cannot be more than ${rs(most)}, the highest price ${item.name} was sold for`,
+      );
     checkPrice(sold, gone);
     cost = safe(round(BigInt(Math.max(outCost, 0)) * BigInt(q), BigInt(out)));
   } else {
     const lines = stockLines(book.lines.get(sale.id));
-    const soldQ = -lines.reduce((n, l) => n + (l.qtyMilli ?? 0), 0), soldCost = lines.reduce((n, l) => n + l.credit, 0);
+    const soldQ = -lines.reduce((n, l) => n + (l.qtyMilli ?? 0), 0),
+      soldCost = lines.reduce((n, l) => n + l.credit, 0);
     if (soldQ <= 0) fail("item", `${item.name} is not on sale #${sale.no}`);
-    const saleRows = rowsOf(sale, item.id), highest = Math.max(0, ...saleRows.map(r => r.price));
-    if (price > highest) fail("amount", `The return price cannot be more than ${rs(highest)}, the price on sale #${sale.no}`);
-    let backQ = 0, backCost = 0;
+    const saleRows = rowsOf(sale, item.id),
+      highest = Math.max(0, ...saleRows.map(r => r.price));
+    if (price > highest)
+      fail("amount", `The return price cannot be more than ${rs(highest)}, the price on sale #${sale.no}`);
+    let backQ = 0,
+      backCost = 0;
     const saleBack = [...back];
-    for (const l of stockLines(own)) { backQ += l.qtyMilli ?? 0; backCost += l.debit; }
-    for (const r of book.entries.values()) if (returnsOf(r, e, sale.id)) {
-      for (const l of stockLines(book.lines.get(r.id))) { backQ += l.qtyMilli ?? 0; backCost += l.debit; }
-      saleBack.push(...rowsOf(r, item.id));
+    for (const l of stockLines(own)) {
+      backQ += l.qtyMilli ?? 0;
+      backCost += l.debit;
     }
+    for (const r of book.entries.values())
+      if (returnsOf(r, e, sale.id)) {
+        for (const l of stockLines(book.lines.get(r.id))) {
+          backQ += l.qtyMilli ?? 0;
+          backCost += l.debit;
+        }
+        saleBack.push(...rowsOf(r, item.id));
+      }
     const left = soldQ - backQ;
     if (q > left) fail("qty", `Only ${left / 1000} left to return from sale #${sale.no}`);
     checkOut();
     checkPrice(saleRows, saleBack, ` from sale #${sale.no}`);
     checkPrice(sold, gone);
-    cost = q === left ? safe(BigInt(soldCost) - BigInt(backCost)) : safe(round(BigInt(soldCost) * BigInt(q), BigInt(soldQ)));
+    cost =
+      q === left
+        ? safe(BigInt(soldCost) - BigInt(backCost))
+        : safe(round(BigInt(soldCost) * BigInt(q), BigInt(soldQ)));
   }
   // Returns with and without the sale share one pool: together they never bring back more cost than was sold.
   return Math.max(0, q === out ? outCost : Math.min(cost, outCost));

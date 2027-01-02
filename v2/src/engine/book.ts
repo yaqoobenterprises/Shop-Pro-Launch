@@ -38,23 +38,12 @@ export interface KnownPosition {
 const canonical = (value: unknown): string =>
   JSON.stringify(value, (_key, v: unknown) =>
     v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v).sort(([a], [b]) => a.localeCompare(b)),
-        )
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
       : v,
   );
 const lineSignature = (lines: Line[]) =>
   lines
-    .map((l) =>
-      JSON.stringify([
-        l.account_id,
-        l.person_id,
-        l.item_id,
-        l.qtyMilli,
-        l.debit,
-        l.credit,
-      ]),
-    )
+    .map(l => JSON.stringify([l.account_id, l.person_id, l.item_id, l.qtyMilli, l.debit, l.credit]))
     .sort()
     .join(";");
 
@@ -79,17 +68,12 @@ export class Book {
   constructor(rows: BookRows, options: BookOptions = {}) {
     this.organization = structuredClone(rows.organization);
     const scoped = <T extends { org_id: string; id: string }>(values: T[]) =>
-      new Map(
-        values
-          .filter((v) => v.org_id === rows.organization.id)
-          .map((v) => [v.id, structuredClone(v)]),
-      );
+      new Map(values.filter(v => v.org_id === rows.organization.id).map(v => [v.id, structuredClone(v)]));
     this.accounts = scoped(rows.accounts);
     this.people = scoped(rows.people);
     this.items = scoped(rows.items);
     this.bills = scoped(rows.bills ?? []);
-    for (const a of this.accounts.values())
-      if (a.role) this.roles.set(a.role, a);
+    for (const a of this.accounts.values()) if (a.role) this.roles.set(a.role, a);
     this.clock = options.now ?? (() => new Date().toISOString());
     this.today =
       options.today ??
@@ -102,12 +86,9 @@ export class Book {
     const supplied = new Map<string, Line[]>();
     for (const l of rows.lines ?? [])
       if (l.org_id === rows.organization.id)
-        supplied.set(l.entry_id, [
-          ...(supplied.get(l.entry_id) ?? []),
-          structuredClone(l),
-        ]);
+        supplied.set(l.entry_id, [...(supplied.get(l.entry_id) ?? []), structuredClone(l)]);
     for (const source of [...(rows.entries ?? [])]
-      .filter((e) => e.org_id === rows.organization.id)
+      .filter(e => e.org_id === rows.organization.id)
       .sort(compare)) {
       const e = structuredClone(source);
       if (e.no !== null) safe(e.no);
@@ -125,19 +106,19 @@ export class Book {
     }
   }
   roleAccount(role: AccountRole): Account {
-    return (
-      this.roles.get(role) ??
-      fail("setup", "Set up the business accounts first")
-    );
+    return this.roles.get(role) ?? fail("setup", "Set up the business accounts first");
   }
   /** A copy that can be changed without touching these books. Entries, lines and index trees are never changed in
    *  place, so both share them and a copy of 10,000 entries is ready in about a millisecond. `records` replaces the
    *  accounts, people, items, bills or the business itself. */
   fork(records: Partial<Omit<BookRows, "entries" | "lines">> = {}, options: BookOptions = {}): Book {
-    const copy = new Book({ organization: records.organization ?? this.organization, accounts: [], people: [], items: [] },
-      { today: options.today ?? this.today, now: options.now ?? this.clock });
+    const copy = new Book(
+      { organization: records.organization ?? this.organization, accounts: [], people: [], items: [] },
+      { today: options.today ?? this.today, now: options.now ?? this.clock },
+    );
     const own = copy as { -readonly [K in keyof Book]: Book[K] };
-    const byId = <T extends { id: string }>(rows: T[] | undefined, mine: Map<string, T>) => rows ? new Map(rows.map((r) => [r.id, r])) : new Map(mine);
+    const byId = <T extends { id: string }>(rows: T[] | undefined, mine: Map<string, T>) =>
+      rows ? new Map(rows.map(r => [r.id, r])) : new Map(mine);
     own.accounts = byId(records.accounts, this.accounts);
     own.people = byId(records.people, this.people);
     own.items = byId(records.items, this.items);
@@ -152,9 +133,13 @@ export class Book {
   }
   /** Puts entries in exactly as the server has them, lines included, and takes `gone` out. Nothing is worked out again. */
   load(rows: { entry: Entry; lines: Line[] }[], gone: string[] = []) {
-    let last: Entry | undefined, inOrder = true;
+    let last: Entry | undefined,
+      inOrder = true;
     for (last of this.entries.values());
-    const drop = (old: Entry) => { this.clearLines(old); this.references(old, false); };
+    const drop = (old: Entry) => {
+      this.clearLines(old);
+      this.references(old, false);
+    };
     for (const id of gone) {
       const old = this.entries.get(id);
       if (!old) continue;
@@ -179,17 +164,9 @@ export class Book {
     this.entries.clear();
     for (const e of sorted) this.entries.set(e.id, e);
   }
-  account(
-    id: string | null,
-    expected?: AccountType,
-    ordinary = false,
-  ): Account {
+  account(id: string | null, expected?: AccountType, ordinary = false): Account {
     const a = id ? this.accounts.get(id) : undefined;
-    if (
-      !a ||
-      (expected && a.type !== expected) ||
-      (ordinary && a.role !== null)
-    )
+    if (!a || (expected && a.type !== expected) || (ordinary && a.role !== null))
       fail("account", "Choose an account");
     return a;
   }
@@ -205,29 +182,20 @@ export class Book {
     return p;
   }
   item(id: string | null): Item {
-    return (
-      (id ? this.items.get(id) : undefined) ?? fail("item", "Choose an item")
-    );
+    return (id ? this.items.get(id) : undefined) ?? fail("item", "Choose an item");
   }
   controlPerson(a: Account, person: string | null) {
     if (a.control) this.person(person, a.control);
     else if (person) fail("person", "Choose an account for this person");
   }
-  balance(
-    account: string,
-    person: string | null = null,
-    before?: Entry,
-  ): number {
+  balance(account: string, person: string | null = null, before?: Entry): number {
     return this.indexes.sum(
       person ? `p:${account}:${person}` : `a:${account}`,
       before ? `${position(before)}|` : undefined,
     ).value;
   }
   stock(item: string, before?: Entry): StockState {
-    const s = this.indexes.sum(
-      `i:${item}`,
-      before ? `${position(before)}|` : undefined,
-    );
+    const s = this.indexes.sum(`i:${item}`, before ? `${position(before)}|` : undefined);
     return {
       qtyMilli: s.qtyMilli,
       value: s.value,
@@ -243,10 +211,7 @@ export class Book {
       });
   }
   private references(e: Entry, add: boolean) {
-    for (const key of [
-      ...e.person_ids.map((id) => `p:${id}`),
-      ...e.item_ids.map((id) => `i:${id}`),
-    ]) {
+    for (const key of [...e.person_ids.map(id => `p:${id}`), ...e.item_ids.map(id => `i:${id}`)]) {
       let ids = this.dependencies.get(key);
       if (!ids || !this.owned.has(key)) {
         this.dependencies.set(key, (ids = new Set(ids)));
@@ -295,10 +260,7 @@ export class Book {
     if (date > this.today) fail("date_future", "Dates can't be in the future");
     if (date < "2000-01-01") fail("date", "Choose a date after 2000");
     if (this.organization.lock_date && date <= this.organization.lock_date)
-      fail(
-        "date_locked",
-        `Books are closed through ${displayDate(this.organization.lock_date)}`,
-      );
+      fail("date_locked", `Books are closed through ${displayDate(this.organization.lock_date)}`);
   }
   private checkInput(input: unknown, old: unknown = {}) {
     const ids = refs(input, "account_id"),
@@ -322,16 +284,13 @@ export class Book {
     ] as const) {
       for (const id of next) {
         const r = records.get(id);
-        if (r?.archived_at && !previous.includes(id))
-          fail("archived", `${r.name} is archived`);
+        if (r?.archived_at && !previous.includes(id)) fail("archived", `${r.name} is archived`);
       }
     }
-    for (const id of people)
-      if (!this.people.has(id)) fail("person", "Choose a person");
+    for (const id of people) if (!this.people.has(id)) fail("person", "Choose a person");
   }
   private note(memo?: string) {
-    if ([...(memo ?? "")].length > 200)
-      fail("memo", "Keep the note within 200 characters");
+    if ([...(memo ?? "")].length > 200) fail("memo", "Keep the note within 200 characters");
   }
   private refsFor(e: Entry) {
     return {
@@ -340,33 +299,20 @@ export class Book {
       item_ids: refs(e.input, "item_id"),
     };
   }
-  private rebuild(
-    from: Entry,
-    people: string[],
-    items: string[],
-    edited: string,
-  ) {
+  private rebuild(from: Entry, people: string[], items: string[], edited: string) {
     const ids = new Set([edited]);
-    for (const key of [
-      ...people.map((p) => `p:${p}`),
-      ...items.map((i) => `i:${i}`),
-    ])
+    for (const key of [...people.map(p => `p:${p}`), ...items.map(i => `i:${i}`)])
       for (const id of this.dependencies.get(key) ?? []) ids.add(id);
     const chain = [...ids]
-      .map((id) => this.entries.get(id)!)
-      .filter(
-        (e) =>
-          e && !e.deleted_at && e.kind !== "close" && compare(e, from) >= 0,
-      )
+      .map(id => this.entries.get(id)!)
+      .filter(e => e && !e.deleted_at && e.kind !== "close" && compare(e, from) >= 0)
       .sort(compare);
     for (const old of chain) {
       this.remember(old.id);
       this.clearLines(old);
       const result = derive(this, old),
         prior = this.undo!.get(old.id)!.lines ?? [];
-      const changed =
-        result.amount !== old.amount ||
-        lineSignature(result.lines) !== lineSignature(prior);
+      const changed = result.amount !== old.amount || lineSignature(result.lines) !== lineSignature(prior);
       const e = {
         ...old,
         amount: result.amount,
@@ -393,15 +339,9 @@ export class Book {
             }
             entry = l.entry_id;
             current = this.entries.get(entry)!;
-            balance +=
-              (BigInt(l.debit) - BigInt(l.credit)) *
-              (a.normal === "dr" ? 1n : -1n);
+            balance += (BigInt(l.debit) - BigInt(l.credit)) * (a.normal === "dr" ? 1n : -1n);
           }
-          if (
-            current &&
-            balance < 0n &&
-            !failures.some((f) => f.a.id === a.id && f.p.id === id)
-          )
+          if (current && balance < 0n && !failures.some(f => f.a.id === a.id && f.p.id === id))
             failures.push({ e: current, a, p: this.people.get(id)! });
         }
     failures.sort((a, b) => compare(a.e, b.e) || a.a.id.localeCompare(b.a.id));
@@ -419,12 +359,10 @@ export class Book {
     const hash = canonical(draft),
       replay = this.posted.get(id);
     if (replay) {
-      if (replay.hash !== hash)
-        fail("idempotency", "This request was already used");
+      if (replay.hash !== hash) fail("idempotency", "This request was already used");
       return structuredClone(replay.result);
     }
-    if (!kinds.includes(draft.kind) || draft.kind === "close")
-      fail("kind", "Choose an entry type");
+    if (!kinds.includes(draft.kind) || draft.kind === "close") fail("kind", "Choose an entry type");
     if (this.entries.has(id)) fail("duplicate_id", "Try again");
     this.checkDate(draft.date);
     this.note(draft.memo);
@@ -468,25 +406,15 @@ export class Book {
   private editable(id: string, deleted = false): Entry {
     const e = this.entries.get(id);
     if (!e || Boolean(e.deleted_at) !== deleted)
-      fail(
-        "not_found",
-        deleted
-          ? "This deleted entry no longer exists"
-          : "This entry no longer exists",
-      );
-    if (e.kind === "close")
-      fail("locked", "Reopen the books to change a closing entry");
+      fail("not_found", deleted ? "This deleted entry no longer exists" : "This entry no longer exists");
+    if (e.kind === "close") fail("locked", "Reopen the books to change a closing entry");
     return e;
   }
-  update(
-    id: string,
-    draft: Partial<Omit<Draft, "id">> & { version?: number },
-  ): Entry {
+  update(id: string, draft: Partial<Omit<Draft, "id">> & { version?: number }): Entry {
     const old = this.editable(id);
     if (draft.version !== undefined && draft.version !== old.edit_version)
       fail("conflict", "Changed on another device");
-    if (draft.kind !== undefined && draft.kind !== old.kind)
-      fail("kind", "The entry type cannot change");
+    if (draft.kind !== undefined && draft.kind !== old.kind) fail("kind", "The entry type cannot change");
     const e = {
       ...old,
       ...draft,
@@ -621,7 +549,7 @@ export class Book {
   }
   reopen(): Entry {
     const old = [...this.entries.values()]
-      .filter((e) => e.kind === "close" && !e.deleted_at)
+      .filter(e => e.kind === "close" && !e.deleted_at)
       .sort(compare)
       .at(-1);
     if (!old) fail("not_closed", "Books are not closed");
@@ -633,7 +561,7 @@ export class Book {
       this.entries.set(e.id, e);
       this.organization.lock_date =
         [...this.entries.values()]
-          .filter((e) => e.kind === "close" && !e.deleted_at)
+          .filter(e => e.kind === "close" && !e.deleted_at)
           .sort(compare)
           .at(-1)?.date ?? null;
       return e;

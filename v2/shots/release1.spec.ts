@@ -3,17 +3,28 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { check } from "./look";
-const phones = [[320, 640], [390, 844], [430, 932]] as const;
+const phones = [
+  [320, 640],
+  [390, 844],
+  [430, 932],
+] as const;
 test.beforeEach(async ({ page }) => {
   page.setDefaultTimeout(10000);
-  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { configurable: true, value: false }));
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false }),
+  );
   await page.clock.install({ time: new Date("2026-12-20T10:30:00Z") });
 });
 /** Every figure is inside its box and every box inside the card. */
 async function figuresFit(page: Page) {
   for (const box of await page.locator(".tt").all()) {
-    const [outer, inner, card] = await Promise.all([box.boundingBox(), box.locator("strong .roll-inner").boundingBox(), page.locator(".card.today").boundingBox()]);
-    expect(inner!.x).toBeGreaterThanOrEqual(outer!.x); expect(inner!.x + inner!.width).toBeLessThanOrEqual(outer!.x + outer!.width + 0.5);
+    const [outer, inner, card] = await Promise.all([
+      box.boundingBox(),
+      box.locator("strong .roll-inner").boundingBox(),
+      page.locator(".card.today").boundingBox(),
+    ]);
+    expect(inner!.x).toBeGreaterThanOrEqual(outer!.x);
+    expect(inner!.x + inner!.width).toBeLessThanOrEqual(outer!.x + outer!.width + 0.5);
     expect(outer!.x + outer!.width).toBeLessThanOrEqual(card!.x + card!.width);
   }
 }
@@ -38,8 +49,21 @@ for (const [width, height] of phones) {
     const rows = page.locator(".journal-table tbody tr");
     await expect(rows.first()).toBeVisible();
     for (const row of (await rows.all()).slice(0, 14)) {
-      const cells = (await Promise.all((await row.locator("td").all()).map(td => td.boundingBox()))).filter(b => b && b.width > 0) as { x: number; y: number; width: number; height: number }[];
-      cells.forEach((a, i) => cells.slice(i + 1).forEach(b => expect(a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1).toBe(true)));
+      const cells = (await Promise.all((await row.locator("td").all()).map(td => td.boundingBox()))).filter(
+        b => b && b.width > 0,
+      ) as { x: number; y: number; width: number; height: number }[];
+      cells.forEach((a, i) =>
+        cells
+          .slice(i + 1)
+          .forEach(b =>
+            expect(
+              a.x + a.width <= b.x + 1 ||
+                b.x + b.width <= a.x + 1 ||
+                a.y + a.height <= b.y + 1 ||
+                b.y + b.height <= a.y + 1,
+            ).toBe(true),
+          ),
+      );
     }
     await check(page, `journal-${width}`);
   });
@@ -62,7 +86,9 @@ for (const [width, height] of phones) {
     await page.getByRole("button", { name: "1 not saved" }).click();
     await check(page, `not-saved-list-${width}`);
     await page.getByRole("button", { name: "Review" }).first().click();
-    const review = page.getByRole("dialog", { name: "Not saved" }).filter({ has: page.getByRole("heading", { name: "New customer: Ahmed Khan" }) });
+    const review = page
+      .getByRole("dialog", { name: "Not saved" })
+      .filter({ has: page.getByRole("heading", { name: "New customer: Ahmed Khan" }) });
     await expect(review).toContainText("1 entry waits for this");
     await expect(review.getByRole("button", { name: "Use the Ahmed Khan already saved" })).toBeVisible();
     await check(page, `not-saved-review-${width}`);
@@ -79,7 +105,9 @@ test("waiting work is explained beside the sync label", async ({ page }) => {
 });
 test("a printed statement is readable paper", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.addInitScript(() => { window.print = () => {}; });
+  await page.addInitScript(() => {
+    window.print = () => {};
+  });
   await page.goto("/dev/shell?daily=1&screen=people");
   await page.getByRole("row").filter({ hasText: "Ahmed Khan" }).click();
   await check(page, "person-1366");

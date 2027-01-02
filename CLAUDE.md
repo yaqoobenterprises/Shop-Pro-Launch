@@ -15,6 +15,7 @@ restore test), `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the r
 ## Checks (run inside `v2/`, all must pass before a pull request)
 
 ```
+npm run format:check     # npm run format puts it right
 npm run typecheck
 npm run lint
 npm test                 # unit, screen and PGlite database tests

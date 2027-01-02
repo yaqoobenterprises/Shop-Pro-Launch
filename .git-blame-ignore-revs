@@ -1,0 +1,5 @@
+# Commits that only change the format. GitHub skips them in blame by itself; on your own machine run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# v2: format every ts, tsx, css and mjs file with Prettier
+79d2ffc9d55a742d99e251c0c929036a24f0ed28

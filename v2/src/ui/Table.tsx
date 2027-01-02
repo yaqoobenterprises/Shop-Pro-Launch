@@ -1,11 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
-import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-  type ColumnDef,
-} from "@tanstack/react-table";
+import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import type { ReactNode } from "react";
 import { Empty } from "./Empty";
@@ -23,15 +18,20 @@ type Column<T> = {
 };
 export function mobileRoles(columns: { numeric?: boolean; mobile?: MobileRole }[]): MobileRole[] {
   const roles = columns.map(c => c.mobile);
-  if (!roles.includes("title")) { const i = roles.findIndex(r => r === undefined); if (i >= 0) roles[i] = "title"; }
+  if (!roles.includes("title")) {
+    const i = roles.findIndex(r => r === undefined);
+    if (i >= 0) roles[i] = "title";
+  }
   if (!roles.includes("value")) {
-    for (let i = columns.length - 1; i >= 0; i--) if (columns[i]!.numeric && roles[i] === undefined) { roles[i] = "value"; break; }
+    for (let i = columns.length - 1; i >= 0; i--)
+      if (columns[i]!.numeric && roles[i] === undefined) {
+        roles[i] = "value";
+        break;
+      }
   }
   return roles.map(r => r ?? "hide");
 }
-export function Table<
-  T extends { id: string; rowKind?: "subtotal" | "final" },
->({
+export function Table<T extends { id: string; rowKind?: "subtotal" | "final" }>({
   data,
   columns,
   onRowClick,
@@ -53,28 +53,38 @@ export function Table<
   const [top, setTop] = useState(0);
   useLayoutEffect(() => {
     if (!virtualized) return;
-    const measure = () => { if (ref.current) setTop(Math.round(ref.current.getBoundingClientRect().top + window.scrollY)); };
-    measure(); window.addEventListener("resize", measure);
+    const measure = () => {
+      if (ref.current) setTop(Math.round(ref.current.getBoundingClientRect().top + window.scrollY));
+    };
+    measure();
+    window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [virtualized, data]);
-  const virtual = useWindowVirtualizer({ count: data.length, scrollMargin: top,
-    estimateSize: () => 44, overscan: 12, enabled: virtualized });
-  const items = virtualized ? virtual.getVirtualItems() : data.map((_, index) => ({ index, key: index, start: 0, end: 0 }));
-  const first = items[0], last = items.at(-1);
+  const virtual = useWindowVirtualizer({
+    count: data.length,
+    scrollMargin: top,
+    estimateSize: () => 44,
+    overscan: 12,
+    enabled: virtualized,
+  });
+  const items = virtualized
+    ? virtual.getVirtualItems()
+    : data.map((_, index) => ({ index, key: index, start: 0, end: 0 }));
+  const first = items[0],
+    last = items.at(-1);
   // TanStack Table only needs to materialize the visible window. Building 10k
   // row/cell models before virtualizing defeats the search rendering budget.
-  const visible = useMemo(() => virtualized ? data.slice(first?.index ?? 0, (last?.index ?? -1) + 1) : data,
-    [data, virtualized, first?.index, last?.index]);
+  const visible = useMemo(
+    () => (virtualized ? data.slice(first?.index ?? 0, (last?.index ?? -1) + 1) : data),
+    [data, virtualized, first?.index, last?.index],
+  );
   const defs = useMemo<ColumnDef<T>[]>(
     () =>
       columns.map((c, index) => ({
         id: `${String(c.key)}:${index}`,
-        accessorFn: (r) => r[c.key],
+        accessorFn: r => r[c.key],
         header: c.label,
-        cell: (context) =>
-          c.render
-            ? c.render(context.row.original)
-            : String(context.getValue() ?? ""),
+        cell: context => (c.render ? c.render(context.row.original) : String(context.getValue() ?? "")),
       })),
     [columns],
   );
@@ -82,26 +92,19 @@ export function Table<
     data: visible,
     columns: defs,
     getCoreRowModel: getCoreRowModel(),
-    getRowId: (r) => r.id,
+    getRowId: r => r.id,
   });
   const rows = table.getRowModel().rows;
   const roles = useMemo(() => mobileRoles(columns), [columns]);
   if (!data.length) return <Empty title={empty} />;
   return (
-    <div
-      className={`table-scroll${virtualized ? " virtual" : ""}`}
-      ref={ref}
-    >
+    <div className={`table-scroll${virtualized ? " virtual" : ""}`} ref={ref}>
       <table aria-label={label} aria-rowcount={data.length + 1} data-mobile="list">
         <thead>
-          {table.getHeaderGroups().map((g) => (
+          {table.getHeaderGroups().map(g => (
             <tr key={g.id}>
               {g.headers.map((h, i) => (
-                <th
-                  key={h.id}
-                  scope="col"
-                  className={columns[i]?.numeric ? "numeric" : ""}
-                >
+                <th key={h.id} scope="col" className={columns[i]?.numeric ? "numeric" : ""}>
                   {flexRender(h.column.columnDef.header, h.getContext())}
                 </th>
               ))}
@@ -111,10 +114,7 @@ export function Table<
         <tbody>
           {virtualized && first && first.start > top && (
             <tr aria-hidden="true">
-              <td
-                colSpan={columns.length}
-                style={{ height: first.start - top, padding: 0 }}
-              />
+              <td colSpan={columns.length} style={{ height: first.start - top, padding: 0 }} />
             </tr>
           )}
           {items.map((item, localIndex) => {
@@ -129,7 +129,7 @@ export function Table<
                   className={`${row.original.rowKind ?? ""} ${onRowClick ? "clickable" : ""}`}
                   tabIndex={onRowClick ? 0 : undefined}
                   onClick={() => onRowClick?.(row.original)}
-                  onKeyDown={(e) => {
+                  onKeyDown={e => {
                     // A button inside the row does its own work; the row answers only when it has the focus itself.
                     if (e.target !== e.currentTarget) return;
                     if (onRowClick && (e.key === "Enter" || e.key === " ")) {

@@ -1,17 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
-const css = readFileSync(
-  new URL("../src/styles/tokens.css", import.meta.url),
-  "utf8",
-);
+const css = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
 function declarations(body: string) {
-  return Object.fromEntries(
-    [...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [
-      m[1]!,
-      m[2]!.trim(),
-    ]),
-  );
+  return Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(m => [m[1]!, m[2]!.trim()]));
 }
 const light = declarations(css.match(/:root\s*\{([^}]+)\}/)![1]!);
 const dark = {
@@ -28,7 +20,7 @@ function luminance(hex: string) {
   const channels = hex
     .slice(1)
     .match(/../g)!
-    .map((c) => {
+    .map(c => {
       const s = parseInt(c, 16) / 255;
       return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
     });
@@ -47,12 +39,8 @@ for (const [theme, tokens] of [
     for (const background of ["--surface", "--bg"]) {
       it(`${theme}: ${foreground} contrasts at least 3:1 with ${background}`, () => {
         expect(tokens["--chart-out"]).toBe("var(--line-strong)");
-        expect(resolve(tokens, "--line-strong")).toBe(
-          theme === "light" ? "#848b87" : "#6a746f",
-        );
-        expect(
-          contrast(resolve(tokens, foreground), resolve(tokens, background)),
-        ).toBeGreaterThanOrEqual(3);
+        expect(resolve(tokens, "--line-strong")).toBe(theme === "light" ? "#848b87" : "#6a746f");
+        expect(contrast(resolve(tokens, foreground), resolve(tokens, background))).toBeGreaterThanOrEqual(3);
       });
     }
 }
@@ -63,9 +51,7 @@ it("rejects the prior expense colours and a border matching its surface", () => 
 });
 it("system dark uses the same contrast tokens and Tailwind maps line-strong", () => {
   const system = declarations(
-    css.match(
-      /:root:not\(\[data-theme="light"\]\):not\(\[data-theme="dark"\]\)\s*\{([^}]+)\}/,
-    )![1]!,
+    css.match(/:root:not\(\[data-theme="light"\]\):not\(\[data-theme="dark"\]\)\s*\{([^}]+)\}/)![1]!,
   );
   expect(system["--line-strong"]).toBe(dark["--line-strong"]);
   expect(system["--chart-out"]).toBe("var(--line-strong)");
@@ -73,8 +59,19 @@ it("system dark uses the same contrast tokens and Tailwind maps line-strong", ()
 });
 
 // The sidebar is a dark brand surface in both themes: its text, active item and button stay readable.
-for (const [theme, tokens] of [["light", light], ["dark", dark]] as const)
-  for (const [fg, bg, min] of [["--nav-ink", "--nav-bg", 4.5], ["--nav-ink-2", "--nav-bg", 4.5], ["--nav-ink", "--nav-active", 4.5], ["--nav-ink-2", "--nav-hover", 4.5], ["--nav-cta-ink", "--nav-cta", 4.5], ["--ink-3", "--surface", 4.5], ["--ink-2", "--bg", 4.5]] as const)
+for (const [theme, tokens] of [
+  ["light", light],
+  ["dark", dark],
+] as const)
+  for (const [fg, bg, min] of [
+    ["--nav-ink", "--nav-bg", 4.5],
+    ["--nav-ink-2", "--nav-bg", 4.5],
+    ["--nav-ink", "--nav-active", 4.5],
+    ["--nav-ink-2", "--nav-hover", 4.5],
+    ["--nav-cta-ink", "--nav-cta", 4.5],
+    ["--ink-3", "--surface", 4.5],
+    ["--ink-2", "--bg", 4.5],
+  ] as const)
     it(`${theme}: ${fg} on ${bg} is at least ${min}:1`, () => {
       expect(contrast(resolve(tokens, fg), resolve(tokens, bg))).toBeGreaterThanOrEqual(min);
     });

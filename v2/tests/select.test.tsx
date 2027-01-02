@@ -30,12 +30,8 @@ it("Select opens, chooses and restores focus using only the keyboard", async () 
   await user.tab();
   await user.keyboard("{Enter}");
   expect(screen.getByRole("listbox")).toBeTruthy();
-  expect(
-    screen.getByRole("option", { name: "Sale" }).getAttribute("aria-selected"),
-  ).toBe("true");
-  expect(
-    screen.getByRole("option", { name: "Sale" }).querySelector("svg"),
-  ).not.toBeNull();
+  expect(screen.getByRole("option", { name: "Sale" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("option", { name: "Sale" }).querySelector("svg")).not.toBeNull();
   await user.keyboard("{ArrowDown}{Enter}");
   expect(change).toHaveBeenLastCalledWith("purchase");
   expect(trigger.textContent).toBe("Purchase");
@@ -60,13 +56,9 @@ it("disabled Select cannot open or emit; Field errors reach its trigger", async 
   );
   const trigger = screen.getByRole("combobox");
   expect(trigger.getAttribute("aria-invalid")).toBe("true");
-  expect(trigger.getAttribute("aria-describedby")).toBe(
-    screen.getByRole("alert").id,
-  );
+  expect(trigger.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
   await user.tab();
-  expect(document.activeElement).toBe(
-    screen.getByRole("button", { name: "Next" }),
-  );
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Next" }));
   await user.click(trigger);
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(change).not.toHaveBeenCalled();

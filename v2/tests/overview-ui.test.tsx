@@ -15,38 +15,77 @@ import { presetSrc } from "../src/lib/avatars.art";
 const stops: (() => void)[] = [];
 beforeAll(async () => {
   configure({ asyncUtilTimeout: 5000 });
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+  });
   HTMLElement.prototype.scrollIntoView = vi.fn();
-  await Promise.all([import("../src/app/pages/OverviewPage"), import("../src/app/pages/PeoplePage"), import("../src/app/daily/EntryDrawer"), import("../src/app/daily/NewEntryDrawer")]);
+  await Promise.all([
+    import("../src/app/pages/OverviewPage"),
+    import("../src/app/pages/PeoplePage"),
+    import("../src/app/daily/EntryDrawer"),
+    import("../src/app/daily/NewEntryDrawer"),
+  ]);
 });
 afterEach(async () => {
-  cleanup(); stops.splice(0).reverse().forEach(f => f());
+  cleanup();
+  stops
+    .splice(0)
+    .reverse()
+    .forEach(f => f());
   vi.restoreAllMocks();
-  for (const d of await indexedDB.databases()) if (d.name?.startsWith(`shop-pro-v2:${fixture.userId}:`)) await new Promise<void>(resolve => { const req = indexedDB.deleteDatabase(d.name!); req.onsuccess = () => resolve(); });
+  for (const d of await indexedDB.databases())
+    if (d.name?.startsWith(`shop-pro-v2:${fixture.userId}:`))
+      await new Promise<void>(resolve => {
+        const req = indexedDB.deleteDatabase(d.name!);
+        req.onsuccess = () => resolve();
+      });
 });
 async function mount(screenName = "overview") {
   Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   history.replaceState(null, "", `/dev/shell?daily=1&screen=${screenName}`);
-  const runtime = await createShellRuntime(); stops.push(() => { runtime.dispose(); runtime.auth.dispose(); });
-  const router = new Router(); stops.push(() => router.dispose()); render(<App runtime={runtime} router={router} />);
+  const runtime = await createShellRuntime();
+  stops.push(() => {
+    runtime.dispose();
+    runtime.auth.dispose();
+  });
+  const router = new Router();
+  stops.push(() => router.dispose());
+  render(<App runtime={runtime} router={router} />);
   await waitFor(() => expect(runtime.workspace$.getSnapshot().book?.getSnapshot()).toBeTruthy());
-  if (screenName === "overview") { await screen.findByRole("heading", { name: "Overview" }); await screen.findByRole("heading", { name: "To collect" }); }
+  if (screenName === "overview") {
+    await screen.findByRole("heading", { name: "Overview" });
+    await screen.findByRole("heading", { name: "To collect" });
+  }
   const writes = runtime.workspace$.getSnapshot().book!;
   return { writes, local: runtime.workspace$.getSnapshot().store!, book: () => writes.getSnapshot()! };
 }
 const rs = (paisa: number) => formatMoney(paisa, { rs: true });
 
 it("the four rolling figures carry the exact amounts from the books as their names", async () => {
-  const s = await mount(), b = s.book(), r = overviewReport(b, { from: `${b.today.slice(0, 7)}-01`, to: b.today });
+  const s = await mount(),
+    b = s.book(),
+    r = overviewReport(b, { from: `${b.today.slice(0, 7)}-01`, to: b.today });
   const figures = within(screen.getByRole("region", { name: "Key figures" }));
-  for (const amount of [r.net, r.income, r.expenses, r.cashTotal]) expect(figures.getByRole("img", { name: rs(amount) })).toBeTruthy();
+  for (const amount of [r.net, r.income, r.expenses, r.cashTotal])
+    expect(figures.getByRole("img", { name: rs(amount) })).toBeTruthy();
 });
 
 it("Receive on To collect posts one Payment in for the person: cash and their balance move, profit does not", async () => {
-  const s = await mount(), before = s.book(), customer = [...before.people.values()].find(p => p.kind === "customer")!;
-  const owed = ageing(before, "receivable", before.today).find(r => r.person_id === customer.id)!.total, cash = before.roleAccount("cash").id;
+  const s = await mount(),
+    before = s.book(),
+    customer = [...before.people.values()].find(p => p.kind === "customer")!;
+  const owed = ageing(before, "receivable", before.today).find(r => r.person_id === customer.id)!.total,
+    cash = before.roleAccount("cash").id;
   const income = overviewReport(before, { from: `${before.today.slice(0, 7)}-01`, to: before.today }).income;
   fireEvent.click(screen.getAllByRole("button", { name: "Receive" })[0]!);
   const dialog = await screen.findByRole("dialog", { name: "Receive payment" });
@@ -62,10 +101,17 @@ it("Receive on To collect posts one Payment in for the person: cash and their ba
   fireEvent.change(amount, { target: { value: "1,000" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Receive payment" }));
   await waitFor(() => expect(s.local.getSnapshot().outbox).toHaveLength(1));
-  const after = s.book(), entry = [...after.entries.values()].find(e => e.kind === "receive" && e.date === after.today && e.pending)!;
+  const after = s.book(),
+    entry = [...after.entries.values()].find(
+      e => e.kind === "receive" && e.date === after.today && e.pending,
+    )!;
   expect(entry.input).toEqual({ money_account_id: cash, person_id: customer.id, amount: 100000 });
-  expect(ageing(after, "receivable", after.today).find(r => r.person_id === customer.id)!.total).toBe(owed - 100000);
-  expect(overviewReport(after, { from: `${after.today.slice(0, 7)}-01`, to: after.today }).income).toBe(income);
+  expect(ageing(after, "receivable", after.today).find(r => r.person_id === customer.id)!.total).toBe(
+    owed - 100000,
+  );
+  expect(overviewReport(after, { from: `${after.today.slice(0, 7)}-01`, to: after.today }).income).toBe(
+    income,
+  );
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Receive payment" })).toBeNull());
 });
 
@@ -89,18 +135,27 @@ it("a recent transaction opens its receipt with history, print and edit", async 
   const receipt = await screen.findByRole("article", { name: "Receipt" });
   expect(within(receipt).getByText("Posted and synced")).toBeTruthy();
   const drawer = receipt.closest("[role=dialog]") as HTMLElement;
-  for (const name of [/Print or PDF/, /Edit/, /Delete/]) expect(within(drawer).getByRole("button", { name })).toBeTruthy();
+  for (const name of [/Print or PDF/, /Edit/, /Delete/])
+    expect(within(drawer).getByRole("button", { name })).toBeTruthy();
   expect(within(drawer).getByText("History")).toBeTruthy();
 });
 
 it("people show the same avatar on every screen, and a new person gets a free one of their own", async () => {
-  const s = await mount("people"), before = s.book();
-  const map = avatarAssignments([...before.people.values()]), customer = [...before.people.values()].find(p => p.kind === "customer")!;
+  const s = await mount("people"),
+    before = s.book();
+  const map = avatarAssignments([...before.people.values()]),
+    customer = [...before.people.values()].find(p => p.kind === "customer")!;
   const row = await screen.findByRole("row", { name: new RegExp(customer.name) });
-  expect(within(row).getByRole("img", { name: customer.name }).querySelector("img")!.getAttribute("src")).toBe(presetSrc(map.get(customer.id)!));
+  expect(
+    within(row).getByRole("img", { name: customer.name }).querySelector("img")!.getAttribute("src"),
+  ).toBe(presetSrc(map.get(customer.id)!));
   fireEvent.click(screen.getByRole("button", { name: "Add person" }));
   const drawer = await screen.findByRole("dialog", { name: "Add person" });
-  const shown = () => within(drawer).getByRole("img", { name: /New person|Bilal/ }).querySelector("img")!.getAttribute("src");
+  const shown = () =>
+    within(drawer)
+      .getByRole("img", { name: /New person|Bilal/ })
+      .querySelector("img")!
+      .getAttribute("src");
   const first = shown();
   fireEvent.click(within(drawer).getByRole("button", { name: "Shuffle avatar" }));
   expect(shown()).not.toBe(first);
