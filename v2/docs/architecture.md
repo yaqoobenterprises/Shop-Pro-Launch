@@ -1,0 +1,54 @@
+# How one sale travels
+
+One credit sale, from the form to the books and back. Paths are from `v2/`. The rules behind it are in `AGENTS.md`.
+
+```text
+form -> draft -> engine (provisional) -> IndexedDB + outbox -> sync -> post_entry -> journal lines -> sync back -> screen
+|------------------- this device, also offline -------------|        |---------- Postgres ---------|
+```
+
+## On the device
+
+1. **The form.** `src/app/daily/EntryForm.tsx` shows the fields. `src/app/pages/EntryPage.tsx` (the Quick entry page) and
+   `src/app/daily/NewEntryDrawer.tsx` (the New entry window) hold what was typed as a `FormDraft`, which is text.
+2. **The draft.** `toDraft` in `src/app/daily/draft.ts` turns the text into a `Draft`: whole paisa, whole thousandths of a quantity, and the
+   id the form made. `src/app/daily/SaveChecks.tsx` may ask first, for example when cash would go below zero.
+3. **A try in the engine.** `BookStore.post` in `src/data/book-store.ts` posts the draft into a copy of the books (`Book` in
+   `src/engine/book.ts`). `src/engine/derive.ts` works out the lines: debit the customer, credit sales, and for stock items debit cost of
+   goods and credit inventory. If a rule is broken, the person sees why and nothing is saved.
+4. **One local save.** The request goes into the outbox, and the entry with its provisional lines goes into the local entries. Both are one
+   IndexedDB transaction (`src/data/store.ts`), so there is never one without the other. Each person and business has its own database.
+5. **The screen.** `project` in `src/data/projection.ts` builds the books again: what the server has, with the waiting work on top.
+   Screens read them through `useBook` in `src/data/hooks.ts`. The sale shows at once, marked as waiting, without a number.
+
+## To the server
+
+6. **Sending.** `Sync` in `src/data/sync.ts` runs after a save, when the connection or the window comes back, and every 30 seconds while the
+   app is visible. It sends one request at a time, oldest first, through `SupabaseTransport` in `src/data/supabase.ts`. Work that depends
+   on something refused stays behind (`heldItems` in `src/data/outbox.ts`).
+7. **`post_entry`** (`supabase/migrations/20261220000006_review_fixes.sql`) does all of this in one transaction:
+   - `private.begin_write` checks membership and two-step verification, and lets one write at a time into a business.
+   - `private.replay` returns the first answer if this id was already posted, so a lost reply is harmless.
+   - It checks the date, the closed books and the records, takes the next entry number and stores what was typed in `entries.input`.
+   - `private.rebuild` calls `private.derive` for this entry and for every later entry of the same person or item, because those can
+     change too. `private.derive` writes the rows of `entry_lines`. Its newest version is in `20261228090000_refund_stock_rules.sql`.
+   - `private.remember` keeps the answer for a repeat.
+8. **The last guard.** At commit the trigger `entry_lines_balanced` refuses an entry whose debits and credits differ. Another trigger has
+   written every changed row to `sync_changes` (both in `20261220000001_core.sql`).
+
+## And back
+
+9. **The answer** is the entry with its number and the server's lines. `Sync` stores it over the provisional one and takes the request out of
+   the outbox, again in one transaction.
+10. **The rest** comes through `pull_changes` (`20261222110039_monthly_bills.sql`): everything in `sync_changes` after this device's cursor.
+    That is how later entries that changed arrive, and how other devices get the sale. The page and the new cursor are saved together.
+
+## When it does not go well
+
+- **No connection:** the request stays in the outbox and is tried again after 1, 2, 5, 10 and then every 30 seconds.
+- **The server says no:** the request is kept as rejected with the server's words, and the shop owner reviews it. Other work goes on.
+- **Two devices edit the same entry:** changes to different fields are put together. If both changed the same field, nothing is
+  overwritten and the edit waits for review (`rebaseEdit` in `src/data/book-store.ts`).
+- **The two engines disagree:** the server's lines win. `tests/engine-parity.test.ts` exists so that this does not happen.
+
+Known weak points of this path are findings 1, 2 and 4 in [the review](review-2027-01-02.md).

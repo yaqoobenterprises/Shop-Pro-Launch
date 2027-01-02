@@ -10,9 +10,9 @@ MFA blocks sync until the current session reaches the required assurance.
 update callback, reload and close. One database belongs to one user/business.
 The IndexedDB adapter serializes read/write transactions across all stores.
 Never await a network call inside an update callback. A SQLite adapter must
-implement the same all-or-nothing commit. The initial adapter reads/writes
-snapshots for simplicity; incremental table updates can be added behind this
-interface when measured data volumes justify them.
+implement the same all-or-nothing commit. A save writes only the rows that
+changed and tells other tabs which ones. A tab reads everything again only
+when it missed a save.
 
 Entry records hold `server` and `pending` separately. Server rows carry SQL
 quantities; pending rows carry engine integer thousandths. Only the complete
