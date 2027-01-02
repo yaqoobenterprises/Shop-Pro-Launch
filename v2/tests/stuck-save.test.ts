@@ -536,6 +536,223 @@ describe("trying again never posts twice", () => {
   });
 });
 
+/** What a fresh look found (2 Jan 2027): ways in which trying again could still lose or double something. */
+describe("trying again never loses a change", () => {
+  const refuse = () => fails(400, { code: "P0001", hint: "mfa", message: "Verify your sign-in code" });
+  /** The first try is saved but its answer is lost; every later try gets `then`. */
+  const lost = (only: string, then: () => Answer): Road => {
+    let tries = 0;
+    return (fn, _args, real) =>
+      fn !== only
+        ? undefined
+        : tries++
+          ? Promise.resolve(then())
+          : real().then(() => outages["no answer"]!());
+  };
+  const amount = (x: Draft, n: number): Draft => ({ ...x, input: { ...(x.input as object), amount: n } });
+
+  it.each([10000, 13000])(
+    "an edit that was saved unseen and is then changed to %i is saved as typed",
+    async typed => {
+      const s = await shop(),
+        d = await s.device(),
+        x = s.sale(10000);
+      await d.book.post(x);
+      await d.sync.run();
+      s.road = lost("update_entry", timeout);
+      await d.book.saveEdit(x.id, amount(x, 12500), contentOf(d.entry(x.id)!));
+      await d.later(TRIES + 3);
+      expect(d.outbox()).toMatchObject([{ status: "rejected", error: { code: "server" } }]);
+      s.road = () => undefined;
+      await d.book.retryRejected(d.outbox()[0]!.op_id, amount(x, typed));
+      await d.later(2);
+      expect(d.outbox()).toEqual([]);
+      expect(await s.saved()).toEqual([{ id: x.id, amount: typed, edit_version: 3, deleted: false }]);
+    },
+  );
+
+  it("an edit that was saved unseen and then changed by another device and by this one stops for review", async () => {
+    const s = await shop(),
+      a = await s.device(),
+      b = await s.device(),
+      x = s.sale(10000);
+    await a.book.post(x);
+    await a.sync.run();
+    s.road = lost("update_entry", timeout);
+    await a.book.saveEdit(x.id, amount(x, 12500), contentOf(a.entry(x.id)!));
+    await a.later(TRIES + 3);
+    s.road = () => undefined;
+    await b.sync.run();
+    await b.book.saveEdit(x.id, amount(x, 17500), contentOf(b.entry(x.id)!));
+    await b.sync.run();
+    await a.sync.run();
+    // Back to the first amount: not the same as "left alone", so the other device's 17,500 must not win unseen.
+    await a.book.retryRejected(a.outbox()[0]!.op_id, x);
+    await a.later(2);
+    expect(a.outbox()).toMatchObject([{ status: "rejected", error: { code: "conflict" } }]);
+    expect((await s.saved())[0]!.amount).toBe(17500);
+    // Having seen it, the person decides.
+    await a.book.retryRejected(a.outbox()[0]!.op_id, x);
+    await a.later(2);
+    expect((await s.saved())[0]!.amount).toBe(10000);
+  });
+
+  it.each([
+    ["nothing typed", 100, 175, undefined],
+    ["another amount typed", 120, 175, "conflict"],
+  ])(
+    "post again after another device changed the entry, %s: its change is not overwritten",
+    async (_, typed, stays, code) => {
+      const s = await shop(),
+        a = await s.device(),
+        b = await s.device(),
+        x = s.sale(100);
+      s.road = lost("post_entry", refuse);
+      await a.book.post(x);
+      await a.later(2);
+      expect(a.item(x.id)?.error?.code).toBe("mfa");
+      s.road = () => undefined;
+      await b.sync.run();
+      await b.book.saveEdit(x.id, amount(x, 175), contentOf(b.entry(x.id)!));
+      await b.sync.run();
+      await a.sync.run();
+      await a.book.retryRejected(x.id, amount(x, typed));
+      await a.later(2);
+      expect(a.outbox().map(i => i.error?.code)).toEqual(code ? [code] : []);
+      expect((await s.saved()).map(e => [e.id, e.amount])).toEqual([[x.id, stays]]);
+    },
+  );
+
+  it("a corrected new entry is not thrown away when its first version turns out to be saved", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      x = s.sale(100);
+    s.road = fn => (fn === "post_entry" ? Promise.resolve(timeout()) : undefined);
+    await d.book.post(x);
+    await d.later(TRIES + 1);
+    const first = d.item(x.id)!.args.p;
+    await d.book.retryRejected(x.id, amount(x, 150));
+    await rpc(f.db, "post_entry", s.org, first);
+    await d.later(TRIES + 1);
+    expect(d.item(x.id)).toMatchObject({ status: "rejected", args: { p: { input: { amount: 150 } } } });
+    s.road = () => undefined;
+    await d.book.retryRejected(x.id, amount(x, 150));
+    await d.later(2);
+    expect(d.outbox()).toEqual([]);
+    expect(await s.saved()).toEqual([{ id: x.id, amount: 150, edit_version: 2, deleted: false }]);
+  });
+
+  it("quick taps on try now do not use up the tries", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      x = s.sale(100);
+    s.road = fn => (fn === "post_entry" ? Promise.resolve(timeout()) : undefined);
+    await d.book.post(x);
+    await d.sync.run();
+    for (let tap = 0; tap < 10; tap++) await d.sync.retryNow();
+    expect(d.item(x.id)).toMatchObject({ status: "queued", failures: 1 });
+  });
+
+  it("reopening the books again after an ordinary refusal reopens one closing, not two", async () => {
+    const s = await shop(),
+      d = await s.device();
+    await rpc(f.db, "close_books", s.org, "2020-03-31", uid());
+    await rpc(f.db, "close_books", s.org, "2020-06-30", uid());
+    s.road = lost("reopen_books", refuse);
+    const reopen = await d.book.write("reopen_books");
+    await d.later(3);
+    expect(d.item(reopen)?.error?.code).toBe("mfa");
+    s.road = () => undefined;
+    await d.book.retryChange(reopen);
+    await d.sync.run();
+    expect(d.outbox()).toEqual([]);
+    expect(d.book.getSnapshot()!.organization.lock_date).toBe("2020-03-31");
+  });
+
+  it("an entry sent by the previous version of the app, without the new notes, is not posted twice", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      x = s.sale(100);
+    s.road = lost("post_entry", refuse);
+    await d.book.post(x);
+    await d.sync.run();
+    await d.store.update(state => {
+      for (const i of state.outbox) delete i.unsure;
+    });
+    await d.later(2);
+    expect(d.item(x.id)?.error?.code).toBe("mfa");
+    s.road = () => undefined;
+    await d.book.retryRejected(x.id, x);
+    await d.later(2);
+    expect(d.outbox()).toEqual([]);
+    expect((await s.saved()).map(e => e.id)).toEqual([x.id]);
+  });
+
+  it.each<[string, () => Answer]>([
+    ["an empty answer", () => ({ data: null, error: null, status: 204 })],
+    ["a Wi-Fi sign-in page", () => fails(200, { message: "<html>Sign in</html>" })],
+    ["a request timeout on the way", () => fails(408, { message: "Request Timeout" })],
+  ])("%s is a lost connection, not a saved or a refused entry", async (_, odd) => {
+    const s = await shop(),
+      d = await s.device(),
+      x = s.sale(100);
+    s.road = fn => (fn === "post_entry" ? Promise.resolve(odd()) : undefined);
+    await d.book.post(x);
+    await d.later(TRIES * 2);
+    expect(d.outbox()).toMatchObject([{ op_id: x.id, status: "queued" }]);
+    s.road = () => undefined;
+    await d.later(1);
+    expect(d.outbox()).toEqual([]);
+    expect((await s.saved()).map(e => e.id)).toEqual([x.id]);
+  });
+
+  it("a refusal that did not come from the books keeps the id, because they may have saved it", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      x = s.sale(100);
+    s.road = (fn, _args, real) =>
+      fn === "post_entry" ? real().then(() => fails(403, { message: "Blocked" })) : undefined;
+    await d.book.post(x);
+    await d.sync.run();
+    expect(d.item(x.id)).toMatchObject({ status: "rejected", error: { code: "request" } });
+    s.road = () => undefined;
+    await d.book.retryRejected(x.id, x);
+    await d.later(1);
+    expect((await s.saved()).map(e => e.id)).toEqual([x.id]);
+  });
+
+  it("the first answer, given again later, does not put an old phone number over a newer one", async () => {
+    const s = await shop(),
+      a = await s.device(),
+      b = await s.device(),
+      ali = uid(),
+      phone = (d: typeof a) => d.book.getSnapshot()!.people.get(ali)?.phone;
+    await a.book.addPerson({ id: ali, name: "Ali", kind: "customer", phone: "1" });
+    await a.sync.run();
+    await b.sync.run();
+    const change = (d: typeof a, to: string) => {
+      const row = d.book.getSnapshot()!.people.get(ali)!;
+      return d.book.write("save_person", {
+        id: ali,
+        name: "Ali",
+        kind: "customer",
+        phone: to,
+        version: row.version,
+      });
+    };
+    s.road = lost("save_person", timeout);
+    await change(a, "2");
+    await a.sync.run();
+    s.road = () => undefined;
+    await b.sync.run();
+    await change(b, "3");
+    await b.sync.run();
+    await a.later(2);
+    expect(a.outbox()).toEqual([]);
+    expect(phone(a)).toBe("3");
+  });
+});
+
 describe("what an answer means", () => {
   it.each([
     ["57014 behind any status", { code: "57014", message: "canceling statement" }, 504, "server"],

@@ -1,11 +1,14 @@
-import { inputFromSql, inputToSql, object } from "../engine/validation";
+import { inputToSql, object } from "../engine/validation";
 import {
   applyPage,
+  baseFor,
   contentOf,
   mergeDetails,
   persistProjection,
   rebaseEdit,
+  same,
   saveServerEntry,
+  sentContent,
   serverEntry,
 } from "./book-store";
 import { heldItems, ordered, target } from "./outbox";
@@ -52,13 +55,10 @@ function transient(e: AppError): AppError {
 function mergeEdit(item: OutboxItem | undefined, row: ServerEntry | null | undefined): boolean {
   if (!item?.base || item.fn !== "update_entry" || !row || row.deleted_at) return false;
   const p = object(item.args.p),
-    now = contentOf(serverEntry(row));
-  const { draft, clash } = rebaseEdit(
-    item.base,
-    item.base,
-    contentOf({ date: String(p.date), memo: String(p.memo ?? ""), input: inputFromSql(p.input) }),
-    now,
-  );
+    mine = sentContent(item),
+    now = contentOf(serverEntry(row)),
+    base = baseFor(mine, now, item.tried ?? [], item.base);
+  const { draft, clash } = rebaseEdit(base, base, mine, now);
   item.args.p = {
     ...p,
     date: draft.date,
@@ -78,11 +78,12 @@ function mergeEdit(item: OutboxItem | undefined, row: ServerEntry | null | undef
   return clash;
 }
 /** Moves a save the server cannot finish out of the way, with everything in it kept for review. A new entry that
- *  turns out to be on the server already is simply done. */
+ *  turns out to be on the server already is simply done, unless the person changed it after that try. */
 function setAside(state: LocalState, op_id: string) {
   const item = state.outbox.find(i => i.op_id === op_id);
   if (!item) return;
-  if (item.fn === "post_entry" && state.entries.some(r => r.id === target(item) && r.server)) {
+  const row = item.fn === "post_entry" && state.entries.find(r => r.id === target(item))?.server;
+  if (row && (!item.tried || same(sentContent(item), contentOf(serverEntry(row))))) {
     state.outbox = state.outbox.filter(i => i !== item);
     // A new entry always starts at edit version 1. Work queued after it builds on that.
     if (state.outbox.some(i => i.after_op_id === op_id)) state.meta.acknowledgements[op_id] = 1;
@@ -159,7 +160,8 @@ export class Sync {
   async retryNow(): Promise<void> {
     this.resumeAt = 0;
     await this.store.update(state => {
-      for (const i of state.outbox) delete i.retry_at;
+      // A save the server could not finish keeps its pause: quick taps must not use up its tries.
+      for (const i of state.outbox) if (!i.failures) delete i.retry_at;
     });
     await this.run();
   }
@@ -259,6 +261,8 @@ export class Sync {
             }
             i.prepared = true;
             i.status = "sending";
+            // Sent before and still here: that try ended without a yes or a no.
+            if (i.attempts) i.unsure = true;
             i.attempts++;
             delete i.retry_at;
             sending = structuredClone(i);
@@ -282,6 +286,8 @@ export class Sync {
                 i.retry_at = this.now() + backoff[Math.min((failed ? i.failures! : i.attempts) - 1, 4)]!;
               } else {
                 i.status = "rejected";
+                // A refusal without a code did not come from the books, so they may have saved it.
+                if (e.code === "request") i.unsure = true;
                 i.error = {
                   code: e.code,
                   message: e.message,
@@ -354,7 +360,9 @@ export class Sync {
                       : "accounts";
               const at = current[table].findIndex(v => v.id === row.id);
               if (at < 0) (current[table] as unknown[]).push(result);
-              else (current[table] as unknown[])[at] = result;
+              // The first answer, given again, can be older than what has been read since.
+              else if (!(current[table][at]!.version > Number(row.version)))
+                (current[table] as unknown[])[at] = result;
             } else kept = false;
             const needed = new Set(current.outbox.map(i => i.after_op_id));
             for (const key of Object.keys(current.meta.acknowledgements))

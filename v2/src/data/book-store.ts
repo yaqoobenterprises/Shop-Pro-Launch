@@ -1,7 +1,7 @@
 import { Book } from "../engine/book";
 import { EngineError, type Draft, type Person } from "../engine/types";
 import { safe } from "../engine/math";
-import { inputToSql, object } from "../engine/validation";
+import { inputFromSql, inputToSql, object } from "../engine/validation";
 import { parseQty } from "../lib/qty";
 import { Atom } from "./observable";
 import { businessDay, carry, persistProjection, project, serverEntry, upsert } from "./projection";
@@ -69,7 +69,7 @@ const requestKey = (value: unknown): string =>
       ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
       : v,
   );
-const same = (a: unknown, b: unknown) => requestKey(a) === requestKey(b);
+export const same = (a: unknown, b: unknown) => requestKey(a) === requestKey(b);
 export { persistProjection, project, serverEntry } from "./projection";
 export const contentOf = (e: { date: string; memo?: string | null; input: unknown }): EditBase => ({
   date: e.date,
@@ -93,6 +93,24 @@ export function rebaseEdit(
   const draft = { date: pick("date"), memo: pick("memo"), input: pick("input") };
   return { draft, clash };
 }
+/** What a waiting edit is compared with, field by field. `base` is what the form first showed. Where the server
+ *  shows something this device sent itself, its own work is not in its own way. Where it shows neither, and the
+ *  person has changed the field since, another device changed it too and that must be seen as a clash. */
+export function baseFor(mine: EditBase, now: EditBase, tried: EditBase[], base?: EditBase): EditBase {
+  const of = <K extends keyof EditBase>(key: K): EditBase[K] => {
+    if (tried.some(t => same(t[key], now[key]))) return now[key];
+    const before = [...(base ? [base] : []), ...tried].find(t => !same(t[key], mine[key]));
+    return before ? before[key] : mine[key];
+  };
+  return { date: of("date"), memo: of("memo"), input: of("input") };
+}
+/** What a waiting entry or edit sends, in the shape of the books. */
+export const sentContent = (item: OutboxItem): EditBase => {
+  const p = object(item.args.p);
+  return contentOf({ date: String(p.date), memo: p.memo as string, input: inputFromSql(p.input) });
+};
+/** The server may have saved an earlier try of this. Rows from before this was noted have only their count. */
+const mayBeSaved = (item: OutboxItem) => !!item.unsure || item.attempts > 1;
 type Details = Record<string, unknown>;
 const pick = (row: Details, keys: string[]): Details => Object.fromEntries(keys.map(k => [k, row[k] ?? ""]));
 /** The fields another device changed after this one read them, to something other than what is being saved. */
@@ -269,14 +287,14 @@ export class BookStore extends Atom<Book | null> {
           ) &&
           (old.fn === "update_entry" || draft.kind === sent.kind);
       const server = state.entries.find(r => r.id === oldId)?.server;
-      if (old.fn === "post_entry" && old.unsure && server && !server.deleted_at) {
+      if (old.fn === "post_entry" && server && !server.deleted_at) {
         // It was saved after all. Posting it again can only mean changing it.
         request = this.postedAfterAll(state, old, server, draft, request);
         return;
       }
       // While the server may still have the first try, the entry keeps its id, so it can never be there twice.
       const keepsId =
-        old.fn === "post_entry" && !!old.unsure && !server && old.error?.code !== "duplicate_id";
+        old.fn === "post_entry" && mayBeSaved(old) && !server && old.error?.code !== "duplicate_id";
       if (keepsId) request = oldId;
       const id = old.fn === "post_entry" ? request : oldId;
       const book = project(state).book?.fork();
@@ -304,8 +322,11 @@ export class BookStore extends Atom<Book | null> {
         status: "queued",
         attempts: 0,
         ...(keepsId ? { unsure: true } : {}),
-        // Changed after timeouts: still compared with what the form first showed, so another device's work stays.
-        ...(old.error?.code === "server" && old.base ? { base: old.base } : {}),
+        // Changed after a try without an answer: still compared with what the form first showed, so another
+        // device's work stays. After a conflict the person has seen the newer entry and chosen.
+        ...(keepsId || (old.base && mayBeSaved(old) && old.error?.code !== "conflict")
+          ? { base: old.base, tried: [...(old.tried ?? []), sentContent(old)] }
+          : {}),
       };
       for (const item of state.outbox)
         if (item.after_op_id === op_id) {
@@ -322,8 +343,8 @@ export class BookStore extends Atom<Book | null> {
     this.kick();
     return request;
   }
-  /** An entry that waited for review is on the server under the same id: what was typed becomes an edit of it, or
-   *  nothing at all when it is the same. */
+  /** An entry that waited for review is on the server under the same id: what the person changed since it was sent
+   *  becomes an edit of it, or nothing at all. What another device did to it meanwhile stays. */
   private postedAfterAll(
     state: LocalState,
     old: OutboxItem,
@@ -333,30 +354,39 @@ export class BookStore extends Atom<Book | null> {
   ): string {
     const now = contentOf(serverEntry(row)),
       mine = contentOf(draft),
+      tried = [...(old.tried ?? []), sentContent(old)],
+      base = baseFor(mine, now, tried),
+      { draft: next, clash } = rebaseEdit(base, base, mine, now),
       at = state.outbox.indexOf(old);
-    if (draft.kind === row.kind && same(mine, now)) {
+    if (draft.kind === row.kind && same(next, now)) {
       state.outbox.splice(at, 1);
       for (const item of state.outbox) if (item.after_op_id === old.op_id) delete item.after_op_id;
       request = old.op_id;
     } else {
-      project(state).book?.fork().update(row.id, draft);
+      if (!clash)
+        project(state)
+          .book?.fork()
+          .update(row.id, { ...draft, ...next });
       state.outbox[at] = {
         op_id: request,
         fn: "update_entry",
         args: {
           p_org: state.meta.orgId,
           p: {
-            ...mine,
+            ...next,
             id: row.id,
             op_id: request,
             version: row.edit_version,
-            input: inputToSql(draft.input),
+            input: inputToSql(next.input),
           },
         },
         created_at: old.created_at,
-        status: "queued",
+        status: clash ? "rejected" : "queued",
         attempts: 0,
         base: now,
+        ...(clash
+          ? { error: { code: "conflict", message: "Changed on another device", retryable: false } }
+          : {}),
       };
       for (const item of state.outbox) if (item.after_op_id === old.op_id) item.after_op_id = request;
     }
@@ -374,7 +404,11 @@ export class BookStore extends Atom<Book | null> {
         throw new AppError("review", "This change no longer needs review");
       if ((old.fn === "close_books" || old.fn === "reopen_books") && !this.online())
         throw new AppError("offline", "Connect to close or reopen the books");
-      if (old.error?.code === "server" && !Object.keys(fix).length) {
+      if (
+        mayBeSaved(old) &&
+        !["conflict", "idempotency"].includes(old.error?.code ?? "") &&
+        !Object.keys(fix).length
+      ) {
         request = sendAgain(old);
         persistProjection(state);
         return;

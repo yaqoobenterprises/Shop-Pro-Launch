@@ -41,7 +41,9 @@ export function appError(error: unknown, status?: number): AppError {
     (error instanceof TypeError ||
       away.test(code) ||
       http === 0 ||
-      (http !== undefined && (http >= 500 || http === 429)) ||
+      (http !== undefined && (http >= 500 || [408, 425, 429].includes(http))) ||
+      // Success, but not from our server: a sign-in page of the Wi-Fi, or an answer cut off on the way.
+      (!code && http !== undefined && http >= 200 && http < 300) ||
       /fetch|network|connection/i.test(e.message ?? ""));
   return new AppError(
     retryable ? "network" : (e.code ?? (http === 401 ? "auth" : "request")),
@@ -85,6 +87,9 @@ export class SupabaseTransport implements Transport {
       if (signal) query = query.abortSignal(signal);
       const result = await query;
       if (result.error) throw appError(result.error, result.status);
+      // Every function we call answers with its row. An empty answer came from something on the way.
+      if (result.data === null || result.data === undefined)
+        throw new AppError("network", "Could not connect. Try again", true);
       return result.data as T;
     } catch (e) {
       throw appError(e);

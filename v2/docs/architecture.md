@@ -51,6 +51,7 @@ form -> draft -> engine (provisional) -> IndexedDB + outbox -> sync -> post_entr
 - **The server cannot finish this one save**, for example in time: it is tried 5 times (`TRIES` in `src/data/sync.ts`), about a minute, and
   the count survives closing the app. Then it waits for review with everything in it, and the rest goes on. What depends on it stays
   behind. Posting it again sends the same request or at least the same id, because an earlier try may have been saved.
+  What earlier tries sent is remembered (`tried`), so this device's own unseen save is never taken for another device's change (`baseFor`).
 - **The server says no:** the request is kept as rejected with the server's words, and the shop owner reviews it. Other work goes on.
 - **Two devices edit the same entry:** the date, the note and the rest of the entry (amount, person, items, account) are compared as
   three parts. Changes to different parts are put together. If both changed the same part differently, nothing is overwritten and the
