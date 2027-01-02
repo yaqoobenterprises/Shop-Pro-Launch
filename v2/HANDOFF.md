@@ -1,6 +1,40 @@
 # Shop Pro v2: handoff for a new chat
 
-Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Claude chat first. It contains no passwords, tokens or keys, and must never contain any.
+Last updated: 2 January 2027 (Asia/Karachi). Give this whole file to a new Claude chat first. It contains no passwords, tokens or keys, and must never contain any.
+
+## Next step (start here)
+
+**The goal, decided by Jamal on 2 January 2027:** a free trial with 3 to 5 general shops (grocery, stationery, hardware, cosmetics).
+This replaces his "no new features" of 21 December. The app stays English only until after the trial. The work goes in this order, one
+step at a time:
+
+1. Green base: every check passes on any date, project memory, known problems written down (tasks 58 and 59, done).
+2. Clean repo, with the code health part of batch 3 (Release 11). Removing v1 must keep what the live shop uses at the root:
+   `scripts/recovery/`, `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the root `package.json` and lockfile that
+   `daily-backup.yml` and `restore-test.yml` install from.
+3. Database speed and limits, with the rest of batch 3 (Releases 9 and 10): database, sign-in, backup, email confirmation, a bot check and
+   a limit on shops. **First of all: the save that blocks all sync behind it** (finding 2 of the review).
+4. Discount and part payment on a sale.
+5. Staff login.
+6. WhatsApp bill and reminder.
+7. Barcode.
+8. UI/UX of every screen, with the rest of batch 1, batch 2 and Release 6.
+9. Final security and speed test.
+
+After the trial: the daily cash count.
+
+Steps 2, 3 and 5 start from [the review of 2 January](docs/review-2027-01-02.md): what is slow, what has no limit, and what a staff
+member can do today. Findings 6 and 8 are fixed; the others are not.
+
+**Release 27g never went live.** Its pull request #265 is replaced by the release `release/v2-2027-01-02a`, which holds 27g and tasks 58 and
+59. It has no database change. It goes live only after Jamal's yes to it; his yes of 27 December was for 27g.
+
+Four rules that never change:
+
+1. Each release goes live only after Jamal's own yes to that release. After it, Claude merges.
+2. Each migration on the live database needs its own yes, and is tried on a copy first.
+3. Never change the data in the live shop, and never touch the old Supabase project.
+4. Keep to the order above. The redesign (Release 6) waits for step 8, UI/UX of every screen.
 
 ---
 
@@ -22,14 +56,15 @@ Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 - The **old Supabase project `xarbzazjzcaezcpstiga` is an archive. Never change it.**
 - Use the **publishable** Supabase key only, never the secret key.
 - **Who merges** (his rule of 27 Dec 2026: "Okay, rule change. You are senior, you merge."): Claude merges to `main`, after Jamal's yes in chat to that release and with every check green. If GitHub refuses a merge or asks for an approval, stop and tell him. Never approve as him and never bypass a branch rule.
-  - The repo was private for about an hour on 27 December. GitHub's free plan has no branch rules on a private repo, and after it went public again `main` had none left. Until Jamal sets required checks again, nothing stops a merge with failing checks, so read them first.
-- No more new features for now (his decision on 21 Dec). The focus is fixing and improving what exists from real use and tester feedback.
+  - The repo was private for about an hour on 27 December. GitHub's free plan has no branch rules on a private repo, and after it went public again `main` had none left. Until Jamal sets required checks again, nothing stops a merge with failing checks, so read them first. Still so on 2 January 2027.
+- New features only from the list under "Next step", in that order (his decision of 2 Jan 2027, which replaces "no new features" of 21 Dec).
+- English only until after the trial.
 
 ## 3. Where everything is
 
 | Thing | Value |
 | --- | --- |
-| Repo | `yaqoobenterprises/shop-pro-launch`. v2 lives in `v2/`. The old v1 app at the repo root is frozen (delete it about a week after go-live, once v2 is trusted) |
+| Repo | `yaqoobenterprises/shop-pro-launch`. v2 lives in `v2/`. The old v1 app at the repo root is frozen. Removing it belongs to step 2, clean repo, but v2's backup, restore test and health check run from root `scripts/` |
 | Branches | Work on `v2/NN-name` from `v2-foundation`, with a PR into `v2-foundation`. Release from a `release/v2-YYYY-MM-DDx` branch with a PR into `main` (squash only, after his yes) |
 | Live site | https://shop-pro-launch.vercel.app (`/` shows the landing page `/welcome` when signed out, and the app when signed in) |
 | Supabase (prod) | project `iqbkrcgntlaphsjxwtnn`, eu-west-2, Free plan |
@@ -44,7 +79,8 @@ Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 - **Money** is integer paisa everywhere. Rounding is half away from zero. Negative numbers use U+2212.
 - **The database is the authority.** Clients write only through `security definer` RPCs that call `private.begin_write` (membership, MFA and a per-org lock). Every entry balances. Retries are idempotent.
 - **Engine parity:** `src/engine/derive.ts` mirrors SQL `private.derive`. `tests/engine-parity.test.ts` replays 400 random RPC operations per seed and compares every report. Any posting change must be made in both places and must stay in parity.
-- **Rules files, in order of authority:** the task file `v2/tasks/NN-*.md`, then `v2/AGENTS.md`, then `v2/DESIGN.md` (all UI), then `docs/v2/DATABASE_PLAN.md`.
+- **Rules files, in order of authority:** the task file `v2/tasks/NN-*.md`, then `v2/AGENTS.md`, then `v2/DESIGN.md` (all UI), then `docs/v2/DATABASE_PLAN.md`. The root `CLAUDE.md` loads `v2/AGENTS.md` by itself; the root `AGENTS.md` is for v1 only.
+- **A migration on `main` never changes.** A hook in `.claude/settings.json` blocks the edit. New migration files are free.
 - **UI rules (DESIGN.md):**
   - Font Onest, accent `#1d6b4e`.
   - Seven type sizes; `text-hero` 32/40 appears once, on Overview.
@@ -55,15 +91,19 @@ Last updated: 27 December 2026 (Asia/Karachi). Give this whole file to a new Cla
 
 ```
 npx tsc -p .                 # typecheck
-npx vitest run               # 425 unit + PGlite database tests
+npm run lint
+npx vitest run               # 603 unit, screen and PGlite database tests
 npm run check:tokens         # design tokens
-npm run check:size           # initial JS must stay under 250 KB gzip (now about 219)
-npx playwright test          # about 150 screen, axe, phone and production-build tests
+npm run check:size           # initial JS must stay under 250 KB gzip (now about 240)
+npx playwright test          # about 190 screen, axe, phone, scroll bar and production-build tests; about 6 minutes on GitHub
 ```
 
+- **The date in tests:** the sample shop ends on 20 Dec 2026, so screen tests run on that day, whatever today is. `tests/clock.ts` does it
+  once for all of them. Browser tests that depend on the day set it themselves with `page.clock.install`.
 - **CI** (`.github/workflows/v2.yml`) also runs `live`, which uses Docker Supabase (Auth, Storage and RLS).
-- **Playwright in the cloud sandbox:** it uses `executablePath: '/usr/bin/google-chrome'` with a symlink `/opt/pw-browsers/chromium_headless_shell-1260` pointing to 1243.
-- **Dev preview:** `npm run dev`, then `/dev/shell?books=1&screen=overview` (or `daily=1`). Its fake server returns a dummy reply to every save, so synced entries vanish from the preview. That is a harness artifact, not a bug.
+- **Playwright in the cloud sandbox:** the browser there is build 1243 and Playwright looks for 1260. `ln -sfn /opt/pw-browsers/chromium_headless_shell-1243 /opt/pw-browsers/chromium_headless_shell-1260` is enough.
+- `npx playwright test` rewrites tracked pictures in `review/`. Put them back with `git checkout -- review` unless the task changes how a screen looks.
+- **Dev preview:** `npm run dev`, then `/dev/shell?books=1&screen=overview` (or `daily=1`, with `volume=2000` for that many sales). Its fake server returns a dummy reply to every save, so synced entries vanish from the preview. That is a harness artifact, not a bug.
 - **GitHub from the sandbox:** use the REST API (`gh api repos/.../pulls`). The GraphQL `gh pr create` and the Actions secrets and variables APIs are blocked by the proxy.
 
 ## 6. Production database: how to apply a migration (after Jamal says yes)
@@ -77,6 +117,7 @@ npx playwright test          # about 150 screen, axe, phone and production-build
 - the 10 base migrations;
 - `20261220180000_avatars` (private photo bucket and 4 policies);
 - `20261221090000_returns` (`sale_return` and `purchase_return` kinds).
+- `20261222090000_entry_history`, `20261222091000_return_cost` (on `main` since 21 Dec, #238) and `20261222110039_monthly_bills` (22 Dec, #252; this list had left them out. The file names and releases say they were applied; the live database was not looked at again on 2 Jan).
 - `20261222161332_close_rls_auto_enable_execute`.
 - `20261223190000_money_guards` (23 Dec, audit batch 1: stock and return guards, owner-only delete, restore, close and reopen; task 52).
 - `20261227090000_return_bill_guards` (27 Dec, batch 2; task 53).
@@ -89,7 +130,11 @@ npx playwright test          # about 150 screen, axe, phone and production-build
 - `profiles.member_read` calls `auth.uid()` per row (tiny table, fix later);
 - the "unindexed FK" on `entry_lines` is covered by `lines_entry_idx`.
 
-## 7. What is built and live (main = `a244118`, 21 Dec)
+## 7. What is built and live (main = `fb8ffe7`, release 27f, 27 Dec)
+
+The list below was written on 21 Dec. Later that day and up to 24 Dec these also went live: entry history, a return at its own cost and
+the audit fixes (#238), Overview v3 (#241), avatars, focus style, new colours and landing page (#243), loans on the Payables page (#249),
+monthly bills (#252), stock and return guards with owner-only delete, close and reopen (#256). Section 9 has the releases from 26 Dec.
 
 - **Shell, auth and onboarding:**
   - sign up, sign in, forgot password, MFA, setup, business switcher, command palette;
@@ -131,24 +176,54 @@ npx playwright test          # about 150 screen, axe, phone and production-build
 
 ## 9. Still to do
 
-1. **Restore test of a backup.** Upload and decrypt are verified (run #11, checksum OK, archive lists `database.dump` and `manifest.json`), but a full isolated restore is not. It needs Docker Desktop on Jamal's PC. Do it after a few days of real entries, following `docs/recovery.md`: `verifyRestore` into a new local database named `shop_pro_restore_<hex>`, and never touch prod.
+1. **Restore test of a backup.** Upload and decrypt are verified (run #11, checksum OK, archive lists `database.dump` and `manifest.json`), and since 27 Dec `restore-test.yml` restores a fresh snapshot of the live database into an empty one every Sunday and compares them (the run on `main` of 27 Dec passed). It uses a key made for that run, so one thing is still unproven: that a published backup file opens with Jamal's own key. That needs his PC, and a full restore there needs Docker Desktop, following `docs/recovery.md`: `verifyRestore` into a new local database named `shop_pro_restore_<hex>`, and never touch prod.
 2. **Feedback:** go through the testers' feedback (screenshots and voice notes). Group it, fix it in small PRs, and release in batches.
 3. **Cleanup:**
-   - pin Node 22.x on Vercel (builds currently use 26.x because engines says `>=22`);
    - remove the 22 old branch-scoped Vercel preview env vars;
-   - after about a week, delete the v1 code at the repo root.
+   - delete the v1 code at the repo root (step 2, clean repo).
 4. **When users grow:** custom SMTP, email confirmation and CAPTCHA on sign-up, a paid Supabase plan (leaked-password protection, email templates), and maybe a custom domain.
 
 ### Agreed after the full review (26 Dec 2026)
 
-Jamal agreed to these, in this order. Database changes still need his yes each time.
+Jamal agreed to these then. Since 2 January 2027 the order is the one under "Next step". Database changes still need his yes each time.
 
 1. **Released 26 Dec (#258):** the open app moves to the new day by itself; phone layout; close books suggests the end of last month; a readable conflict screen; a warning when work waits unsent for two hours, and a request to the browser to keep local data.
 2. **Released 27 Dec (#260)** (task 53, migration `20261227090000_return_bill_guards`)**:** returns (same item on two rows, counter return then linked return, return price above the sale), one entry per bill per month, purchase by row total. Also a weekly automatic restore test of the backup (`restore-test.yml`).
    - **Then the full review of 27 Dec and its plan of 11 releases.** Release 1 (#261, app only; live since #262) is out: entries that are refused stay in view, "Synced" is only said when it is true, old forms and old balances no longer overwrite newer work, waiting work is marked on statements, reports and prints, and amounts are no longer cut on a phone. Release 2 is refund and stock rules (task 55, migration `20261228090000_refund_stock_rules`): he said yes to the database and to going live on 27 Dec, 22:11 PKT; the database part is applied and the app part is release 27e (#263, live 22:24 PKT). Release 3 is lighter saves (task 56, app only): he said yes to going live on 27 Dec, 22:26 PKT; it is release 27f.
 3. **Screens:** every income category as a button in Quick entry with its usual notes; a shorter Overview that shows Drawings and real cash; an A4 print design for statements and reports; accounting pages grouped in the menu; a switch that hides stock.
 4. **Speed and cleanup:** the local store writes only changed rows (done in release 27f, task 56); tag and then remove the v1 code.
-5. **New:** daily cash count, part payment on a sale, WhatsApp reminder and app icon.
+5. **New:** part payment on a sale (step 4), WhatsApp reminder (step 6), app icon, and the daily cash count (after the trial).
+
+### Where the review plan stands (27 Dec 2026, night)
+
+The order under "Next step" comes first. On 2 January 2027 Jamal placed what was left of this plan in it; the table shows where.
+
+The full review has a plan of 11 releases. Jamal can open it himself: [Shop Pro: review ki jaanch aur plan](https://claude.ai/artifact/PW38eRDJrGpRyhxnsoQRFc). He chose option A for all six open questions in it. After Release 3 he asked for the rest to go faster, so they are now three batches, each with one full test run and one go-live yes.
+
+| Part | What | State |
+| --- | --- | --- |
+| Releases 1, 2, 3 | reliability, refund and stock rules, light saving (tasks 54, 55, 56) | live, 27 Dec |
+| Release 27g, the first half of batch 1 | screens load beforehand, unfinished forms are kept, one scroll bar style, long lists scroll with the page, named purchase boxes on a phone, keyboard in rows, messages above the New entry bar (task 57) | in the release `release/v2-2027-01-02a`, see "Next step" |
+| Rest of batch 1 | see the list below | step 8 |
+| Release 6: new Overview and Quick Entry | pictures are made, nothing is built. Jamal, 27 Dec: "Flhal page redesign se ht kr baki chzin kro" (leave the page redesign for now, do the other things) | with step 8, UI/UX of every screen |
+| Batch 2: Releases 7 and 8 | motion (rolling digits in 0.3 s), then statements and print | step 8 |
+| Batch 3: Releases 9 and 10 | database, sign-in and backup. It has migrations: compare every account, person and item balance on a restored copy before and after. New accounts stay open, with email confirmation, a bot check and a limit on shops | step 3 |
+| Batch 3: Release 11 | code health | step 2 |
+
+What is left of batch 1:
+
+1. Ledger, statement and stock card show the entry's own amount first, the balance under it, on a phone.
+2. Transactions on a phone: number, payment method, credit and "waiting" on the second line.
+3. Links from Profit, Balance and Overview carry their dates into Ledger, with a way back.
+4. Items: a Stock value label, the sale price beside it, Stock in and Stock out.
+5. Settings on a phone as a list of sections, with a steady height.
+6. Bills: planned beside recorded, and a list of paused and future bills.
+7. The same default payment account in every form.
+8. Any other small fault seen on the way (cut text, uneven gaps, slow feedback, a button that moves). List anything bigger instead of doing it.
+
+Moved to later: deleting the v1 code (now step 2), folding groups in the chart of accounts, drawing only visible rows in the Journal, keeping the previous version's offline files.
+
+Only Jamal can do these: set the branch rule on `main` again (Settings > Rules > Rulesets, require "v2 app" and "v2 database"), and open a backup file with his own key on his PC.
 
 ## 10. Release checklist (every time)
 

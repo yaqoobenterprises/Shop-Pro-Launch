@@ -23,7 +23,8 @@ export async function createShellRuntime() {
   const requested = new URLSearchParams(location.search);
   const books = requested.get("books") === "1"; let verified = false;
   const daily = requested.get("daily") === "1" || books;
-  const page: PullPage = daily ? bookPage(books ? booksSampleBook() : requested.get("volume") === "10000" ? transactionVolumeBook(10000) : sampleBook(screen === "first-run")) : { cursor: 1, more: false, organization: org, accounts: fixture.accounts, people: fixture.people, items: fixture.items, entries: [] } as PullPage;
+  const volume = Number(requested.get("volume"));
+  const page: PullPage = daily ? bookPage(books ? booksSampleBook() : volume > 0 ? transactionVolumeBook(volume) : sampleBook(screen === "first-run")) : { cursor: 1, more: false, organization: org, accounts: fixture.accounts, people: fixture.people, items: fixture.items, entries: [] } as PullPage;
   const client = {
     auth: {
       onAuthStateChange: (cb: (event: AuthChangeEvent, session: Session | null) => void) => { listeners.add(cb); return { data: { subscription: { unsubscribe: () => listeners.delete(cb) } } }; },

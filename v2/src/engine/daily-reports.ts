@@ -71,11 +71,18 @@ export function seriesUnit(p: Period): "day" | "week" | "month" {
   return days <= 31 ? "day" : days <= 120 ? "week" : "month";
 }
 const monday = (d: string) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return iso(t); };
+/** The last day a chart can have anything on: today, or the last entry when that is later (a device whose clock is behind). */
+function lastRealDay(book: Book) {
+  let last = book.today;
+  for (const lines of book.lines.values()) for (const l of lines) if (l.date > last) last = l.date;
+  return last;
+}
+/** The chart stops at the last real day, whatever end it is asked for: "All dates" ends in 9999, and walking there freezes the app. */
 export function dailySeries(book: Book, p: Period) {
-  const unit = seriesUnit(p);
+  const unit = seriesUnit(p), last = lastRealDay(book), end = p.to < last ? p.to : last;
   const keyOf = (d: string) => unit === "month" ? d.slice(0, 7) : unit === "week" ? monday(d) : d;
   const buckets = new Map<string, { income: number[]; expenses: number[] }>();
-  for (let d = new Date(p.from); iso(d) <= p.to; d.setUTCDate(d.getUTCDate() + 1)) {
+  for (let d = new Date(p.from); iso(d) <= end; d.setUTCDate(d.getUTCDate() + 1)) {
     const key = keyOf(iso(d));
     if (!buckets.has(key)) buckets.set(key, { income: [], expenses: [] });
   }
