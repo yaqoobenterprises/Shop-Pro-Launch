@@ -23,7 +23,8 @@ import { RollingFigure } from "../../ui/RollingFigure";
 import { toast } from "../../ui/Toast";
 import { Link } from "../navigation";
 import { describeEntry, kindLabels } from "../describe";
-import { EntryForm, JournalStrip } from "../daily/EntryForm";
+import { EntryForm } from "../daily/EntryForm";
+import { JournalStrip } from "../daily/JournalStrip";
 import { entryError } from "../daily/EntryDrawer";
 import {
   followToday,

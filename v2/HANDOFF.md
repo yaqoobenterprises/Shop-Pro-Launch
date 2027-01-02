@@ -9,10 +9,10 @@ This replaces his "no new features" of 21 December. The app stays English only u
 step at a time:
 
 1. **Done and live.** Green base: every check passes on any date, project memory, known problems written down (tasks 58 and 59).
-2. **Next.** Clean repo, with the code health part of batch 3 (Release 11). Removing v1 must keep what the live shop uses at the root:
-   `scripts/recovery/`, `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the root `package.json` and lockfile that
-   `daily-backup.yml` and `restore-test.yml` install from.
-3. Database speed and limits, with the rest of batch 3 (Releases 9 and 10): database, sign-in, backup, email confirmation, a bot check and
+2. **Done, except the deletions, which wait for Jamal** (see below). Clean repo, with the code health part of batch 3 (Release 11): one
+   format, a true README, no dead code, no import cycles, and the four large screens split. It is in `v2-foundation` and not live yet; it
+   changes nothing a shop owner sees or does.
+3. **Next.** Database speed and limits, with the rest of batch 3 (Releases 9 and 10): database, sign-in, backup, email confirmation, a bot check and
    a limit on shops. **First of all: the save that blocks all sync behind it** (finding 2 of the review).
 4. Discount and part payment on a sale.
 5. Staff login.
@@ -24,13 +24,23 @@ step at a time:
 After the trial: the daily cash count.
 
 Steps 2, 3 and 5 start from [the review of 2 January](docs/review-2027-01-02.md): what is slow, what has no limit, and what a staff
-member can do today. Findings 6 and 8 are fixed; the others are not.
+member can do today. Findings 5, 6 and 8 are fixed; the others are not.
 
 **Live now: release 2027-01-02a** (#269, `c3bd755`, 2 January 2027, 12:38 PKT, on Jamal's yes). It holds release 27g, which never went live by
 itself (#265 is closed), and tasks 58 and 59. It changed nothing in the database. After it, the landing page and sign-in opened on phone
 and desktop sizes with no console error; the signed-in screens were not opened on the live shop. To undo it, revert `c3bd755` on `main`.
 
-Step 2 starts only with Jamal's own new prompt.
+Step 3 starts only with Jamal's own new prompt.
+
+**Waiting for Jamal: what may be deleted.** Nothing here was touched in step 2. Each needs its own yes:
+
+- the v1 app at the repo root. Tag it first. Keep what the live shop uses there: `scripts/recovery/`, `scripts/audit_cashbook_readonly.sql`,
+  `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the root `package.json` and lockfile that `daily-backup.yml` and
+  `restore-test.yml` install from. Two tests also read root files: `tests/go-live-audit.test.ts` (the audit SQL) and `shots/go-live.spec.ts`
+  (the workflows);
+- old branches (190 on GitHub on 2 January 2027);
+- `v2/review/` (pictures, 22 MB). `npm run shots` writes into it, so the tests have to change with it;
+- `v2/prototype/` (the first prototype).
 
 Four rules that never change:
 
@@ -67,7 +77,7 @@ Four rules that never change:
 
 | Thing | Value |
 | --- | --- |
-| Repo | `yaqoobenterprises/shop-pro-launch`. v2 lives in `v2/`. The old v1 app at the repo root is frozen. Removing it belongs to step 2, clean repo, but v2's backup, restore test and health check run from root `scripts/` |
+| Repo | `yaqoobenterprises/shop-pro-launch`. v2 lives in `v2/`. The old v1 app at the repo root is frozen. Removing it waits for Jamal's yes; v2's backup, restore test and health check run from root `scripts/` |
 | Branches | Work on `v2/NN-name` from `v2-foundation`, with a PR into `v2-foundation`. Release from a `release/v2-YYYY-MM-DDx` branch with a PR into `main` (squash only, after his yes) |
 | Live site | https://shop-pro-launch.vercel.app (`/` shows the landing page `/welcome` when signed out, and the app when signed in) |
 | Supabase (prod) | project `iqbkrcgntlaphsjxwtnn`, eu-west-2, Free plan |
@@ -81,6 +91,8 @@ Four rules that never change:
 - **Stack:** React 19, TypeScript, Vite, Tailwind 4, Radix, lucide icons, TanStack Table/Virtual, Supabase, and IndexedDB as the device copy with an outbox sync. A service worker gives the offline app shell.
 - **Money** is integer paisa everywhere. Rounding is half away from zero. Negative numbers use U+2212.
 - **The database is the authority.** Clients write only through `security definer` RPCs that call `private.begin_write` (membership, MFA and a per-org lock). Every entry balances. Retries are idempotent.
+- **How one sale travels**, file by file: `docs/architecture.md`.
+- **Blame:** run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once in a clone, so the reformat commit does not hide who wrote a line.
 - **Engine parity:** `src/engine/derive.ts` mirrors SQL `private.derive`. `tests/engine-parity.test.ts` replays 400 random RPC operations per seed and compares every report. Any posting change must be made in both places and must stay in parity.
 - **Rules files, in order of authority:** the task file `v2/tasks/NN-*.md`, then `v2/AGENTS.md`, then `v2/DESIGN.md` (all UI), then `docs/v2/DATABASE_PLAN.md`. The root `CLAUDE.md` loads `v2/AGENTS.md` by itself; the root `AGENTS.md` is for v1 only.
 - **A migration on `main` never changes.** A hook in `.claude/settings.json` blocks the edit. New migration files are free.
@@ -93,11 +105,13 @@ Four rules that never change:
 ## 5. Checks before any PR (run inside `v2/`)
 
 ```
+npm run format:check         # npm run format puts it right
 npx tsc -p .                 # typecheck
-npm run lint
-npx vitest run               # 603 unit, screen and PGlite database tests
+npm run lint                 # no warnings allowed; a wanted one is turned off on its line with the reason
+npx vitest run               # 605 unit, screen and PGlite database tests
 npm run check:tokens         # design tokens
-npm run check:size           # initial JS must stay under 250 KB gzip (now about 240)
+npm run check:cycles         # no two files import each other when the app runs
+npm run check:size           # initial JS must stay under 250 KB gzip (now about 241)
 npx playwright test          # about 190 screen, axe, phone, scroll bar and production-build tests; about 6 minutes on GitHub
 ```
 
@@ -183,7 +197,7 @@ monthly bills (#252), stock and return guards with owner-only delete, close and 
 2. **Feedback:** go through the testers' feedback (screenshots and voice notes). Group it, fix it in small PRs, and release in batches.
 3. **Cleanup:**
    - remove the 22 old branch-scoped Vercel preview env vars;
-   - delete the v1 code at the repo root (step 2, clean repo).
+   - delete the v1 code at the repo root (waits for Jamal, see "Next step").
 4. **When users grow:** custom SMTP, email confirmation and CAPTCHA on sign-up, a paid Supabase plan (leaked-password protection, email templates), and maybe a custom domain.
 
 ### Agreed after the full review (26 Dec 2026)
@@ -211,7 +225,7 @@ The full review has a plan of 11 releases. Jamal can open it himself: [Shop Pro:
 | Release 6: new Overview and Quick Entry | pictures are made, nothing is built. Jamal, 27 Dec: "Flhal page redesign se ht kr baki chzin kro" (leave the page redesign for now, do the other things) | with step 8, UI/UX of every screen |
 | Batch 2: Releases 7 and 8 | motion (rolling digits in 0.3 s), then statements and print | step 8 |
 | Batch 3: Releases 9 and 10 | database, sign-in and backup. It has migrations: compare every account, person and item balance on a restored copy before and after. New accounts stay open, with email confirmation, a bot check and a limit on shops | step 3 |
-| Batch 3: Release 11 | code health | step 2 |
+| Batch 3: Release 11 | code health | done in step 2, in `v2-foundation`, not live yet |
 
 What is left of batch 1:
 
@@ -224,7 +238,7 @@ What is left of batch 1:
 7. The same default payment account in every form.
 8. Any other small fault seen on the way (cut text, uneven gaps, slow feedback, a button that moves). List anything bigger instead of doing it.
 
-Moved to later: deleting the v1 code (now step 2), folding groups in the chart of accounts, drawing only visible rows in the Journal, keeping the previous version's offline files.
+Moved to later: deleting the v1 code (waits for Jamal), folding groups in the chart of accounts, drawing only visible rows in the Journal, keeping the previous version's offline files.
 
 Only Jamal can do these: set the branch rule on `main` again (Settings > Rules > Rulesets, require "v2 app" and "v2 database"), and open a backup file with his own key on his PC.
 
