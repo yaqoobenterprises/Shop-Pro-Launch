@@ -36,7 +36,7 @@ the user's request; related entries/people are held and unrelated work proceeds.
 A request the server itself cannot finish (`server` from `appError`) is counted
 in `failures`; after `TRIES` it is set aside for review in the same way.
 `unsure` marks a request that may have been saved without this device knowing:
-a later try keeps its identity. Conflicts explicitly load the server row, including when it is behind the
+a later try keeps its identity, and `tried` keeps what was sent, for `baseFor`. Conflicts explicitly load the server row, including when it is behind the
 current change cursor. Close/reopen can only be initiated while connected;
 their original queued identity survives a lost response and server rows own
 the resulting lock date and closing entry.
