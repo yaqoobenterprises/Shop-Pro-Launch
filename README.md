@@ -90,7 +90,7 @@ For `npm run shots`, install the browser once with `npx playwright install chrom
 
 | Path | What is there |
 | --- | --- |
-| `v2/src/app` | screens: `daily` and `pages` for everyday work, `books` for accounting, `overview` for the first page |
+| `v2/src/app` | screens: `daily` and `pages` for everyday work, `books` for accounting, `overview` for the first page, `shell` for the frame around them |
 | `v2/src/engine` | accounting rules and reports, without storage, network or React ([notes](v2/src/engine/README.md)) |
 | `v2/src/data` | sign-in, local store, outbox, sync ([notes](v2/src/data/README.md)) |
 | `v2/src/ui`, `v2/src/styles` | interface parts and design tokens ([design system](v2/DESIGN.md)) |
