@@ -42,7 +42,7 @@ the accounting rules on the server are SQL functions.
   `v2/tests/engine-parity.test.ts` runs the same random work through both and compares every line and report.
 - **Money is whole paisa** (1 rupee = 100 paisa), never a decimal fraction. The code checks that every amount is a safe integer.
 - **Every entry balances.** A database trigger refuses a transaction that leaves debits and credits unequal.
-- **Sending twice is safe.** Each write carries an id, and the server answers a repeat with its first result.
+- **Sending twice is safe.** Each write in the outbox carries an id, and the server answers a repeat with its first result.
 
 [`v2/docs/architecture.md`](v2/docs/architecture.md) follows one sale through all of this, file by file.
 
@@ -116,7 +116,7 @@ For `npm run shots`, install the browser once with `npx playwright install chrom
 - **On the device** the books are in the browser's own storage, not encrypted by the app. Signing out leaves them there; "Remove books from
   this computer" in the account menu deletes them.
 
-`v2/tests/security.test.ts` and `v2/tests/live/` test these rules.
+`v2/tests/security.test.ts`, `v2/tests/live/` and `v2/shots/go-live.spec.ts` test most of these rules. The refusal of a secret key has no test yet.
 
 Known gaps, from [the review of 2 January 2027](v2/docs/review-2027-01-02.md): a member with the role staff could do almost everything the
 owner can (no screen adds staff yet), and there is no limit on the number of businesses or the size of an entry.
@@ -131,13 +131,15 @@ owner can (no screen adds staff yet), and there is no limit on the number of bus
 
 After that, scheduled workflows check the live site every six hours ([`v2-health.yml`](.github/workflows/v2-health.yml)), take an encrypted
 backup every night ([`daily-backup.yml`](.github/workflows/daily-backup.yml)) and restore a fresh snapshot into an empty database every
-Sunday ([`restore-test.yml`](.github/workflows/restore-test.yml)). Recovery steps are in [`docs/recovery.md`](docs/recovery.md).
+Sunday ([`restore-test.yml`](.github/workflows/restore-test.yml)). The last two run only while the repository variable
+`SHOP_PRO_BACKUPS_ENABLED` is `true`. Recovery steps are in [`docs/recovery.md`](docs/recovery.md).
 
 ## The old app
 
 Everything else at the root (`src/`, `api/`, `supabase/`, `tests/`, `local-ai/` and the other documents) is version 1. It is frozen, and its
 documents do not describe v2. Its README is now [`docs/v1/README.md`](docs/v1/README.md). Some root files still serve the live app:
-`scripts/recovery/`, `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the `package.json` and lockfile those scripts install from.
+`scripts/recovery/`, `scripts/audit_cashbook_readonly.sql`, `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the
+`package.json` and lockfile those scripts install from.
 
 ## Licence
 

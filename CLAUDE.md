@@ -10,7 +10,7 @@ Outside `v2/`, `.github/`, `.claude/`, `docs/v2/` and this file is the old app. 
 `AGENTS.md`, `DESIGN.md` or other root documents for v2: they describe v1. Only the root `README.md` is about v2.
 
 Some root files still run for the live v2 shop, so removing v1 must not take them: `scripts/recovery/` (nightly backup, weekly
-restore test), `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the root `package.json` and lockfile those scripts install from.
+restore test), `scripts/audit_cashbook_readonly.sql` (the recovery audit), `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the root `package.json` and lockfile those scripts install from.
 
 ## Checks (run inside `v2/`, all must pass before a pull request)
 

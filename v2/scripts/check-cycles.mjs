@@ -1,5 +1,5 @@
 // Fails when files in src import each other in a circle at run time. Then one of them runs before the other is ready.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
@@ -70,7 +70,7 @@ export function graphOf(dir) {
     ]),
   );
 }
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const graph = graphOf("src"),
     found = cycles(graph);
   for (const group of found)

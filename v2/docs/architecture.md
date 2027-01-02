@@ -34,7 +34,7 @@ form -> draft -> engine (provisional) -> IndexedDB + outbox -> sync -> post_entr
      change too. `private.derive` writes the rows of `entry_lines`. Its newest version is in `20261228090000_refund_stock_rules.sql`.
    - `private.remember` keeps the answer for a repeat.
 8. **The last guard.** At commit the trigger `entry_lines_balanced` refuses an entry whose debits and credits differ. Another trigger has
-   written every changed row to `sync_changes` (both in `20261220000001_core.sql`).
+   written every changed entry to `sync_changes`; its lines travel with it (both triggers are in `20261220000001_core.sql`).
 
 ## And back
 
@@ -47,8 +47,9 @@ form -> draft -> engine (provisional) -> IndexedDB + outbox -> sync -> post_entr
 
 - **No connection:** the request stays in the outbox and is tried again after 1, 2, 5, 10 and then every 30 seconds.
 - **The server says no:** the request is kept as rejected with the server's words, and the shop owner reviews it. Other work goes on.
-- **Two devices edit the same entry:** changes to different fields are put together. If both changed the same field, nothing is
-  overwritten and the edit waits for review (`rebaseEdit` in `src/data/book-store.ts`).
+- **Two devices edit the same entry:** the date, the note and the rest of the entry (amount, person, items, account) are compared as
+  three parts. Changes to different parts are put together. If both changed the same part differently, nothing is overwritten and the
+  edit waits for review (`rebaseEdit` in `src/data/book-store.ts`).
 - **The two engines disagree:** the server's lines win. `tests/engine-parity.test.ts` exists so that this does not happen.
 
 Known weak points of this path are findings 1, 2 and 4 in [the review](review-2027-01-02.md).
