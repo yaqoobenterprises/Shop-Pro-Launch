@@ -43,6 +43,10 @@ export interface OutboxItem {
   prepared?: boolean;
   attempts: number;
   retry_at?: number;
+  /** How often the server itself answered that it could not finish this request. Lost connections do not count. */
+  failures?: number;
+  /** A try ended without a yes or a no, so the server may have saved it: sent again, it must be the same request. */
+  unsure?: boolean;
   /** Edits only: what the form showed when it opened, so a conflict keeps just the fields the person changed. */
   base?: EditBase;
   /** Changes to a person or an item only: the changed fields as they were, so a newer change is never overwritten unseen. */

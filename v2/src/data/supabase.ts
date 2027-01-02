@@ -10,6 +10,14 @@ export class AppError extends Error implements Failure {
     this.name = "AppError";
   }
 }
+/** A code from PostgreSQL itself: the request reached the database and the database answered. */
+const sqlState = /^(?=.*\d)[0-9A-Z]{5}$/;
+/** The database is away for everybody: starting, stopping, full, read-only or out of connections. */
+const away = /^(08...|57P..|53100|53300|25006|PGRST00\d)$/;
+/** Someone else was in the way for a moment: a serialization failure, a deadlock or a lock timeout. */
+const inTheWay = /^(40...|55P03)$/;
+/** Three kinds of failure can be tried again. "network": no answer, a gateway or the whole server is away. "busy":
+ *  another save was in the way. "server": the server itself could not finish this one request, for example in time. */
 export function appError(error: unknown, status?: number): AppError {
   if (error instanceof AppError) return error;
   const e = (error && typeof error === "object" ? error : {}) as {
@@ -21,12 +29,20 @@ export function appError(error: unknown, status?: number): AppError {
   };
   const http = status ?? e.status;
   if (e.code === "P0001") return new AppError(e.hint ?? "invalid", e.message ?? "Check the details");
-  const retryable =
-    error instanceof TypeError ||
-    http === 0 ||
-    (http !== undefined && (http >= 500 || http === 429)) ||
-    /fetch|network|connection/i.test(e.message ?? "");
   if (e.name === "AbortError") return new AppError("cancelled", "Sync was stopped", true);
+  const code = e.code ?? "",
+    answered = sqlState.test(code) && !away.test(code);
+  if (inTheWay.test(code)) return new AppError("busy", "The books are busy. Try again", true);
+  if (code === "57014") return new AppError("server", "The server took too long. Try again", true);
+  if (http !== undefined && http >= 500 && (answered || /^PGRST(?!00)/.test(code)))
+    return new AppError("server", "The server could not finish this. Try again", true);
+  const retryable =
+    !answered &&
+    (error instanceof TypeError ||
+      away.test(code) ||
+      http === 0 ||
+      (http !== undefined && (http >= 500 || http === 429)) ||
+      /fetch|network|connection/i.test(e.message ?? ""));
   return new AppError(
     retryable ? "network" : (e.code ?? (http === 401 ? "auth" : "request")),
     retryable ? "Could not connect. Try again" : (e.message ?? "Could not save. Try again"),

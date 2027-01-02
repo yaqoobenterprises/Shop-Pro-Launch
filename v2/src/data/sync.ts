@@ -15,6 +15,9 @@ import type { LocalStore } from "./store";
 import type { LocalState, OutboxItem, PullPage, ServerEntry, Transport } from "./types";
 
 const tails = new Map<string, Promise<void>>();
+/** After this many answers that the server could not finish a save, it makes way for the rest and waits for review.
+ *  With the pauses between them that is about a minute, longer than a slow moment or another device's long save. */
+export const TRIES = 5;
 const backoff = [1000, 2000, 5000, 10000, 30000];
 /** After this many saves in a row the app reads back what else they changed. At the end of the queue it always does. */
 const READ_BACK = 25;
@@ -73,6 +76,27 @@ function mergeEdit(item: OutboxItem | undefined, row: ServerEntry | null | undef
     delete item.error;
   }
   return clash;
+}
+/** Moves a save the server cannot finish out of the way, with everything in it kept for review. A new entry that
+ *  turns out to be on the server already is simply done. */
+function setAside(state: LocalState, op_id: string) {
+  const item = state.outbox.find(i => i.op_id === op_id);
+  if (!item) return;
+  if (item.fn === "post_entry" && state.entries.some(r => r.id === target(item) && r.server)) {
+    state.outbox = state.outbox.filter(i => i !== item);
+    // A new entry always starts at edit version 1. Work queued after it builds on that.
+    if (state.outbox.some(i => i.after_op_id === op_id)) state.meta.acknowledgements[op_id] = 1;
+  } else {
+    item.status = "rejected";
+    item.error = {
+      code: "server",
+      message:
+        "The server could not finish saving this after several tries. It is safe on this device. Try again in a few minutes",
+      retryable: false,
+    };
+    delete item.retry_at;
+  }
+  persistProjection(state);
 }
 const detailRow = (state: LocalState, item: OutboxItem | undefined) =>
   item?.fn === "save_person"
@@ -182,7 +206,11 @@ export class Sync {
         await this.store.reload();
         if (!alive()) return;
         await this.store.update(state => {
-          for (const i of state.outbox) if (i.status === "sending") i.status = "queued";
+          for (const i of state.outbox)
+            if (i.status === "sending") {
+              i.status = "queued";
+              i.unsure = true;
+            }
         });
         await this.pull(alive);
         this.reached = true;
@@ -206,7 +234,7 @@ export class Sync {
           }
           if ((item.retry_at ?? 0) > this.now()) {
             this.schedule(item.retry_at! - this.now());
-            this.unavailable = true;
+            this.unavailable = !item.failures;
             break;
           }
           let sending: OutboxItem | undefined,
@@ -242,13 +270,16 @@ export class Sync {
             result = await this.transport.rpc(sending.fn, sending.args, this.controller.signal);
           } catch (error) {
             if (!alive()) return;
-            const e = transient(appError(error));
+            const e = transient(appError(error)),
+              failed = e.code === "server";
             await this.store.update(current => {
               const i = current.outbox.find(i => i.op_id === item.op_id);
               if (!i) return;
               if (e.retryable) {
                 i.status = "queued";
-                i.retry_at = this.now() + backoff[Math.min(i.attempts - 1, 4)]!;
+                i.unsure = true;
+                if (failed) i.failures = (i.failures ?? 0) + 1;
+                i.retry_at = this.now() + backoff[Math.min((failed ? i.failures! : i.attempts) - 1, 4)]!;
               } else {
                 i.status = "rejected";
                 i.error = {
@@ -259,8 +290,15 @@ export class Sync {
               }
               persistProjection(current);
             });
+            if (failed && (sending.failures ?? 0) + 1 >= TRIES) {
+              // An earlier try whose answer was lost may have been saved, so look first.
+              await readBack();
+              if (!alive()) return;
+              await this.store.update(current => setAside(current, item.op_id));
+              continue;
+            }
             if (e.retryable) {
-              this.unavailable = true;
+              this.unavailable = !failed && e.code !== "busy";
               this.schedule(
                 this.store.getSnapshot().outbox.find(i => i.op_id === item.op_id)!.retry_at! - this.now(),
               );

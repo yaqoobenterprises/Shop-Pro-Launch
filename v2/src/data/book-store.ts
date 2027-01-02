@@ -135,6 +135,16 @@ function noteRequest(state: LocalState, id: string, post_request: string | undef
     );
   if (post_request) state.entries[at] = { ...state.entries[at]!, post_request };
 }
+/** Puts a save the server could not finish back in the queue exactly as it was sent. If an earlier try was saved
+ *  after all, the server knows the request and gives its first answer again. */
+function sendAgain(item: OutboxItem): string {
+  item.status = "queued";
+  item.attempts = 0;
+  delete item.failures;
+  delete item.error;
+  delete item.retry_at;
+  return item.op_id;
+}
 const recordMaps = ["accounts", "people", "items", "bills", "entries", "lines"] as const;
 /** Gives the new books the old row objects wherever nothing changed, so only what changed is drawn again.
  *  True when nothing changed at all. */
@@ -244,18 +254,41 @@ export class BookStore extends Atom<Book | null> {
     this.kick();
   }
   async retryRejected(op_id: string, draft: Draft): Promise<string> {
-    const request = crypto.randomUUID();
+    let request: string = crypto.randomUUID();
     await this.store.update(state => {
       const at = state.outbox.findIndex(i => i.op_id === op_id && i.status === "rejected");
       const old = state.outbox[at];
       if (!old || !["post_entry", "update_entry"].includes(old.fn))
         throw new AppError("review", "This entry no longer needs review");
       const oldId = target(old)!,
-        id = old.fn === "post_entry" ? request : oldId;
+        sent = object(old.args.p),
+        unchanged =
+          same(
+            contentOf({ ...draft, input: inputToSql(draft.input) }),
+            contentOf(sent as unknown as EditBase),
+          ) &&
+          (old.fn === "update_entry" || draft.kind === sent.kind);
+      const server = state.entries.find(r => r.id === oldId)?.server;
+      if (old.fn === "post_entry" && old.unsure && server && !server.deleted_at) {
+        // It was saved after all. Posting it again can only mean changing it.
+        request = this.postedAfterAll(state, old, server, draft, request);
+        return;
+      }
+      // While the server may still have the first try, the entry keeps its id, so it can never be there twice.
+      const keepsId =
+        old.fn === "post_entry" && !!old.unsure && !server && old.error?.code !== "duplicate_id";
+      if (keepsId) request = oldId;
+      const id = old.fn === "post_entry" ? request : oldId;
       const book = project(state).book?.fork();
       if (!book) throw new AppError("business", "Choose a business first");
       if (old.fn === "post_entry") book.post({ ...draft, id });
       else book.update(id, draft);
+      if (old.error?.code === "server" && unchanged && (keepsId || old.fn === "update_entry")) {
+        request = sendAgain(old);
+        persistProjection(state);
+        if (keepsId) noteRequest(state, id, requestKey(sent));
+        return;
+      }
       const version = state.entries.find(r => r.id === id)?.server?.edit_version;
       const p = {
         ...draft,
@@ -270,6 +303,9 @@ export class BookStore extends Atom<Book | null> {
         created_at: old.created_at,
         status: "queued",
         attempts: 0,
+        ...(keepsId ? { unsure: true } : {}),
+        // Changed after timeouts: still compared with what the form first showed, so another device's work stays.
+        ...(old.error?.code === "server" && old.base ? { base: old.base } : {}),
       };
       for (const item of state.outbox)
         if (item.after_op_id === op_id) {
@@ -286,10 +322,51 @@ export class BookStore extends Atom<Book | null> {
     this.kick();
     return request;
   }
+  /** An entry that waited for review is on the server under the same id: what was typed becomes an edit of it, or
+   *  nothing at all when it is the same. */
+  private postedAfterAll(
+    state: LocalState,
+    old: OutboxItem,
+    row: ServerEntry,
+    draft: Draft,
+    request: string,
+  ): string {
+    const now = contentOf(serverEntry(row)),
+      mine = contentOf(draft),
+      at = state.outbox.indexOf(old);
+    if (draft.kind === row.kind && same(mine, now)) {
+      state.outbox.splice(at, 1);
+      for (const item of state.outbox) if (item.after_op_id === old.op_id) delete item.after_op_id;
+      request = old.op_id;
+    } else {
+      project(state).book?.fork().update(row.id, draft);
+      state.outbox[at] = {
+        op_id: request,
+        fn: "update_entry",
+        args: {
+          p_org: state.meta.orgId,
+          p: {
+            ...mine,
+            id: row.id,
+            op_id: request,
+            version: row.edit_version,
+            input: inputToSql(draft.input),
+          },
+        },
+        created_at: old.created_at,
+        status: "queued",
+        attempts: 0,
+        base: now,
+      };
+      for (const item of state.outbox) if (item.after_op_id === old.op_id) item.after_op_id = request;
+    }
+    persistProjection(state);
+    return request;
+  }
   /** Sends a refused change again: a person, item, account, bill, setting, delete, restore or books closing.
    *  `fix` replaces the fields that were wrong. Work that waited for it goes out after it. */
   async retryChange(op_id: string, fix: Record<string, unknown> = {}): Promise<string> {
-    const request = crypto.randomUUID();
+    let request: string = crypto.randomUUID();
     await this.store.update(state => {
       const at = state.outbox.findIndex(i => i.op_id === op_id && i.status === "rejected"),
         old = state.outbox[at];
@@ -297,6 +374,11 @@ export class BookStore extends Atom<Book | null> {
         throw new AppError("review", "This change no longer needs review");
       if ((old.fn === "close_books" || old.fn === "reopen_books") && !this.online())
         throw new AppError("offline", "Connect to close or reopen the books");
+      if (old.error?.code === "server" && !Object.keys(fix).length) {
+        request = sendAgain(old);
+        persistProjection(state);
+        return;
+      }
       const args = structuredClone(old.args);
       if (args.p) args.p = { ...object(args.p), ...fix, op_id: request };
       if ("p_op_id" in args) args.p_op_id = request;
