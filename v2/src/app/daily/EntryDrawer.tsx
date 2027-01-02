@@ -242,7 +242,7 @@ export function DailyOverlays() {
     const incoming = rejected.find(i => !seen.current!.has(i.op_id));
     seen.current = new Set(rejected.map(i => i.op_id));
     if (incoming) set({ review: incoming.op_id, edit: null });
-  }, [rejected, store]);
+  }, [rejected, store, set]);
   const review = rejected.find(i => i.op_id === params.get("review")),
     editId = params.get("edit"),
     id = review ? String(object(review.args.p).id ?? review.args.p_id ?? "") : editId;

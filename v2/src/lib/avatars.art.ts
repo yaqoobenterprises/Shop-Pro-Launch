@@ -540,7 +540,7 @@ function top(l: Look) {
       return `<path d="M9 104C10 84 26 72.5 50 72.5S90 84 91 104Z" fill="${shirt}"/><path d="M43.5 72.6L50 80 56.5 72.6" fill="none" stroke="#e1ddd3" stroke-width="1.2"/><path d="M28 104C29 88 35 77 43 73.4L50 92 57 73.4C65 77 71 88 72 104Z" fill="${c}"/>${[85, 91, 97].map(y => `<circle cx="51.8" cy="${y}" r="1" fill="${light}"/>`).join("")}`;
   }
 }
-export function avatarSvg(l: Look): string {
+function avatarSvg(l: Look): string {
   const skinShade = shade(l.skin, -0.14),
     ear = (x: number) =>
       `<ellipse cx="${x}" cy="45.5" rx="3.3" ry="4.6" fill="${l.skin}"/><ellipse cx="${x}" cy="45.5" rx="1.5" ry="2.6" fill="${skinShade}" opacity=".55"/>`;

@@ -596,8 +596,7 @@ h1[tabindex="-1"]:focus {
   width: 18px;
   height: 18px;
 }
-.page-actions .button.secondary,
-.page-actions .period-trigger {
+.page-actions .button.secondary {
   height: 42px;
   border-color: transparent;
   border-radius: var(--r-lg);

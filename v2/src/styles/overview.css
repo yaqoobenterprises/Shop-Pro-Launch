@@ -1149,9 +1149,6 @@ svg.hovering .bar-pair:not(.on) .bar {
   line-height: var(--line-xs);
   color: var(--ink-2);
 }
-.cash-card-foot {
-  margin-top: auto;
-}
 
 /* Receive or pay (dialog). */
 .settle {

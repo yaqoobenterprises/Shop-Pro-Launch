@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Clock3 } from "lucide-react";
-import type { Book } from "../../engine/book";
 import type { Entry } from "../../engine/types";
 import { displayDate, validDate } from "../../engine/validation";
 import type { Period } from "../../engine/daily-reports";
 import { formatMoney } from "../../lib/money";
 import { useRoute, useRouter } from "../navigation";
-import { describeEntry } from "../describe";
 export const money = (p: number) => formatMoney(p, { rs: true });
 export const dateLabel = (d: string) => displayDate(d).replace(/^0/, "");
 export function HeaderActions({ children }: { children: ReactNode }) {
@@ -84,50 +82,6 @@ export function useChanged(entries: Entry[]) {
   }, [entries]);
   return changed;
 }
-export function EntryList({
-  book,
-  entries,
-  onEdit,
-  compact,
-}: {
-  book: Book;
-  entries: Entry[];
-  onEdit: (id: string) => void;
-  compact?: boolean;
-}) {
-  const changed = useChanged(entries);
-  return (
-    <div className="entry-list">
-      {entries.map(e => {
-        const d = describeEntry(book, e);
-        return (
-          <button
-            type="button"
-            key={e.id}
-            className={`entry-row ${changed.has(e.id) ? "entry-arrived" : ""}`}
-            onClick={() => onEdit(e.id)}
-          >
-            <span className="entry-number">
-              <EntryNumber entry={e} />
-            </span>
-            <span className="entry-copy">
-              <strong>{d.title}</strong>
-              <span className="meta">
-                {compact
-                  ? [entryTime(e), d.who || (e.memo !== d.title ? e.memo : "")].filter(Boolean).join(" · ") ||
-                    kindLabelOf(d.sub)
-                  : `${dateLabel(e.date)} · ${d.who || d.sub}`}
-              </span>
-            </span>
-            <span className="number">
-              {formatMoney(d.flow === "out" ? -d.amount : d.amount, { sign: d.flow !== "none" })}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 const timeFormat = new Intl.DateTimeFormat("en-PK", {
   hour: "numeric",
   minute: "2-digit",
@@ -145,9 +99,4 @@ export function entryTime(entry: Entry): string {
   const at = Date.parse(entry.created_at);
   if (!Number.isFinite(at) || dayFormat.format(at) !== entry.date) return "";
   return timeFormat.format(at).replace(/\s?([AP])M$/i, (_, m: string) => ` ${m.toLowerCase()}m`);
-}
-
-/** The first part of a description's sub line: the kind ("Sale"). */
-function kindLabelOf(sub: string) {
-  return sub.split(" · ")[0] ?? "";
 }

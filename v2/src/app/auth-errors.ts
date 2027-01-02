@@ -1,4 +1,4 @@
-export const authErrors: Record<string, string> = {
+const authErrors: Record<string, string> = {
   invalid_credentials: "Email or password is wrong",
   user_already_exists: "An account with this email already exists",
   weak_password: "Use at least 8 characters",

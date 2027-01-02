@@ -56,6 +56,15 @@ function ContentSkeleton() {
     </div>
   );
 }
+const authTitles: Record<string, string> = {
+  "/sign-in": "Sign in",
+  "/sign-up": "Create account",
+  "/verify": "Verify email",
+  "/mfa": "Two-step verification",
+  "/forgot": "Forgot password",
+  "/reset": "Reset password",
+  "/setup": "Set up your business",
+};
 function Application() {
   const runtime = useRuntime(),
     router = useRouter(),
@@ -72,15 +81,6 @@ function Application() {
   const title = pages.find(([path]) => `/${path}` === route.path)?.[1] ?? "Page not found";
   const displayTitle = pages.find(([path]) => `/${path}` === displayRoute.path)?.[1] ?? "Page not found",
     BookPage = bookPages[displayRoute.path];
-  const authTitle: Record<string, string> = {
-    "/sign-in": "Sign in",
-    "/sign-up": "Create account",
-    "/verify": "Verify email",
-    "/mfa": "Two-step verification",
-    "/forgot": "Forgot password",
-    "/reset": "Reset password",
-    "/setup": "Set up your business",
-  };
   const focusedPath = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (redirect === LANDING)
@@ -88,13 +88,13 @@ function Application() {
     else if (redirect) router.navigate(redirect, true);
   }, [redirect, router]);
   useLayoutEffect(() => {
-    document.title = `${isAuth ? (authTitle[route.path] ?? "Shop Pro") : title} · Shop Pro`;
+    document.title = `${isAuth ? (authTitles[route.path] ?? "Shop Pro") : title} · Shop Pro`;
     if (!isAuth && focusedPath.current !== route.path) {
       document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
       router.restore();
     }
     focusedPath.current = route.path;
-  }, [route.key, isAuth, title, router]);
+  }, [route.key, route.path, isAuth, title, router]);
   // New sessions can be verified while the MFA view is mounted, without an org switch.
   const previousMfa = useRef(phase === "mfa");
   useEffect(() => {
