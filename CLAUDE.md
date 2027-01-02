@@ -6,9 +6,11 @@ All work happens in `v2/`. Read `v2/HANDOFF.md` first: what is live, what Jamal 
 
 ## The root app (v1) is frozen
 
-Everything outside `v2/`, apart from `.github/`, `.claude/`, `docs/v2/` and this file, is the old app. Do not change it, and do not
-follow the root `AGENTS.md`, `README.md`, `DESIGN.md` or other root documents for v2: they describe v1. Where they differ from
-`v2/AGENTS.md`, `v2/AGENTS.md` is right.
+Outside `v2/`, `.github/`, `.claude/`, `docs/v2/` and this file is the old app. Do not change it, and do not follow the root
+`AGENTS.md`, `README.md`, `DESIGN.md` or other root documents for v2: they describe v1.
+
+Some root files still run for the live v2 shop, so removing v1 must not take them: `scripts/recovery/` (nightly backup, weekly
+restore test), `scripts/operations/v2-health.mjs`, `docs/recovery.md`, and the root `package.json` and lockfile those scripts install from.
 
 ## Checks (run inside `v2/`, all must pass before a pull request)
 

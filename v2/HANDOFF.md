@@ -9,7 +9,8 @@ This replaces his "no new features" of 21 December. The app stays English only u
 step at a time:
 
 1. Green base: every check passes on any date, project memory, known problems written down (task 58, branch `v2/58-green-base`).
-2. Clean repo.
+2. Clean repo. Removing v1 must keep what the live shop uses at the root: `scripts/recovery/`, `scripts/operations/v2-health.mjs`,
+   `docs/recovery.md`, and the root `package.json` and lockfile that `daily-backup.yml` and `restore-test.yml` install from.
 3. Database speed and limits.
 4. Discount and part payment on a sale.
 5. Staff login.
@@ -26,6 +27,10 @@ member can do today. Nothing in it is fixed yet.
 (finding 6 of the review; a shop cannot choose that there). Task 58 starts from 27g, contains all of it, and passes those tests. After
 it is merged into `v2-foundation`, make the next release from there and close #265. Jamal said yes to 27g on 27 December; a new release
 needs a new yes.
+
+**"Verify application" is red on every pull request since the new year.** It checks the old root app, and its `npm audit` step now stops on a
+new warning about the `ws` package (finding 8 of the review). v2 itself is not affected. Jamal decides: update that one package in the
+frozen root lockfile, or leave it until step 2 removes v1.
 
 Four rules that never change:
 
@@ -62,7 +67,7 @@ Four rules that never change:
 
 | Thing | Value |
 | --- | --- |
-| Repo | `yaqoobenterprises/shop-pro-launch`. v2 lives in `v2/`. The old v1 app at the repo root is frozen. Removing it belongs to step 2, clean repo |
+| Repo | `yaqoobenterprises/shop-pro-launch`. v2 lives in `v2/`. The old v1 app at the repo root is frozen. Removing it belongs to step 2, clean repo, but v2's backup, restore test and health check run from root `scripts/` |
 | Branches | Work on `v2/NN-name` from `v2-foundation`, with a PR into `v2-foundation`. Release from a `release/v2-YYYY-MM-DDx` branch with a PR into `main` (squash only, after his yes) |
 | Live site | https://shop-pro-launch.vercel.app (`/` shows the landing page `/welcome` when signed out, and the app when signed in) |
 | Supabase (prod) | project `iqbkrcgntlaphsjxwtnn`, eu-west-2, Free plan |
@@ -97,7 +102,7 @@ npx playwright test          # about 190 screen, axe, phone, scroll bar and prod
 ```
 
 - **The date in tests:** the sample shop ends on 20 Dec 2026, so screen tests run on that day, whatever today is. `tests/clock.ts` does it
-  once for all of them, and the browser tests set the same day with `page.clock.install`.
+  once for all of them. Browser tests that depend on the day set it themselves with `page.clock.install`.
 - **CI** (`.github/workflows/v2.yml`) also runs `live`, which uses Docker Supabase (Auth, Storage and RLS).
 - **Playwright in the cloud sandbox:** the browser there is build 1243 and Playwright looks for 1260. `ln -sfn /opt/pw-browsers/chromium_headless_shell-1243 /opt/pw-browsers/chromium_headless_shell-1260` is enough.
 - `npx playwright test` rewrites tracked pictures in `review/`. Put them back with `git checkout -- review` unless the task changes how a screen looks.
@@ -115,7 +120,7 @@ npx playwright test          # about 190 screen, axe, phone, scroll bar and prod
 - the 10 base migrations;
 - `20261220180000_avatars` (private photo bucket and 4 policies);
 - `20261221090000_returns` (`sale_return` and `purchase_return` kinds).
-- `20261222090000_entry_history`, `20261222091000_return_cost` and `20261222110039_monthly_bills` (on `main` since 22 Dec; this list had left them out. The file names and releases say they were applied; the live database was not looked at again on 2 Jan).
+- `20261222090000_entry_history`, `20261222091000_return_cost` (on `main` since 21 Dec, #238) and `20261222110039_monthly_bills` (22 Dec, #252; this list had left them out. The file names and releases say they were applied; the live database was not looked at again on 2 Jan).
 - `20261222161332_close_rls_auto_enable_execute`.
 - `20261223190000_money_guards` (23 Dec, audit batch 1: stock and return guards, owner-only delete, restore, close and reopen; task 52).
 - `20261227090000_return_bill_guards` (27 Dec, batch 2; task 53).
@@ -128,7 +133,11 @@ npx playwright test          # about 190 screen, axe, phone, scroll bar and prod
 - `profiles.member_read` calls `auth.uid()` per row (tiny table, fix later);
 - the "unindexed FK" on `entry_lines` is covered by `lines_entry_idx`.
 
-## 7. What is built and live (main = `fb8ffe7`, release 27f, 27 Dec; section 9 has what came after 21 Dec)
+## 7. What is built and live (main = `fb8ffe7`, release 27f, 27 Dec)
+
+The list below was written on 21 Dec. Later that day and up to 24 Dec these also went live: entry history, a return at its own cost and
+the audit fixes (#238), Overview v3 (#241), avatars, focus style, new colours and landing page (#243), loans on the Payables page (#249),
+monthly bills (#252), stock and return guards with owner-only delete, close and reopen (#256). Section 9 has the releases from 26 Dec.
 
 - **Shell, auth and onboarding:**
   - sign up, sign in, forgot password, MFA, setup, business switcher, command palette;
@@ -170,7 +179,7 @@ npx playwright test          # about 190 screen, axe, phone, scroll bar and prod
 
 ## 9. Still to do
 
-1. **Restore test of a backup.** Upload and decrypt are verified (run #11, checksum OK, archive lists `database.dump` and `manifest.json`), but a full isolated restore is not. It needs Docker Desktop on Jamal's PC. Do it after a few days of real entries, following `docs/recovery.md`: `verifyRestore` into a new local database named `shop_pro_restore_<hex>`, and never touch prod.
+1. **Restore test of a backup.** Upload and decrypt are verified (run #11, checksum OK, archive lists `database.dump` and `manifest.json`), and since 27 Dec `restore-test.yml` restores a fresh snapshot of the live database into an empty one every Sunday and compares them (the run on `main` of 27 Dec passed). It uses a key made for that run, so one thing is still unproven: that a published backup file opens with Jamal's own key. That needs his PC, and a full restore there needs Docker Desktop, following `docs/recovery.md`: `verifyRestore` into a new local database named `shop_pro_restore_<hex>`, and never touch prod.
 2. **Feedback:** go through the testers' feedback (screenshots and voice notes). Group it, fix it in small PRs, and release in batches.
 3. **Cleanup:**
    - remove the 22 old branch-scoped Vercel preview env vars;
