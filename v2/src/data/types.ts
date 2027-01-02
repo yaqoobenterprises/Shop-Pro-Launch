@@ -49,7 +49,7 @@ export interface OutboxItem {
   unsure?: boolean;
   /** Edits only: what the form showed when it opened, so a conflict keeps just the fields the person changed. */
   base?: EditBase;
-  /** What earlier tries of this entry or edit sent before the person changed it again. Any of them may have been
+  /** What earlier tries of this entry or edit sent before the person posted it again. Any of them may have been
    *  saved unseen, so the server showing one of these is this device's own work, not another device's. */
   tried?: EditBase[];
   /** Changes to a person or an item only: the changed fields as they were, so a newer change is never overwritten unseen. */

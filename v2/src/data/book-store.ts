@@ -328,7 +328,10 @@ export class BookStore extends Atom<Book | null> {
           ? { base: contentOf(serverEntry(server)) }
           : {
               ...(old.base ? { base: old.base } : {}),
-              ...(mayBeSaved(old) ? { tried: [...(old.tried ?? []), sentContent(old)] } : {}),
+              // Also tells a value typed back from one that was never touched.
+              ...(old.fn === "update_entry" || mayBeSaved(old)
+                ? { tried: [...(old.tried ?? []), sentContent(old)] }
+                : {}),
             }),
       };
       for (const item of state.outbox)

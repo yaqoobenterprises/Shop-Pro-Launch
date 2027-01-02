@@ -693,6 +693,26 @@ describe("trying again never loses a change", () => {
     expect(a.entry(x.id)).toMatchObject({ amount: 12500, memo: "Paid by Ali" });
   });
 
+  it("typing the old amount back after a refusal is a change, not something left alone", async () => {
+    const s = await shop(),
+      a = await s.device(),
+      b = await s.device(),
+      x = s.sale(10000);
+    await a.book.post(x);
+    await a.sync.run();
+    await b.sync.run();
+    s.road = fn => (fn === "update_entry" ? Promise.resolve(refuse()) : undefined);
+    await a.book.saveEdit(x.id, amount(x, 12500), contentOf(a.entry(x.id)!));
+    await a.sync.run();
+    s.road = () => undefined;
+    await b.book.saveEdit(x.id, amount(x, 17500), contentOf(b.entry(x.id)!));
+    await b.sync.run();
+    await a.sync.run();
+    await a.book.retryRejected(a.outbox()[0]!.op_id, x);
+    await a.later(2);
+    expect(a.outbox()).toMatchObject([{ status: "rejected", error: { code: "conflict" } }]);
+  });
+
   it("a field the person never touched follows the other device, also after several rounds of timeouts", async () => {
     const s = await shop(),
       a = await s.device(),
