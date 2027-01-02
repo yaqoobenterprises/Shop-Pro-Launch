@@ -45,7 +45,16 @@ export interface SyncOptions {
   events?: EventTarget;
 }
 /** Refusals that other work of this device cannot change. */
-const final = new Set(["conflict", "idempotency", "duplicate_id", "forbidden", "mfa", "request"]);
+const final = new Set([
+  "conflict",
+  "idempotency",
+  "duplicate_id",
+  "forbidden",
+  "mfa",
+  "request",
+  "date_locked",
+  "date_future",
+]);
 /** An expired or missing sign-in is not the entry's fault: keep it queued. The next run refreshes the
  *  session first (options.ready), and pauses if the person has to sign in again. Never mark it "not saved". */
 const authCodes = new Set(["auth", "PGRST301", "PGRST302", "PGRST303"]);
@@ -325,9 +334,9 @@ export class Sync {
                 i.retry_at =
                   this.now() +
                   (failed && again ? LATER : backoff[Math.min((failed ? i.failures! : i.attempts) - 1, 4)]!);
-              } else if (!final.has(e.code) && blockedBy(current, i)) {
+              } else if (!final.has(e.code) && blockedBy(current, i, e.code)) {
                 // Counted here on top of work that is set aside, so the person did nothing wrong: it goes out after that.
-                i.waits_for = blockedBy(current, i)!.op_id;
+                i.waits_for = blockedBy(current, i, e.code)!.op_id;
                 i.status = "queued";
                 i.attempts = 0;
                 delete i.failures;

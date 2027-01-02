@@ -44,18 +44,25 @@ function subjects(state: LocalState, item: OutboxItem): Set<string> {
     of = (value: unknown) => ["person_id", "item_id", "sale_id"].flatMap(key => refs(value, key));
   return new Set([...(id ? [id] : []), ...of([item.args, row?.server?.input, row?.pending?.input])]);
 }
-/** The work set aside that can be the reason the books refused this one: the same item, customer, entry or kind of
- *  record. Without it the server has less stock, for example, than this device counted when the person saved. */
-export function blockedBy(state: LocalState, item: OutboxItem): OutboxItem | undefined {
-  const mine = subjects(state, item);
-  return ordered(state.outbox).find(
-    i =>
-      i !== item &&
-      aside(i) &&
-      ((!!masters[i.fn] && i.fn === item.fn) ||
-        needs(item).some(key => key.endsWith(`:${target(i)}`)) ||
-        [...subjects(state, i)].some(id => mine.has(id))),
-  );
+/** The earlier work, set aside or waiting for it, that can be the reason the books refused this one: it is about the
+ *  same item, person or entry, or it gives up the name this one takes. Without it the server has less stock, for
+ *  example, than this device counted when the person saved. Only earlier work, so two can never wait for each other. */
+export function blockedBy(state: LocalState, item: OutboxItem, code: string): OutboxItem | undefined {
+  const mine = subjects(state, item),
+    table = masters[item.fn],
+    name = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : undefined),
+    wanted = name(object(item.args.p).name),
+    gone = heldItems(state.outbox, state, refused),
+    queue = ordered(state.outbox);
+  return queue
+    .slice(0, queue.indexOf(item))
+    .filter(i => !refused(i) && !gone.has(i.op_id))
+    .find(i =>
+      code === "name_taken"
+        ? !!table && i.fn === item.fn && name(state[table].find(r => r.id === target(i))?.name) === wanted
+        : needs(item).some(key => key.endsWith(`:${target(i)}`)) ||
+          [...subjects(state, i)].some(id => mine.has(id)),
+    );
 }
 export type KnownRows = Partial<Pick<LocalState, "people" | "accounts" | "items" | "bills">>;
 /** Queued work that cannot go out until the work it needs has. By default everything under "not saved" holds back what
@@ -70,6 +77,8 @@ export function heldItems(items: OutboxItem[], known: KnownRows = {}, stops = in
     held = new Set<string>(),
     first = new Set<string>(),
     sends = stops === inReview,
+    // What is not counted either, because it needs something that was really refused: no reason to wait for it.
+    gone = sends ? heldItems(items, known, refused) : held,
     at = new Map(items.map(i => [i.op_id, i]));
   for (const item of ordered(items)) {
     const id = target(item),
@@ -77,7 +86,8 @@ export function heldItems(items: OutboxItem[], known: KnownRows = {}, stops = in
       record = table || ["save_organization", "save_profile"].includes(item.fn) ? `${item.fn}:${id}` : "",
       before = item.waits_for ? at.get(item.waits_for) : undefined;
     const waits =
-      (sends && ((!!record && first.has(record)) || (!!before && !refused(before)))) ||
+      (sends &&
+        ((!!record && first.has(record)) || (!!before && !refused(before) && !gone.has(before.op_id)))) ||
       needs(item).some(key => missing.has(key)) ||
       (!!id && (entryChanges.has(item.fn) ? stuck.has(id) : !!table && missing.has(`${table}:${id}`)));
     if (!stops(item) && !waits) continue;

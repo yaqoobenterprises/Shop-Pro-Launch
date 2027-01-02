@@ -697,6 +697,86 @@ describe("a save the server could not finish stays in the books and comes back b
     expect(d.outbox()).toEqual([]);
     expect(now().sale_price).toBe(13000);
   });
+  it("a sale of goods waits along with their purchase from a supplier who is set aside", async () => {
+    const { s, d, entry } = await lamps(),
+      karim = uid();
+    stops(s, karim);
+    await d.book.addPerson({ id: karim, name: "Karim", kind: "supplier", phone: "" });
+    await d.later(TRIES + 3);
+    const buy = entry("purchase", 10, { money_account_id: null, person_id: karim }),
+      sell = entry("sale", 1);
+    await d.book.post(buy);
+    await d.book.post(sell);
+    await d.sync.run();
+    expect(d.item(sell.id)).toMatchObject({ status: "queued", waits_for: buy.id });
+    expect(inCash(d, s.cash)).toBe(5000);
+    s.road = () => undefined;
+    await d.later(rounds + 1);
+    expect(d.outbox()).toEqual([]);
+    expect(inCash(d, s.cash)).toBe(5000);
+  });
+  it("two changes never wait for each other", async () => {
+    const { s, d, lamp } = await lamps(),
+      now = () => d.book.getSnapshot()!.items.get(lamp)!;
+    for (const name of ["Pan", "Pot"])
+      await d.book.addItem({ id: uid(), name, unit: "pcs", sale_price: 1, income_account_id: s.income });
+    await d.sync.run();
+    await d.book.write("save_item", { id: lamp, name: "Pan" });
+    await d.sync.run();
+    const rename = d.outbox()[0]!.op_id;
+    expect(d.item(rename)).toMatchObject({ status: "rejected", error: { code: "name_taken" } });
+    s.road = fn => (fn === "save_item" ? Promise.resolve(timeout()) : undefined);
+    await d.book.saveDetails("save_item", lamp, now(), { sale_price: 12000 });
+    await d.later(TRIES + 3);
+    const price = d.outbox()[1]!.op_id;
+    s.road = () => undefined;
+    const again = await d.book.retryChange(rename, { name: "Pot" });
+    await d.sync.run();
+    await d.book.retryChange(price);
+    await d.later(rounds + 1);
+    expect(d.outbox().map(i => i.op_id)).toEqual([again]);
+    expect(d.item(again)).toMatchObject({ status: "rejected", error: { code: "name_taken" } });
+    expect(now().sale_price).toBe(12000);
+  });
+  it("a name that is really taken is said at once, whatever else is set aside", async () => {
+    const { s, d } = await lamps(),
+      person = (id: string, name: string) => d.book.addPerson({ id, name, kind: "customer", phone: "" });
+    const [ali, bilal, second, freed] = [uid(), uid(), uid(), uid()];
+    await person(ali, "Ali");
+    await d.sync.run();
+    stops(s, bilal);
+    await person(bilal, "Bilal");
+    await d.later(TRIES + 3);
+    await person(second, "Ali");
+    await d.sync.run();
+    expect(d.item(second)).toMatchObject({ status: "rejected", error: { code: "name_taken" } });
+    await d.book.discardRejected(second);
+    // But a name that a change set aside gives up is free as soon as that change is saved.
+    s.road = (_fn, args) => ((args.p as Args)?.id === ali ? Promise.resolve(timeout()) : undefined);
+    await d.book.saveDetails("save_person", ali, d.book.getSnapshot()!.people.get(ali)!, {
+      name: "Ali Khan",
+    });
+    await d.later(TRIES + 3);
+    await person(freed, "Ali");
+    await d.sync.run();
+    expect(d.item(freed)).toMatchObject({ status: "queued" });
+    s.road = () => undefined;
+    await d.later(rounds + 1);
+    expect(d.outbox()).toEqual([]);
+  });
+  it("discarding a change that is set aside leaves the next one to the same field as it was meant", async () => {
+    const { s, d, lamp } = await lamps(),
+      now = () => d.book.getSnapshot()!.items.get(lamp)!;
+    s.road = fn => (fn === "save_item" ? Promise.resolve(timeout()) : undefined);
+    await d.book.saveDetails("save_item", lamp, now(), { sale_price: 12000 });
+    await d.later(TRIES + 3);
+    s.road = () => undefined;
+    await d.book.saveDetails("save_item", lamp, now(), { sale_price: 13000 });
+    await d.book.discardRejected(d.outbox()[0]!.op_id);
+    await d.sync.run();
+    expect(d.outbox()).toEqual([]);
+    expect(now().sale_price).toBe(13000);
+  });
   it("closing and reopening the books are never tried again by themselves", async () => {
     const s = await shop(),
       d = await s.device(),

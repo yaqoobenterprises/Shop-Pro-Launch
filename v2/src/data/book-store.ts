@@ -269,8 +269,16 @@ export class BookStore extends Atom<Book | null> {
   }
   async discardRejected(op_id: string): Promise<void> {
     await this.store.update(state => {
-      if (underReview(state, op_id) < 0) throw new AppError("review", "This entry no longer needs review");
-      state.outbox = state.outbox.filter(i => i.op_id !== op_id);
+      const gone = state.outbox[underReview(state, op_id)];
+      if (!gone) throw new AppError("review", "This entry no longer needs review");
+      state.outbox = state.outbox.filter(i => i !== gone);
+      // A later change to the same person or item started from this one. Now it starts from what this one changed.
+      for (const [key, before] of Object.entries(gone.was ?? {})) {
+        const next = ordered(state.outbox).find(
+          i => i.fn === gone.fn && target(i) === target(gone) && i.was && key in i.was,
+        );
+        if (next && same(next.was![key], object(gone.args.p)[key] ?? "")) next.was![key] = before;
+      }
       // No server row or other operation is removed, including dependent drafts.
       for (const dependent of state.outbox) if (dependent.after_op_id === op_id) delete dependent.after_op_id;
       persistProjection(state);
