@@ -28,6 +28,7 @@ afterEach(async () => {
   act(() => closeNewEntry()); cleanup(); stops.splice(0).reverse().forEach(f => f());
   for (const r of vi.mocked(toast).mock.results) if (typeof r.value === "function") r.value();
   vi.useRealTimers(); vi.clearAllMocks(); vi.restoreAllMocks();
+  localStorage.clear();
   const dbs = await indexedDB.databases();
   for (const d of dbs) if (d.name?.startsWith(`shop-pro-v2:${fixture.userId}:`)) await new Promise<void>(resolve => { const req = indexedDB.deleteDatabase(d.name!); req.onsuccess = () => resolve(); });
 });

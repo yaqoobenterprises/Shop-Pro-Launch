@@ -29,7 +29,7 @@
 .more-btn:hover, .more-btn[data-state="open"] { background: var(--surface-2); color: var(--ink); }
 .more-btn > svg { width: 14px; height: 14px; transition: transform 200ms var(--ease); }
 .more-btn[data-state="open"] > svg { transform: rotate(180deg); }
-.entry-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: var(--g) 26px; }
+.entry-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--g) 26px; }
 .qe .entry.shake-0 { animation: shake-a 260ms ease-out; }
 .qe .entry.shake-1 { animation: shake-b 260ms ease-out; }
 @keyframes shake-a { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
@@ -116,7 +116,8 @@
 .it-head span { font-size: var(--text-xs); line-height: var(--line-xs); color: var(--ink-3); }
 .it-head span:nth-child(n+2):nth-child(-n+3) { text-align: right; padding-right: 14px; }
 .it-head span:nth-child(4) { text-align: right; }
-.it-rows { display: flex; flex-direction: column; gap: var(--space-2); max-height: calc(var(--ctl) * 3 + 16px); overflow-y: auto; scrollbar-width: thin; padding: 4px; margin: -4px; }
+.it-lbl { display: none; }
+.it-rows { display: flex; flex-direction: column; gap: var(--space-2); max-height: calc(var(--ctl) * 3 + 16px); overflow-y: auto; padding: 4px; margin: -4px; }
 .it-row .ctl { text-align: right; }
 .it-row .ctl::placeholder { opacity: 0.55; }
 .it-total { text-align: right; font-weight: var(--weight-title); }
@@ -135,6 +136,9 @@
   .it-head { display: none; }
   .it-grid.it-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
   .it-row > .pick { grid-column: 1 / -1; }
+  /* The boxes say what they are, also once they are filled in. */
+  .it-row > .it-lbl { display: block; font-size: var(--text-xs); line-height: var(--line-xs); color: var(--ink-2); }
+  .it-row > .it-lbl + .it-lbl { grid-column: 2 / -1; }
   .it-row > .it-total { grid-column: 1 / 3; text-align: left; }
   .it-row > .it-x { order: 1; }
   .it-row > .it-total, .it-row > .it-sum-label, .it-row > .it-sum { order: 2; }
@@ -184,7 +188,7 @@
 .tt.net.loss { background: var(--neg-soft); }
 .tt.net.loss > span, .tt.net.loss > strong { color: var(--neg); }
 .today .pending-note { padding: 0 24px; }
-.today-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 10px 12px 8px; margin-top: 6px;
+.today-list { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px 8px; margin-top: 6px;
   -webkit-mask-image: linear-gradient(black calc(100% - 24px), transparent); mask-image: linear-gradient(black calc(100% - 24px), transparent); }
 .trow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: 9px 12px; border: 0; border-radius: var(--r-lg); width: 100%; text-align: left; background: transparent; color: inherit; font: inherit; transition: background-color var(--hover-ms) var(--ease); }
 .trow:hover { background: var(--surface-2); }
@@ -250,3 +254,6 @@
 /* In the New entry drawer: the type row sits on the drawer's own padding. */
 .entry-top.in-drawer { padding: 0 0 var(--space-5); }
 .entry-top.in-drawer .segmented { min-width: 0; }
+/* The form was left before posting and is back. */
+.unfinished { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-3); }
+.in-drawer + .unfinished { margin-top: var(--space-3); }

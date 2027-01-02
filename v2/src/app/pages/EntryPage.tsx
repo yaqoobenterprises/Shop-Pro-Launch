@@ -19,15 +19,20 @@ import { EntryForm, JournalStrip } from "../daily/EntryForm";
 import { entryError } from "../daily/EntryDrawer";
 import { followToday, freshDraft, newRow, moreKinds, personKinds, primaryKinds, quickKinds, returnOf, toDraft, type FormDraft } from "../daily/draft";
 import { useSaveChecks } from "../daily/SaveChecks";
+import { UnfinishedNote } from "../daily/UnfinishedNote";
+import { draftsOf, useSavedDraft } from "../daily/saved-draft";
 import { EntryNumber, HeaderActions, PendingNote, entryTime, money, useChanged, useFollowToday, useQuery } from "../daily/shared";
 
 /** Quick entry fits one laptop screen: the form on the left, today on the right. Only the Today
  *  list and a long item list scroll, inside their cards; the page itself never does. */
 export default function EntryPage() {
-  const book = useBook(b => b)!, { book: writes } = useWorkspace(), { params, set } = useQuery();
-  const selected = params.get("kind") as EntryKind, kind = quickKinds.includes(selected) ? selected : "sale";
+  const book = useBook(b => b)!, { book: writes, store } = useWorkspace(), { params, set } = useQuery();
+  const linked = ["person", "due", "method", "item", "mode", "sale", "bill", "month"].some(k => params.has(k));
+  // Opened without saying which type: the form that was left last, if there is one.
+  const [left] = useState(() => linked || params.has("kind") ? null : draftsOf(store).latest());
+  const selected = (params.get("kind") ?? left) as EntryKind, kind = quickKinds.includes(selected) ? selected : "sale";
   // A link names only the person. "due" asks for what they owe on the entry's own date, worked out here and never carried in the link.
-  const linked = book.people.get(params.get("person") ?? ""), person = linked && linked.kind === personKinds[kind] ? linked.id : "", fillDue = !!person && params.get("due") === "1";
+  const named = book.people.get(params.get("person") ?? ""), person = named && named.kind === personKinds[kind] ? named.id : "", fillDue = !!person && params.get("due") === "1";
   const method = params.get("method"), itemId = params.get("item"), mode = params.get("mode");
   const dueText = (date: string, from = book) => { const due = fillDue ? paymentDue(from, kind, person, date) : 0; return due ? formatMoney(due) : ""; };
   const returnSale = params.get("sale") ? book.entries.get(params.get("sale")!) : undefined;
@@ -46,7 +51,7 @@ export default function EntryPage() {
     }
     return fresh;
   };
-  const [q, setQ] = useState(() => prefill());
+  const [q, setQ] = useState(() => (linked ? null : draftsOf(store).restore(book, kind)) ?? prefill()), saved = useSavedDraft(q, linked), [back, setBack] = useState(false);
   const [busy, setBusy] = useState(false), [errors, setErrors] = useState<Record<string, string>>({}), guard = useRef(false);
   const [posted, setPosted] = useState<string | null>(null), [shake, setShake] = useState(0);
   const card = useRef<HTMLElement>(null), checks = useSaveChecks(), keep = useRef(false);
@@ -56,7 +61,12 @@ export default function EntryPage() {
   useEffect(() => {
     // The link was only cleared after posting: the fresh form stays as it is.
     if (keep.current) { keep.current = false; return; }
-    setQ(old => { const fresh = prefill(old.date); return { ...fresh, amount: fresh.amount || old.amount, memo: fresh.memo || old.memo }; }); setErrors({});
+    setErrors({});
+    const before = linked ? null : saved.restore(book, kind);
+    setBack(!!before);
+    if (before) { setQ(before); return; }
+    if (q.kind !== kind) saved.move(q);
+    setQ(old => { const fresh = prefill(old.date); return { ...fresh, amount: fresh.amount || old.amount, memo: fresh.memo || old.memo }; });
   }, [kind, person, fillDue, method, itemId, mode, returnSale?.id, bill?.id, billMonth]);
   // Alt+1 to Alt+4 switch between the four main types.
   useEffect(() => {
@@ -80,6 +90,7 @@ export default function EntryPage() {
       if (!await checks.check(writes.getSnapshot()!, draft)) { focusFirst(); return; }
       setBusy(true);
       await writes.post(draft);
+      saved.posted(q.kind); setBack(false);
       const entry = writes.getSnapshot()!.entries.get(draft.id)!;
       toast(`${kindLabels[q.kind]} · ${money(entry.amount)}`, { label: "Undo", onClick: () => { void writes.remove(draft.id).then(() => toast("Undone")).catch(e => toast(e.message)); } });
       setPosted(entry.no ? `Posted #${entry.no}` : "Posted");
@@ -102,7 +113,7 @@ export default function EntryPage() {
           <Segmented label="Entry kind" value={kind} disabled={busy} onValueChange={kind => set({ kind })} options={shown.map(value => ({ value, label: kindLabels[value] }))} />
           <Menu trigger={<button type="button" className="more-btn" disabled={busy}>More types<ChevronDown aria-hidden="true" /></button>} items={moreKinds.map(k => ({ label: kindLabels[k], onSelect: () => set({ kind: k }) }))} />
         </div>
-        <div className="entry-body"><EntryForm value={q} onChange={change} onSubmit={() => void post()} busy={busy} errors={errors} onErrors={setErrors} journal={false} /></div>
+        <div className="entry-body">{back && <UnfinishedNote onClear={() => { setBack(false); setErrors({}); setQ(freshDraft(book, kind)); focusFirst(); }} />}<EntryForm value={q} onChange={change} onSubmit={() => void post()} busy={busy} errors={errors} onErrors={setErrors} journal={false} /></div>
         <div className="postbar">
           <div className="post-l">
             <Button variant="primary" className={`post-btn${posted ? " done" : ""}`} loading={busy} onClick={() => void post()}>{posted ? <><Check aria-hidden="true" />{posted}</> : "Post entry"}</Button>

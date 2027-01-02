@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
 import {
   flexRender,
@@ -6,7 +6,7 @@ import {
   useReactTable,
   type ColumnDef,
 } from "@tanstack/react-table";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import type { ReactNode } from "react";
 import { Empty } from "./Empty";
 /** How a column appears on phones, where rows become compact list items. */
@@ -49,8 +49,16 @@ export function Table<
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const virtualized = virtualize || data.length > 200;
-  const virtual = useVirtualizer({ count: data.length, getScrollElement: () => ref.current,
-    estimateSize: () => 44, overscan: 8, enabled: virtualized });
+  // A long list scrolls with the page, as a short one does: no second scroll bar inside the first.
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    if (!virtualized) return;
+    const measure = () => { if (ref.current) setTop(Math.round(ref.current.getBoundingClientRect().top + window.scrollY)); };
+    measure(); window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [virtualized, data]);
+  const virtual = useWindowVirtualizer({ count: data.length, scrollMargin: top,
+    estimateSize: () => 44, overscan: 12, enabled: virtualized });
   const items = virtualized ? virtual.getVirtualItems() : data.map((_, index) => ({ index, key: index, start: 0, end: 0 }));
   const first = items[0], last = items.at(-1);
   // TanStack Table only needs to materialize the visible window. Building 10k
@@ -83,10 +91,6 @@ export function Table<
     <div
       className={`table-scroll${virtualized ? " virtual" : ""}`}
       ref={ref}
-      // A fixed height (not only a maximum) lets the virtualizer measure its window
-      // before any row exists; on phones the header is hidden, so a maximum alone
-      // collapsed the list to zero rows.
-      style={virtualized ? ({ "--table-total": `${virtual.getTotalSize() + 40}px` } as React.CSSProperties) : undefined}
     >
       <table aria-label={label} aria-rowcount={data.length + 1} data-mobile="list">
         <thead>
@@ -105,11 +109,11 @@ export function Table<
           ))}
         </thead>
         <tbody>
-          {virtualized && first && first.start > 0 && (
+          {virtualized && first && first.start > top && (
             <tr aria-hidden="true">
               <td
                 colSpan={columns.length}
-                style={{ height: first.start, padding: 0 }}
+                style={{ height: first.start - top, padding: 0 }}
               />
             </tr>
           )}
@@ -126,6 +130,8 @@ export function Table<
                   tabIndex={onRowClick ? 0 : undefined}
                   onClick={() => onRowClick?.(row.original)}
                   onKeyDown={(e) => {
+                    // A button inside the row does its own work; the row answers only when it has the focus itself.
+                    if (e.target !== e.currentTarget) return;
                     if (onRowClick && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
                       onRowClick(row.original);
@@ -147,12 +153,12 @@ export function Table<
               )
             );
           })}
-          {virtualized && last && virtual.getTotalSize() > last.end && (
+          {virtualized && last && virtual.getTotalSize() > last.end - top && (
             <tr aria-hidden="true">
               <td
                 colSpan={columns.length}
                 style={{
-                  height: virtual.getTotalSize() - last.end,
+                  height: virtual.getTotalSize() - (last.end - top),
                   padding: 0,
                 }}
               />

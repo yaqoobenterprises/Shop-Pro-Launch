@@ -182,6 +182,8 @@ h1[tabindex="-1"]:focus { outline: none; }
   .fab { width: 100%; justify-content: center; border-radius: var(--r-lg); box-shadow: none; }
   /* The theme switch is also in the account menu; without it the page's own actions fit beside the title. */
   .page-header .theme-tool { display: none; }
+  /* A message stands above the New entry bar, never on it. */
+  body:has(.mobile-new) .toast-host { bottom: calc(48px + var(--space-6) + max(var(--space-2), env(safe-area-inset-bottom))); }
 }
 @media (max-width: 480px) {
   .auth-layout { padding: var(--space-4); }

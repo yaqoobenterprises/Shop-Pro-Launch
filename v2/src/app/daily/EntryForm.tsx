@@ -197,11 +197,12 @@ export function EntryForm({ value: q, onChange, onSubmit, errors = {}, onErrors,
         : sale ? <span className="f-side">Return of sale {sale.no ? `#${sale.no}` : "waiting to sync"}</span>
         : selling ? <button type="button" className="linkish" onClick={() => patch({ mode: "amount" })}>Amount only</button>
         : <span className="f-side">Type the cost of one, or the row total</span>}</div>
-      <div className="it-grid it-head" aria-hidden="true"><span>Item</span><span>Qty</span><span>{buying(q.kind) ? "Cost" : "Price"}</span><span>Total</span><span /></div>
+      <div className="it-grid it-head" aria-hidden="true"><span>Item</span><span>Quantity</span><span>{buying(q.kind) ? "Unit cost" : "Price"}</span><span>{buying(q.kind) ? "Row total" : "Total"}</span><span /></div>
       <div className="it-rows">{q.rows.map((r, index) => <div className="it-grid it-row" key={r.key}>
         <Picker label={`Item ${index + 1}`} placeholder="Choose item" value={r.item} onValueChange={v => selectItem(r.key, v)} addLabel="New item" onAdd={() => setNewItem(r.key)}
           options={[...book.items.values()].filter(i => !i.archived_at || i.id === r.item).map(i => ({ value: i.id, label: i.name,
             meta: `${money(buying(q.kind) ? itemDefaultCost(book, i.id, q.date) : i.sale_price)} · ${stock.find(s => s.item_id === i.id)?.qty ?? "0"} ${i.unit}` }))} />
+        <span className="it-lbl" aria-hidden="true">Quantity</span><span className="it-lbl" aria-hidden="true">{buying(q.kind) ? "Unit cost" : "Price"}</span>
         <input className="ctl number" aria-label={`Quantity ${index + 1}`} inputMode="decimal" autoComplete="off" placeholder="1" value={r.qty} onChange={e => setRow(r.key, { qty: e.target.value })} />
         <input className="ctl number" aria-label={`${buying(q.kind) ? "Cost" : "Price"} ${index + 1}`} inputMode="decimal" autoComplete="off" placeholder="0" value={r.price} onChange={e => setRow(r.key, { price: e.target.value, total: undefined })} />
         {buying(q.kind) ? <><span className="it-sum-label" aria-hidden="true">Row total</span><input className="ctl number it-sum" aria-label={`Total ${index + 1}`} inputMode="decimal" autoComplete="off" placeholder="Total" value={r.total ?? rowTotal(r)} onChange={e => setRow(r.key, { total: e.target.value })} /></>
