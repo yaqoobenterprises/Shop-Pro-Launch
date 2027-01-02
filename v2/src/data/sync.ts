@@ -15,7 +15,7 @@ import { heldItems, ordered, target } from "./outbox";
 import { appError, AppError } from "./supabase";
 import { Status } from "./status";
 import type { LocalStore } from "./store";
-import type { LocalState, OutboxItem, PullPage, ServerEntry, Transport } from "./types";
+import type { EditBase, LocalState, OutboxItem, PullPage, ServerEntry, Transport } from "./types";
 
 const tails = new Map<string, Promise<void>>();
 /** After this many answers that the server could not finish a save, it makes way for the rest and waits for review.
@@ -67,6 +67,13 @@ function mergeEdit(item: OutboxItem | undefined, row: ServerEntry | null | undef
     version: row.edit_version,
   };
   item.base = now;
+  // What was taken from the server is no longer this device's own work.
+  const taken = (sent: EditBase, key: keyof EditBase) => (same(draft[key], mine[key]) ? sent : now)[key];
+  item.tried = item.tried?.map(t => ({
+    date: taken(t, "date") as string,
+    memo: taken(t, "memo") as string,
+    input: taken(t, "input"),
+  }));
   delete item.retry_at;
   if (clash) {
     item.status = "rejected";
@@ -234,8 +241,10 @@ export class Sync {
             await readBack();
             continue;
           }
-          if ((item.retry_at ?? 0) > this.now()) {
-            this.schedule(item.retry_at! - this.now());
+          const pause = (item.retry_at ?? 0) - this.now();
+          // A longer pause than any we set means that the clock of this device was put back.
+          if (pause > 0 && pause <= backoff.at(-1)!) {
+            this.schedule(pause);
             this.unavailable = !item.failures;
             break;
           }

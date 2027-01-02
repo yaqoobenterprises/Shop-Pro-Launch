@@ -109,7 +109,7 @@ Four rules that never change:
 npm run format:check         # npm run format puts it right
 npx tsc -p .                 # typecheck
 npm run lint                 # no warnings allowed; a wanted one is turned off on its line with the reason
-npx vitest run               # 652 unit, screen and PGlite database tests
+npx vitest run               # 656 unit, screen and PGlite database tests
 npm run check:tokens         # design tokens
 npm run check:cycles         # no two files import each other when the app runs
 npm run check:size           # initial JS must stay under 250 KB gzip (now about 241)

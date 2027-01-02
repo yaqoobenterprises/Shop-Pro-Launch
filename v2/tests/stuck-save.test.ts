@@ -11,6 +11,7 @@ import { appError, SupabaseTransport } from "../src/data/supabase";
 import { Sync, TRIES } from "../src/data/sync";
 import type { ServerEntry } from "../src/data/types";
 import type { Draft } from "../src/engine/types";
+import { object } from "../src/engine/validation";
 
 type Args = Record<string, unknown>;
 type Answer = { data: unknown; error: unknown; status: number };
@@ -640,6 +641,107 @@ describe("trying again never loses a change", () => {
     await d.later(2);
     expect(d.outbox()).toEqual([]);
     expect(await s.saved()).toEqual([{ id: x.id, amount: 150, edit_version: 2, deleted: false }]);
+  });
+
+  it("after a conflict was decided, a later change by the other device is still not overwritten", async () => {
+    const s = await shop(),
+      a = await s.device(),
+      b = await s.device(),
+      x = s.sale(10000);
+    await a.book.post(x);
+    await a.sync.run();
+    await b.sync.run();
+    const opened = contentOf(a.entry(x.id)!);
+    await b.book.saveEdit(x.id, amount(x, 11000), opened);
+    await b.sync.run();
+    await a.book.saveEdit(x.id, amount(x, 12500), opened);
+    await a.sync.run();
+    expect(a.outbox()[0]?.error?.code).toBe("conflict");
+    s.road = fn => (fn === "update_entry" ? Promise.resolve(timeout()) : undefined);
+    await a.book.retryRejected(a.outbox()[0]!.op_id, amount(x, 12500));
+    await a.later(TRIES + 1);
+    expect(a.outbox()[0]?.error?.code).toBe("server");
+    s.road = () => undefined;
+    await b.book.saveEdit(x.id, { ...amount(x, 17500), memo: "Paid by Ali" }, contentOf(b.entry(x.id)!));
+    await b.sync.run();
+    await a.sync.run();
+    await a.book.retryRejected(a.outbox()[0]!.op_id, amount(x, 13000));
+    await a.later(2);
+    expect(a.outbox()[0]?.error?.code).toBe("conflict");
+    expect(b.entry(x.id)).toMatchObject({ amount: 17500, memo: "Paid by Ali" });
+    expect((await s.saved())[0]).toMatchObject({ amount: 17500, edit_version: 3 });
+  });
+
+  it("an edit refused at once keeps the note another device added meanwhile", async () => {
+    const s = await shop(),
+      a = await s.device(),
+      b = await s.device(),
+      x = s.sale(10000);
+    await a.book.post(x);
+    await a.sync.run();
+    await b.sync.run();
+    s.road = fn => (fn === "update_entry" ? Promise.resolve(refuse()) : undefined);
+    await a.book.saveEdit(x.id, amount(x, 12500), contentOf(a.entry(x.id)!));
+    await a.sync.run();
+    s.road = () => undefined;
+    await b.book.saveEdit(x.id, { ...x, memo: "Paid by Ali" }, contentOf(b.entry(x.id)!));
+    await b.sync.run();
+    await a.sync.run();
+    await a.book.retryRejected(a.outbox()[0]!.op_id, amount(x, 12500));
+    await a.later(2);
+    expect(a.outbox()).toEqual([]);
+    expect(a.entry(x.id)).toMatchObject({ amount: 12500, memo: "Paid by Ali" });
+  });
+
+  it("a field the person never touched follows the other device, also after several rounds of timeouts", async () => {
+    const s = await shop(),
+      a = await s.device(),
+      b = await s.device(),
+      x = s.sale(10000),
+      broken: Road = (fn, args) =>
+        fn === "update_entry" && object(args.p).id === x.id && !fixed
+          ? Promise.resolve(timeout())
+          : undefined;
+    let fixed = false;
+    await a.book.post(x);
+    await a.sync.run();
+    await b.sync.run();
+    s.road = broken;
+    const other = async (memo: string) => {
+      fixed = true;
+      await b.sync.run();
+      const now = contentOf(b.entry(x.id)!);
+      await b.book.saveEdit(x.id, { ...now, memo }, now);
+      await b.sync.run();
+      fixed = false;
+      await a.sync.run();
+    };
+    await a.book.saveEdit(x.id, amount(x, 12500), contentOf(a.entry(x.id)!));
+    await a.later(TRIES + 1);
+    await other("x");
+    await a.book.retryRejected(a.outbox()[0]!.op_id, amount(x, 13000));
+    await a.later(TRIES + 1);
+    expect(a.outbox()[0]).toMatchObject({ error: { code: "server" }, args: { p: { memo: "x" } } });
+    await other("");
+    fixed = true;
+    await a.book.retryRejected(a.outbox()[0]!.op_id, { ...amount(x, 14000), memo: "x" });
+    await a.later(2);
+    expect(a.outbox()).toEqual([]);
+    expect(a.entry(x.id)).toMatchObject({ amount: 14000, memo: "" });
+  });
+
+  it("putting the clock of the device back does not hold the queue", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      sales = [s.sale(100), s.sale(200)];
+    for (const x of sales) await d.book.post(x);
+    s.road = fn => (fn === "post_entry" ? Promise.resolve(timeout()) : undefined);
+    await d.sync.run();
+    s.road = () => undefined;
+    s.clock -= 86_400_000;
+    await d.sync.run();
+    expect(d.outbox()).toEqual([]);
+    expect(await s.saved()).toHaveLength(2);
   });
 
   it("quick taps on try now do not use up the tries", async () => {

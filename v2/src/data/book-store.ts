@@ -322,11 +322,14 @@ export class BookStore extends Atom<Book | null> {
         status: "queued",
         attempts: 0,
         ...(keepsId ? { unsure: true } : {}),
-        // Changed after a try without an answer: still compared with what the form first showed, so another
-        // device's work stays. After a conflict the person has seen the newer entry and chosen.
-        ...(keepsId || (old.base && mayBeSaved(old) && old.error?.code !== "conflict")
-          ? { base: old.base, tried: [...(old.tried ?? []), sentContent(old)] }
-          : {}),
+        // Still compared with what the form first showed, so another device's work stays. After a conflict the
+        // person has seen the newer entry and chosen: only a change after that one stops it again.
+        ...(old.fn === "update_entry" && old.error?.code === "conflict" && server
+          ? { base: contentOf(serverEntry(server)) }
+          : {
+              ...(old.base ? { base: old.base } : {}),
+              ...(mayBeSaved(old) ? { tried: [...(old.tried ?? []), sentContent(old)] } : {}),
+            }),
       };
       for (const item of state.outbox)
         if (item.after_op_id === op_id) {
