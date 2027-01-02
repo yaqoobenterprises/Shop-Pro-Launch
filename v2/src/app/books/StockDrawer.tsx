@@ -74,6 +74,7 @@ export function StockDrawer({
     } catch {
       return null;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- draft() reads these and the item, which stays the same while this is open
   }, [book, qty, cost, date, memo, entry]);
   async function post(remove = false) {
     if (guard.current || !writes) return;

@@ -9,7 +9,7 @@ import { kindLabels } from "../describe";
 import { dateLabel, money } from "./shared";
 
 /** What the person had entered, in the words of the form, one line per fact. */
-export function draftFacts(book: Book, request: Record<string, unknown>): [string, string][] {
+function draftFacts(book: Book, request: Record<string, unknown>): [string, string][] {
   const i = object(inputFromSql(request.input)),
     facts: [string, string][] = [];
   const account = (id: unknown) => book.accounts.get(String(id ?? ""))?.name ?? "Unknown account",

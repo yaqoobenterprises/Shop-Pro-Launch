@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Command } from "cmdk";
 import { Dialog } from "./Dialog";
 import { Button } from "./Button";
@@ -29,10 +29,13 @@ export function CommandPalette({
 }) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlled ?? localOpen;
-  const setOpen = (value: boolean) => {
-    setLocalOpen(value);
-    onOpenChange?.(value);
-  };
+  const setOpen = useCallback(
+    (value: boolean) => {
+      setLocalOpen(value);
+      onOpenChange?.(value);
+    },
+    [onOpenChange],
+  );
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (
@@ -48,7 +51,7 @@ export function CommandPalette({
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [disabled, onOpenChange]);
+  }, [disabled, setOpen]);
   return (
     <Dialog
       title="Search"

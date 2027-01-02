@@ -1,5 +1,4 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type React from "react";
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import type { ReactNode } from "react";
@@ -16,7 +15,7 @@ type Column<T> = {
   /** Short prefix shown before a meta value on phones, e.g. "On hand". */
   mobileLabel?: string;
 };
-export function mobileRoles(columns: { numeric?: boolean; mobile?: MobileRole }[]): MobileRole[] {
+function mobileRoles(columns: { numeric?: boolean; mobile?: MobileRole }[]): MobileRole[] {
   const roles = columns.map(c => c.mobile);
   if (!roles.includes("title")) {
     const i = roles.findIndex(r => r === undefined);

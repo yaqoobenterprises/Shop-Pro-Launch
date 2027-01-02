@@ -72,7 +72,7 @@ export default function TransactionsPage() {
   const index = useMemo(() => transactionIndex(book), [book]);
   const previous = useRef<ReturnType<typeof filterTransactions>>([]);
   const filtered = useMemo(() => {
-    const next = filterTransactions(index, q, type, p, showDeleted),
+    const next = filterTransactions(index, q, type, { from: p.from, to: p.to }, showDeleted),
       old = previous.current;
     if (old.length === next.length && next.every((r, i) => r === old[i])) return old;
     previous.current = next;

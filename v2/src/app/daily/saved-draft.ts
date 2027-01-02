@@ -16,7 +16,7 @@ type AllKept = Partial<Record<EntryKind, Kept>>;
 /** After a week nobody remembers what a half-typed entry was about. */
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 /** Something was typed or chosen that a fresh form does not have. */
-export const unfinished = (q: FormDraft) =>
+const unfinished = (q: FormDraft) =>
   !!(
     q.amount.trim() ||
     q.memo.trim() ||

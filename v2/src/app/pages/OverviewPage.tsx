@@ -60,7 +60,7 @@ export default function OverviewPage() {
     mode = (
       ["bars", "trend", "net"].includes(params.get("chart") ?? "") ? params.get("chart") : "bars"
     ) as ChartMode;
-  const report = useMemo(() => overviewReport(book, p), [book, p.from, p.to]);
+  const report = useMemo(() => overviewReport(book, { from: p.from, to: p.to }), [book, p.from, p.to]);
   const [flow, setFlow] = useState<"in" | "out">("in"),
     [settle, setSettle] = useState<Settle | null>(null),
     [stamp, setStamp] = useState<{ kind: "receive" | "pay"; due: Due } | null>(null);

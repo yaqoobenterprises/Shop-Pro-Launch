@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 import type { Book } from "../engine/book";
-import type { Draft } from "../engine/types";
 import { Atom } from "./observable";
 import type { BookStore } from "./book-store";
 import type { DataRuntime } from "./runtime";
@@ -100,14 +99,6 @@ function useMutation<A extends unknown[], R>(mutation: (book: BookStore, ...args
     [book, mutation],
   );
 }
-const post = (b: BookStore, d: Draft) => b.post(d),
-  update = (b: BookStore, id: string, d: Omit<Draft, "id" | "kind">) => b.update(id, d),
-  remove = (b: BookStore, id: string) => b.remove(id),
-  restore = (b: BookStore, id: string) => b.restore(id);
-export const usePostEntry = () => useMutation(post);
-export const useUpdateEntry = () => useMutation(update);
-export const useDeleteEntry = () => useMutation(remove);
-export const useRestoreEntry = () => useMutation(restore);
 const savePerson = (b: BookStore, p: Record<string, unknown>) => b.write("save_person", p),
   saveAccount = (b: BookStore, p: Record<string, unknown>) => b.write("save_account", p),
   saveBill = (b: BookStore, p: Record<string, unknown>) => b.write("save_bill", p),

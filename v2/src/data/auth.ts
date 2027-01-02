@@ -178,14 +178,3 @@ let singleton: Auth | undefined;
 export function getAuth() {
   return (singleton ??= new Auth(getSupabase(), readStoredSession()));
 }
-export const session$ = {
-  subscribe: (listener: () => void) => getAuth().session$.subscribe(listener),
-  getSnapshot: () => getAuth().session$.getSnapshot(),
-};
-export const signUp = (email: string, password: string, name?: string) =>
-  getAuth().signUp(email, password, name);
-export const signIn = (email: string, password: string) => getAuth().signIn(email, password);
-export const signOut = () => getAuth().signOut();
-export const enrollTotp = () => getAuth().enrollTotp();
-export const verifyTotp = (factorId: string, code: string) => getAuth().verifyTotp(factorId, code);
-export const needsMfa = () => getAuth().needsMfa();

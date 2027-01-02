@@ -115,7 +115,7 @@ export default function AccountsPage() {
     </div>
   );
 }
-export function AccountDrawer({ account, onClose }: { account?: Account; onClose: () => void }) {
+function AccountDrawer({ account, onClose }: { account?: Account; onClose: () => void }) {
   const save = useSaveAccount(),
     [name, setName] = useState(account?.name ?? ""),
     [type, setType] = useState("income"),

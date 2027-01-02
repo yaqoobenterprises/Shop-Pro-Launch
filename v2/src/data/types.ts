@@ -1,28 +1,26 @@
 import type { Account, Bill, Entry, Item, Line, Organization, Person } from "../engine/types";
-export type SqlLine = Omit<Line, "qtyMilli"> & { qty: string | number | null };
+type SqlLine = Omit<Line, "qtyMilli"> & { qty: string | number | null };
 export type ServerEntry = Omit<Entry, "pending"> & { lines: SqlLine[] };
 export type PendingEntry = Entry & { lines: Line[] };
-export interface EntryRecord {
+interface EntryRecord {
   id: string;
   server?: ServerEntry;
   pending?: PendingEntry;
   post_request?: string;
 }
-export const writeFunctions = [
-  "post_entry",
-  "update_entry",
-  "delete_entry",
-  "restore_entry",
-  "save_person",
-  "save_account",
-  "save_item",
-  "save_bill",
-  "save_organization",
-  "save_profile",
-  "close_books",
-  "reopen_books",
-] as const;
-export type WriteFunction = (typeof writeFunctions)[number];
+export type WriteFunction =
+  | "post_entry"
+  | "update_entry"
+  | "delete_entry"
+  | "restore_entry"
+  | "save_person"
+  | "save_account"
+  | "save_item"
+  | "save_bill"
+  | "save_organization"
+  | "save_profile"
+  | "close_books"
+  | "reopen_books";
 export interface Failure {
   code: string;
   message: string;

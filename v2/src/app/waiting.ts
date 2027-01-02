@@ -1,6 +1,6 @@
 import type { OutboxItem } from "../data/types";
 /** Short internet cuts are normal. After two hours the owner should know the work is on this device only. */
-export const WAIT_LIMIT = 2 * 3600_000;
+const WAIT_LIMIT = 2 * 3600_000;
 export type Waiting = { count: number; since: string };
 /** Work still to be sent, if the oldest of it has waited past the limit. Refused entries have their own notice. */
 export function oldestWaiting(outbox: OutboxItem[], now: number): Waiting | null {

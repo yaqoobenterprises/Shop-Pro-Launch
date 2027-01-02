@@ -137,6 +137,7 @@ function Profile() {
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the saved name is asked for once, when the section opens
   }, []);
   return (
     <form
@@ -276,6 +277,7 @@ function Security() {
   };
   useEffect(() => {
     void a.run(reload);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once, when the section opens; the buttons read it again
   }, []);
   return (
     <div className="stack">

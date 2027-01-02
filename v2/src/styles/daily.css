@@ -28,27 +28,6 @@
 .donut-legend .button-label > .row {
   flex-wrap: nowrap;
 }
-@media (min-width: 1024px) and (max-width: 1599px) {
-  .daily-grid .donut-layout {
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
-  }
-  .daily-grid .donut-figure {
-    width: 160px;
-    justify-self: center;
-  }
-}
-.daily-grid {
-  display: grid;
-  gap: var(--space-4);
-  align-items: stretch;
-}
-.daily-grid.two-one {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-}
-.daily-grid.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 /* Quick entry: every control in the form is one height, so the two columns line up row by row. */
 .expression-result {
   min-height: var(--line-xs);
@@ -91,52 +70,10 @@
   color: var(--accent);
   font-weight: var(--weight-title);
 }
-.dues-totals > a,
 .person-parts > div {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-}
-.entry-list {
-  display: flex;
-  flex-direction: column;
-}
-.entry-row {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: var(--space-3);
-  text-align: left;
-  padding: var(--space-3) 0;
-  min-height: var(--row);
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-}
-.entry-row:hover {
-  background: var(--surface-2);
-}
-.entry-copy {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-.entry-copy > .meta {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.entry-row > .number {
-  white-space: nowrap;
-}
-.entry-number {
-  color: var(--ink-2);
-  font-size: var(--text-xs);
-  min-width: 44px;
-  align-self: flex-start;
-  padding-top: 2px;
-  font-variant-numeric: tabular-nums;
 }
 .pending-number {
   display: inline-flex;
@@ -147,27 +84,8 @@
   margin: var(--space-2) 0 0;
   color: var(--ink-2);
 }
-.summary-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink);
-}
-.summary-row small,
 td small {
   display: block;
-}
-.dues-totals {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-bottom: var(--space-3);
-  gap: var(--space-3);
-}
-.dues-totals a {
-  color: var(--ink);
 }
 .chart-legend {
   display: flex;
@@ -176,42 +94,6 @@ td small {
   gap: var(--space-2);
   font-size: var(--text-xs);
   color: var(--ink-2);
-}
-.chart-key {
-  width: 8px;
-  height: 8px;
-  display: inline-block;
-  border-radius: var(--r-sm);
-}
-.chart-key.income {
-  background: var(--chart-in);
-}
-.chart-key.expense {
-  background: var(--chart-out);
-}
-.top-accounts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.top-accounts a {
-  color: var(--ink);
-}
-.account-bar {
-  display: block;
-  height: 4px;
-  background: var(--surface-2);
-  margin-top: var(--space-2);
-  border-radius: var(--r-sm);
-}
-.account-bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--chart-in);
-}
-.account-bar.expense i {
-  background: var(--chart-out);
 }
 .first-run {
   display: flex;
@@ -226,9 +108,6 @@ td small {
   position: absolute;
   inset: 0;
   border-radius: var(--r-md);
-}
-.transaction-search {
-  width: 200px;
 }
 .daily-toolbar {
   gap: var(--space-3);
@@ -363,19 +242,7 @@ td small {
     background: transparent;
   }
 }
-@media (max-width: 1199px) {
-  .daily-grid.three {
-    grid-template-columns: 1fr 1fr;
-  }
-  .daily-grid.two-one {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  }
-}
 @media (max-width: 719px) {
-  .daily-grid.two-one,
-  .daily-grid.three {
-    grid-template-columns: 1fr;
-  }
   .page-header {
     flex-wrap: wrap;
   }
@@ -480,15 +347,6 @@ td small {
     grid-column: 2;
     justify-self: start;
   }
-}
-a.summary-row {
-  transition: color var(--hover-ms) var(--ease);
-}
-a.summary-row:hover {
-  text-decoration: none;
-}
-a.summary-row:hover > span:first-child {
-  color: var(--accent);
 }
 /* Transactions: the page scrolls, not the table, so the header sticks under the page header and never jumps. */
 .tx-card .table-scroll {

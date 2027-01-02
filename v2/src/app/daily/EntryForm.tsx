@@ -164,7 +164,7 @@ function Choice({
 
 /** The journal the entry will post, worked out live. Before an amount is typed the account names
  *  still show (worked out with a 1 paisa stand-in), with dashes instead of figures. */
-export function useJournal(book: Book, q: FormDraft, editing = false) {
+function useJournal(book: Book, q: FormDraft, editing = false) {
   return useMemo(() => {
     try {
       return { real: true, ...previewDraft(book, toDraft(q), editing) };

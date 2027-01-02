@@ -160,6 +160,7 @@ export default function EntryPage() {
       const fresh = prefill(old.date);
       return { ...fresh, amount: fresh.amount || old.amount, memo: fresh.memo || old.memo };
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only another type or link starts a new form; typing or a sync must not
   }, [kind, person, fillDue, method, itemId, mode, returnSale?.id, bill?.id, billMonth]);
   // Alt+1 to Alt+4 switch between the four main types.
   useEffect(() => {

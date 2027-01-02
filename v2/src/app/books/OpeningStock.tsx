@@ -43,7 +43,7 @@ export function openingStockDraft(
     input: { item_id: itemId, qtyMilli, unit_cost: pricePaisa(cost || "0") },
   };
 }
-export function openingValueText(qty: string, cost: string): string {
+function openingValueText(qty: string, cost: string): string {
   let qtyMilli = 0;
   try {
     qtyMilli = qty.trim() ? parseQty(qty) : 0;

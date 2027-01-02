@@ -6,7 +6,7 @@ import { AppError, getSupabase } from "./supabase";
 
 /** Private Storage bucket for profile and people photos (see migration 20261220180000_avatars.sql). */
 export const AVATAR_BUCKET = "avatars";
-export const PHOTO_SIZE = 256;
+const PHOTO_SIZE = 256;
 const MAX_INPUT_BYTES = 15 * 1024 * 1024;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

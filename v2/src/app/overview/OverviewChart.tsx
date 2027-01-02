@@ -14,7 +14,7 @@ export type ChartMode = "bars" | "trend" | "net";
 const MINUS = "−";
 
 /** A round step for the y axis: 1, 2, 2.5 or 5 times a power of ten. Values are rupees. */
-export function niceStep(range: number, count: number) {
+function niceStep(range: number, count: number) {
   const raw = range / count || 1,
     p = 10 ** Math.floor(Math.log10(raw)),
     f = raw / p;

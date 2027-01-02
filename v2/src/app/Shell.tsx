@@ -151,7 +151,8 @@ export function Shell({
     },
     [router],
   );
-  const pending = async () => (session ? pendingLocalWork(session.user.id) : 0);
+  const userId = session?.user.id;
+  const pending = useCallback(async () => (userId ? pendingLocalWork(userId) : 0), [userId]);
   const newEntryOpen = useNewEntryOpen();
   const newEntry = useCallback(() => {
     setDrawer(false); // On Quick entry the form is already open: N goes to its amount (or first item) instead.
@@ -234,7 +235,7 @@ export function Shell({
       active = false;
       clearInterval(timer);
     };
-  }, [out, remove, sync.pending, sync.rejected, workspace.store]);
+  }, [out, remove, pending, sync.pending, sync.rejected, workspace.store]);
   useEffect(() => {
     let then = 0;
     const handler = (event: KeyboardEvent) => {

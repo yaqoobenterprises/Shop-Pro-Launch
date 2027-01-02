@@ -13,8 +13,8 @@ import {
 } from "./reports";
 import { compare } from "./indexes";
 import { parseQty } from "../lib/qty";
-export const sumMoney = (values: number[]) => safe(values.reduce((s, v) => s + BigInt(v), 0n));
-export const accountTypes: AccountType[] = ["asset", "liability", "equity", "income", "expense"];
+const sumMoney = (values: number[]) => safe(values.reduce((s, v) => s + BigInt(v), 0n));
+const accountTypes: AccountType[] = ["asset", "liability", "equity", "income", "expense"];
 export function roundedUnitCost(text: string) {
   const [whole = "0", fraction = ""] = text.split(".");
   return safe(round(BigInt(whole + fraction), 10n ** BigInt(fraction.length)));

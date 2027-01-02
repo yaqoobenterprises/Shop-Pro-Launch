@@ -174,7 +174,7 @@ export function DateInput({
 }
 
 /** "Today, 22 Dec", "Yesterday, 21 Dec", "Mon, 14 Dec", and the year only when it is not this year. */
-export function friendlyDate(value: string) {
+function friendlyDate(value: string) {
   const today = businessToday(),
     d = parseISO(value);
   if (value === today) return `Today, ${format(d, "d MMM")}`;

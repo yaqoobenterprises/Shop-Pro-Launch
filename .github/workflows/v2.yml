@@ -20,6 +20,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run check:tokens
+      - run: npm run check:cycles
       - run: npm run build
       - run: npm run check:size
       - run: npx playwright install --with-deps chromium

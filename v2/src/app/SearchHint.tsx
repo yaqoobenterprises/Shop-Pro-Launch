@@ -3,7 +3,7 @@ import type { Book } from "../engine/book";
 import { compare } from "../engine/indexes";
 
 /** The header search shows what it can find, one example at a time, taken from the shop's own books. */
-export function searchHints(book: Book | null | undefined): string[] {
+function searchHints(book: Book | null | undefined): string[] {
   const hints = ["people, entries and actions"];
   if (!book) return hints;
   const person = [...book.people.values()].find(p => !p.archived_at);

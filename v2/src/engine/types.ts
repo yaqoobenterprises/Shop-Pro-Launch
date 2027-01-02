@@ -37,7 +37,7 @@ export const kinds = [
   "close",
 ] as const;
 export type EntryKind = (typeof kinds)[number];
-export interface Row {
+interface Row {
   id: string;
   created_at: string;
   updated_at: string;
@@ -52,7 +52,7 @@ export interface Organization extends Row {
   phone: string | null;
   address: string | null;
 }
-export interface Master extends Row {
+interface Master extends Row {
   org_id: string;
   name: string;
   archived_at: string | null;
@@ -260,16 +260,3 @@ export const inputSchemas = {
   sale_return: sale,
   purchase_return: purchase,
 };
-export type SaleInput = z.infer<typeof sale>;
-export type PurchaseInput = z.infer<typeof purchase>;
-export type ExpenseInput = z.infer<typeof expense>;
-export type ReceiveInput = z.infer<typeof receive>;
-export type PayInput = ReceiveInput;
-export type TransferInput = z.infer<typeof transfer>;
-export type OwnerInInput = z.infer<typeof owner>;
-export type OwnerOutInput = OwnerInInput;
-export type LoanInInput = ReceiveInput;
-export type LoanOutInput = ReceiveInput;
-export type StockAdjustInput = z.infer<typeof stock_adjust>;
-export type OpeningInput = z.infer<typeof opening>;
-export type JournalInput = z.infer<typeof journal>;

@@ -26,7 +26,7 @@ type Snapshot = {
   input?: unknown;
   deleted_at?: string | null;
 } | null;
-export type HistoryRow = {
+type HistoryRow = {
   id: number;
   action: "create" | "edit" | "delete" | "restore";
   actor: string | null;
@@ -157,7 +157,7 @@ hr{border:0;border-top:1px dashed darkgray;margin:12px 0}table{width:100%;border
 <table>${r.lines.map(row).join("")}<tr class="t"><td>Total</td><td class="n">Rs ${escapeHtml(formatMoney(r.total))}</td></tr></table>${r.memo ? `<hr><p class="m">${escapeHtml(r.memo)}</p>` : ""}<hr><p class="m">${r.pending ? "Waiting to sync. Not confirmed yet." : "Thank you"}</p></body></html>`;
 }
 /** Prints the receipt; the browser's print dialog can also save it as a PDF. */
-export const printReceipt = (r: ReturnType<typeof receiptOf>) => openPrint(receiptHtml(r));
+const printReceipt = (r: ReturnType<typeof receiptOf>) => openPrint(receiptHtml(r));
 
 /** Opens from any entry row: the entry as a receipt, with Print, Edit and Delete. */
 export function EntryReceipt({

@@ -29,7 +29,9 @@ mutations rebuild the affected person/item chains and validate running
 control balances atomically. Persistent augmented treaps index account,
 account/person and item lines with prefix sums and latest acquisition;
 balance and stock lookups are expected O(log n). Rollback restores index
-roots and the touched entries. Reports are exported from `reports.ts`.
+roots and the touched entries. `reports.ts` holds the reports that SQL also
+has, `daily-reports.ts` those of the everyday screens and `books-reports.ts`
+those of the accounting pages. Both build on `reports.ts`, never the reverse.
 
 Input schemas validate shape and input-level arithmetic; `derive` and
 `Book` enforce account/person/item relationships and match the database's

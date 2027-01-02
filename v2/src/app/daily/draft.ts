@@ -136,7 +136,7 @@ export function pricePaisa(text: string): number {
   return parsed.paisa;
 }
 /** The cost of one, to the nearest paisa: shown and kept beside the row's amount, never used in the books. */
-export const costOfOne = (amount: number, qtyMilli: number) =>
+const costOfOne = (amount: number, qtyMilli: number) =>
   Number(round(BigInt(amount) * 1000n, BigInt(qtyMilli)));
 /** A buying row whose total was typed (or whose quantity changed under a typed total) shows what one costs. */
 export function withTotal(r: ItemRow): ItemRow {

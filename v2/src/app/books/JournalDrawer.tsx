@@ -94,6 +94,7 @@ export function JournalDrawer({
     } catch {
       return null;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the totals read only the amounts, and those are in rows
   }, [rows]);
   const setRow = (id: string, patch: Partial<Row>) =>
     setRows(rows.map(r => (r.id === id ? { ...r, ...patch } : r)));
