@@ -71,6 +71,7 @@ it("audits real migrated/posting tables, exact row counts, and stays read-only",
     orphan_lines: 0,
     cross_org_entry_rows: 0,
     public_tables_without_rls: 0,
+    wrong_noted_positions: 0,
   });
   expect((await f.db.query(`show transaction_read_only`)).rows[0]).toEqual({ transaction_read_only: "on" });
   await expect(f.db.exec(`insert into public.profiles(user_id) values(gen_random_uuid())`)).rejects.toThrow(

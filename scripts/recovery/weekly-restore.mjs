@@ -1,13 +1,37 @@
 import assert from 'node:assert/strict';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { connect, databaseConfig, tableFingerprints, invariantCounts } from './database.mjs';
+import { readAuditSql } from './audit.mjs';
 import { snapshotDatabase } from './snapshot.mjs';
 import { execute, rehearseLocalRestore } from './local-cluster.mjs';
 import { encryptSnapshot, decryptSnapshot } from './archive.mjs';
 import { removeGeneratedPlaintext } from './run-local-backup.mjs';
+
+/**
+ * Runs SQL files one after the other, each in one transaction, on a restored copy. After each one every public table
+ * (the books) must be exactly as in the source and the accounting checks must pass. Only for made-up data.
+ */
+async function rehearse(connection, files, tables) {
+  const books = all => Object.fromEntries(Object.entries(all).filter(([name]) => name.startsWith('public.')));
+  const client = await connect(databaseConfig(connection, { isolated: true }));
+  try {
+    for (const file of files) {
+      const sql = await readFile(resolve(file), 'utf8'), start = performance.now();
+      await client.query('BEGIN');
+      await client.query(sql);
+      await client.query('COMMIT');
+      console.log(`- ${file} ran on the restored copy in ${Math.round(performance.now() - start)} ms`);
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      assert.deepEqual(books(await tableFingerprints(client)), books(tables));
+      await invariantCounts(client, await readAuditSql());
+      await client.query('ROLLBACK');
+    }
+  } finally { await client.end(); }
+}
 
 /**
  * Proves that what the nightly backup saves can be brought back: a fresh read-only snapshot, made by the
@@ -16,7 +40,8 @@ import { removeGeneratedPlaintext } from './run-local-backup.mjs';
  * The owner's private key never comes to a runner, so the key here is made for this run and thrown away.
  * Whether the owner's own key opens a published file is a separate check on the owner's computer.
  */
-export async function restoreDrill({ connection, isolated = false }) {
+export async function restoreDrill({ connection, isolated = false, files = [] }) {
+  assert.ok(isolated || !files.length, 'SQL files are rehearsed on made-up data only.');
   const nonce = randomUUID(), snapshotDirectory = resolve(`backups/snapshot-${nonce}`);
   const decrypted = resolve(`backups/decrypt-${nonce}`), keys = resolve(`backups/drill-keys-${nonce}`);
   let step = 'preparing', cluster;
@@ -34,7 +59,7 @@ export async function restoreDrill({ connection, isolated = false }) {
     const hash = await encryptSnapshot(snapshotDirectory, recipient, encrypted);
     await decryptSnapshot(encrypted, identity, decrypted, hash);
     step = 'restoring and comparing';
-    const result = await rehearseLocalRestore(decrypted);
+    const result = await rehearseLocalRestore(decrypted, files.length ? copy => rehearse(copy, files, manifest.tables) : undefined);
     cluster = result.privateClusterDirectory;
     assert.equal(result.result, 'VERIFIED_ISOLATED_DATABASE_RESTORE');
     return { asOf: result.asOf, tables: Object.keys(manifest.tables).length, checks: result.checks };
@@ -51,7 +76,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const isolated = process.argv.includes('--isolated');
   try {
     // The isolated form reads `supabase status -o json` and only ever accepts a loopback database.
-    const result = await restoreDrill({ isolated, connection: isolated ? JSON.parse(readFileSync(0, 'utf8')).DB_URL : process.env.BACKUP_DATABASE_URL });
+    const files = isolated ? (process.env.SHOP_PRO_REHEARSE ?? '').split(' ').filter(Boolean) : [];
+    const result = await restoreDrill({ isolated, files, connection: isolated ? JSON.parse(readFileSync(0, 'utf8')).DB_URL : process.env.BACKUP_DATABASE_URL });
     console.log(`Restore test passed: ${result.tables} tables came back exactly as they were at ${result.asOf}.`);
     for (const check of result.checks) console.log(`- ${check}`);
   } catch (error) {

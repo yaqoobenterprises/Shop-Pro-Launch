@@ -15,9 +15,10 @@ step at a time:
 3. **Started.** Database speed and limits, with the rest of batch 3 (Releases 9 and 10). It goes in parts, each from Jamal's own prompt:
    - **Done, not live yet:** the save that blocked all sync behind it (finding 2 of the review). App only, in `v2-foundation`. A save the
      server could not finish stays in the totals, marked "Not saved yet", and the app tries it again by itself.
-   - **Being built, on Jamal's yes of 2 January 2027:** speed (finding 1) and limits (finding 4), from `docs/step-3-design.md`, in one pull
-     request. His senior reviewer checks it first: Claude does not merge it. Beyond the time limit a change is refused with a clear message.
-     The limits are 5 businesses per owner, 64 KB and 200 item rows per entry. The live database needs his own second yes.
+   - **Built on Jamal's yes of 2 January 2027, open for his senior reviewer (Claude does not merge it):** speed (finding 1) and limits
+     (finding 4), see `docs/step-3-design.md`. It has a migration, `20270102090000_fast_books.sql`, and an undo file in `supabase/undo/`.
+     Beyond the time limit a change is refused with a clear message. The limits are 5 businesses per owner, 64 KB and 200 item rows per
+     entry. **Going live needs Jamal's second yes:** a fresh backup, then the migration at a quiet time, then the app.
    - **For a later prompt, still step 3:** email confirmation, a bot check, sign-in and backup.
 4. Discount and part payment on a sale.
 5. Staff login (what staff may do is below).
@@ -42,7 +43,7 @@ the app when three shops ask for it.
 - Staff may not: see profit or cost; change or delete old entries; take owner money; change prices; open settings or reports.
 
 Steps 2, 3 and 5 start from [the review of 2 January](docs/review-2027-01-02.md): what is slow, what has no limit, and what a staff
-member can do today. Findings 2, 5, 6 and 8 are fixed; the others are not.
+member can do today. Findings 2, 5, 6 and 8 are fixed, 1 and 4 are in the open pull request; 3 and 7 are not.
 
 **Live now: release 2027-01-02a** (#269, `c3bd755`, 2 January 2027, 12:38 PKT, on Jamal's yes). It holds release 27g, which never went live by
 itself (#265 is closed), and tasks 58 and 59. It changed nothing in the database. After it, the landing page and sign-in opened on phone
@@ -124,16 +125,19 @@ Four rules that never change:
 npm run format:check         # npm run format puts it right
 npx tsc -p .                 # typecheck
 npm run lint                 # no warnings allowed; a wanted one is turned off on its line with the reason
-npx vitest run               # 681 unit, screen and PGlite database tests
+npx vitest run               # 702 unit, screen and PGlite database tests
 npm run check:tokens         # design tokens
 npm run check:cycles         # no two files import each other when the app runs
-npm run check:size           # initial JS must stay under 250 KB gzip (now about 242)
+npm run check:size           # initial JS must stay under 250 KB gzip (now about 244)
 npx playwright test          # about 190 screen, axe, phone, scroll bar and production-build tests; about 6 minutes on GitHub
 ```
 
 - **The date in tests:** the sample shop ends on 20 Dec 2026, so screen tests run on that day, whatever today is. `tests/clock.ts` does it
   once for all of them. Browser tests that depend on the day set it themselves with `page.clock.install`.
-- **CI** (`.github/workflows/v2.yml`) also runs `live`, which uses Docker Supabase (Auth, Storage and RLS).
+- **CI** (`.github/workflows/v2.yml`) also runs `live`, which uses Docker Supabase (Auth, Storage and RLS), and `postgres`: 200 oracle
+  runs (old and new database functions must give the same books), the speed of a busy shop, and the same on one slow core.
+- **On a real PostgreSQL of your own:** `PG_URL=postgresql://postgres@127.0.0.1:5432/postgres npm run test:pg`. It makes databases there
+  (about 4 GB) and never removes them; it refuses any server that is not on this machine. A failing oracle run prints its seed.
 - **Playwright in the cloud sandbox:** the browser there is build 1243 and Playwright looks for 1260. `ln -sfn /opt/pw-browsers/chromium_headless_shell-1243 /opt/pw-browsers/chromium_headless_shell-1260` is enough.
 - `npx playwright test` rewrites tracked pictures in `review/`. Put them back with `git checkout -- review` unless the task changes how a screen looks.
 - **Dev preview:** `npm run dev`, then `/dev/shell?books=1&screen=overview` (or `daily=1`, with `volume=2000` for that many sales). Its fake server returns a dummy reply to every save, so synced entries vanish from the preview. That is a harness artifact, not a bug.

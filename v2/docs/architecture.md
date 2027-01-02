@@ -31,7 +31,8 @@ form -> draft -> engine (provisional) -> IndexedDB + outbox -> sync -> post_entr
    - `private.replay` returns the first answer if this id was already posted, so a lost reply is harmless.
    - It checks the date, the closed books and the records, takes the next entry number and stores what was typed in `entries.input`.
    - `private.rebuild` calls `private.derive` for this entry and for every later entry of the same person or item, because those can
-     change too. `private.derive` writes the rows of `entry_lines`. Its newest version is in `20261228090000_refund_stock_rules.sql`.
+     change too. `private.derive` writes the rows of `entry_lines`. Its newest version is in `20270102090000_fast_books.sql`. It starts from
+     the balances noted in `private.positions` and `private.sold_positions`, which only repeat what the lines say (`step-3-design.md`).
    - `private.remember` keeps the answer for a repeat.
 8. **The last guard.** At commit the trigger `entry_lines_balanced` refuses an entry whose debits and credits differ. Another trigger has
    written every changed entry to `sync_changes`; its lines travel with it (both triggers are in `20261220000001_core.sql`).
