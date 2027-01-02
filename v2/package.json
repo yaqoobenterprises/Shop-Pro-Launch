@@ -18,7 +18,9 @@
     "db:reset": "node scripts/db.mjs reset",
     "db:stop": "node scripts/db.mjs stop",
     "test:live": "vitest run --config vitest.live.config.ts",
-    "lint": "eslint . --max-warnings 11"
+    "lint": "eslint . --max-warnings 11",
+    "format": "prettier --write \"**/*.{ts,tsx,css,mjs}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,css,mjs}\""
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
@@ -36,6 +38,7 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "fake-indexeddb": "6.2.9",
     "jsdom": "^31.3.0",
+    "prettier": "3.10.3",
     "supabase": "3.7.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
