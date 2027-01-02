@@ -40,6 +40,8 @@ export interface OutboxItem {
   status: "queued" | "sending" | "rejected";
   error?: Failure;
   after_op_id?: string;
+  /** The books refused this while work it builds on was set aside. It counts here, and goes out again after that. */
+  waits_for?: string;
   prepared?: boolean;
   attempts: number;
   retry_at?: number;

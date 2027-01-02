@@ -9,9 +9,11 @@ export function target(item: OutboxItem): string | undefined {
   const p = object(item.args.p);
   return typeof p.id === "string" ? p.id : typeof item.args.p_id === "string" ? item.args.p_id : undefined;
 }
+const closings = new Set<string>(["close_books", "reopen_books"]);
 /** Set aside because the server could not finish it. The books never refused it, so it still counts on this device,
- *  marked as not saved yet, and the app keeps trying it behind other work. */
-export const aside = (item: OutboxItem) => item.error?.code === "server";
+ *  marked as not saved yet, and the app keeps trying it behind other work. Closing and reopening the books are not
+ *  tried again by themselves: done later, they would undo what the person has closed or reopened since. */
+export const aside = (item: OutboxItem) => item.error?.code === "server" && !closings.has(item.fn);
 /** Refused for a reason the person has to look at. It does not count in the books. */
 export const refused = (item: OutboxItem) => item.status === "rejected" && !aside(item);
 /** Listed under "not saved". */
@@ -35,23 +37,52 @@ function needs(item: OutboxItem): string[] {
     ...of("account_id", "accounts"),
   ];
 }
+/** The people, items and entries a change is about. Not the accounts: nearly every entry shares the cash account. */
+function subjects(state: LocalState, item: OutboxItem): Set<string> {
+  const id = target(item),
+    row = state.entries.find(r => r.id === id),
+    of = (value: unknown) => ["person_id", "item_id", "sale_id"].flatMap(key => refs(value, key));
+  return new Set([...(id ? [id] : []), ...of([item.args, row?.server?.input, row?.pending?.input])]);
+}
+/** The work set aside that can be the reason the books refused this one: the same item, customer, entry or kind of
+ *  record. Without it the server has less stock, for example, than this device counted when the person saved. */
+export function blockedBy(state: LocalState, item: OutboxItem): OutboxItem | undefined {
+  const mine = subjects(state, item);
+  return ordered(state.outbox).find(
+    i =>
+      i !== item &&
+      aside(i) &&
+      ((!!masters[i.fn] && i.fn === item.fn) ||
+        needs(item).some(key => key.endsWith(`:${target(i)}`)) ||
+        [...subjects(state, i)].some(id => mine.has(id))),
+  );
+}
 export type KnownRows = Partial<Pick<LocalState, "people" | "accounts" | "items" | "bills">>;
 /** Queued work that cannot go out until the work it needs has. By default everything under "not saved" holds back what
- *  needs it. With `stops = refused` the answer is what the books leave out: work set aside still counts. Only real dependencies wait: a record
- *  whose creation was refused, and later changes to an entry whose own change was refused. One refused
- *  entry never holds back another entry of the same customer: the server checks each on its own. */
+ *  needs it. With `stops = refused` the answer is what the books leave out: work set aside still counts.
+ *  Only real dependencies wait: a record whose creation was refused, later changes to an entry whose own change was
+ *  refused, later changes to a record whose change is set aside (the older one must not come last), and work the books
+ *  refused for want of something set aside. One refused entry never holds back another entry of the same customer:
+ *  the server checks each on its own. */
 export function heldItems(items: OutboxItem[], known: KnownRows = {}, stops = inReview): Set<string> {
   const missing = new Set<string>(),
     stuck = new Set<string>(),
-    held = new Set<string>();
+    held = new Set<string>(),
+    first = new Set<string>(),
+    sends = stops === inReview,
+    at = new Map(items.map(i => [i.op_id, i]));
   for (const item of ordered(items)) {
     const id = target(item),
-      table = masters[item.fn];
+      table = masters[item.fn],
+      record = table || ["save_organization", "save_profile"].includes(item.fn) ? `${item.fn}:${id}` : "",
+      before = item.waits_for ? at.get(item.waits_for) : undefined;
     const waits =
+      (sends && ((!!record && first.has(record)) || (!!before && !refused(before)))) ||
       needs(item).some(key => missing.has(key)) ||
       (!!id && (entryChanges.has(item.fn) ? stuck.has(id) : !!table && missing.has(`${table}:${id}`)));
     if (!stops(item) && !waits) continue;
     if (!stops(item)) held.add(item.op_id);
+    if (sends && record && !refused(item)) first.add(record);
     if (!id) continue;
     if (table) {
       // Refusing a change to a saved person or item leaves that record as it was; only a refused new one is missing.

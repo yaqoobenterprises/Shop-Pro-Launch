@@ -532,6 +532,193 @@ describe("a save the server could not finish stays in the books and comes back b
     await d.book.discardRejected(x.id);
     expect(inCash(d, s.cash)).toBe(0);
   });
+
+  /** A shop with one item for sale; `stocked` of it bought and saved. */
+  async function lamps(stocked = 0) {
+    const s = await shop(),
+      d = await s.device(),
+      lamp = uid();
+    const entry = (kind: Draft["kind"], qty: number, more: Record<string, unknown> = {}): Draft => ({
+      id: uid(),
+      kind,
+      date: "2020-06-15",
+      memo: "",
+      input: {
+        items: [
+          {
+            item_id: lamp,
+            qtyMilli: qty * 1000,
+            [kind.startsWith("purchase") ? "unit_cost" : "unit_price"]: 5000,
+          },
+        ],
+        money_account_id: s.cash,
+        ...more,
+      },
+    });
+    await d.book.addItem({
+      id: lamp,
+      name: "Lamp",
+      unit: "pcs",
+      sale_price: 10000,
+      income_account_id: s.income,
+    });
+    if (stocked) await d.book.post(entry("purchase", stocked));
+    await d.sync.run();
+    expect(d.outbox()).toEqual([]);
+    return { s, d, lamp, entry };
+  }
+  const stops = (s: { road: Road }, id: string) => {
+    s.road = (_fn, args) => (op(args) === id ? Promise.resolve(timeout()) : undefined);
+  };
+  type Lamps = Awaited<ReturnType<typeof lamps>>;
+  it.each<[string, number, Draft["kind"], number, Draft["kind"]]>([
+    ["a sale of goods whose purchase is set aside", 0, "purchase", 2, "sale"],
+    ["goods sent back whose purchase is set aside", 0, "purchase", 2, "purchase_return"],
+    ["a counter return of a sale that is set aside", 5, "sale", 2, "sale_return"],
+  ])("%s keeps counting and goes out after it", async (_, stocked, firstKind, qty, nextKind) => {
+    const { s, d, entry } = await lamps(stocked),
+      first = entry(firstKind, qty),
+      next = entry(nextKind, 1);
+    stops(s, first.id);
+    await d.book.post(first);
+    await d.later(TRIES + 3);
+    expect(d.item(first.id)).toMatchObject({ status: "rejected", error: { code: "server" } });
+    await d.book.post(next);
+    const total = inCash(d, s.cash);
+    await d.sync.run();
+    // The server refused it, because it does not have the first one yet. That is not the shop's mistake.
+    expect(d.item(next.id)).toMatchObject({ status: "queued", waits_for: first.id });
+    expect(d.item(next.id)).not.toHaveProperty("error");
+    expect(inCash(d, s.cash)).toBe(total);
+    const tries = s.sent.length;
+    await d.later(2);
+    expect(s.sent).toHaveLength(tries);
+    s.road = () => undefined;
+    await d.later(rounds + 1);
+    expect(d.outbox()).toEqual([]);
+    expect(inCash(d, s.cash)).toBe(total);
+    expect((await s.saved()).map(e => e.id).slice(-2)).toEqual([first.id, next.id]);
+  });
+  it("a return of a sale whose change is set aside keeps counting and goes out after it", async () => {
+    const { s, d, entry } = await lamps(5),
+      sold = entry("sale", 1);
+    await d.book.post(sold);
+    await d.sync.run();
+    s.road = fn => (fn === "update_entry" ? Promise.resolve(timeout()) : undefined);
+    await d.book.saveEdit(sold.id, { ...sold, input: entry("sale", 3).input }, contentOf(d.entry(sold.id)!));
+    await d.later(TRIES + 3);
+    const back = entry("sale_return", 3, { sale_id: sold.id });
+    await d.book.post(back);
+    await d.sync.run();
+    expect(d.item(back.id)).toMatchObject({ status: "queued" });
+    expect(d.entry(back.id)?.amount).toBe(15000);
+    s.road = () => undefined;
+    await d.later(rounds + 1);
+    expect(d.outbox()).toEqual([]);
+    expect(d.entry(back.id)?.amount).toBe(15000);
+  });
+  const afterPurchase = async ({ s, d, entry }: Lamps) => {
+    const buy = entry("purchase", 2),
+      sell = entry("sale", 1);
+    stops(s, buy.id);
+    await d.book.post(buy);
+    await d.later(TRIES + 3);
+    await d.book.post(sell);
+    await d.sync.run();
+    expect(d.item(sell.id)).toMatchObject({ waits_for: buy.id });
+    return { buy, sell };
+  };
+  it("is refused for real once the work it waited for is discarded", async () => {
+    const x = await lamps(),
+      { buy, sell } = await afterPurchase(x);
+    await x.d.book.discardRejected(buy.id);
+    await x.d.sync.run();
+    expect(x.d.item(sell.id)).toMatchObject({ status: "rejected", error: { code: "stock" } });
+    expect(x.d.entry(sell.id)).toBeUndefined();
+  });
+  it("another item's sales do not wait, and still only one of each is saved after the app is closed", async () => {
+    const x = await lamps(),
+      { buy, sell } = await afterPurchase(x),
+      other = x.s.sale(700);
+    await x.d.book.post(other);
+    await x.d.sync.run();
+    expect((await x.s.saved()).map(e => e.id)).toEqual([other.id]);
+    x.d.close();
+    x.s.road = () => undefined;
+    const again = await x.s.device(x.d.name);
+    await again.sync.run();
+    expect(again.outbox()).toEqual([]);
+    expect((await x.s.saved()).map(e => e.id)).toEqual([other.id, buy.id, sell.id]);
+  });
+
+  it("an older change to a bill never comes last over a newer one", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      id = uid(),
+      rent = [...d.book.getSnapshot()!.accounts.values()].find(a => a.code === 5020)!.id,
+      bill = {
+        id,
+        name: "Rent",
+        expense_account_id: rent,
+        person_id: null,
+        amount: 100,
+        due_day: 1,
+        starts_on: "2020-01-01",
+        next_amount: null,
+        next_from: null,
+        note: "",
+      },
+      shown = () => d.book.getSnapshot()!.bills.get(id)!.amount;
+    await d.book.write("save_bill", bill);
+    await d.sync.run();
+    s.road = fn => (fn === "save_bill" ? Promise.resolve(timeout()) : undefined);
+    await d.book.write("save_bill", { ...bill, amount: 200 });
+    await d.later(TRIES + 3);
+    s.road = () => undefined;
+    await d.book.write("save_bill", { ...bill, amount: 300 });
+    await d.sync.run();
+    expect(shown()).toBe(300);
+    await d.later(rounds + 1);
+    expect(shown()).toBe(300);
+    expect(d.outbox()).toEqual([]);
+    expect(d.store.getSnapshot().bills.find(b => b.id === id)!.amount).toBe(300);
+  });
+  it("a second change to a price after one that is set aside is not called another device's work", async () => {
+    const { s, d, lamp } = await lamps(),
+      now = () => d.book.getSnapshot()!.items.get(lamp)!;
+    s.road = fn => (fn === "save_item" ? Promise.resolve(timeout()) : undefined);
+    await d.book.saveDetails("save_item", lamp, now(), { name: "Lamp", sale_price: 12000 });
+    await d.later(TRIES + 3);
+    s.road = () => undefined;
+    await d.book.saveDetails("save_item", lamp, now(), { name: "Lamp", sale_price: 13000 });
+    await d.sync.run();
+    expect(now().sale_price).toBe(13000);
+    await d.later(rounds + 1);
+    expect(d.outbox()).toEqual([]);
+    expect(now().sale_price).toBe(13000);
+  });
+  it("closing and reopening the books are never tried again by themselves", async () => {
+    const s = await shop(),
+      d = await s.device(),
+      lock = () => d.book.getSnapshot()!.organization.lock_date;
+    await rpc(f.db, "close_books", s.org, "2020-03-31", uid());
+    await rpc(f.db, "close_books", s.org, "2020-06-30", uid());
+    await d.sync.run();
+    s.road = fn => (fn === "reopen_books" ? Promise.resolve(timeout()) : undefined);
+    const first = await d.book.write("reopen_books");
+    await d.later(TRIES + 3);
+    expect(d.item(first)).toMatchObject({ status: "rejected", error: { code: "server" } });
+    s.road = () => undefined;
+    await d.book.write("reopen_books");
+    await d.sync.run();
+    expect(lock()).toBe("2020-03-31");
+    await d.later(rounds + 1);
+    d.close();
+    const again = await s.device(d.name);
+    await again.sync.run();
+    expect(again.book.getSnapshot()!.organization.lock_date).toBe("2020-03-31");
+    expect(again.item(first)).toMatchObject({ status: "rejected" });
+  });
 });
 
 describe("a real outage", () => {

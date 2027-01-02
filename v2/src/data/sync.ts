@@ -11,7 +11,7 @@ import {
   sentContent,
   serverEntry,
 } from "./book-store";
-import { aside, heldItems, inReview, ordered, refused, target } from "./outbox";
+import { aside, blockedBy, heldItems, inReview, ordered, refused, target } from "./outbox";
 import { appError, AppError } from "./supabase";
 import { Status } from "./status";
 import type { LocalStore } from "./store";
@@ -44,6 +44,8 @@ export interface SyncOptions {
   ready?: () => Promise<boolean>;
   events?: EventTarget;
 }
+/** Refusals that other work of this device cannot change. */
+const final = new Set(["conflict", "idempotency", "duplicate_id", "forbidden", "mfa", "request"]);
 /** An expired or missing sign-in is not the entry's fault: keep it queued. The next run refreshes the
  *  session first (options.ready), and pauses if the person has to sign in again. Never mark it "not saved". */
 const authCodes = new Set(["auth", "PGRST301", "PGRST302", "PGRST303"]);
@@ -99,13 +101,12 @@ function setAside(state: LocalState, op_id: string, now: number) {
     if (state.outbox.some(i => i.after_op_id === op_id)) state.meta.acknowledgements[op_id] = 1;
   } else {
     item.status = "rejected";
-    item.error = {
-      code: "server",
-      message:
-        "The server could not save this yet. It is safe on this device and counted here. The app keeps trying by itself",
-      retryable: false,
-    };
-    item.retry_at = now + LATER;
+    item.error = { code: "server", message: "The server could not finish this. Try again", retryable: false };
+    if (aside(item)) {
+      item.error.message =
+        "The server could not save this yet. It is safe on this device and counted here. The app keeps trying by itself";
+      item.retry_at = now + LATER;
+    }
   }
   persistProjection(state);
 }
@@ -302,6 +303,7 @@ export class Sync {
             if (i.attempts) i.unsure = true;
             i.attempts++;
             delete i.retry_at;
+            delete i.waits_for;
             sending = structuredClone(i);
           });
           if (stopped && alive()) continue;
@@ -323,6 +325,14 @@ export class Sync {
                 i.retry_at =
                   this.now() +
                   (failed && again ? LATER : backoff[Math.min((failed ? i.failures! : i.attempts) - 1, 4)]!);
+              } else if (!final.has(e.code) && blockedBy(current, i)) {
+                // Counted here on top of work that is set aside, so the person did nothing wrong: it goes out after that.
+                i.waits_for = blockedBy(current, i)!.op_id;
+                i.status = "queued";
+                i.attempts = 0;
+                delete i.failures;
+                delete i.error;
+                delete i.unsure;
               } else {
                 i.status = "rejected";
                 // A refusal without a code did not come from the books, so they may have saved it.
